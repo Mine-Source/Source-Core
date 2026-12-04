@@ -1,0 +1,113 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - main
+      - 'dev/**'
+      - 'develop'
+      - 'feature/**'
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compilar, probar y verificar
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Compilar y ejecutar pruebas
+        run: mvn -B -ntp clean verify
+
+      - name: Leer versión del pom
+        id: meta
+        run: |
+          VERSION=$(mvn -B -ntp -q -DforceStdout help:evaluate -Dexpression=project.version)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Versión: $VERSION"
+
+      - name: Verificar el JAR
+        run: |
+          JAR="target/SourceCore-${{ steps.meta.outputs.version }}.jar"
+          test -f "$JAR" || { echo "No existe $JAR"; ls -la target; exit 1; }
+          unzip -l "$JAR" | grep -q "plugin.yml" || { echo "plugin.yml ausente"; exit 1; }
+          unzip -l "$JAR" | grep -q "dev/sourcecore/SourceCorePlugin.class" || { echo "clase principal ausente"; exit 1; }
+          unzip -l "$JAR" | grep -q "lang/es_ES.yml" || { echo "es_ES.yml ausente"; exit 1; }
+          unzip -l "$JAR" | grep -q "lang/en_US.yml" || { echo "en_US.yml ausente"; exit 1; }
+          unzip -p "$JAR" plugin.yml | grep -q "version: ${{ steps.meta.outputs.version }}" || { echo "plugin.yml sin la versión del pom"; exit 1; }
+          echo "JAR verificado: $JAR"
+
+      - name: Crear ZIP de código fuente
+        run: |
+          mkdir -p dist
+          VERSION="${{ steps.meta.outputs.version }}"
+          git archive --format=zip --prefix="SourceCore-${VERSION}/" -o "dist/SourceCore-${VERSION}-source.zip" HEAD
+          cp "target/SourceCore-${VERSION}.jar" dist/
+          ls -la dist
+
+      - name: Subir artefactos
+        uses: actions/upload-artifact@v4
+        with:
+          name: SourceCore-${{ steps.meta.outputs.version }}
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Subir informes de pruebas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: target/surefire-reports/
+          if-no-files-found: ignore
+
+  release:
+    name: Publicar release
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Descargar artefactos
+        uses: actions/download-artifact@v4
+        with:
+          name: SourceCore-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Crear tag y release si no existen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          TAG="v${VERSION}"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "La release $TAG ya existe; no se duplica."
+            exit 0
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "El tag $TAG ya existe sin release; se crea la release sobre ese tag."
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "SourceCore $VERSION" \
+              --generate-notes "dist/SourceCore-${VERSION}.jar" "dist/SourceCore-${VERSION}-source.zip"
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "SourceCore $VERSION" \
+              --generate-notes "dist/SourceCore-${VERSION}.jar" "dist/SourceCore-${VERSION}-source.zip"
+          fi
