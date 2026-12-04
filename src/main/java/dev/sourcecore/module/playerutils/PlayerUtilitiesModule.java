@@ -1,0 +1,602 @@
+package dev.sourcecore.module.playerutils;
+
+import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.command.SimpleCommand;
+import dev.sourcecore.core.AbstractModule;
+import dev.sourcecore.lang.Messenger;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.command.CommandSender;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.FoodLevelChangeEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.player.PlayerGameModeChangeEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryView;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.meta.Damageable;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.potion.PotionEffectType;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+
+/** Estaciones virtuales y utilidades básicas de jugador (heal, feed, fly, speed, god, ext, repair, more, hat). */
+public final class PlayerUtilitiesModule extends AbstractModule implements Listener {
+
+    private static final List<PotionEffectType> NEGATIVE_EFFECTS = List.of(
+            PotionEffectType.SLOWNESS, PotionEffectType.MINING_FATIGUE, PotionEffectType.NAUSEA,
+            PotionEffectType.BLINDNESS, PotionEffectType.HUNGER, PotionEffectType.WEAKNESS,
+            PotionEffectType.POISON, PotionEffectType.WITHER, PotionEffectType.LEVITATION,
+            PotionEffectType.DARKNESS, PotionEffectType.UNLUCK);
+
+    private final Set<UUID> god = new HashSet<>();
+    private final Set<UUID> fly = new HashSet<>();
+    private final Map<UUID, Long> noFallUntil = new HashMap<>();
+
+    public PlayerUtilitiesModule(SourceCorePlugin plugin) {
+        super(plugin, "player-utilities");
+    }
+
+    @Override
+    protected void start() {
+        listen(this);
+        commands(
+                station("craft", "sourcecore.craft", p -> p.openWorkbench(p.getLocation(), true)),
+                station("anvil", "sourcecore.anvil", p -> p.openAnvil(p.getLocation(), true)),
+                station("grindstone", "sourcecore.grindstone", p -> p.openGrindstone(p.getLocation(), true)),
+                station("loom", "sourcecore.loom", p -> p.openLoom(p.getLocation(), true)),
+                station("stonecutter", "sourcecore.stonecutter", p -> p.openStonecutter(p.getLocation(), true)),
+                station("cartography", "sourcecore.cartography", p -> p.openCartographyTable(p.getLocation(), true)),
+                station("smithing", "sourcecore.smithing", p -> p.openSmithingTable(p.getLocation(), true)),
+                new EnderChestCommand(), new DisposeCommand(), new HatCommand(),
+                new HealCommand(), new FeedCommand(), new FlyCommand(), new SpeedCommand(),
+                new GodCommand(), new ExtCommand(), new RepairCommand(), new MoreCommand());
+    }
+
+    @Override
+    protected void stop() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (player.getOpenInventory().getTopInventory().getHolder() instanceof DisposeHolder) {
+                player.closeInventory();
+            }
+        }
+        for (UUID id : fly) {
+            Player player = Bukkit.getPlayer(id);
+            if (player != null) {
+                disableFlight(player);
+            }
+        }
+        god.clear();
+        fly.clear();
+        noFallUntil.clear();
+    }
+
+    public boolean isGod(UUID id) {
+        return god.contains(id);
+    }
+
+    // ---- Listeners ----
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onDamage(EntityDamageEvent event) {
+        if (event.getEntity() instanceof Player player) {
+            if (god.contains(player.getUniqueId())) {
+                event.setCancelled(true);
+                player.setFireTicks(0);
+                return;
+            }
+            if (event.getCause() == EntityDamageEvent.DamageCause.FALL) {
+                Long until = noFallUntil.get(player.getUniqueId());
+                if (until != null) {
+                    if (System.currentTimeMillis() <= until) {
+                        event.setCancelled(true);
+                    } else {
+                        noFallUntil.remove(player.getUniqueId());
+                    }
+                }
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onFood(FoodLevelChangeEvent event) {
+        if (event.getEntity() instanceof Player player && god.contains(player.getUniqueId())
+                && event.getFoodLevel() < player.getFoodLevel()) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onGameMode(PlayerGameModeChangeEvent event) {
+        Player player = event.getPlayer();
+        if (fly.contains(player.getUniqueId())) {
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (player.isOnline() && fly.contains(player.getUniqueId())) {
+                    player.setAllowFlight(true);
+                }
+            });
+        }
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        god.remove(id);
+        fly.remove(id);
+        noFallUntil.remove(id);
+    }
+
+    @EventHandler
+    public void onClose(InventoryCloseEvent event) {
+        Inventory inventory = event.getInventory();
+        if (inventory.getHolder() instanceof DisposeHolder) {
+            int destroyed = 0;
+            for (ItemStack stack : inventory.getContents()) {
+                if (stack != null && !stack.getType().isAir()) {
+                    destroyed += stack.getAmount();
+                }
+            }
+            inventory.clear();
+            if (destroyed > 0 && event.getPlayer() instanceof Player player) {
+                plugin.messenger().send(player, "player.dispose.destroyed", Messenger.p("amount", destroyed));
+            }
+        }
+    }
+
+    // ---- Estaciones ----
+
+    private SimpleCommand station(String name, String permission, Function<Player, InventoryView> opener) {
+        return new SimpleCommand(plugin, name, permission) {
+            @Override
+            protected void run(CommandSender sender, String label, String[] args) {
+                Player player = requirePlayer(sender);
+                if (player == null) {
+                    return;
+                }
+                if (opener.apply(player) == null) {
+                    plugin.messenger().error(player, "player.station-failed");
+                }
+            }
+        };
+    }
+
+    private final class EnderChestCommand extends SimpleCommand {
+        EnderChestCommand() {
+            super(PlayerUtilitiesModule.this.plugin, "enderchest", "sourcecore.enderchest", "ec", "echest");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            Player player = requirePlayer(sender);
+            if (player == null) {
+                return;
+            }
+            Player target = player;
+            if (args.length >= 1) {
+                if (!sender.hasPermission("sourcecore.enderchest.others")) {
+                    plugin.messenger().error(sender, "errors.no-permission");
+                    return;
+                }
+                target = findOnline(sender, args[0]);
+                if (target == null) {
+                    return;
+                }
+            }
+            player.openInventory(target.getEnderChest());
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            return args.length == 1 && sender.hasPermission("sourcecore.enderchest.others") ? onlineNames(args[0]) : List.of();
+        }
+    }
+
+    private final class DisposeCommand extends SimpleCommand {
+        DisposeCommand() {
+            super(PlayerUtilitiesModule.this.plugin, "dispose", "sourcecore.dispose", "trash", "basura");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            Player player = requirePlayer(sender);
+            if (player == null) {
+                return;
+            }
+            DisposeHolder holder = new DisposeHolder();
+            Component title = plugin.messenger().component(player, "gui.dispose.title");
+            Inventory inventory = Bukkit.createInventory(holder, 54, title);
+            holder.inventory = inventory;
+            player.openInventory(inventory);
+        }
+    }
+
+    private final class HatCommand extends SimpleCommand {
+        HatCommand() {
+            super(PlayerUtilitiesModule.this.plugin, "hat", "sourcecore.hat");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            Player player = requirePlayer(sender);
+            if (player == null) {
+                return;
+            }
+            PlayerInventory inv = player.getInventory();
+            ItemStack hand = inv.getItemInMainHand();
+            if (hand.getType().isAir()) {
+                plugin.messenger().error(player, "errors.no-item");
+                return;
+            }
+            ItemStack old = inv.getHelmet();
+            if (old != null && !old.getType().isAir() && old.containsEnchantment(Enchantment.BINDING_CURSE)
+                    && player.getGameMode() != GameMode.CREATIVE) {
+                plugin.messenger().error(player, "player.hat.binding");
+                return;
+            }
+            ItemStack hat = hand.clone();
+            hat.setAmount(1);
+            if (hand.getAmount() > 1) {
+                hand.setAmount(hand.getAmount() - 1);
+                inv.setItemInMainHand(hand);
+                inv.setHelmet(hat);
+                if (old != null && !old.getType().isAir()) {
+                    give(player, old);
+                }
+            } else {
+                inv.setHelmet(hat);
+                inv.setItemInMainHand(old == null || old.getType().isAir() ? null : old);
+            }
+            plugin.messenger().ok(player, "player.hat.done");
+        }
+    }
+
+    /** Entrega un objeto al jugador; lo que no quepa cae a sus pies (nunca se pierde). */
+    private static void give(Player player, ItemStack stack) {
+        Map<Integer, ItemStack> leftovers = player.getInventory().addItem(stack);
+        for (ItemStack left : leftovers.values()) {
+            player.getWorld().dropItem(player.getLocation(), left);
+        }
+    }
+
+    // ---- Comandos con objetivo ----
+
+    private abstract class TargetCommand extends SimpleCommand {
+        private final String base;
+
+        TargetCommand(String name, String permission, String... aliases) {
+            super(PlayerUtilitiesModule.this.plugin, name, permission, aliases);
+            this.base = permission;
+        }
+
+        /** Jugador objetivo en args[index] o el propio remitente. null si hubo un error ya notificado. */
+        protected Player target(CommandSender sender, String[] args, int index) {
+            if (args.length > index) {
+                if (!sender.hasPermission(base + ".others")) {
+                    plugin.messenger().error(sender, "errors.no-permission");
+                    return null;
+                }
+                return findOnline(sender, args[index]);
+            }
+            return requirePlayer(sender);
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            return args.length == 1 && sender.hasPermission(base + ".others") ? onlineNames(args[0]) : List.of();
+        }
+
+        protected void feedback(CommandSender sender, Player target, String doneKey, String otherKey) {
+            plugin.messenger().ok(target, doneKey);
+            if (!sender.equals(target)) {
+                plugin.messenger().ok(sender, otherKey, Messenger.p("player", target.getName()));
+            }
+        }
+    }
+
+    private final class HealCommand extends TargetCommand {
+        HealCommand() {
+            super("heal", "sourcecore.heal");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            Player target = target(sender, args, 0);
+            if (target == null) {
+                return;
+            }
+            AttributeInstance max = target.getAttribute(Attribute.MAX_HEALTH);
+            target.setHealth(max == null ? 20.0 : max.getValue());
+            if (cfgBool("player-utilities.heal.restore-food", true)) {
+                target.setFoodLevel(20);
+                target.setSaturation(10f);
+            }
+            if (cfgBool("player-utilities.heal.extinguish", true)) {
+                target.setFireTicks(0);
+            }
+            if (cfgBool("player-utilities.heal.clear-negative-effects", false)) {
+                for (PotionEffectType type : NEGATIVE_EFFECTS) {
+                    target.removePotionEffect(type);
+                }
+            }
+            feedback(sender, target, "player.heal.done", "player.heal.other");
+        }
+    }
+
+    private final class FeedCommand extends TargetCommand {
+        FeedCommand() {
+            super("feed", "sourcecore.feed");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            Player target = target(sender, args, 0);
+            if (target == null) {
+                return;
+            }
+            target.setFoodLevel(20);
+            target.setSaturation(Math.max(0, Math.min(20, cfgInt("player-utilities.feed.saturation", 10))));
+            target.setExhaustion(0f);
+            feedback(sender, target, "player.feed.done", "player.feed.other");
+        }
+    }
+
+    private final class ExtCommand extends TargetCommand {
+        ExtCommand() {
+            super("ext", "sourcecore.ext", "extinguish");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            Player target = target(sender, args, 0);
+            if (target == null) {
+                return;
+            }
+            target.setFireTicks(0);
+            feedback(sender, target, "player.ext.done", "player.ext.other");
+        }
+    }
+
+    private final class GodCommand extends TargetCommand {
+        GodCommand() {
+            super("god", "sourcecore.god");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            Player target = target(sender, args, 0);
+            if (target == null) {
+                return;
+            }
+            boolean enable = god.add(target.getUniqueId());
+            if (!enable) {
+                god.remove(target.getUniqueId());
+            }
+            feedback(sender, target, enable ? "player.god.on" : "player.god.off",
+                    enable ? "player.god.other-on" : "player.god.other-off");
+        }
+    }
+
+    private final class FlyCommand extends TargetCommand {
+        FlyCommand() {
+            super("fly", "sourcecore.fly");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            Player target = target(sender, args, 0);
+            if (target == null) {
+                return;
+            }
+            boolean enable = !fly.contains(target.getUniqueId());
+            if (enable) {
+                fly.add(target.getUniqueId());
+                target.setAllowFlight(true);
+                if (!target.isOnGround()) {
+                    target.setFlying(true);
+                }
+            } else {
+                fly.remove(target.getUniqueId());
+                disableFlight(target);
+            }
+            feedback(sender, target, enable ? "player.fly.on" : "player.fly.off",
+                    enable ? "player.fly.other-on" : "player.fly.other-off");
+        }
+    }
+
+    private void disableFlight(Player player) {
+        GameMode mode = player.getGameMode();
+        if (mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR) {
+            return;
+        }
+        if (player.isFlying()) {
+            noFallUntil.put(player.getUniqueId(), System.currentTimeMillis() + 15_000L);
+        }
+        player.setFlying(false);
+        player.setAllowFlight(false);
+    }
+
+    private final class SpeedCommand extends SimpleCommand {
+        SpeedCommand() {
+            super(PlayerUtilitiesModule.this.plugin, "speed", "sourcecore.speed");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            if (args.length == 0) {
+                usage(sender);
+                return;
+            }
+            int max = Math.max(1, Math.min(10, cfgInt("player-utilities.speed-max", 5)));
+            int index = 1;
+            Boolean flyMode = null;
+            if (args.length > index && (args[index].equalsIgnoreCase("fly") || args[index].equalsIgnoreCase("walk"))) {
+                flyMode = args[index].equalsIgnoreCase("fly");
+                index++;
+            }
+            Player target;
+            if (args.length > index) {
+                if (!sender.hasPermission("sourcecore.speed.others")) {
+                    plugin.messenger().error(sender, "errors.no-permission");
+                    return;
+                }
+                target = findOnline(sender, args[index]);
+            } else {
+                target = requirePlayer(sender);
+            }
+            if (target == null) {
+                return;
+            }
+            boolean fly = flyMode != null ? flyMode : target.isFlying();
+            String mode = plugin.messenger().plain(sender, fly ? "player.speed.mode-fly" : "player.speed.mode-walk");
+            if (args[0].equalsIgnoreCase("reset")) {
+                target.setWalkSpeed(0.2f);
+                target.setFlySpeed(0.1f);
+                plugin.messenger().ok(target, "player.speed.reset");
+                if (!sender.equals(target)) {
+                    plugin.messenger().ok(sender, "player.speed.other-reset", Messenger.p("player", target.getName()));
+                }
+                return;
+            }
+            int level = parseInt(args[0]);
+            if (level < 1 || level > max) {
+                plugin.messenger().error(sender, "player.speed.range", Messenger.p("max", max));
+                return;
+            }
+            if (fly) {
+                target.setFlySpeed(0.1f + (level - 1) * 0.1f);
+            } else {
+                target.setWalkSpeed(0.2f + (level - 1) * (0.8f / 9f));
+            }
+            plugin.messenger().ok(target, "player.speed.set", Messenger.p("mode", mode), Messenger.p("value", level));
+            if (!sender.equals(target)) {
+                plugin.messenger().ok(sender, "player.speed.other", Messenger.p("player", target.getName()),
+                        Messenger.p("mode", mode), Messenger.p("value", level));
+            }
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            if (args.length == 1) {
+                return filter(args[0], List.of("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "reset"));
+            }
+            if (args.length == 2) {
+                return filter(args[1], List.of("walk", "fly"));
+            }
+            return args.length == 3 && sender.hasPermission("sourcecore.speed.others") ? onlineNames(args[2]) : List.of();
+        }
+    }
+
+    private final class RepairCommand extends SimpleCommand {
+        RepairCommand() {
+            super(PlayerUtilitiesModule.this.plugin, "repair", "sourcecore.repair", "fix");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            Player player = requirePlayer(sender);
+            if (player == null) {
+                return;
+            }
+            boolean all = args.length >= 1 && args[0].equalsIgnoreCase("all");
+            if (all && !sender.hasPermission("sourcecore.repair.all")) {
+                plugin.messenger().error(sender, "errors.no-permission");
+                return;
+            }
+            int repaired = 0;
+            PlayerInventory inv = player.getInventory();
+            if (repair(inv.getItemInMainHand())) {
+                repaired++;
+            }
+            if (all) {
+                if (repair(inv.getItemInOffHand())) {
+                    repaired++;
+                }
+                if (cfgBool("player-utilities.repair.include-armor", true)) {
+                    for (ItemStack armor : inv.getArmorContents()) {
+                        if (armor != null && repair(armor)) {
+                            repaired++;
+                        }
+                    }
+                }
+            }
+            if (repaired == 0) {
+                plugin.messenger().error(player, "player.repair.nothing");
+            } else {
+                plugin.messenger().ok(player, "player.repair.done", Messenger.p("amount", repaired));
+            }
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            return args.length == 1 && sender.hasPermission("sourcecore.repair.all") ? filter(args[0], List.of("hand", "all")) : List.of();
+        }
+
+        private boolean repair(ItemStack stack) {
+            if (stack == null || stack.getType().isAir()) {
+                return false;
+            }
+            ItemMeta meta = stack.getItemMeta();
+            if (meta instanceof Damageable damageable && damageable.getDamage() > 0) {
+                damageable.setDamage(0);
+                stack.setItemMeta(meta);
+                return true;
+            }
+            return false;
+        }
+    }
+
+    private final class MoreCommand extends SimpleCommand {
+        MoreCommand() {
+            super(PlayerUtilitiesModule.this.plugin, "more", "sourcecore.more");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            Player player = requirePlayer(sender);
+            if (player == null) {
+                return;
+            }
+            ItemStack hand = player.getInventory().getItemInMainHand();
+            if (hand.getType().isAir()) {
+                plugin.messenger().error(player, "errors.no-item");
+                return;
+            }
+            int max = hand.getMaxStackSize();
+            if (max <= 1) {
+                plugin.messenger().error(player, "player.more.unstackable");
+                return;
+            }
+            hand.setAmount(max);
+            player.getInventory().setItemInMainHand(hand);
+            plugin.messenger().ok(player, "player.more.done", Messenger.p("amount", max),
+                    Messenger.p("item", hand.getType().name().toLowerCase(Locale.ROOT)));
+        }
+    }
+
+    /** Holder del inventario de /dispose: lo que contiene se destruye al cerrarse. */
+    static final class DisposeHolder implements org.bukkit.inventory.InventoryHolder {
+        Inventory inventory;
+
+        @Override
+        public Inventory getInventory() {
+            return inventory;
+        }
+    }
+}

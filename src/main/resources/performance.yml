@@ -1,0 +1,71 @@
+# SourceCore - performance.yml
+# Perfil activo (survival, skyblock, factions, creative, minigames, general-purpose).
+profile: general-purpose
+
+monitor:
+  # Ticks entre muestras (100 ticks = 5 segundos).
+  sample-interval-ticks: 100
+  # Muestras que se conservan en memoria.
+  history-samples: 120
+
+alerts:
+  enabled: true
+  # Las alertas se basan en la media de las últimas N muestras, nunca en una sola.
+  window-samples: 3
+  tps-warn: 17.0
+  tps-critical: 12.0
+  mspt-warn: 45.0
+  gc-warn-percent: 10.0
+  heap-warn-percent: 90.0
+  # Segundos mínimos entre dos alertas iguales.
+  cooldown-seconds: 300
+  notify-staff: true
+  log-to-database: true
+
+analyzer:
+  # Entidades en un chunk para considerarlo una acumulación.
+  hotspot-min-entities: 100
+  chunks-per-player-warn: 900
+  item-warn-count: 1000
+
+cleanup:
+  # Edad mínima de un objeto para poder ser limpiado.
+  item-min-age-seconds: 60
+  # Tiempo para confirmar una limpieza pendiente.
+  confirm-timeout-seconds: 60
+  # Jugadores cerca (bloques) protegen objetos y mobs.
+  protect-near-players-radius: 32.0
+  # Entidades eliminadas por tick durante la limpieza.
+  batch-size: 200
+  # Materiales que la limpieza nunca elimina.
+  exclude-items:
+    - DIAMOND
+    - NETHERITE_INGOT
+    - NETHERITE_SCRAP
+    - ELYTRA
+    - TOTEM_OF_UNDYING
+    - NETHER_STAR
+    - ENCHANTED_GOLDEN_APPLE
+    - SHULKER_BOX
+
+optimization:
+  # Distancias recomendadas por perfil para el Asesor de Optimización.
+  profiles:
+    survival:
+      view-distance: 8
+      simulation-distance: 6
+    skyblock:
+      view-distance: 6
+      simulation-distance: 5
+    factions:
+      view-distance: 7
+      simulation-distance: 5
+    creative:
+      view-distance: 10
+      simulation-distance: 8
+    minigames:
+      view-distance: 6
+      simulation-distance: 5
+    general-purpose:
+      view-distance: 8
+      simulation-distance: 6

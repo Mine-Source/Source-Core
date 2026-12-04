@@ -1,0 +1,258 @@
+package dev.sourcecore.gui.admin;
+
+import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.config.Setting;
+import dev.sourcecore.config.SettingType;
+import dev.sourcecore.config.Settings;
+import dev.sourcecore.gui.ConfirmMenu;
+import dev.sourcecore.gui.ItemBuilder;
+import dev.sourcecore.gui.Menu;
+import dev.sourcecore.gui.MenuItem;
+import dev.sourcecore.gui.PagedMenu;
+import dev.sourcecore.lang.Messenger;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+
+import java.io.IOException;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Supplier;
+
+/**
+ * Editor de ajustes de una categoría con cambios pendientes: nada se escribe hasta pulsar "Guardar".
+ * Booleanos: clic. Números: clic izquierdo +paso, derecho -paso, Mayús+izquierdo escribir valor,
+ * Mayús+derecho restablecer. Opciones: clic para alternar. Al guardar se crea una copia de seguridad.
+ */
+public final class SettingsMenu extends PagedMenu<Setting> {
+
+    private final String category;
+    private final Supplier<Menu> parent;
+
+    public SettingsMenu(SourceCorePlugin plugin, Player viewer, String category, Supplier<Menu> parent) {
+        super(plugin, viewer);
+        this.category = category;
+        this.parent = parent;
+    }
+
+    private Map<String, Object> pending() {
+        return plugin.menus().pending(viewer);
+    }
+
+    @Override
+    protected Component title() {
+        return msg().component(viewer, "gui.settings.category." + category + ".name");
+    }
+
+    @Override
+    protected List<Setting> entries() {
+        return Settings.byCategory(category);
+    }
+
+    @Override
+    protected boolean searchable() {
+        return true;
+    }
+
+    @Override
+    protected String searchText(Setting setting) {
+        return msg().plain(viewer, setting.nameKey()) + " " + setting.id();
+    }
+
+    @Override
+    protected Supplier<Menu> parent() {
+        return parent;
+    }
+
+    private Object persisted(Setting setting) {
+        return Settings.current(plugin.configs(), setting);
+    }
+
+    private Object effective(Setting setting) {
+        Object value = pending().get(setting.id());
+        return value != null ? value : persisted(setting);
+    }
+
+    private static String show(Object value) {
+        return value == null ? "-" : String.valueOf(value);
+    }
+
+    @Override
+    protected ItemStack icon(Setting setting) {
+        Object current = persisted(setting);
+        Object shown = effective(setting);
+        boolean changed = pending().containsKey(setting.id());
+        Material material = switch (setting.type()) {
+            case BOOLEAN -> Material.LEVER;
+            case INTEGER -> Material.REPEATER;
+            case DOUBLE -> Material.COMPARATOR;
+            case ENUM -> Material.HOPPER;
+            default -> Material.NAME_TAG;
+        };
+        boolean glow = setting.type() == SettingType.BOOLEAN ? Boolean.TRUE.equals(shown) : changed;
+        ItemBuilder builder = ItemBuilder.of(material).glow(glow)
+                .name(msg().item(viewer, setting.nameKey()))
+                .lore(msg().itemLines(viewer, setting.descKey()))
+                .lore(msg().itemLines(viewer, "gui.settings.state",
+                        Messenger.p("current", show(current)),
+                        Messenger.p("new", changed ? show(shown) : "-"),
+                        Messenger.p("recommended", show(Settings.defaultOf(plugin.configs(), setting)))));
+        if (setting.restart()) {
+            builder.lore(msg().item(viewer, "gui.settings.restart"));
+        }
+        String help = switch (setting.type()) {
+            case BOOLEAN -> "gui.settings.help-bool";
+            case INTEGER, DOUBLE -> "gui.settings.help-number";
+            case ENUM -> "gui.settings.help-enum";
+            default -> "gui.settings.help-text";
+        };
+        builder.lore(msg().itemLines(viewer, help));
+        return builder.build();
+    }
+
+    @Override
+    protected void onSelect(Setting setting, MenuItem.MenuClick click) {
+        Object shown = effective(setting);
+        Object next = null;
+        switch (setting.type()) {
+            case BOOLEAN -> next = !Boolean.TRUE.equals(shown);
+            case ENUM -> {
+                List<String> options = setting.options();
+                int index = options.indexOf(String.valueOf(shown).toUpperCase(Locale.ROOT));
+                next = options.get((index + 1) % options.size());
+            }
+            case INTEGER, DOUBLE -> {
+                if (click.isShift() && click.isLeft()) {
+                    askValue(setting);
+                    return;
+                }
+                if (click.isShift() && click.isRight()) {
+                    next = Settings.defaultOf(plugin.configs(), setting);
+                } else {
+                    double base = shown instanceof Number n ? n.doubleValue() : 0.0;
+                    double value = base + (click.isRight() ? -setting.step() : setting.step());
+                    value = Math.max(setting.min(), Math.min(setting.max(), value));
+                    next = setting.type() == SettingType.INTEGER ? (Object) (int) Math.round(value) : (Object) (Math.round(value * 1000.0) / 1000.0);
+                }
+            }
+            default -> {
+                askValue(setting);
+                return;
+            }
+        }
+        stage(setting, next);
+        refresh();
+    }
+
+    private void stage(Setting setting, Object value) {
+        Object coerced = setting.coerce(value);
+        if (coerced == null) {
+            msg().error(viewer, "gui.settings.invalid", Messenger.p("value", show(value)));
+            return;
+        }
+        Object current = persisted(setting);
+        if (String.valueOf(coerced).equalsIgnoreCase(String.valueOf(current))) {
+            pending().remove(setting.id());
+        } else {
+            pending().put(setting.id(), coerced);
+        }
+    }
+
+    private void askValue(Setting setting) {
+        plugin.menus().input().prompt(viewer, setting.nameKey(), text -> {
+            Object coerced = setting.coerce(text);
+            if (coerced == null) {
+                msg().error(viewer, "gui.settings.invalid", Messenger.p("value", text));
+            } else {
+                stage(setting, coerced);
+            }
+            open();
+        }, this::open);
+    }
+
+    @Override
+    protected void extraButtons() {
+        int count = pending().size();
+        set(46, iconGlow(count > 0 ? Material.LIME_CONCRETE : Material.GRAY_CONCRETE, count > 0, "gui.settings.save",
+                Messenger.p("count", count)), click -> save());
+        set(51, icon(count > 0 ? Material.RED_CONCRETE : Material.GRAY_CONCRETE, "gui.settings.cancel",
+                Messenger.p("count", count)), click -> {
+            pending().clear();
+            msg().ok(viewer, "gui.settings.cancelled");
+            refresh();
+        });
+        set(52, icon(Material.TNT, "gui.settings.restore-defaults"), click ->
+                new ConfirmMenu(plugin, viewer, "gui.settings.restore-confirm", () -> {
+                    for (Setting setting : Settings.byCategory(category)) {
+                        stage(setting, Settings.defaultOf(plugin.configs(), setting));
+                    }
+                    msg().ok(viewer, "gui.settings.restored-pending");
+                    open();
+                }, this::open).open());
+    }
+
+    /** Valida todos los cambios pendientes y los escribe (con copia de seguridad previa). */
+    private void save() {
+        Map<String, Object> pending = pending();
+        if (pending.isEmpty()) {
+            msg().error(viewer, "gui.settings.nothing-to-save");
+            return;
+        }
+        Set<String> files = new HashSet<>();
+        boolean restart = false;
+        int applied = 0;
+        for (Map.Entry<String, Object> entry : pending.entrySet()) {
+            Setting setting = Settings.get(entry.getKey());
+            Object value = setting == null ? null : setting.coerce(entry.getValue());
+            if (value == null) {
+                msg().error(viewer, "gui.settings.invalid", Messenger.p("value", show(entry.getValue())));
+                return;
+            }
+        }
+        for (Map.Entry<String, Object> entry : pending.entrySet()) {
+            Setting setting = Settings.get(entry.getKey());
+            plugin.configs().get(setting.file()).set(setting.path(), setting.coerce(entry.getValue()));
+            files.add(setting.file());
+            restart |= setting.restart();
+            applied++;
+        }
+        for (String file : files) {
+            try {
+                plugin.configs().save(file);
+            } catch (IOException ex) {
+                msg().error(viewer, "errors.save-failed", Messenger.p("file", file));
+                return;
+            }
+        }
+        pending.clear();
+        plugin.modules().reloadActive();
+        msg().ok(viewer, "gui.settings.saved", Messenger.p("count", applied));
+        if (restart) {
+            msg().send(viewer, "gui.settings.restart-needed");
+        }
+        refresh();
+    }
+
+    @Override
+    protected void onClose() {
+        if (pending().isEmpty()) {
+            return;
+        }
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (viewer.isOnline() && !(viewer.getOpenInventory().getTopInventory().getHolder() instanceof Menu)
+                    && !plugin.menus().input().isWaiting(viewer) && !pending().isEmpty()) {
+                viewer.sendMessage(plugin.messenger().component(viewer, "general.prefix")
+                        .append(plugin.messenger().component(viewer, "gui.settings.pending-warning",
+                                Messenger.p("count", pending().size())))
+                        .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/sourcecore settings"))
+                        .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(
+                                plugin.messenger().component(viewer, "gui.settings.pending-hover"))));
+            }
+        });
+    }
+}

@@ -1,0 +1,232 @@
+package dev.sourcecore.module.interactions;
+
+import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.core.AbstractModule;
+import dev.sourcecore.util.Chunks;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.Bisected;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.type.Slab;
+import org.bukkit.block.data.type.Stairs;
+import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.persistence.PersistentDataType;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Sentarse con clic derecho en escaleras y losas. Cada asiento es un ArmorStand invisible, marcador,
+ * no persistente (nunca se guarda en disco) y se limpia al bajar, desconectarse, morir, teletransportarse,
+ * romperse el bloque o apagarse el servidor.
+ */
+public final class InteractionsModule extends AbstractModule implements Listener {
+
+    private record Seat(UUID stand, Location blockCenter, long blockKey) {
+    }
+
+    private final NamespacedKey seatKey;
+    private final Map<UUID, Seat> seats = new HashMap<>();
+    private final Set<Long> occupied = new HashSet<>();
+    private final Set<Material> extra = new HashSet<>();
+
+    public InteractionsModule(SourceCorePlugin plugin) {
+        super(plugin, "interactions");
+        this.seatKey = new NamespacedKey(plugin, "seat");
+    }
+
+    @Override
+    protected void start() {
+        loadExtra();
+        listen(this);
+        repeat(this::validateSeats, 10L, 10L);
+    }
+
+    @Override
+    protected void stop() {
+        for (UUID id : new ArrayList<>(seats.keySet())) {
+            release(id, true);
+        }
+        seats.clear();
+        occupied.clear();
+        extra.clear();
+    }
+
+    @Override
+    public void reload() {
+        loadExtra();
+    }
+
+    private void loadExtra() {
+        extra.clear();
+        for (String name : plugin.configs().get("config.yml").getStringList("interactions.sit.extra-materials")) {
+            Material material = Material.matchMaterial(name);
+            if (material != null && material.isBlock()) {
+                extra.add(material);
+            } else {
+                plugin.getLogger().warning("interactions.sit.extra-materials: material inválido '" + name + "'");
+            }
+        }
+    }
+
+    public boolean isSitting(Player player) {
+        return seats.containsKey(player.getUniqueId());
+    }
+
+    private boolean seatable(Block block) {
+        BlockData data = block.getBlockData();
+        if (data instanceof Stairs stairs) {
+            return stairs.getHalf() == Bisected.Half.BOTTOM;
+        }
+        if (data instanceof Slab slab && cfgBool("interactions.sit.slabs", true)) {
+            return slab.getType() == Slab.Type.BOTTOM;
+        }
+        return extra.contains(block.getType());
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onInteract(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getHand() != EquipmentSlot.HAND
+                || event.useInteractedBlock() == Event.Result.DENY) {
+            return;
+        }
+        Block block = event.getClickedBlock();
+        Player player = event.getPlayer();
+        if (block == null || !player.hasPermission("sourcecore.sit") || isSitting(player)) {
+            return;
+        }
+        if (cfgBool("interactions.sit.require-sneak", false) && !player.isSneaking()) {
+            return;
+        }
+        if (cfgBool("interactions.sit.require-empty-hand", true) && !player.getInventory().getItemInMainHand().getType().isAir()) {
+            return;
+        }
+        if (!seatable(block) || event.getBlockFace() == BlockFace.DOWN) {
+            return;
+        }
+        if (plugin.configs().get("config.yml").getStringList("interactions.sit.disabled-worlds")
+                .contains(block.getWorld().getName())) {
+            return;
+        }
+        double maxDistance = cfgDouble("interactions.sit.max-distance", 3.0);
+        Location center = block.getLocation().add(0.5, 0.0, 0.5);
+        if (!player.getWorld().equals(block.getWorld()) || player.getLocation().distanceSquared(center) > maxDistance * maxDistance) {
+            return;
+        }
+        if (player.isInsideVehicle() || player.isFlying() || player.isSleeping() || player.isSwimming()) {
+            return;
+        }
+        long key = Chunks.blockKey(block.getX(), block.getY(), block.getZ());
+        if (occupied.contains(key) || !block.getRelative(BlockFace.UP).isPassable()
+                || block.getRelative(BlockFace.UP).isLiquid()) {
+            return;
+        }
+        event.setCancelled(true);
+        sit(player, block, key);
+    }
+
+    private void sit(Player player, Block block, long key) {
+        double offset = cfgDouble("interactions.sit.y-offset", -0.35);
+        Location location = block.getLocation().add(0.5, 0.5 + offset, 0.5);
+        if (block.getBlockData() instanceof Stairs stairs) {
+            location.setDirection(stairs.getFacing().getOppositeFace().getDirection());
+        } else {
+            location.setYaw(player.getLocation().getYaw());
+        }
+        ArmorStand stand = block.getWorld().spawn(location, ArmorStand.class, as -> {
+            as.setInvisible(true);
+            as.setMarker(true);
+            as.setGravity(false);
+            as.setSilent(true);
+            as.setInvulnerable(true);
+            as.setPersistent(false);
+            as.setSmall(true);
+            as.getPersistentDataContainer().set(seatKey, PersistentDataType.BYTE, (byte) 1);
+        });
+        if (!stand.addPassenger(player)) {
+            stand.remove();
+            return;
+        }
+        seats.put(player.getUniqueId(), new Seat(stand.getUniqueId(), block.getLocation().add(0.5, 0.0, 0.5), key));
+        occupied.add(key);
+    }
+
+    /** Elimina el asiento y, si se pide, coloca al jugador en una posición segura sobre el bloque. */
+    private void release(UUID playerId, boolean teleportSafe) {
+        Seat seat = seats.remove(playerId);
+        if (seat == null) {
+            return;
+        }
+        occupied.remove(seat.blockKey());
+        Player player = Bukkit.getPlayer(playerId);
+        var entity = Bukkit.getEntity(seat.stand());
+        if (entity != null) {
+            entity.remove();
+        }
+        if (teleportSafe && player != null && player.isOnline() && !player.isDead()) {
+            Location safe = seat.blockCenter().clone().add(0.0, 1.0, 0.0);
+            safe.setYaw(player.getLocation().getYaw());
+            safe.setPitch(player.getLocation().getPitch());
+            if (safe.getBlock().isPassable() && safe.clone().add(0, 1, 0).getBlock().isPassable()) {
+                player.teleport(safe, PlayerTeleportEvent.TeleportCause.PLUGIN);
+            }
+        }
+    }
+
+    /** Detecta bajadas voluntarias, bloques rotos o asientos eliminados por otros plugins. */
+    private void validateSeats() {
+        if (seats.isEmpty()) {
+            return;
+        }
+        for (UUID id : new ArrayList<>(seats.keySet())) {
+            Seat seat = seats.get(id);
+            Player player = Bukkit.getPlayer(id);
+            var stand = Bukkit.getEntity(seat.stand());
+            boolean invalid = player == null || !player.isOnline() || player.isDead()
+                    || stand == null || !stand.isValid() || !stand.getPassengers().contains(player)
+                    || !seatable(seat.blockCenter().getBlock());
+            if (invalid) {
+                boolean near = player != null && player.isOnline() && !player.isDead()
+                        && player.getWorld().equals(seat.blockCenter().getWorld())
+                        && player.getLocation().distanceSquared(seat.blockCenter()) < 4.0;
+                release(id, near);
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onQuit(PlayerQuitEvent event) {
+        release(event.getPlayer().getUniqueId(), true);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onDeath(PlayerDeathEvent event) {
+        release(event.getEntity().getUniqueId(), false);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent event) {
+        if (isSitting(event.getPlayer())) {
+            release(event.getPlayer().getUniqueId(), false);
+        }
+    }
+}

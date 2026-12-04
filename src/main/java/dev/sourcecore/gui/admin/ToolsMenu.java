@@ -1,0 +1,55 @@
+package dev.sourcecore.gui.admin;
+
+import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.gui.Menu;
+import dev.sourcecore.performance.cleanup.CleanupMenu;
+import dev.sourcecore.performance.cleanup.CleanupModule;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+
+/** Herramientas administrativas: limpieza, editores de límites, optimización y copias de seguridad. */
+public final class ToolsMenu extends Menu {
+
+    public ToolsMenu(SourceCorePlugin plugin, Player viewer) {
+        super(plugin, viewer, 4);
+    }
+
+    @Override
+    protected Component title() {
+        return msg().component(viewer, "gui.tools.title");
+    }
+
+    @Override
+    protected void build() {
+        fillEmpty();
+        if (viewer.hasPermission("sourcecore.cleanup")) {
+            set(10, icon(Material.SPONGE, "gui.tools.cleanup"), click -> {
+                CleanupModule module = plugin.modules().active(CleanupModule.class);
+                if (module == null) {
+                    Ui.requireActive(plugin, viewer, "cleanup");
+                    return;
+                }
+                new CleanupMenu(plugin, viewer, module, module.defaultSelection(true, true)).open();
+            });
+        }
+        set(11, icon(Material.ZOMBIE_HEAD, "gui.tools.entity-limits"),
+                click -> new LimitsEditorMenu(plugin, viewer, LimitsEditorMenu.Kind.ENTITY_CATEGORIES).open());
+        set(12, icon(Material.SPAWNER, "gui.tools.entity-types"),
+                click -> new LimitsEditorMenu(plugin, viewer, LimitsEditorMenu.Kind.ENTITY_TYPES).open());
+        set(13, icon(Material.HOPPER, "gui.tools.block-limits"),
+                click -> new LimitsEditorMenu(plugin, viewer, LimitsEditorMenu.Kind.BLOCKS).open());
+        set(14, icon(Material.REDSTONE, "gui.tools.redstone-limits"),
+                click -> new LimitsEditorMenu(plugin, viewer, LimitsEditorMenu.Kind.REDSTONE).open());
+        if (viewer.hasPermission("sourcecore.alerts")) {
+            set(15, icon(Material.BELL, "gui.tools.alerts"), click -> AlertsMenu.openFor(plugin, viewer));
+        }
+        if (viewer.hasPermission("sourcecore.optimize")) {
+            set(16, icon(Material.EXPERIENCE_BOTTLE, "gui.tools.optimize"), click -> new OptimizeMenu(plugin, viewer).open());
+        }
+        set(19, icon(Material.CLOCK, "gui.tools.backups"), click -> new BackupsMenu(plugin, viewer).open());
+        set(20, icon(Material.NETHER_STAR, "gui.tools.presets"), click -> new PresetsMenu(plugin, viewer).open());
+        backButton(27, () -> new DashboardMenu(plugin, viewer));
+        closeButton(31);
+    }
+}

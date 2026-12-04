@@ -1,0 +1,158 @@
+package dev.sourcecore.storage;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+/**
+ * Acceso a SQLite. Todas las operaciones se serializan en un único hilo dedicado,
+ * de modo que nunca se bloquea el hilo principal del servidor ni hay accesos concurrentes
+ * a la conexión.
+ */
+public final class Database implements AutoCloseable {
+
+    @FunctionalInterface
+    public interface SqlFunction<T, R> {
+        R apply(T value) throws SQLException;
+    }
+
+    private final Path file;
+    private final boolean wal;
+    private final int busyTimeoutMs;
+    private final Logger logger;
+    private final ExecutorService executor;
+    private Connection connection;
+    private volatile boolean closed;
+
+    public Database(Path file, boolean wal, int busyTimeoutMs, Logger logger) {
+        this.file = file;
+        this.wal = wal;
+        this.busyTimeoutMs = busyTimeoutMs;
+        this.logger = logger;
+        this.executor = Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "SourceCore-SQLite");
+            thread.setDaemon(true);
+            return thread;
+        });
+    }
+
+    /** Abre la conexión y aplica las migraciones. Bloquea; llamar solo durante el arranque. */
+    public void open() throws SQLException {
+        try {
+            executor.submit(() -> {
+                Files.createDirectories(file.toAbsolutePath().getParent());
+                connection = DriverManager.getConnection("jdbc:sqlite:" + file.toAbsolutePath());
+                try (Statement st = connection.createStatement()) {
+                    st.execute("PRAGMA busy_timeout=" + Math.max(0, busyTimeoutMs));
+                    st.execute("PRAGMA foreign_keys=ON");
+                    if (wal) {
+                        st.execute("PRAGMA journal_mode=WAL");
+                        st.execute("PRAGMA synchronous=NORMAL");
+                    }
+                }
+                Migrations.apply(connection);
+                return null;
+            }).get();
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new SQLException("Interrumpido al abrir la base de datos", ex);
+        } catch (ExecutionException ex) {
+            Throwable cause = ex.getCause();
+            if (cause instanceof SQLException sql) {
+                throw sql;
+            }
+            throw new SQLException("No se pudo abrir la base de datos", cause);
+        }
+    }
+
+    public <T> CompletableFuture<T> supply(SqlFunction<Connection, T> function) {
+        CompletableFuture<T> future = new CompletableFuture<>();
+        if (closed) {
+            future.completeExceptionally(new SQLException("La base de datos está cerrada"));
+            return future;
+        }
+        try {
+            executor.execute(() -> {
+                try {
+                    future.complete(function.apply(connection));
+                } catch (Throwable ex) {
+                    logger.log(Level.WARNING, "Error SQL: " + ex.getMessage(), ex);
+                    future.completeExceptionally(ex);
+                }
+            });
+        } catch (RuntimeException ex) {
+            future.completeExceptionally(ex);
+        }
+        return future;
+    }
+
+    public CompletableFuture<Void> run(SqlFunction<Connection, Void> function) {
+        return supply(function);
+    }
+
+    /** Ejecuta una operación dentro de una transacción (commit o rollback). */
+    public <T> CompletableFuture<T> transaction(SqlFunction<Connection, T> function) {
+        return supply(conn -> {
+            boolean previous = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+            try {
+                T result = function.apply(conn);
+                conn.commit();
+                return result;
+            } catch (SQLException | RuntimeException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(previous);
+            }
+        });
+    }
+
+    public Path file() {
+        return file;
+    }
+
+    public boolean isClosed() {
+        return closed;
+    }
+
+    /** Espera a que terminen las operaciones pendientes y cierra la conexión. */
+    @Override
+    public void close() {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        executor.shutdown();
+        try {
+            if (!executor.awaitTermination(10, TimeUnit.SECONDS)) {
+                executor.shutdownNow();
+            }
+        } catch (InterruptedException ex) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+        try {
+            if (connection != null && !connection.isClosed()) {
+                connection.close();
+            }
+        } catch (SQLException ex) {
+            logger.log(Level.WARNING, "Error cerrando SQLite", ex);
+        }
+    }
+
+    /** Utilidad para pruebas y diagnóstico: ¿existe el archivo? */
+    public boolean exists() {
+        return Files.exists(file);
+    }
+}

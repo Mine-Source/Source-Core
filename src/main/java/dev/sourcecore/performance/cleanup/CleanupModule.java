@@ -1,0 +1,349 @@
+package dev.sourcecore.performance.cleanup;
+
+import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.core.AbstractModule;
+import dev.sourcecore.lang.Messenger;
+import dev.sourcecore.util.EntityCategory;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Animals;
+import org.bukkit.entity.Boss;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Mob;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Tameable;
+import org.bukkit.inventory.EntityEquipment;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Limpieza segura: nunca automática. Calcula una vista previa de lo que se eliminaría, protege
+ * entidades importantes y exige confirmación explícita antes de ejecutar. La eliminación se reparte
+ * en lotes por tick para no bloquear el servidor.
+ */
+public final class CleanupModule extends AbstractModule {
+
+    /** Categorías de mobs que se pueden limpiar. */
+    public static final List<EntityCategory> MOB_CATEGORIES = List.of(
+            EntityCategory.HOSTILE, EntityCategory.ANIMAL, EntityCategory.WATER, EntityCategory.AMBIENT);
+
+    /** Qué se va a limpiar y dónde (world == null: todos los mundos). */
+    public static final class Selection {
+        public UUID world;
+        public boolean items = true;
+        public final Set<EntityCategory> mobs = EnumSet.noneOf(EntityCategory.class);
+
+        public Selection copy() {
+            Selection copy = new Selection();
+            copy.world = world;
+            copy.items = items;
+            copy.mobs.addAll(mobs);
+            return copy;
+        }
+    }
+
+    /** Resultado de la vista previa. */
+    public record Preview(int items, int itemsProtected, Map<EntityCategory, Integer> mobs,
+                          Map<EntityCategory, Integer> mobsProtected) {
+        public int totalToRemove() {
+            int total = items;
+            for (int n : mobs.values()) {
+                total += n;
+            }
+            return total;
+        }
+    }
+
+    private record Pending(Selection selection, long expiresAt) {
+    }
+
+    private static final String CONSOLE = "console";
+
+    private final Map<String, Pending> pending = new HashMap<>();
+    private BukkitTask running;
+
+    public CleanupModule(SourceCorePlugin plugin) {
+        super(plugin, "cleanup");
+    }
+
+    @Override
+    protected void start() {
+        // Sin listeners ni tareas permanentes: la limpieza solo actúa bajo petición.
+    }
+
+    @Override
+    protected void stop() {
+        pending.clear();
+        if (running != null) {
+            running.cancel();
+            running = null;
+        }
+    }
+
+    public boolean isRunning() {
+        return running != null;
+    }
+
+    public Selection defaultSelection(boolean items, boolean mobs) {
+        Selection selection = new Selection();
+        selection.items = items;
+        if (mobs) {
+            selection.mobs.add(EntityCategory.HOSTILE);
+        }
+        return selection;
+    }
+
+    private YamlConfiguration cfg() {
+        return plugin.configs().get("performance.yml");
+    }
+
+    // ---- Protección ----
+
+    private boolean nearPlayer(Entity entity, double radius) {
+        if (radius <= 0) {
+            return false;
+        }
+        double r2 = radius * radius;
+        for (Player player : entity.getWorld().getPlayers()) {
+            if (player.getLocation().distanceSquared(entity.getLocation()) <= r2) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean protectedItem(Item item, Set<Material> excluded, int minAgeTicks) {
+        return item.getTicksLived() < minAgeTicks
+                || item.customName() != null
+                || !item.getPersistentDataContainer().getKeys().isEmpty()
+                || item.isUnlimitedLifetime()
+                || excluded.contains(item.getItemStack().getType());
+    }
+
+    private boolean protectedMob(LivingEntity mob, double nearRadius) {
+        if (mob instanceof Player || mob instanceof Boss || mob.customName() != null
+                || mob.isLeashed() || !mob.getPassengers().isEmpty() || mob.isInsideVehicle()
+                || !mob.getPersistentDataContainer().getKeys().isEmpty()
+                || !mob.getRemoveWhenFarAway()) {
+            return true;
+        }
+        if (mob instanceof Tameable tameable && tameable.isTamed()) {
+            return true;
+        }
+        if (mob instanceof Animals animals && animals.isLoveMode()) {
+            return true;
+        }
+        if (mob instanceof Mob) {
+            EntityEquipment equipment = mob.getEquipment();
+            if (equipment != null) {
+                for (ItemStack stack : equipment.getArmorContents()) {
+                    if (stack != null && !stack.getType().isAir()) {
+                        return true;
+                    }
+                }
+                if (!equipment.getItemInMainHand().getType().isAir() || !equipment.getItemInOffHand().getType().isAir()) {
+                    return true;
+                }
+            }
+        }
+        return nearPlayer(mob, nearRadius);
+    }
+
+    private Set<Material> excludedItems() {
+        Set<Material> excluded = new HashSet<>();
+        for (String name : cfg().getStringList("cleanup.exclude-items")) {
+            Material material = Material.matchMaterial(name.toUpperCase(Locale.ROOT));
+            if (material != null) {
+                excluded.add(material);
+            }
+        }
+        return excluded;
+    }
+
+    private List<World> worlds(Selection selection) {
+        if (selection.world == null) {
+            return new ArrayList<>(Bukkit.getWorlds());
+        }
+        World world = Bukkit.getWorld(selection.world);
+        return world == null ? List.of() : List.of(world);
+    }
+
+    // ---- Vista previa y ejecución ----
+
+    /** Recorre las entidades cargadas una sola vez; llamar solo bajo petición de un administrador. */
+    public Preview preview(Selection selection) {
+        Set<Material> excluded = excludedItems();
+        int minAge = Math.max(0, cfg().getInt("cleanup.item-min-age-seconds", 60)) * 20;
+        double near = cfg().getDouble("cleanup.protect-near-players-radius", 32.0);
+        int items = 0;
+        int itemsProtected = 0;
+        Map<EntityCategory, Integer> mobs = new EnumMap<>(EntityCategory.class);
+        Map<EntityCategory, Integer> mobsProtected = new EnumMap<>(EntityCategory.class);
+        for (World world : worlds(selection)) {
+            if (selection.items) {
+                for (Item item : world.getEntitiesByClass(Item.class)) {
+                    if (protectedItem(item, excluded, minAge)) {
+                        itemsProtected++;
+                    } else {
+                        items++;
+                    }
+                }
+            }
+            if (!selection.mobs.isEmpty()) {
+                for (LivingEntity mob : world.getEntitiesByClass(LivingEntity.class)) {
+                    EntityCategory category = EntityCategory.of(mob);
+                    if (!selection.mobs.contains(category)) {
+                        continue;
+                    }
+                    if (protectedMob(mob, near)) {
+                        mobsProtected.merge(category, 1, Integer::sum);
+                    } else {
+                        mobs.merge(category, 1, Integer::sum);
+                    }
+                }
+            }
+        }
+        return new Preview(items, itemsProtected, mobs, mobsProtected);
+    }
+
+    /** Muestra la vista previa en el chat. */
+    public void sendPreview(CommandSender sender, Selection selection) {
+        Preview preview = preview(selection);
+        Messenger m = plugin.messenger();
+        m.sendRaw(sender, "cleanup.preview-header");
+        if (selection.items) {
+            m.sendRaw(sender, "cleanup.preview-items", Messenger.p("count", preview.items()),
+                    Messenger.p("protected", preview.itemsProtected()));
+        }
+        for (EntityCategory category : selection.mobs) {
+            m.sendRaw(sender, "cleanup.preview-mobs", Messenger.p("category", category.name().toLowerCase(Locale.ROOT)),
+                    Messenger.p("count", preview.mobs().getOrDefault(category, 0)),
+                    Messenger.p("protected", preview.mobsProtected().getOrDefault(category, 0)));
+        }
+        m.sendRaw(sender, "cleanup.preview-total", Messenger.p("count", preview.totalToRemove()));
+    }
+
+    private static String keyOf(CommandSender sender) {
+        return sender instanceof Player player ? player.getUniqueId().toString() : CONSOLE;
+    }
+
+    /** Guarda la selección pendiente de confirmación explícita. */
+    public void request(CommandSender sender, Selection selection) {
+        long timeout = Math.max(10, cfg().getInt("cleanup.confirm-timeout-seconds", 60)) * 1000L;
+        pending.put(keyOf(sender), new Pending(selection.copy(), System.currentTimeMillis() + timeout));
+        sendPreview(sender, selection);
+        plugin.messenger().sendRaw(sender, "cleanup.pending", Messenger.p("seconds", timeout / 1000L));
+    }
+
+    public Selection pendingSelection(CommandSender sender) {
+        Pending p = pending.get(keyOf(sender));
+        return p == null || p.expiresAt() < System.currentTimeMillis() ? null : p.selection();
+    }
+
+    /** Confirma y ejecuta la limpieza pendiente del remitente. */
+    public void confirm(CommandSender sender) {
+        Pending p = pending.remove(keyOf(sender));
+        if (p == null) {
+            plugin.messenger().error(sender, "cleanup.none-pending");
+            return;
+        }
+        if (p.expiresAt() < System.currentTimeMillis()) {
+            plugin.messenger().error(sender, "cleanup.expired");
+            return;
+        }
+        execute(sender, p.selection());
+    }
+
+    /** Ejecuta la limpieza en lotes. Solo debe invocarse tras una confirmación explícita. */
+    public void execute(CommandSender sender, Selection selection) {
+        if (running != null) {
+            plugin.messenger().error(sender, "cleanup.busy");
+            return;
+        }
+        Set<Material> excluded = excludedItems();
+        int minAge = Math.max(0, cfg().getInt("cleanup.item-min-age-seconds", 60)) * 20;
+        double near = cfg().getDouble("cleanup.protect-near-players-radius", 32.0);
+        int batch = Math.max(10, cfg().getInt("cleanup.batch-size", 200));
+
+        List<Entity> candidates = new ArrayList<>();
+        for (World world : worlds(selection)) {
+            if (selection.items) {
+                for (Item item : world.getEntitiesByClass(Item.class)) {
+                    if (!protectedItem(item, excluded, minAge)) {
+                        candidates.add(item);
+                    }
+                }
+            }
+            if (!selection.mobs.isEmpty()) {
+                for (LivingEntity mob : world.getEntitiesByClass(LivingEntity.class)) {
+                    if (selection.mobs.contains(EntityCategory.of(mob)) && !protectedMob(mob, near)) {
+                        candidates.add(mob);
+                    }
+                }
+            }
+        }
+        if (candidates.isEmpty()) {
+            plugin.messenger().send(sender, "cleanup.nothing");
+            return;
+        }
+        plugin.messenger().send(sender, "cleanup.running", Messenger.p("count", candidates.size()));
+        final String senderName = sender.getName();
+        final UUID senderId = sender instanceof Player player ? player.getUniqueId() : null;
+        final int[] removed = {0, 0};
+        final int[] index = {0};
+        running = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            int processed = 0;
+            while (index[0] < candidates.size() && processed < batch) {
+                Entity entity = candidates.get(index[0]++);
+                processed++;
+                if (!entity.isValid()) {
+                    continue;
+                }
+                // Se revalida justo antes de eliminar: el estado pudo cambiar desde la vista previa.
+                boolean safe = entity instanceof Item item
+                        ? !protectedItem(item, excluded, minAge)
+                        : entity instanceof LivingEntity mob && !protectedMob(mob, near);
+                if (safe) {
+                    entity.remove();
+                    removed[entity instanceof Item ? 0 : 1]++;
+                }
+            }
+            if (index[0] >= candidates.size()) {
+                finish(senderId, senderName, removed[0], removed[1]);
+            }
+        }, 1L, 1L);
+    }
+
+    private void finish(UUID senderId, String senderName, int items, int mobs) {
+        if (running != null) {
+            running.cancel();
+            running = null;
+        }
+        CommandSender target = senderId == null ? Bukkit.getConsoleSender() : Bukkit.getPlayer(senderId);
+        if (target != null) {
+            plugin.messenger().ok(target, "cleanup.done", Messenger.p("items", items), Messenger.p("mobs", mobs));
+        }
+        String text = senderName + ": items=" + items + ", mobs=" + mobs;
+        plugin.getLogger().info("Limpieza segura ejecutada por " + text);
+        if (!plugin.database().isClosed()) {
+            plugin.alertRepository().insert(System.currentTimeMillis(), "cleanup", "INFO", "cleanup " + text)
+                    .exceptionally(ex -> null);
+        }
+    }
+}

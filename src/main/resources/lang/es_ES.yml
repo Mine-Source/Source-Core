@@ -1,0 +1,1317 @@
+# SourceCore - es_ES
+# Textos en formato MiniMessage. Los marcadores <así> se sustituyen en tiempo de ejecución.
+afk:
+  cancelled: "<red>No se pudo cambiar tu estado AFK."
+  list-marker: "<gray>[AFK]</gray> "
+  no-longer-afk: "<gray><player> <green>ya no está AFK."
+  now-afk: "<gray><player> <yellow>está ahora AFK."
+  tab-prefix: "<gray>[AFK] </gray>"
+alerts:
+  block-limit: "<gray>Límite de <white><block></white> (<limit>) alcanzado en <white><world> [<x>, <z>]</white>."
+  entity-limit: "<gray>Límite de entidades (<category>, <scope>) alcanzado en <white><world> [<x>, <z>]</white>."
+  gc-heavy: "<gray>GC elevado: <yellow><gc>%</yellow> del tiempo (heap <heap>%)."
+  hotspot: "<gray>Acumulación en <white><world> [<x>, <z>]</white>: <yellow><count></yellow> entidades (<category>)."
+  hover: "<gray>Clic para investigar"
+  memory-pressure: "<gray>Presión de memoria: heap <yellow><heap>%</yellow> y GC <yellow><gc>%</yellow> del tiempo."
+  mspt-high: "<gray>MSPT alto: <yellow><mspt> ms</yellow> (media reciente)."
+  protection-oversize: "<gray><white><player></white> tenía <white><amount></white> x <white><item></white> (máximo <max>)."
+  protection-rate: "<gray><white><player></white> superó el límite de <white><action></white> (<limit>/s)."
+  redstone-limit: "<gray>Redstone (<white><mechanism></white>) excedió el límite en <white><world> <x>, <y>, <z></white> [<mode>]."
+  severity:
+    critical: "<red>[CRÍTICO] </red>"
+    info: "<aqua>[INFO] </aqua>"
+    warning: "<yellow>[AVISO] </yellow>"
+  tps-critical: "<gray>TPS críticos: <red><tps></red> (media reciente)."
+  tps-warn: "<gray>TPS bajos: <yellow><tps></yellow> (media reciente)."
+cleanup:
+  busy: "<red>Ya hay una limpieza en curso."
+  done: "<green>Limpieza completada: <white><items></white> objetos y <white><mobs></white> mobs eliminados."
+  expired: "<red>La confirmación expiró. Vuelve a solicitar la limpieza."
+  none-pending: "<red>No hay ninguna limpieza pendiente de confirmar."
+  nothing: "<yellow>No hay nada que limpiar con esa selección."
+  pending: "<yellow>Escribe <white>/sourcecore cleanup confirm</white> en <white><seconds></white> segundos para ejecutar la limpieza."
+  preview-header: "<aqua>Vista previa de limpieza (nada se ha eliminado aún):"
+  preview-items: "<dark_gray> - <gray>Objetos: <white><count></white> a eliminar, <green><protected></green> protegidos"
+  preview-mobs: "<dark_gray> - <gray>Mobs (<category>): <white><count></white> a eliminar, <green><protected></green> protegidos"
+  preview-total: "<gray>Total a eliminar: <white><count>"
+  running: "<yellow>Limpiando <white><count></white> entidades en lotes..."
+commands:
+  afk:
+    description: "Activa o desactiva tu estado AFK."
+    usage: "/afk"
+  anvil:
+    description: "Abre un yunque virtual."
+    usage: "/anvil"
+  cartography:
+    description: "Abre una mesa de cartografía virtual."
+    usage: "/cartography"
+  compass:
+    description: "Muestra hacia dónde miras."
+    usage: "/compass"
+  craft:
+    description: "Abre una mesa de crafteo virtual."
+    usage: "/craft"
+  depth:
+    description: "Muestra tu altura respecto al nivel del mar."
+    usage: "/depth"
+  dispose:
+    description: "Abre un cubo de basura: lo que dejes dentro se destruye."
+    usage: "/dispose"
+  enderchest:
+    description: "Abre tu cofre de ender (o el de otro jugador)."
+    usage: "/enderchest [jugador]"
+  ext:
+    description: "Apaga el fuego de un jugador."
+    usage: "/ext [jugador]"
+  feed:
+    description: "Restaura el hambre."
+    usage: "/feed [jugador]"
+  fly:
+    description: "Activa o desactiva el vuelo."
+    usage: "/fly [jugador]"
+  god:
+    description: "Activa o desactiva el modo invulnerable."
+    usage: "/god [jugador]"
+  grindstone:
+    description: "Abre una piedra de afilar virtual."
+    usage: "/grindstone"
+  guide:
+    description: "Abre la guía del servidor."
+    usage: "/guide"
+  hat:
+    description: "Coloca el objeto de tu mano como sombrero."
+    usage: "/hat"
+  heal:
+    description: "Restaura la vida (y opcionalmente comida y efectos)."
+    usage: "/heal [jugador]"
+  help:
+    description: "Ayuda de los comandos disponibles."
+    usage: "/help [comando|página]"
+  language:
+    description: "Cambia tu idioma personal."
+    usage: "/language [código|reset]"
+  list:
+    description: "Lista a los jugadores conectados."
+    usage: "/list"
+  loom:
+    description: "Abre un telar virtual."
+    usage: "/loom"
+  more:
+    description: "Rellena el objeto de tu mano hasta el máximo de la pila."
+    usage: "/more"
+  near:
+    description: "Lista a los jugadores cercanos."
+    usage: "/near [radio]"
+  ping:
+    description: "Muestra la latencia."
+    usage: "/ping [jugador]"
+  playtime:
+    description: "Muestra el tiempo de juego."
+    usage: "/playtime [jugador]"
+  preferences:
+    description: "Abre tus preferencias personales."
+    usage: "/preferences"
+  ptime:
+    description: "Fija la hora solo para ti."
+    usage: "/ptime <day|noon|night|midnight|ticks|reset>"
+  pweather:
+    description: "Fija el clima solo para ti."
+    usage: "/pweather <clear|rain|reset>"
+  repair:
+    description: "Repara el objeto de tu mano o todo tu inventario."
+    usage: "/repair [hand|all]"
+  rules:
+    description: "Muestra las reglas del servidor."
+    usage: "/rules"
+  seen:
+    description: "Muestra cuándo se conectó un jugador por última vez."
+    usage: "/seen <jugador>"
+  serverinfo:
+    description: "Muestra información del servidor."
+    usage: "/serverinfo"
+  smithing:
+    description: "Abre una mesa de herrería virtual."
+    usage: "/smithing"
+  sourcecore:
+    alerts-line: "<dark_gray>[<severity>/<category>] <gray><message>"
+    alerts-none: "<gray>No hay alertas registradas."
+    chunk-info: "<aqua>Chunk <white><world> [<x>, <z>]</white>: <white><total></white> entidades seguidas"
+    chunks-line: "<dark_gray> - <white><world> <gray>[<x>, <z>] <white><total> <gray>entidades (<category>)"
+    chunks-none: "<green>No hay chunks con acumulación de entidades."
+    chunks-usage: "<red>Uso: /sourcecore chunks info [mundo] [x] [z]"
+    cleanup-usage: "<red>Uso: /sourcecore cleanup [items|mobs|preview|confirm]"
+    description: "Panel de administración de SourceCore."
+    diagnose-header: "<aqua>Diagnóstico del servidor:"
+    entities-line: "<dark_gray> - <gray><category>: <white><count>"
+    entities-world: "<aqua>Mundo <white><world></white>: <white><total></white> entidades seguidas"
+    help-header: "<gradient:#4facfe:#00f2fe><bold>SourceCore</bold></gradient> <gray>- subcomandos disponibles"
+    help-line: "<aqua>/sourcecore <sub></aqua> <dark_gray>-</dark_gray> <gray><description>"
+    info: "<gradient:#4facfe:#00f2fe><bold>SourceCore</bold></gradient> <white><version>\n<gray>Módulos activos: <white><modules>\n<gray>Idioma por defecto: <white><language>\n<gray>Servidor: <white><server>\n<gray>spark detectado: <white><spark> <dark_gray>| <gray>PlaceholderAPI: <white><papi>"
+    language-line: "<dark_gray> - <white><language> <gray>defecto:<white><default> <gray>activo:<white><enabled> <gray>claves ausentes:<white><missing>"
+    module-disabled: "<yellow>Módulo <white><module></white> desactivado."
+    module-enabled: "<green>Módulo <white><module></white> activado."
+    module-unknown: "<red>Módulo desconocido: <white><module></white>."
+    modules-header: "<aqua>Módulos de SourceCore:"
+    modules-line: "<dark_gray> - <white><id> <gray>(<state><gray>)"
+    modules-usage: "<red>Uso: /sourcecore modules [list|enable [id]|disable [id]]"
+    no-samples: "<yellow>Todavía no hay muestras de rendimiento. Espera unos segundos."
+    optimize-clean: "<green>Tu configuración ya coincide con las recomendaciones. No hay nada que optimizar."
+    optimize-footer: "<gray>Aplica con <white>/sourcecore optimize apply [regla|all]</white>. Es necesario reiniciar el servidor después."
+    optimize-header: "<aqua>Recomendaciones: <white><count></white> de <white><rules></white> reglas evaluadas"
+    optimize-line: "<dark_gray> - <white><rule> <gray>(<file> <path>): <red><current></red> -> <green><recommended></green>\n<gray>   <reason>"
+    optimize-none: "<red>No hay ninguna optimización pendiente de confirmar (o expiró)."
+    optimize-pending: "<yellow>Se aplicarán <white><count></white> cambios en archivos del servidor. Se hará copia de seguridad en <white><backup></white>.\n<yellow>Escribe <white>/sourcecore optimize confirm</white> en 60 segundos para confirmar."
+    optimize-usage: "<red>Uso: /sourcecore optimize [list|apply [regla|all]|confirm]"
+    performance-body: "<gradient:#4facfe:#00f2fe><bold>Rendimiento</bold></gradient>\n<gray>TPS: <white><tps> <dark_gray>| <gray>MSPT: <white><mspt>\n<gray>Memoria: <white><used>/<max> MB <gray>(<percent>%) <dark_gray>| <gray>GC: <white><gc>%\n<gray>CPU: <white><cpu>% <dark_gray>| <gray>Chunks: <white><chunks> <dark_gray>| <gray>Entidades: <white><entities> <dark_gray>| <gray>Jugadores: <white><players>"
+    performance-world: "<dark_gray> - <white><world> <gray>jugadores <white><players> <gray>chunks <white><chunks> <gray>entidades <white><entities> <gray>tiles <white><tiles>"
+    spark-hint: "<gray>spark está instalado: para perfilar a fondo usa <white>/spark profiler start</white>. SourceCore no duplica su trabajo."
+    sub:
+      alerts: "Historial de alertas (alerts clear lo borra)."
+      chunks: "Analizador de chunks (usa: chunks info [mundo] [x] [z])."
+      cleanup: "Limpieza segura: items, mobs, preview, confirm."
+      diagnose: "Diagnóstico guiado del servidor."
+      entities: "Analizador de entidades."
+      help: "Muestra esta ayuda."
+      info: "Versión e integraciones."
+      language: "Gestor de idiomas y editor de traducciones."
+      modules: "Lista, activa o desactiva módulos."
+      optimize: "Recomendaciones de optimización (con copia de seguridad)."
+      performance: "Panel de rendimiento (TPS, MSPT, memoria...)."
+      reload: "Recarga configuración e idiomas."
+      settings: "Editor de configuración en la GUI."
+      setup: "Abre el asistente de configuración."
+    unknown: "<red>Subcomando desconocido: <white><sub></white>. Usa <white>/sourcecore help</white>."
+    usage: "/sourcecore [subcomando]"
+    world-unknown: "<red>Mundo desconocido: <white><world></white>."
+  speed:
+    description: "Cambia la velocidad de vuelo o de caminar."
+    usage: "/speed <0-10> [fly|walk] [jugador]"
+  stonecutter:
+    description: "Abre un cortapiedras virtual."
+    usage: "/stonecutter"
+  whois:
+    description: "Muestra información de un jugador."
+    usage: "/whois <jugador>"
+  world:
+    description: "Muestra información de un mundo."
+    usage: "/world [mundo]"
+diag:
+  all-good: "<green>No se detectan problemas de rendimiento."
+  chunks-per-player: "<gray>Hay <yellow><chunks></yellow> chunks cargados para <yellow><players></yellow> jugadores (<ratio> por jugador). Reducir la distancia de visión puede ayudar."
+  gc-heavy: "<gray>La JVM dedica <yellow><gc>%</yellow> del tiempo al GC con el heap al <yellow><heap>%</yellow>: revisa la memoria asignada."
+  heap-high-note: "<gray>El heap está al <yellow><heap>%</yellow>, pero sin GC excesivo: es normal en Java y no indica una fuga."
+  hotspot: "<gray>Acumulación de <yellow><count></yellow> entidades (<category>) en <white><world> [<x>, <z>]</white>."
+  items-high: "<gray>El mundo <white><world></white> tiene <yellow><count></yellow> objetos en el suelo."
+  level:
+    critical: "<red>[CRÍTICO]</red>"
+    info: "<aqua>[INFO]</aqua>"
+    ok: "<green>[OK]</green>"
+    warning: "<yellow>[AVISO]</yellow>"
+  mspt-high: "<gray>Cada tick tarda <yellow><mspt> ms</yellow> de media (el límite es 50 ms)."
+  no-samples: "<gray>Aún no hay muestras. Espera unos segundos y repite el diagnóstico."
+  not-a-cause: "<gray>Estos datos son indicios, no una causa demostrada: confirma con un perfil real antes de actuar."
+  performance-off: "<gray>El módulo de rendimiento está desactivado: actívalo para diagnosticar."
+  spark-available: "<gray>spark está disponible: úsalo para localizar la causa exacta. <aqua>Clic para iniciar un perfil."
+  spark-missing: "<gray>Para un análisis profundo se recomienda instalar el plugin spark (SourceCore no lo duplica)."
+  tps-critical: "<gray>TPS muy bajos (<red><tps></red>). El servidor va con retraso."
+  tps-low: "<gray>TPS por debajo de lo normal (<yellow><tps></yellow>)."
+errors:
+  database: "<red>No se pudo consultar la base de datos. Revisa la consola."
+  internal: "<red>Ocurrió un error interno. Avisa a un administrador (revisa la consola)."
+  invalid-number: "<red><value> no es un número válido."
+  module-disabled: "<red>El módulo <white><module></white> está desactivado. Actívalo con <white>/sourcecore modules</white>."
+  no-item: "<red>Debes sostener un objeto en la mano."
+  no-permission: "<red>No tienes permiso para hacer eso."
+  out-of-range: "<red>El valor debe estar entre <white><min></white> y <white><max></white>."
+  player-not-found: "<red>El jugador <white><player></white> no está conectado."
+  player-only: "<red>Este comando solo puede usarlo un jugador."
+  save-failed: "<red>No se pudo guardar <white><file></white>. Revisa la consola."
+  usage: "<red>Uso: <gray><usage>"
+general:
+  prefix: "<dark_gray>[<gradient:#4facfe:#00f2fe>SourceCore</gradient>]</dark_gray> "
+gui:
+  alerts:
+    clear:
+      lore: "<gray>Elimina todas las alertas guardadas."
+      name: "<red>Borrar historial"
+    cleared: "<green>Historial de alertas borrado."
+    confirm-clear:
+      info:
+        lore: "<gray>Esta acción no se puede deshacer."
+        name: "<yellow>Borrar todas las alertas"
+      title: "<dark_red>¿Borrar historial?"
+    entry:
+      name: "<yellow><time> <gray>[<category>]"
+    title: "<dark_aqua>Alertas"
+  backups:
+    confirm:
+      info:
+        lore: "<gray>Se reemplaza el archivo actual por\n<gray>su copia más reciente (la actual se\n<gray>guarda también como copia)."
+        name: "<yellow>Restaurar <white><file>"
+      title: "<dark_red>¿Restaurar <file>?"
+    entry: "<gray>Copias disponibles: <white><count>\n<yellow>Clic para restaurar la más reciente"
+    none: "<red>No hay copias de <white><file></white>."
+    restored: "<green><white><file></white> restaurado desde su copia."
+    title: "<dark_aqua>Copias de seguridad"
+  chunks:
+    entry:
+      lore: "<gray>Entidades: <white><total>\n<gray>Dominante: <white><category> (<count>)\n<yellow>Clic para ver el detalle"
+      name: "<white><world> <gray>[<x>, <z>]"
+    title: "<dark_aqua>Analizador de chunks"
+  cleanup:
+    all-worlds:
+      lore: "<gray>Limpia en todos los mundos."
+      name: "<aqua>Todos los mundos"
+    confirm:
+      info:
+        lore: "<gray>Se eliminan las entidades de la vista previa.\n<gray>La limpieza se hace en lotes para no\n<gray>bloquear el servidor."
+        name: "<yellow>Confirmar limpieza"
+      title: "<dark_red>¿Ejecutar limpieza?"
+    execute:
+      lore: "<gray>Se eliminarán <white><count></white> entidades.\n<gray>Se pedirá una última confirmación.\n<dark_gray>Nunca se tocan mascotas, mobs con nombre,\n<dark_gray>jefes ni objetos recientes o cercanos."
+      name: "<green><bold>Ejecutar limpieza"
+    items:
+      lore: "<gray>A eliminar: <white><count>\n<gray>Protegidos: <green><protected>\n<gray>Estado: <state>\n<yellow>Clic para cambiar"
+      name: "<gold>Objetos del suelo"
+    mobs:
+      lore: "<gray>A eliminar: <white><count>\n<gray>Protegidos: <green><protected>\n<gray>Estado: <state>\n<yellow>Clic para cambiar"
+      name: "<gold>Mobs: <category>"
+    title: "<dark_aqua>Limpieza segura"
+    world-title: "<dark_aqua>Elige un mundo"
+    world:
+      lore: "<gray>Clic para elegir un mundo."
+      name: "<aqua>Mundo: <white><world>"
+  common:
+    all: "todos"
+    back:
+      name: "<yellow>« Volver"
+    cancel:
+      lore: "<gray>No se cambia nada."
+      name: "<red><bold>Cancelar"
+    close:
+      name: "<red>Cerrar"
+    confirm:
+      lore: "<gray>Aplica el cambio."
+      name: "<green><bold>Confirmar"
+    default: "por defecto"
+    next:
+      name: "<aqua>Página siguiente »"
+    "no": "no"
+    "off": "<red>Desactivado"
+    "on": "<green>Activado"
+    page:
+      lore: "<gray>Total: <white><total>"
+      name: "<white>Página <page>/<pages>"
+    prev:
+      name: "<aqua>« Página anterior"
+    search-active:
+      lore: "<gray>Clic izquierdo: cambiar.\n<gray>Clic derecho: quitar filtro."
+      name: "<yellow>Filtro: <white><query>"
+    search-prompt: "el texto a buscar"
+    search:
+      lore: "<gray>Clic para escribir un filtro en el chat."
+      name: "<yellow>Buscar"
+    "yes": "sí"
+  dashboard:
+    alerts:
+      lore: "<gray>Historial de alertas guardado\n<gray>en la base de datos."
+      name: "<yellow>Alertas"
+    chunks:
+      lore: "<gray>Chunks con acumulación de entidades.\n<gray>No carga chunks."
+      name: "<gold>Chunks"
+    diagnose:
+      lore: "<gray>Detecta problemas probables\n<gray>y sugiere qué hacer."
+      name: "<aqua>Diagnóstico"
+    entities:
+      lore: "<gray>Totales por categoría y tipo."
+      name: "<gold>Entidades"
+    language:
+      lore: "<gray>Gestor de idiomas y editor\n<gray>de traducciones."
+      name: "<light_purple>Idiomas"
+    modules:
+      lore: "<gray>Activa o desactiva funciones.\n<gray>Al desactivar un módulo se liberan\n<gray>sus comandos, listeners y tareas."
+      name: "<aqua>Módulos"
+    optimize:
+      lore: "<gray>Compara tu servidor con valores\n<gray>recomendados. Pide confirmación y\n<gray>hace copia de seguridad."
+      name: "<green>Optimización"
+    performance:
+      lore: "<gray>TPS, MSPT, memoria, GC, CPU,\n<gray>chunks, entidades y mundos."
+      name: "<green>Rendimiento"
+    protection:
+      lore: "<gray>Límites de entidades, objetos,\n<gray>redstone y bloques, y protecciones."
+      name: "<red>Protección y límites"
+    reload:
+      lore: "<gray>Recarga archivos de configuración\n<gray>e idiomas. Si hay errores no\n<gray>se aplica nada."
+      name: "<white>Recargar"
+    server:
+      lore: "<gray>Versión, Java, tiempo activo\n<gray>y datos generales."
+      name: "<white>Servidor"
+    settings:
+      lore: "<gray>Editor de ajustes con explicación,\n<gray>validación y copias de seguridad."
+      name: "<yellow>Configuración"
+    setup:
+      lore: "<gray>Configura idioma, perfil, módulos\n<gray>y protecciones en 7 pasos."
+      name: "<light_purple>Asistente de configuración"
+    status:
+      lore: "<gray>TPS: <white><tps>\n<gray>MSPT: <white><mspt>\n<gray>Memoria: <white><heap>%\n<gray>Jugadores: <white><players>\n<gray>Módulos activos: <white><modules>\n<yellow>Clic para actualizar"
+      name: "<aqua><bold>SourceCore <version>"
+    title: "<dark_aqua>SourceCore - Panel"
+    tools:
+      lore: "<gray>Limpieza segura, editores de límites,\n<gray>copias de seguridad y presets."
+      name: "<gold>Herramientas"
+  diagnose:
+    action-hint: "<yellow>Clic para ejecutar la acción sugerida"
+    rerun:
+      lore: "<gray>Vuelve a analizar el servidor."
+      name: "<white>Repetir diagnóstico"
+    title: "<dark_aqua>Diagnóstico"
+  dispose:
+    title: "<dark_red>Basura"
+  entities:
+    categories:
+      ambient: "Ambientales"
+      animal: "Animales"
+      armor_stand: "Soportes de armadura"
+      hostile: "Hostiles"
+      item: "Objetos"
+      other: "Otras"
+      other_living: "Otros seres vivos"
+      projectile: "Proyectiles"
+      vehicle: "Vehículos"
+      villager: "Aldeanos"
+      water: "Acuáticos"
+      xp_orb: "Orbes de experiencia"
+    category:
+      lore: "<gray>Entidades: <white><count>"
+      name: "<gold><category>"
+    chunks:
+      lore: "<gray>Chunks con más entidades."
+      name: "<gold>Ver chunks"
+    title: "<dark_aqua>Analizador de entidades"
+    top:
+      empty: "<gray>Sin datos todavía."
+      name: "<gold>Tipos más frecuentes"
+    world:
+      lore: "<gray>Clic para cambiar de mundo (* = todos)."
+      name: "<aqua>Mundo: <white><world>"
+  input:
+    cancelled: "<yellow>Operación cancelada."
+    hint: "<gray>Escribe <white>cancelar</white> para anular. Tienes 60 segundos."
+    prompt: "<yellow>Escribe en el chat <white><what></white>."
+    timeout: "<red>Se acabó el tiempo para escribir. Operación cancelada."
+  language:
+    cannot-delete: "<red>No se puede eliminar este idioma (es el predeterminado o no se pudo borrar)."
+    cannot-disable-default: "<red>No puedes desactivar el idioma predeterminado."
+    compare-line: "<dark_gray> - <gray><key>"
+    compare-result: "<aqua><language> vs <reference>: <white><missing></white> claves ausentes, <white><extra></white> claves extra."
+    compare:
+      lore: "<gray>Compara con es_ES y en_US en el chat."
+      name: "<aqua>Comparar"
+    confirm-delete:
+      info:
+        lore: "<gray>Se borra el archivo del idioma.\n<gray>Exporta antes una copia si la necesitas."
+        name: "<yellow>Eliminar <language>"
+      title: "<dark_red>¿Eliminar <language>?"
+    confirm-restore:
+      info:
+        lore: "<gray>Se pierden tus ediciones de este idioma\n<gray>(queda una copia .bak)."
+        name: "<yellow>Restaurar <language>"
+      title: "<dark_red>¿Restaurar <language>?"
+    default-set: "<green><white><language></white> es ahora el idioma predeterminado."
+    delete:
+      lore: "<gray>Solo los idiomas personalizados\n<gray>pueden eliminarse."
+      name: "<red>Eliminar idioma"
+    deleted: "<yellow>Idioma <white><language></white> eliminado."
+    disabled: "<yellow>Idioma <white><language></white> desactivado."
+    duplicate:
+      lore: "<gray>Crea un nuevo idioma a partir de este."
+      name: "<aqua>Duplicar"
+    edit:
+      lore: "<gray>Editor por categorías con texto\n<gray>en español, inglés y estado."
+      name: "<yellow>Editar traducciones"
+    enabled: "<green>Idioma <white><language></white> activado."
+    export:
+      lore: "<gray>Copia el archivo a lang/export/."
+      name: "<aqua>Exportar"
+    exported: "<green>Exportado a <white><path></white>."
+    missing:
+      lore: "<gray>Faltan <white><count></white> claves respecto a es_ES.\n<yellow>Clic para verlas"
+      name: "<red>Claves ausentes"
+    player-title: "<dark_aqua>Elige tu idioma"
+    preview:
+      lore: "<gray>Muestra mensajes de ejemplo en este\n<gray>idioma sin cambiar el tuyo."
+      name: "<aqua>Vista previa"
+    restore:
+      lore: "<gray>Restaura el archivo incluido en el plugin.\n<gray>Se conserva una copia .bak."
+      name: "<gold>Restaurar original"
+    restored: "<green>Idioma <white><language></white> restaurado."
+    set-default:
+      lore: "<gray>Usa <white><language></white> como idioma del servidor.\n<yellow>Clic para fijar"
+      name: "<aqua>Idioma predeterminado"
+    title: "<dark_aqua>Idioma <language>"
+    toggle:
+      lore: "<gray>Los jugadores solo pueden elegir\n<gray>idiomas activados."
+      name: "<aqua>Activar / desactivar"
+  languages:
+    code-prompt: "el código del idioma (formato xx_XX, por ejemplo fr_FR)"
+    create-failed: "<red>No se pudo crear <white><language></white> (código inválido o ya existe)."
+    create:
+      lore: "<gray>Duplica es_ES con un nuevo código\n<gray>(por ejemplo fr_FR)."
+      name: "<green>Crear idioma"
+    created: "<green>Idioma <white><language></white> creado."
+    entry: "<gray>Predeterminado: <white><default>\n<gray>Activado: <white><enabled>\n<gray>Claves: <white><keys>\n<gray>Ausentes: <white><missing>\n<gray>Incluido en el plugin: <white><bundled>\n<yellow>Clic para gestionar"
+    import-empty: "<yellow>No hay archivos en <white>lang/import/</white>."
+    import-error: "<red>Error al importar: <white><error></white>"
+    import-invalid: "<red>No se pudo importar <white><language></white> (nombre no válido)."
+    import-title: "<dark_aqua>Elige un archivo"
+    import:
+      lore: "<gray>Importa archivos de <white>lang/import/</white>."
+      name: "<aqua>Importar idioma"
+    imported: "<green>Idioma <white><language></white> importado."
+    title: "<dark_aqua>Gestor de idiomas"
+  limits:
+    add:
+      lore: "<gray>Elige qué limitar y luego el valor."
+      name: "<green>Añadir límite"
+    added: "<green>Límite para <white><key></white> añadido."
+    blocks:
+      entry: "<gray>Máximo por chunk: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      help:
+        lore: "<gray>Máximo de bloques de ese material por chunk.\n<gray>Requiere activar el módulo block-limiter."
+        name: "<aqua>Ayuda"
+      title: "<dark_aqua>Límites de bloques"
+    entity-categories:
+      entry: "<gray>Máximo por chunk: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      help:
+        lore: "<gray>0 desactiva el límite de esa categoría.\n<gray>Los cambios se guardan al instante\n<gray>(con copia de seguridad)."
+        name: "<aqua>Ayuda"
+      title: "<dark_aqua>Límites por categoría"
+    entity-types:
+      entry: "<gray>Máximo por chunk: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      help:
+        lore: "<gray>Un límite por tipo exacto (por ejemplo\n<gray>VILLAGER). Tiene prioridad sobre el de\n<gray>su categoría."
+        name: "<aqua>Ayuda"
+      title: "<dark_aqua>Límites por tipo de entidad"
+    exists: "<red><white><key></white> ya tiene un límite. Edítalo desde la lista."
+    module-off:
+      lore: "<gray>El módulo <white><module></white> está\n<gray>desactivado: estos límites no se aplican."
+      name: "<red>Módulo desactivado"
+    number-prompt: "el nuevo límite (número entero)"
+    pick-block: "<dark_aqua>Elige un bloque"
+    pick-category: "<dark_aqua>Elige una categoría"
+    pick-entity: "<dark_aqua>Elige un tipo de entidad"
+    redstone:
+      entry: "<gray>Por chunk: <white><value>\n<gray>Por bloque: <white><block>\n<yellow>Clic izq: cambiar por chunk\n<yellow>Mayús+izq: cambiar por bloque\n<yellow>Clic der: eliminar"
+      help:
+        lore: "<gray>Activaciones permitidas por ventana de tiempo.\n<gray>El modo (LIMIT/ALERT) está en Configuración."
+        name: "<aqua>Ayuda"
+      title: "<dark_aqua>Límites de redstone"
+    removed: "<yellow>Límite <white><key></white> eliminado."
+    updated: "<green>Límite <white><key></white> actualizado."
+  modules:
+    afk:
+      desc: "<gray>Detección de inactividad por marcas de tiempo, sin tareas por jugador."
+      name: "<aqua>AFK"
+    block-limiter:
+      desc: "<gray>Limita bloques costosos por chunk. Desactivado por defecto."
+      name: "<aqua>Limitador de bloques"
+    cleanup:
+      desc: "<gray>Limpieza de objetos y mobs con vista previa y confirmación."
+      name: "<aqua>Limpieza segura"
+    disabled: "<yellow>Módulo <white><module></white> desactivado."
+    enabled: "<green>Módulo <white><module></white> activado."
+    entity-limiter:
+      desc: "<gray>Limita entidades por chunk, radio y mundo."
+      name: "<aqua>Limitador de entidades"
+    failed: "<red>No se pudo activar <white><module></white>. Revisa la consola."
+    guide:
+      desc: "<gray>/guide con menú, y apertura automática para jugadores nuevos."
+      name: "<aqua>Guía"
+    hint: "<yellow>Clic izquierdo: activar/desactivar\n<yellow>Clic derecho: ajustes del módulo"
+    interactions:
+      desc: "<gray>Sentarse en escaleras (y losas) con clic derecho."
+      name: "<aqua>Interacciones"
+    item-stacking:
+      desc: "<gray>Une objetos iguales del suelo hasta el máximo de la pila."
+      name: "<aqua>Apilado de objetos"
+    performance:
+      desc: "<gray>TPS, MSPT, memoria, GC, CPU, chunks, entidades y alertas."
+      name: "<aqua>Monitor de rendimiento"
+    player-info:
+      desc: "<gray>/ping, /seen, /playtime, /near, /list, /compass, /depth, /whois."
+      name: "<aqua>Información de jugador"
+    player-utilities:
+      desc: "<gray>Estaciones virtuales y /heal, /feed, /fly, /speed, /god, /ext, /repair, /more, /hat."
+      name: "<aqua>Utilidades de jugador"
+    preferences:
+      desc: "<gray>Hora y clima personales, sonidos, avisos, visibilidad e idioma por jugador."
+      name: "<aqua>Preferencias"
+    protection:
+      desc: "<gray>Límites de acciones, reglas de perlas de ender y validación de objetos. No es un anticheat."
+      name: "<aqua>Protección del servidor"
+    redstone-limiter:
+      desc: "<gray>Controla la actividad de mecanismos de redstone."
+      name: "<aqua>Limitador de redstone"
+    server-utilities:
+      desc: "<gray>/serverinfo, /world, /rules y /help."
+      name: "<aqua>Utilidades de servidor"
+    state-off: "<red>Estado: desactivado"
+    state-on: "<green>Estado: activado"
+    title: "<dark_aqua>Módulos"
+  optimize:
+    applied: "<green>Se aplicaron <white><count></white> cambios. Copias en <white><backup></white>."
+    apply-all:
+      lore: "<gray>Recomendaciones: <white><count>\n<gray>Pide confirmación antes de escribir."
+      name: "<green>Aplicar todas"
+    apply-hint: "<yellow>Clic para aplicar (con confirmación y copia)"
+    confirm-all:
+      info:
+        lore: "<gray>Se modifican archivos del servidor.\n<gray>Cada archivo se copia antes de escribir.\n<gray>Después hay que reiniciar."
+        name: "<yellow>Aplicar <white><count></white> cambios"
+      title: "<dark_red>¿Aplicar todas?"
+    confirm:
+      info:
+        lore: "<gray>Valor actual: <red><current>\n<gray>Valor nuevo: <green><recommended>\n<gray>Se hace copia de seguridad del archivo."
+        name: "<yellow><file>: <path>"
+      title: "<dark_red>¿Aplicar optimización?"
+    entry:
+      name: "<yellow>Regla: <white><rule>"
+      values: "<gray>Archivo: <white><file>\n<gray>Clave: <white><path>\n<gray>Actual: <red><current>\n<gray>Recomendado: <green><recommended>"
+    failed: "<red>No se pudo aplicar <white><rule></white>: <error>"
+    none:
+      lore: "<gray>Tu configuración ya coincide con\n<gray>las recomendaciones."
+      name: "<green>Todo en orden"
+    nothing: "<yellow>No hay cambios que aplicar."
+    restart: "<red>Requiere reiniciar el servidor."
+    restart-needed: "<yellow>Reinicia el servidor para que los cambios surtan efecto."
+    title: "<dark_aqua>Optimización"
+  performance:
+    chunks:
+      lore: "<gray>Chunks con acumulación."
+      name: "<gold>Chunks"
+    cpu:
+      lore: "<gray>Carga del proceso: <white><cpu>%"
+      name: "<green>CPU"
+    diagnose:
+      lore: "<gray>Detecta problemas probables."
+      name: "<aqua>Diagnóstico"
+    disabled:
+      lore: "<gray>Activa el módulo <white>performance</white>\n<gray>para ver estos datos."
+      name: "<red>Módulo desactivado"
+    entities:
+      lore: "<gray>Totales por categoría."
+      name: "<gold>Entidades"
+    gc:
+      lore: "<gray>Tiempo en GC en la última muestra: <white><gc>%"
+      name: "<green>Recolector de basura"
+    memory:
+      lore: "<gray>Heap: <white><used>/<max> MB (<percent>%)\n<bar>\n<dark_gray>Un heap alto no implica una fuga:\n<dark_gray>importa si el GC trabaja mucho."
+      name: "<green>Memoria"
+    mspt:
+      lore: "<gray>Actual: <white><mspt> ms\n<gray>Media reciente: <white><avg> ms\n<bar>\n<dark_gray>Por encima de 50 ms el servidor no llega a 20 TPS."
+      name: "<green>MSPT"
+    no-samples:
+      lore: "<gray>Espera unos segundos."
+      name: "<yellow>Sin muestras todavía"
+    optimize:
+      lore: "<gray>Recomendaciones para el servidor."
+      name: "<green>Optimización"
+    refresh:
+      lore: "<gray>Vuelve a leer las muestras."
+      name: "<white>Actualizar"
+    spark:
+      lore: "<gray>Usa <white>/spark profiler start</white> para un\n<gray>análisis profundo. SourceCore no lo duplica."
+      name: "<yellow>spark detectado"
+    title: "<dark_aqua>Rendimiento"
+    tps:
+      lore: "<gray>Actual: <white><tps>\n<gray>Media reciente: <white><avg>\n<bar>"
+      name: "<green>TPS"
+    world-totals:
+      lore: "<gray>Chunks cargados: <white><chunks>\n<gray>Entidades: <white><entities>\n<gray>Jugadores: <white><players>"
+      name: "<green>Totales"
+    world:
+      lore: "<gray>Jugadores: <white><players>\n<gray>Chunks: <white><chunks>\n<gray>Entidades: <white><entities>\n<gray>Tiles: <white><tiles>\n<yellow>Clic para ver sus entidades"
+      name: "<aqua><world>"
+  prefs:
+    actionbar:
+      lore: "<gray>Avisos breves sobre la barra de objetos.\n<gray>Estado: <state>\n<yellow>Clic para cambiar"
+      name: "<aqua>Barra de acción"
+    hide-players:
+      lore: "<gray>Oculta a los demás jugadores solo para ti.\n<gray>Estado: <state>\n<yellow>Clic para cambiar"
+      name: "<aqua>Ocultar jugadores"
+    language:
+      lore: "<gray>Actual: <white><language>\n<yellow>Clic para cambiar"
+      name: "<aqua>Idioma"
+    notifications:
+      lore: "<gray>Avisos públicos (por ejemplo AFK).\n<gray>Estado: <state>\n<yellow>Clic para cambiar"
+      name: "<aqua>Notificaciones"
+    sounds:
+      lore: "<gray>Sonidos de los mensajes.\n<gray>Estado: <state>\n<yellow>Clic para cambiar"
+      name: "<aqua>Sonidos"
+    time:
+      lore: "<gray>Actual: <white><value>\n<yellow>Clic para cambiar"
+      name: "<aqua>Hora personal"
+    title: "<dark_aqua>Mis preferencias"
+    weather:
+      lore: "<gray>Actual: <white><value>\n<yellow>Clic para cambiar"
+      name: "<aqua>Clima personal"
+  presets:
+    applied: "<green>Perfil <white><profile></white> aplicado."
+    apply-hint: "<yellow>Clic para aplicar (con confirmación)"
+    confirm:
+      info:
+        lore: "<gray>Sobrescribe los límites de entidades y bloques,\n<gray>el modo de redstone y el enfriamiento de perlas.\n<gray>Se crea una copia de seguridad de cada archivo."
+        name: "<yellow>Perfil <white><profile>"
+      title: "<dark_red>¿Aplicar perfil <profile>?"
+    intensity-balanced: "<green>equilibrada (x1.0)"
+    intensity-permissive: "<aqua>permisiva (x1.5)"
+    intensity-strict: "<red>estricta (x0.7)"
+    intensity:
+      lore: "<gray>Multiplica los límites del perfil.\n<yellow>Clic para cambiar."
+      name: "<yellow>Intensidad: <value>"
+    title: "<dark_aqua>Presets de perfil"
+  profiles:
+    creative:
+      desc: "<gray>Límites generosos para construcciones grandes."
+      name: "<aqua>Creative"
+    factions:
+      desc: "<gray>Limita redstone y bloques de granjas masivas; pausa entre perlas."
+      name: "<aqua>Factions"
+    general-purpose:
+      desc: "<gray>Valores equilibrados que sirven para casi cualquier servidor."
+      name: "<aqua>Uso general"
+    minigames:
+      desc: "<gray>Desactiva módulos innecesarios para minijuegos."
+      name: "<aqua>Minijuegos"
+    skyblock:
+      desc: "<gray>Límites bajos de mobs y límites de bloques (tolvas, cofres, pistones)."
+      name: "<aqua>SkyBlock"
+    survival:
+      desc: "<gray>Límites moderados de mobs; sin límite de bloques."
+      name: "<aqua>Survival"
+  protection:
+    blocks:
+      lore: "<gray>Estado: <state>\n<gray>Colocaciones denegadas: <white><denied>\n<yellow>Clic para editar límites"
+      name: "<aqua>Limitador de bloques"
+    entities:
+      lore: "<gray>Estado: <state>\n<gray>Spawns bloqueados: <white><blocked>\n<yellow>Clic para editar límites"
+      name: "<aqua>Limitador de entidades"
+    items:
+      lore: "<gray>Estado: <state>\n<gray>Objetos unidos: <white><merged>\n<yellow>Clic para ajustes"
+      name: "<aqua>Apilado de objetos"
+    redstone:
+      lore: "<gray>Estado: <state>\n<gray>Activaciones bloqueadas: <white><blocked>\n<yellow>Clic para editar límites"
+      name: "<aqua>Limitador de redstone"
+    server:
+      lore: "<gray>Estado: <state>\n<gray>Infracciones detectadas: <white><violations>\n<yellow>Clic para abrir los módulos"
+      name: "<aqua>Protección del servidor"
+    settings:
+      lore: "<gray>Límites de acciones, perlas\n<gray>y validación de objetos."
+      name: "<yellow>Ajustes de protección"
+    title: "<dark_aqua>Protección y límites"
+  selector:
+    pick: "<yellow>Clic para elegir"
+  server:
+    java:
+      lore: "<gray>Versión: <white><version>\n<gray>Proveedor: <white><vendor>"
+      name: "<white>Java"
+    players:
+      lore: "<gray><online>/<max> conectados"
+      name: "<white>Jugadores"
+    plugins:
+      lore: "<gray>Instalados: <white><count>"
+      name: "<white>Plugins"
+    software:
+      lore: "<gray><name> <version>\n<gray>Minecraft: <white><minecraft>"
+      name: "<white>Software"
+    sourcecore:
+      lore: "<gray>Versión: <white><version>\n<gray>Idioma por defecto: <white><language>"
+      name: "<aqua>SourceCore"
+    title: "<dark_aqua>Servidor"
+    uptime:
+      lore: "<gray><uptime>"
+      name: "<white>Tiempo activo"
+    worlds:
+      lore: "<gray>Cargados: <white><count>"
+      name: "<white>Mundos"
+  settings:
+    afk-broadcast:
+      desc: "<gray>Qué hace: Avisa al servidor cuando alguien entra o sale de AFK.\n<gray>Consecuencias: Desactivado: el estado AFK es silencioso."
+      name: "<aqua>Anunciar AFK"
+    afk-interval:
+      desc: "<gray>Qué hace: Cada cuántos segundos se revisan las marcas de tiempo.\n<gray>Consecuencias: Intervalos largos retrasan la detección; el coste es mínimo en cualquier caso."
+      name: "<aqua>Intervalo de comprobación AFK"
+    afk-tab-prefix:
+      desc: "<gray>Qué hace: Muestra [AFK] ante el nombre en la lista de jugadores.\n<gray>Consecuencias: Desactivado: el nombre en la lista no cambia."
+      name: "<aqua>Prefijo AFK en la lista"
+    afk-timeout:
+      desc: "<gray>Qué hace: Segundos sin actividad antes de marcar AFK.\n<gray>Consecuencias: Muy bajo marca AFK a jugadores leyendo o mirando; muy alto lo retrasa."
+      name: "<aqua>Tiempo hasta AFK (segundos)"
+    alert-cooldown:
+      desc: "<gray>Qué hace: Segundos mínimos entre dos alertas iguales.\n<gray>Consecuencias: Muy bajo satura el chat del personal."
+      name: "<aqua>Enfriamiento de alertas (s)"
+    alerts-enabled:
+      desc: "<gray>Qué hace: Avisa al personal cuando el rendimiento empeora de forma sostenida.\n<gray>Consecuencias: Desactivado: no se envían alertas (el monitor sigue midiendo)."
+      name: "<aqua>Alertas de rendimiento"
+    backups-keep:
+      desc: "<gray>Qué hace: Número de copias de seguridad por archivo de configuración.\n<gray>Consecuencias: Más copias ocupan más disco; menos copias limitan el rollback."
+      name: "<aqua>Copias de seguridad a conservar"
+    backups:
+      lore: "<gray>Restaura la copia más reciente\n<gray>de un archivo de configuración."
+      name: "<gold>Copias de seguridad"
+    block-cache:
+      desc: "<gray>Qué hace: Chunks recientes que se recuerdan para evitar re-escanear.\n<gray>Consecuencias: Más caché usa más memoria."
+      name: "<aqua>Caché del limitador de bloques"
+    cancel:
+      lore: "<gray>Descarta <white><count></white> cambios pendientes."
+      name: "<red><bold>Descartar cambios"
+    cancelled: "<yellow>Cambios descartados."
+    category:
+      afk:
+        lore: "<gray>Detección AFK y asientos.\n<gray>Ajustes: <white><count>"
+        name: "<yellow>AFK e interacciones"
+      general:
+        lore: "<gray>Mensajes, sonidos y copias de seguridad.\n<gray>Ajustes: <white><count>"
+        name: "<yellow>General"
+      limits:
+        lore: "<gray>Apilado, redstone y bloques.\n<gray>Ajustes: <white><count>"
+        name: "<yellow>Límites"
+      performance:
+        lore: "<gray>Monitor, alertas y limpieza.\n<gray>Ajustes: <white><count>"
+        name: "<yellow>Rendimiento"
+      player:
+        lore: "<gray>Utilidades y comandos de información.\n<gray>Ajustes: <white><count>"
+        name: "<yellow>Jugadores"
+      protection:
+        lore: "<gray>Límites de acciones, perlas y objetos.\n<gray>Ajustes: <white><count>"
+        name: "<yellow>Protección"
+      storage:
+        lore: "<gray>Base de datos SQLite.\n<gray>Ajustes: <white><count>"
+        name: "<yellow>Almacenamiento"
+    cleanup-min-age:
+      desc: "<gray>Qué hace: Los objetos más recientes que esto nunca se limpian.\n<gray>Consecuencias: Protege lo que un jugador acaba de soltar."
+      name: "<aqua>Edad mínima de objetos a limpiar (s)"
+    cleanup-timeout:
+      desc: "<gray>Qué hace: Segundos que dura una limpieza pendiente de confirmar.\n<gray>Consecuencias: Tras ese tiempo hay que volver a solicitarla."
+      name: "<aqua>Tiempo para confirmar limpieza (s)"
+    feed-saturation:
+      desc: "<gray>Qué hace: Saturación que se concede con /feed (0-20).\n<gray>Consecuencias: Valores altos mantienen la barra llena más tiempo."
+      name: "<aqua>Saturación de /feed"
+    heal-clear-effects:
+      desc: "<gray>Qué hace: Elimina veneno, ceguera, debilidad, etc. al curar.\n<gray>Consecuencias: Desactivado: los efectos negativos se conservan."
+      name: "<aqua>/heal quita efectos negativos"
+    heal-extinguish:
+      desc: "<gray>Qué hace: Si está activo, /heal apaga el fuego del jugador.\n<gray>Consecuencias: Desactivado: el jugador sigue ardiendo."
+      name: "<aqua>/heal apaga el fuego"
+    heal-restore-food:
+      desc: "<gray>Qué hace: Si está activo, /heal también llena el hambre.\n<gray>Consecuencias: Desactivado: /heal solo cura vida."
+      name: "<aqua>/heal restaura comida"
+    help-bool: "<yellow>Clic: activar/desactivar"
+    help-enum: "<yellow>Clic: siguiente opción"
+    help-number: "<yellow>Clic izq/der: -/+ | Mayús+izq: escribir | Mayús+der: recomendado"
+    help-text: "<yellow>Clic: escribir un valor en el chat"
+    hotspot-min:
+      desc: "<gray>Qué hace: Número de entidades en un chunk para considerarlo acumulación.\n<gray>Consecuencias: Muy bajo genera avisos de granjas normales."
+      name: "<aqua>Entidades para marcar un chunk"
+    invalid: "<red>Valor no válido: <white><value></white>. No se ha modificado nada."
+    item-stack-radius:
+      desc: "<gray>Qué hace: Distancia en bloques para unir objetos iguales.\n<gray>Consecuencias: Radios grandes unen objetos más separados."
+      name: "<aqua>Radio de apilado de objetos"
+    items-clamp:
+      desc: "<gray>Qué hace: Reduce la pila al máximo permitido al detectarla.\n<gray>Consecuencias: Puede eliminar objetos de otros plugins que usen pilas grandes a propósito."
+      name: "<aqua>Corregir pilas excesivas"
+    items-detect:
+      desc: "<gray>Qué hace: Detecta objetos con más cantidad que su máximo.\n<gray>Consecuencias: Desactivado: no se comprueban."
+      name: "<aqua>Detectar pilas excesivas"
+    messages-actionbar:
+      desc: "<gray>Qué hace: Permite mostrar avisos cortos sobre la barra de objetos.\n<gray>Consecuencias: Desactivado: esos avisos se omiten."
+      name: "<aqua>Mensajes en la barra de acción"
+    messages-sounds:
+      desc: "<gray>Qué hace: Reproduce un sonido breve al enviar mensajes de confirmación o error.\n<gray>Consecuencias: Desactivarlo deja los mensajes en silencio (cada jugador también puede silenciarlos)."
+      name: "<aqua>Sonidos de mensajes"
+    monitor-interval:
+      desc: "<gray>Qué hace: Cada cuántos ticks se toma una muestra de rendimiento.\n<gray>Consecuencias: Más corto = más datos pero algo más de trabajo; 100 ticks (5 s) es un buen equilibrio."
+      name: "<aqua>Intervalo del monitor (ticks)"
+    mspt-warn:
+      desc: "<gray>Qué hace: MSPT medio por encima del cual se avisa (50 es el máximo sano).\n<gray>Consecuencias: Valores bajos avisan antes."
+      name: "<aqua>MSPT de aviso"
+    near-default:
+      desc: "<gray>Qué hace: Radio en bloques cuando no se indica uno.\n<gray>Consecuencias: Radios grandes revelan jugadores lejanos."
+      name: "<aqua>Radio por defecto de /near"
+    near-max:
+      desc: "<gray>Qué hace: Radio máximo que se puede consultar.\n<gray>Consecuencias: Limítalo para no revelar bases lejanas."
+      name: "<aqua>Radio máximo de /near"
+    nothing-to-save: "<yellow>No hay cambios que guardar."
+    pearl-cooldown:
+      desc: "<gray>Qué hace: Segundos entre lanzamientos de perlas de ender (0 = sin límite).\n<gray>Consecuencias: Útil contra el spam de perlas."
+      name: "<aqua>Enfriamiento de perlas (s)"
+    pearl-endermites:
+      desc: "<gray>Qué hace: Evita que las perlas generen endermites.\n<gray>Consecuencias: Reduce mobs generados por spam de perlas."
+      name: "<aqua>Bloquear endermites de perlas"
+    pending-hover: "<gray>Abre el editor de configuración"
+    pending-info:
+      lore: "<gray>Los cambios no se aplican hasta\n<gray>que pulses Guardar."
+      name: "<yellow>Cambios pendientes: <white><count>"
+    pending-warning: "<yellow>Tienes <white><count></white> cambios sin guardar. <aqua><underlined>Clic para continuar."
+    presets:
+      lore: "<gray>Aplica límites razonables para\n<gray>tu tipo de servidor."
+      name: "<light_purple>Presets de perfil"
+    protection-notify:
+      desc: "<gray>Qué hace: Envía un aviso al personal cuando salta una protección.\n<gray>Consecuencias: Desactivado: solo queda el registro de consola."
+      name: "<aqua>Avisar al personal"
+    redstone-mode:
+      desc: "<gray>Qué hace: LIMIT bloquea el exceso; ALERT solo avisa.\n<gray>Consecuencias: LIMIT puede romper máquinas legítimas: empieza con ALERT."
+      name: "<aqua>Modo del limitador de redstone"
+    redstone-window:
+      desc: "<gray>Qué hace: Ticks que dura la ventana en la que se cuentan activaciones.\n<gray>Consecuencias: Ventanas largas toleran ráfagas; cortas son más estrictas."
+      name: "<aqua>Ventana del limitador de redstone"
+    repair-armor:
+      desc: "<gray>Qué hace: Si /repair all repara también la armadura equipada.\n<gray>Consecuencias: Desactivado: la armadura equipada no se toca."
+      name: "<aqua>/repair incluye armadura"
+    restart: "<red>Requiere reiniciar el servidor."
+    restart-needed: "<yellow>Algunos cambios necesitan reiniciar el servidor para aplicarse."
+    restore-confirm:
+      info:
+        lore: "<gray>Se marcarán como cambios pendientes.\n<gray>No se escribe nada hasta guardar."
+        name: "<yellow>Restaurar valores recomendados"
+      title: "<dark_red>¿Restaurar valores?"
+    restore-defaults:
+      lore: "<gray>Marca todos los ajustes de esta\n<gray>categoría con su valor recomendado.\n<gray>Aún tendrás que guardar."
+      name: "<red>Restaurar valores por defecto"
+    restored-pending: "<green>Valores recomendados marcados. Pulsa Guardar para aplicarlos."
+    rl-click:
+      desc: "<gray>Qué hace: Clics de inventario máximos por segundo.\n<gray>Consecuencias: Evita ráfagas que saturan el servidor."
+      name: "<aqua>Límite de clics de inventario/s"
+    rl-command:
+      desc: "<gray>Qué hace: Comandos máximos por segundo.\n<gray>Consecuencias: Evita spam de comandos."
+      name: "<aqua>Límite de comandos/s"
+    rl-drop:
+      desc: "<gray>Qué hace: Objetos soltados máximos por segundo.\n<gray>Consecuencias: Evita inundar el suelo de objetos."
+      name: "<aqua>Límite de soltar objetos/s"
+    rl-enabled:
+      desc: "<gray>Qué hace: Activa los límites por segundo de acciones de jugador.\n<gray>Consecuencias: Desactivado: no se vigilan ráfagas de acciones."
+      name: "<aqua>Límites de acciones"
+    rl-interact:
+      desc: "<gray>Qué hace: Interacciones máximas por segundo.\n<gray>Consecuencias: Muy bajo afecta a jugadores legítimos con autoclick."
+      name: "<aqua>Límite de interacciones/s"
+    rl-place:
+      desc: "<gray>Qué hace: Bloques colocados máximos por segundo.\n<gray>Consecuencias: Muy bajo molesta a constructores rápidos."
+      name: "<aqua>Límite de bloques colocados/s"
+    save:
+      lore: "<gray>Cambios pendientes: <white><count>\n<gray>Se crea una copia de seguridad antes\n<gray>de escribir cada archivo."
+      name: "<green><bold>Guardar cambios"
+    saved: "<green>Se guardaron <white><count></white> ajustes."
+    sit-empty-hand:
+      desc: "<gray>Qué hace: Exige tener la mano vacía para sentarse.\n<gray>Consecuencias: Desactivado: sentarse puede interferir al colocar bloques."
+      name: "<aqua>Sentarse requiere mano vacía"
+    sit-offset:
+      desc: "<gray>Qué hace: Ajuste vertical del asiento respecto al bloque.\n<gray>Consecuencias: Ajusta si tu paquete de recursos cambia la altura del modelo."
+      name: "<aqua>Altura del asiento"
+    sit-slabs:
+      desc: "<gray>Qué hace: Permite sentarse también en losas.\n<gray>Consecuencias: Desactivado: solo escaleras."
+      name: "<aqua>Permitir sentarse en losas"
+    sit-sneak:
+      desc: "<gray>Qué hace: Exige agacharse al hacer clic para sentarse.\n<gray>Consecuencias: Desactivado: cualquier clic derecho en escaleras sienta (puede ser molesto)."
+      name: "<aqua>Sentarse requiere agacharse"
+    speed-max:
+      desc: "<gray>Qué hace: Valor máximo permitido en /speed (de 1 a 10).\n<gray>Consecuencias: Valores altos facilitan cargar chunks rápido en vuelo."
+      name: "<aqua>Velocidad máxima de /speed"
+    sqlite-busy:
+      desc: "<gray>Qué hace: Milisegundos de espera si la base de datos está ocupada.\n<gray>Consecuencias: Muy bajo provoca errores bajo carga. Requiere reiniciar."
+      name: "<aqua>Espera por bloqueo SQLite (ms)"
+    sqlite-wal:
+      desc: "<gray>Qué hace: Modo de registro que mejora la concurrencia de la base de datos.\n<gray>Consecuencias: Recomendado en casi todos los casos. Requiere reiniciar."
+      name: "<aqua>SQLite en modo WAL"
+    state: "<gray>Actual: <white><current>\n<gray>Nuevo: <yellow><new>\n<gray>Recomendado: <green><recommended>"
+    title: "<dark_aqua>Configuración"
+    tps-critical:
+      desc: "<gray>Qué hace: TPS medios por debajo de los cuales la alerta es crítica.\n<gray>Consecuencias: Debe ser menor que el TPS de aviso."
+      name: "<aqua>TPS críticos"
+    tps-warn:
+      desc: "<gray>Qué hace: TPS medios por debajo de los cuales se avisa.\n<gray>Consecuencias: Valores altos avisan antes pero con más falsos positivos."
+      name: "<aqua>TPS de aviso"
+  tools:
+    alerts:
+      lore: "<gray>Historial de alertas."
+      name: "<yellow>Alertas"
+    backups:
+      lore: "<gray>Restaurar configuración."
+      name: "<gold>Copias de seguridad"
+    block-limits:
+      lore: "<gray>Bloques máximos por chunk."
+      name: "<gold>Límites de bloques"
+    cleanup:
+      lore: "<gray>Vista previa y confirmación\n<gray>antes de eliminar nada."
+      name: "<green>Limpieza segura"
+    entity-limits:
+      lore: "<gray>Entidades máximas por chunk\n<gray>según su categoría."
+      name: "<gold>Límites por categoría"
+    entity-types:
+      lore: "<gray>Entidades máximas por chunk\n<gray>según su tipo exacto."
+      name: "<gold>Límites por tipo"
+    optimize:
+      lore: "<gray>Recomendaciones para archivos\n<gray>del servidor."
+      name: "<green>Optimización"
+    presets:
+      lore: "<gray>Límites predefinidos por tipo\n<gray>de servidor."
+      name: "<light_purple>Presets de perfil"
+    redstone-limits:
+      lore: "<gray>Activaciones máximas por mecanismo."
+      name: "<gold>Límites de redstone"
+    title: "<dark_aqua>Herramientas"
+  translations:
+    category: "<gray>Claves: <white><total>\n<gray>Ausentes en este idioma: <white><missing>\n<yellow>Clic para abrir"
+    edit-hint: "<yellow>Clic izq: editar | Clic der: restaurar original"
+    keys-title: "<dark_aqua><language> / <category>"
+    no-original: "<red><white><key></white> no tiene valor original incluido en el plugin."
+    restored: "<green>Clave <white><key></white> restaurada."
+    status:
+      missing: "<red>Estado: falta"
+      modified: "<yellow>Estado: modificada"
+      ok: "<green>Estado: correcta"
+    title: "<dark_aqua>Traducciones: <language>"
+    updated: "<green>Clave <white><key></white> actualizada."
+    value-prompt: "el nuevo texto (MiniMessage)"
+  wizard:
+    actionbar:
+      lore: "<gray>Avisos sobre la barra de objetos.\n<gray>Estado: <state>"
+      name: "<aqua>Barra de acción"
+    alerts:
+      lore: "<gray>Avisa al personal.\n<gray>Estado: <state>"
+      name: "<aqua>Alertas de rendimiento"
+    cancel:
+      lore: "<gray>No se guarda nada."
+      name: "<red>Cancelar asistente"
+    confirm:
+      info:
+        lore: "<gray>Se guardan config.yml, modules.yml, menus.yml,\n<gray>performance.yml y limits.yml (con copia de seguridad)."
+        name: "<yellow>Aplicar la configuración"
+      title: "<dark_red>¿Aplicar configuración?"
+    distances:
+      lore: "<gray>Visión: <white><view>\n<gray>Simulación: <white><simulation>\n<gray>Se aplican desde Optimización."
+      name: "<aqua>Distancias recomendadas"
+    done: "<green>¡Configuración inicial completada! Puedes repetirla con <white>/sourcecore setup</white>."
+    finish:
+      lore: "<gray>Aplica la configuración elegida."
+      name: "<green><bold>Finalizar"
+    guide-on-join:
+      lore: "<gray>Abre la guía a los jugadores nuevos.\n<gray>Estado: <state>"
+      name: "<aqua>Guía para nuevos"
+    intensity:
+      balanced:
+        lore: "<gray>Valores recomendados del perfil."
+        name: "<aqua>Equilibrado"
+      permissive:
+        lore: "<gray>Límites un 50% más altos. Más libertad, más carga."
+        name: "<aqua>Permisivo"
+      strict:
+        lore: "<gray>Límites un 30% más bajos. Mejor rendimiento, más restricciones."
+        name: "<aqua>Estricto"
+    next:
+      name: "<green>Siguiente »"
+    notify-staff:
+      lore: "<gray>Avisa al personal cuando salta una protección.\n<gray>Estado: <state>"
+      name: "<aqua>Avisos de protección"
+    override:
+      lore: "<gray>Reemplaza /help, /list... por los de SourceCore\n<gray>mientras su módulo esté activo.\n<gray>Estado: <state>"
+      name: "<aqua>Reemplazar comandos del servidor"
+    oversized:
+      lore: "<gray>Detecta objetos con cantidad ilegal.\n<gray>Estado: <state>"
+      name: "<aqua>Pilas excesivas"
+    pearl:
+      lore: "<gray>Actual: <white><seconds> s\n<yellow>Clic para cambiar (0/5/10/15)"
+      name: "<aqua>Enfriamiento de perlas"
+    previous:
+      name: "<yellow>« Paso anterior"
+    rate-limits:
+      lore: "<gray>Vigila ráfagas de acciones.\n<gray>Estado: <state>"
+      name: "<aqua>Límites de acciones"
+    select: "<yellow>Clic para seleccionar"
+    selected: "<green>Seleccionado"
+    sounds:
+      lore: "<gray>Sonidos de mensajes.\n<gray>Estado: <state>"
+      name: "<aqua>Sonidos"
+    step1:
+      lore: "<gray>Elige el idioma predeterminado del servidor.\n<gray>Cada jugador podrá cambiar el suyo."
+      name: "<aqua><bold>Paso <step>/<steps>: idioma"
+    step2:
+      lore: "<gray>Elige el perfil más parecido a tu servidor.\n<gray>Ajusta límites y módulos recomendados."
+      name: "<aqua><bold>Paso <step>/<steps>: tipo de servidor"
+    step3:
+      lore: "<gray>Activa o desactiva módulos.\n<gray>Puedes cambiarlo más tarde."
+      name: "<aqua><bold>Paso <step>/<steps>: módulos"
+    step4:
+      lore: "<gray>Elige lo estrictos que serán los límites."
+      name: "<aqua><bold>Paso <step>/<steps>: perfil de rendimiento"
+    step5:
+      lore: "<gray>Activa las protecciones básicas.\n<gray>SourceCore no es un anticheat."
+      name: "<aqua><bold>Paso <step>/<steps>: protecciones"
+    step6:
+      lore: "<gray>Sonidos, mensajes y guía para nuevos."
+      name: "<aqua><bold>Paso <step>/<steps>: personalización"
+    step7:
+      lore: "<gray>Revisa tus elecciones. No se escribe\n<gray>nada hasta que pulses Finalizar."
+      name: "<aqua><bold>Paso <step>/<steps>: resumen"
+    summary:
+      language:
+        lore: "<gray><language>"
+        name: "<aqua>Idioma"
+      modules:
+        lore: "<gray>Activos: <white><enabled>/<total>\n<gray><list>"
+        name: "<aqua>Módulos"
+      personalization:
+        lore: "<gray>Sonidos: <white><sounds>\n<gray>Barra de acción: <white><actionbar>\n<gray>Guía: <white><guide>"
+        name: "<aqua>Personalización"
+      profile:
+        lore: "<gray>Perfil: <white><profile>\n<gray>Intensidad: <white><intensity>"
+        name: "<aqua>Perfil"
+      protection:
+        lore: "<gray>Límites de acciones: <white><rate>\n<gray>Pilas excesivas: <white><oversized>\n<gray>Perlas: <white><pearl> s"
+        name: "<aqua>Protecciones"
+    title: "<dark_aqua>Asistente <step>/<steps>"
+guide:
+  open-hint: "<yellow>Clic para abrir"
+  page:
+    afk:
+      lore: "<gray>Si no te mueves un rato pasarás a AFK automáticamente. Usa <white>/afk</white> para cambiarlo.\n<gray>Agáchate y haz clic derecho en unas escaleras para sentarte."
+      name: "<aqua>AFK y sentarse"
+      summary: "<gray>Estado AFK y asientos."
+    info:
+      lore: "<gray><white>/list</white>, <white>/near</white>, <white>/ping</white>, <white>/seen</white>, <white>/playtime</white>, <white>/compass</white> y <white>/depth</white> te dan información útil."
+      name: "<aqua>Información"
+      summary: "<gray>Consulta datos de jugadores y del mundo."
+    language:
+      lore: "<gray>Usa <white>/language</white> para elegir tu idioma. Los mensajes del servidor cambiarán solo para ti."
+      name: "<aqua>Idioma"
+      summary: "<gray>Cambia tu idioma personal."
+    personal:
+      lore: "<gray><white>/ptime</white> y <white>/pweather</white> cambian lo que ves solo tú, sin afectar a nadie más."
+      name: "<aqua>Tiempo y clima personal"
+      summary: "<gray>Ajusta tu propia hora y clima."
+    start:
+      lore: "<gray>Usa <white>/help</white> para ver los comandos que tienes y <white>/rules</white> para leer las reglas.\n<gray>Tu idioma, sonidos y avisos se cambian en <white>/preferences</white>."
+      name: "<aqua>Primeros pasos"
+      summary: "<gray>Cómo funciona este servidor y dónde pedir ayuda."
+    stations:
+      lore: "<gray>Comandos como <white>/craft</white>, <white>/anvil</white>, <white>/enderchest</white> o <white>/dispose</white> abren estaciones sin necesidad de bloques.\n<gray>Dependen de tus permisos."
+      name: "<aqua>Estaciones"
+      summary: "<gray>Mesas de trabajo virtuales."
+  run-command:
+    lore: "<gray>Clic para ejecutar el comando."
+    name: "<green>Probar <white><command></white>"
+  title: "<gradient:#4facfe:#00f2fe><bold>Guía del servidor</bold></gradient>"
+limits:
+  block-denied: "<red>Se alcanzó el límite de <white><block></white> en esta zona (<white><limit></white>)."
+optimize:
+  activation-animals:
+    gameplay: "Los animales lejanos parecen más lentos."
+    impact: "Reduce el coste de la IA de animales."
+    reason: "Los animales lejanos se procesan con menos frecuencia."
+  activation-monsters:
+    gameplay: "Los monstruos muy lejanos reaccionan tarde."
+    impact: "Reduce el coste de la IA hostil."
+    reason: "Los monstruos lejanos se procesan con menos frecuencia."
+  activation-villagers:
+    gameplay: "Los aldeanos lejanos trabajan más despacio."
+    impact: "Gran ahorro en servidores con aldeas."
+    reason: "Los aldeanos son de las entidades más caras: procesarlos menos ahorra mucho."
+  hopper-check:
+    gameplay: "Los sistemas de tolvas son algo más lentos."
+    impact: "Mucho ahorro con muchas tolvas."
+    reason: "Comprobar las tolvas con menos frecuencia reduce su coste."
+  mob-spawn-range:
+    gameplay: "Los mobs aparecen más cerca del jugador."
+    impact: "Menos chunks con aparición activa."
+    reason: "Un rango de aparición menor concentra los spawns cerca del jugador."
+  paper-autosave:
+    gameplay: "Sin efecto en el juego."
+    impact: "Guardados más suaves."
+    reason: "Limitar los chunks guardados por tick evita picos de lag al guardar."
+  paper-hopper-move-event:
+    gameplay: "Algunos plugins de filtros de tolvas dejan de funcionar: comprueba antes."
+    impact: "Tolvas más baratas."
+    reason: "Desactiva el evento de movimiento de tolvas cuando ningún plugin lo necesita."
+  paper-max-collisions:
+    gameplay: "Las entidades se empujan menos en espacios pequeños."
+    impact: "Mucho ahorro en granjas con muchas entidades."
+    reason: "Limitar colisiones entre entidades evita el lag de multitudes apretadas."
+  paper-optimize-explosions:
+    gameplay: "Cambios mínimos en el daño de explosiones."
+    impact: "Menos lag en explosiones grandes."
+    reason: "Optimiza el cálculo de explosiones."
+  paper-per-player-spawns:
+    gameplay: "Cada jugador tiene su propio cupo de mobs."
+    impact: "Reparto más justo de spawns."
+    reason: "Calcula los límites de mobs por jugador y no globalmente."
+  paper-redstone:
+    gameplay: "El orden de actualización cambia: algunos diseños raros pueden fallar."
+    impact: "Redstone mucho más rápido."
+    reason: "La implementación alternate_current reduce mucho el coste del redstone."
+  simulation-distance:
+    gameplay: "Cultivos, mobs y redstone lejanos dejan de funcionar."
+    impact: "Reduce mucho el coste por tick."
+    reason: "Una distancia de simulación menor reduce las entidades y bloques que se procesan cada tick."
+  spawn-ambient:
+    gameplay: "Casi sin efecto visible."
+    impact: "Ahorro pequeño pero gratuito."
+    reason: "Un límite menor de ambientales (murciélagos) reduce entidades inútiles."
+  spawn-monsters:
+    gameplay: "Hay menos monstruos en zonas oscuras."
+    impact: "Menos entidades que procesar."
+    reason: "Un límite menor de monstruos reduce los mobs hostiles que aparecen."
+  tracking-animals:
+    gameplay: "Los animales aparecen al acercarse más."
+    impact: "Menos tráfico de red."
+    reason: "Un rango de seguimiento menor envía menos paquetes de animales."
+  tracking-monsters:
+    gameplay: "Los monstruos aparecen al acercarse más."
+    impact: "Menos tráfico de red."
+    reason: "Un rango de seguimiento menor envía menos paquetes de monstruos."
+  view-distance:
+    gameplay: "Los jugadores ven menos terreno lejano."
+    impact: "Menos CPU, red y memoria."
+    reason: "Una distancia de visión menor reduce los chunks enviados y cargados por jugador."
+player:
+  click-whois: "<gray>Clic para ver <white>/whois</white>"
+  compass:
+    dir:
+      e: "<white>este</white>"
+      "n": "<white>norte</white>"
+      ne: "<white>noreste</white>"
+      nw: "<white>noroeste</white>"
+      s: "<white>sur</white>"
+      se: "<white>sureste</white>"
+      sw: "<white>suroeste</white>"
+      w: "<white>oeste</white>"
+    facing: "<gray>Miras hacia el <direction> <gray>(<white><degrees>°</white>)"
+  depth:
+    above: "<gray>Estás <white><blocks></white> bloques por encima del nivel del mar (Y <white><y></white>)."
+    below: "<gray>Estás <white><blocks></white> bloques por debajo del nivel del mar (Y <white><y></white>)."
+    sea: "<gray>Estás al nivel del mar (Y <white><y></white>)."
+  dispose:
+    destroyed: "<yellow>Se destruyeron <white><amount></white> objetos."
+  ext:
+    done: "<green>El fuego se ha apagado."
+    other: "<green>Has apagado el fuego de <white><player></white>."
+  feed:
+    done: "<green>Tu hambre ha sido saciada."
+    other: "<green>Has saciado el hambre de <white><player></white>."
+  fly:
+    "off": "<yellow>Vuelo <white>desactivado</white>."
+    "on": "<green>Vuelo <white>activado</white>."
+    other-off: "<yellow>Vuelo desactivado para <white><player></white>."
+    other-on: "<green>Vuelo activado para <white><player></white>."
+  god:
+    "off": "<yellow>Modo invulnerable <white>desactivado</white>."
+    "on": "<green>Modo invulnerable <white>activado</white>."
+    other-off: "<yellow>Modo invulnerable desactivado para <white><player></white>."
+    other-on: "<green>Modo invulnerable activado para <white><player></white>."
+  hat:
+    binding: "<red>No puedes ponerte ese objeto como sombrero (tiene maldición de ligadura en tu casco)."
+    done: "<green>Ahora llevas el objeto como sombrero."
+  heal:
+    done: "<green>Has sido curado."
+    other: "<green>Has curado a <white><player></white>."
+  language:
+    changed: "<green>Idioma cambiado a <white><language></white>."
+    reset: "<green>Idioma restablecido al predeterminado del servidor."
+    unknown: "<red>El idioma <white><language></white> no existe o no está activado."
+  list:
+    header: "<aqua>Jugadores conectados: <white><online></white>/<white><max></white>"
+  more:
+    done: "<green>Pila completada: <white><amount></white> x <white><item></white>."
+    unstackable: "<red>Ese objeto no se puede apilar."
+  near:
+    header: "<aqua>Jugadores a menos de <white><radius></white> bloques (<white><count></white>):"
+    none: "<gray>No hay jugadores a menos de <white><radius></white> bloques."
+    range: "<red>El radio máximo es <white><max></white> bloques."
+  ping:
+    other: "<gray>Latencia de <white><player></white>: <white><ping> ms</white> <gray>(<quality><gray>)"
+    quality:
+      bad: "<red>alta"
+      good: "<green>buena"
+      medium: "<yellow>media"
+    self: "<gray>Tu latencia: <white><ping> ms</white> <gray>(<quality><gray>)"
+  playtime:
+    other: "<gray>Tiempo de juego de <white><player></white>: <white><time></white>"
+    self: "<gray>Tu tiempo de juego: <white><time></white>"
+  ptime:
+    reset: "<green>Tu hora vuelve a ser la del servidor."
+    set: "<green>Tu hora personal fijada en <white><time></white> ticks."
+  pweather:
+    clear: "<green>Tu clima personal: despejado."
+    rain: "<green>Tu clima personal: lluvia."
+    reset: "<green>Tu clima vuelve a ser el del servidor."
+  repair:
+    done: "<green>Se repararon <white><amount></white> objetos."
+    nothing: "<yellow>No hay nada que reparar."
+  seen:
+    never: "<red>No hay datos de <white><player></white>."
+    offline: "<white><player></white> <red>desconectado</red> <gray>desde <white><last></white> (hace <white><ago></white>). Primera conexión: <white><first></white>"
+    online: "<white><player></white> <green>está conectado</green> <gray>(primera conexión: <white><first></white>)"
+  speed:
+    mode-fly: "vuelo"
+    mode-walk: "caminar"
+    other: "<green>Velocidad de <white><mode></white> de <white><player></white> fijada en <white><value></white>."
+    other-reset: "<green>Velocidad de <white><player></white> restablecida."
+    range: "<red>La velocidad debe estar entre 0 y <white><max></white>."
+    reset: "<green>Velocidad restablecida."
+    set: "<green>Velocidad de <white><mode></white> fijada en <white><value></white>."
+  station-failed: "<red>No se pudo abrir la estación en esta versión del servidor."
+  whois:
+    first: "<gray>Primera conexión: <white><first>"
+    header: "<gradient:#4facfe:#00f2fe><bold>Jugador <player></bold></gradient>"
+    ip: "<gray>IP: <white><ip>"
+    language: "<gray>Idioma: <white><language> <dark_gray>| <gray>AFK: <white><afk>"
+    location: "<gray>Ubicación: <white><world> <x>, <y>, <z>"
+    offline: "<gray>Estado: <red>desconectado</red> <gray>(última vez: <white><last></white>)"
+    ping: "<gray>Latencia: <white><ping> ms"
+    playtime: "<gray>Tiempo de juego: <white><time>"
+    status: "<gray>Modo: <white><gamemode> <dark_gray>| <gray>Vida: <white><health> <dark_gray>| <gray>Comida: <white><food> <dark_gray>| <gray>Nivel: <white><level>"
+    uuid: "<gray>UUID: <white><uuid>"
+protection:
+  pearl-world: "<red>No puedes usar perlas de ender en este mundo."
+server:
+  help:
+    aliases: "<gray>Alias: <white><aliases>"
+    command-header: "<aqua>Ayuda de <white>/<command></white>"
+    description: "<gray>Descripción: <white><text>"
+    entry: "<aqua>/<command></aqua> <dark_gray>-</dark_gray> <gray><description>"
+    header: "<gradient:#4facfe:#00f2fe><bold>Ayuda</bold></gradient> <gray>(página <white><page></white>/<white><pages></white>)"
+    next: "<aqua>[Siguiente »]"
+    prev: "<aqua>[« Anterior] "
+    unknown: "<red>No hay ayuda disponible para <white><command></white>."
+    usage: "<gray>Uso: <white><text>"
+  info:
+    build: "<gray>Build: <white><build>"
+    distances: "<gray>Distancia de visión: <white><view> <dark_gray>| <gray>Simulación: <white><sim>"
+    header: "<gradient:#4facfe:#00f2fe><bold>Información del servidor</bold></gradient>"
+    java: "<gray>Java: <white><java>"
+    players: "<gray>Jugadores: <white><online>/<max>"
+    plugins: "<gray>Plugins: <white><count>"
+    software: "<gray>Software: <white><name> <version>"
+    tps: "<gray>TPS: <white><tps>"
+    uptime: "<gray>Tiempo activo: <white><time>"
+    worlds: "<gray>Mundos: <white><count>"
+  rules:
+    header: "<gradient:#4facfe:#00f2fe><bold>Reglas del servidor</bold></gradient>"
+    lines: "<gray>1. Respeta a los demás jugadores.\n<gray>2. No uses trampas ni exploits.\n<gray>3. No hagas griefing ni robes.\n<gray>4. Sigue las indicaciones del personal.\n<dark_gray>(Los administradores pueden editar estas reglas en lang/es_ES.yml)"
+  world:
+    border: "<gray>Borde: <white><size> bloques"
+    chunks: "<gray>Chunks: <white><chunks> <dark_gray>| <gray>Entidades: <white><entities> <dark_gray>| <gray>Tiles: <white><tiles>"
+    clear: "<white>despejado</white>"
+    environment: "<gray>Entorno: <white><environment> <dark_gray>| <gray>Dificultad: <white><difficulty>"
+    header: "<gradient:#4facfe:#00f2fe><bold>Mundo <world></bold></gradient>"
+    players: "<gray>Jugadores: <white><count>"
+    rain: "<white>lluvia</white>"
+    seed: "<gray>Semilla: <white><seed>"
+    spawn: "<gray>Spawn: <white><x>, <y>, <z>"
+    storm: "<white>tormenta</white>"
+    time: "<gray>Hora: <white><time> <dark_gray>| <gray>Día: <white><day>"
+    unknown: "<red>El mundo <white><world></white> no existe."
+    weather: "<gray>Clima: <weather>"
+system:
+  first-start: "<yellow>SourceCore está sin configurar. <aqua><underlined>Haz clic aquí para iniciar el asistente."
+  first-start-hover: "<gray>Ejecuta <white>/sourcecore setup</white>"
+  reload-failed: "<red>No se recargó nada porque hay errores: <white><errors></white>"
+  reloaded: "<green>Configuración e idiomas recargados correctamente."

@@ -1,0 +1,381 @@
+package dev.sourcecore.lang;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
+import java.util.stream.Stream;
+
+/**
+ * Servicio de localización centralizado: carga idiomas desde {@code plugins/SourceCore/lang},
+ * resuelve claves con fallback, aplica MiniMessage y cachea los mensajes sin placeholders.
+ */
+public final class Localization {
+
+    public static final String SPANISH = "es_ES";
+    public static final String ENGLISH = "en_US";
+
+    /** Categorías del editor de traducciones (primer segmento de la clave). */
+    public static final List<String> CATEGORIES = List.of(
+            "general", "commands", "errors", "player", "afk", "performance", "entities",
+            "protection", "alerts", "gui", "confirm", "notify", "system");
+
+    private static final List<String> BUNDLED = List.of(SPANISH, ENGLISH);
+
+    private final JavaPlugin plugin;
+    private final MiniMessage mini = MiniMessage.miniMessage();
+    private final Map<String, Map<String, String>> languages = new LinkedHashMap<>();
+    private final Map<String, Component> cache = new ConcurrentHashMap<>();
+    private volatile String defaultLanguage = SPANISH;
+
+    public Localization(JavaPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    public Path langDir() {
+        return plugin.getDataFolder().toPath().resolve("lang");
+    }
+
+    /** Carga (y copia desde el JAR si faltan) todos los idiomas. */
+    public synchronized void load() {
+        cache.clear();
+        languages.clear();
+        try {
+            Files.createDirectories(langDir());
+        } catch (IOException ex) {
+            plugin.getLogger().log(Level.SEVERE, "No se pudo crear la carpeta lang", ex);
+        }
+        for (String code : BUNDLED) {
+            File file = langDir().resolve(code + ".yml").toFile();
+            if (!file.exists()) {
+                plugin.saveResource("lang/" + code + ".yml", false);
+            }
+        }
+        try (Stream<Path> stream = Files.list(langDir())) {
+            List<Path> files = stream.filter(p -> p.getFileName().toString().endsWith(".yml")).sorted().toList();
+            for (Path path : files) {
+                String code = path.getFileName().toString().replace(".yml", "");
+                try {
+                    YamlConfiguration yaml = new YamlConfiguration();
+                    yaml.load(path.toFile());
+                    languages.put(code, flatten(yaml));
+                } catch (Exception ex) {
+                    plugin.getLogger().log(Level.SEVERE, "Idioma inválido: " + code, ex);
+                }
+            }
+        } catch (IOException ex) {
+            plugin.getLogger().log(Level.SEVERE, "No se pudieron leer los idiomas", ex);
+        }
+        if (!languages.containsKey(SPANISH)) {
+            languages.put(SPANISH, flatten(bundled(SPANISH)));
+        }
+        if (!languages.containsKey(ENGLISH)) {
+            languages.put(ENGLISH, flatten(bundled(ENGLISH)));
+        }
+    }
+
+    private static Map<String, String> flatten(YamlConfiguration yaml) {
+        Map<String, String> map = new LinkedHashMap<>();
+        for (String key : yaml.getKeys(true)) {
+            if (yaml.isConfigurationSection(key)) {
+                continue;
+            }
+            if (yaml.isList(key)) {
+                map.put(key, String.join("\n", yaml.getStringList(key)));
+            } else {
+                map.put(key, String.valueOf(yaml.get(key)));
+            }
+        }
+        return map;
+    }
+
+    private YamlConfiguration bundled(String code) {
+        try (InputStream in = plugin.getResource("lang/" + code + ".yml")) {
+            if (in == null) {
+                return new YamlConfiguration();
+            }
+            return YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
+        } catch (IOException ex) {
+            return new YamlConfiguration();
+        }
+    }
+
+    /** Valores originales de un idioma incluido en el JAR (vacío si no es un idioma incluido). */
+    public Map<String, String> bundledDefaults(String code) {
+        return flatten(bundled(code));
+    }
+
+    public boolean isBundled(String code) {
+        return BUNDLED.contains(code);
+    }
+
+    public synchronized Set<String> available() {
+        return new LinkedHashSet<>(languages.keySet());
+    }
+
+    public synchronized boolean exists(String code) {
+        return languages.containsKey(code);
+    }
+
+    public void setDefaultLanguage(String code) {
+        this.defaultLanguage = languages.containsKey(code) ? code : SPANISH;
+        cache.clear();
+    }
+
+    public String defaultLanguage() {
+        return defaultLanguage;
+    }
+
+    public synchronized Set<String> keys(String code) {
+        Map<String, String> map = languages.get(code);
+        return map == null ? Collections.emptySet() : new TreeSet<>(map.keySet());
+    }
+
+    public synchronized boolean has(String code, String key) {
+        Map<String, String> map = languages.get(code);
+        return map != null && map.containsKey(key);
+    }
+
+    /** Cadena sin procesar con cadena de fallback: idioma, predeterminado, español, inglés. */
+    public synchronized String raw(String code, String key) {
+        for (String candidate : new String[]{code, defaultLanguage, SPANISH, ENGLISH}) {
+            if (candidate == null) {
+                continue;
+            }
+            Map<String, String> map = languages.get(candidate);
+            if (map != null) {
+                String value = map.get(key);
+                if (value != null) {
+                    return value;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Valor exacto en un idioma, sin fallback. */
+    public synchronized String exact(String code, String key) {
+        Map<String, String> map = languages.get(code);
+        return map == null ? null : map.get(key);
+    }
+
+    public Component component(String code, String key, TagResolver... resolvers) {
+        String raw = raw(code, key);
+        if (raw == null) {
+            return Component.text("!" + key + "!");
+        }
+        if (resolvers.length == 0) {
+            String cacheKey = code + '\u0000' + key + '\u0000' + defaultLanguage;
+            Component cached = cache.get(cacheKey);
+            if (cached != null) {
+                return cached;
+            }
+            Component parsed = parse(raw);
+            cache.put(cacheKey, parsed);
+            return parsed;
+        }
+        return parse(raw, resolvers);
+    }
+
+    /** Interpreta texto MiniMessage arbitrario (por ejemplo, contenido del administrador). */
+    public Component parse(String text, TagResolver... resolvers) {
+        try {
+            return mini.deserialize(text, resolvers);
+        } catch (RuntimeException ex) {
+            return Component.text(text);
+        }
+    }
+
+    public List<String> lines(String code, String key, TagResolver... resolvers) {
+        String raw = raw(code, key);
+        if (raw == null || raw.isEmpty()) {
+            return List.of();
+        }
+        List<String> out = new ArrayList<>();
+        Collections.addAll(out, raw.split("\n"));
+        return out;
+    }
+
+    /** Categoría del editor de traducciones a la que pertenece una clave (siempre una de {@link #CATEGORIES}). */
+    public String categoryOf(String key) {
+        if (key.startsWith("gui.entities.") || key.startsWith("gui.chunks.")) {
+            return "entities";
+        }
+        if (key.startsWith("system.first-start") || key.startsWith("gui.settings.pending-warning")
+                || key.startsWith("gui.settings.pending-hover") || key.equals("afk.now-afk") || key.equals("afk.no-longer-afk")) {
+            return "notify";
+        }
+        for (String segment : key.split("\\.")) {
+            if (segment.equals("confirm") || segment.startsWith("confirm-")) {
+                return "confirm";
+            }
+        }
+        int dot = key.indexOf('.');
+        String head = dot < 0 ? key : key.substring(0, dot);
+        String mapped = switch (head) {
+            case "cleanup", "optimize", "diag" -> "performance";
+            case "limits" -> "protection";
+            case "server", "guide" -> "commands";
+            default -> head;
+        };
+        return CATEGORIES.contains(mapped) ? mapped : "general";
+    }
+
+    /** Claves de un idioma de referencia ausentes en {@code code}. */
+    public synchronized List<String> missingKeys(String code, String reference) {
+        Map<String, String> ref = languages.getOrDefault(reference, Map.of());
+        Map<String, String> own = languages.getOrDefault(code, Map.of());
+        List<String> missing = new ArrayList<>();
+        for (String key : ref.keySet()) {
+            if (!own.containsKey(key)) {
+                missing.add(key);
+            }
+        }
+        Collections.sort(missing);
+        return missing;
+    }
+
+    /** Establece una traducción y la guarda en disco. */
+    public synchronized void setValue(String code, String key, String value) throws IOException {
+        Map<String, String> map = languages.get(code);
+        if (map == null) {
+            throw new IOException("Idioma desconocido: " + code);
+        }
+        map.put(key, value);
+        write(code);
+        cache.clear();
+    }
+
+    /** Restaura una clave desde el JAR. Devuelve false si el JAR no la contiene. */
+    public synchronized boolean restoreKey(String code, String key) throws IOException {
+        String original = bundledDefaults(code).get(key);
+        if (original == null) {
+            return false;
+        }
+        setValue(code, key, original);
+        return true;
+    }
+
+    /** Restaura el archivo completo de un idioma incluido (se conserva una copia .bak). */
+    public synchronized boolean restoreFile(String code) throws IOException {
+        if (!isBundled(code)) {
+            return false;
+        }
+        Path file = langDir().resolve(code + ".yml");
+        if (Files.exists(file)) {
+            Files.copy(file, langDir().resolve(code + ".yml.bak"), StandardCopyOption.REPLACE_EXISTING);
+        }
+        plugin.saveResource("lang/" + code + ".yml", true);
+        languages.put(code, flatten(bundled(code)));
+        cache.clear();
+        return true;
+    }
+
+    /** Duplica un idioma con un nuevo código. */
+    public synchronized boolean duplicate(String from, String newCode) throws IOException {
+        if (!newCode.matches("[a-z]{2}_[A-Z]{2}") || languages.containsKey(newCode) || !languages.containsKey(from)) {
+            return false;
+        }
+        languages.put(newCode, new LinkedHashMap<>(languages.get(from)));
+        write(newCode);
+        return true;
+    }
+
+    /** Elimina un idioma personalizado (los incluidos en el JAR no se pueden eliminar). */
+    public synchronized boolean delete(String code) throws IOException {
+        if (isBundled(code) || !languages.containsKey(code)) {
+            return false;
+        }
+        languages.remove(code);
+        Files.deleteIfExists(langDir().resolve(code + ".yml"));
+        cache.clear();
+        return true;
+    }
+
+    /** Copia el idioma a lang/export/. */
+    public synchronized Path export(String code) throws IOException {
+        if (!languages.containsKey(code)) {
+            throw new IOException("Idioma desconocido: " + code);
+        }
+        Path dir = langDir().resolve("export");
+        Files.createDirectories(dir);
+        Path target = dir.resolve(code + ".yml");
+        Files.copy(langDir().resolve(code + ".yml"), target, StandardCopyOption.REPLACE_EXISTING);
+        return target;
+    }
+
+    /** Importa lang/import/&lt;code&gt;.yml como idioma, tras validar que es YAML correcto. */
+    public synchronized boolean importLanguage(String code) throws IOException {
+        Path source = langDir().resolve("import").resolve(code + ".yml");
+        if (!Files.exists(source) || !code.matches("[a-z]{2}_[A-Z]{2}")) {
+            return false;
+        }
+        YamlConfiguration yaml = new YamlConfiguration();
+        try {
+            yaml.load(source.toFile());
+        } catch (org.bukkit.configuration.InvalidConfigurationException ex) {
+            throw new IOException("YAML inválido: " + ex.getMessage(), ex);
+        }
+        languages.put(code, flatten(yaml));
+        write(code);
+        cache.clear();
+        return true;
+    }
+
+    /** Códigos de archivos disponibles en lang/import/. */
+    public List<String> importable() {
+        Path dir = langDir().resolve("import");
+        if (!Files.isDirectory(dir)) {
+            return List.of();
+        }
+        try (Stream<Path> stream = Files.list(dir)) {
+            return stream.map(p -> p.getFileName().toString())
+                    .filter(n -> n.endsWith(".yml"))
+                    .map(n -> n.substring(0, n.length() - 4))
+                    .sorted()
+                    .toList();
+        } catch (IOException ex) {
+            return List.of();
+        }
+    }
+
+    private void write(String code) throws IOException {
+        YamlConfiguration yaml = new YamlConfiguration();
+        for (Map.Entry<String, String> entry : languages.get(code).entrySet()) {
+            yaml.set(entry.getKey(), entry.getValue());
+        }
+        yaml.save(langDir().resolve(code + ".yml").toFile());
+    }
+
+    public static String normalize(String code) {
+        if (code == null) {
+            return null;
+        }
+        String[] parts = code.replace('-', '_').split("_");
+        if (parts.length == 2) {
+            return parts[0].toLowerCase(Locale.ROOT) + "_" + parts[1].toUpperCase(Locale.ROOT);
+        }
+        return code;
+    }
+}
