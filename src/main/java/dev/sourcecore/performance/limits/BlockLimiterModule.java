@@ -416,6 +416,8 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         if (from != to) {
             adjust(block, from, -1);
             adjust(block, to, 1);
+            recordChange("remove", block, from, null);
+            recordChange("place", block, to, null);
         }
     }
 
