@@ -60,7 +60,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
     private final Map<RegionKey, Counter> regionBlocks = new HashMap<>();
     private final Map<RegionKey, Counter> regionChunks = new HashMap<>();
     private final Map<Material, Limit> limits = new HashMap<>();
-    private final List<Region> regions = new java.util.ArrayList<>();
+    private final Map<String, List<Region>> regionsByWorld = new HashMap<>();
     private final Set<Material> redstoneEventMaterials = new HashSet<>();
     private final Set<String> exemptWorlds = new HashSet<>();
     private final Set<Key> exemptBlocks = new HashSet<>();
@@ -111,7 +111,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
 
     private void loadConfig() {
         limits.clear();
-        regions.clear();
+        regionsByWorld.clear();
         blockedByRegion.clear();
         blocks.clear();
         chunks.clear();
@@ -187,7 +187,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                 // Una región recién creada puede no tener mecanismos aún; se conserva en YAML
                 // y se omite del runtime hasta que el administrador añada el primer límite.
                 if (regionLimits.isEmpty()) continue;
-                regions.add(new Region(id, world,
+                regionsByWorld.computeIfAbsent(world, key -> new java.util.ArrayList<>()).add(new Region(id, world,
                         Math.min(minX, maxX), Math.min(minY, maxY), Math.min(minZ, maxZ),
                         Math.max(minX, maxX), Math.max(minY, maxY), Math.max(minZ, maxZ), regionLimits));
                 for (Material material : regionLimits.keySet()) {
@@ -258,7 +258,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                 if (first && alertScope == null) alertScope = "global";
             }
         }
-        for (Region region : regions) {
+        for (Region region : regionsByWorld.getOrDefault(block.getWorld().getName(), List.of())) {
             if (!region.contains(block)) continue;
             Limit regional = region.limits().get(material);
             if (regional == null) continue;
