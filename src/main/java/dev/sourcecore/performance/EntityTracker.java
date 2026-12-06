@@ -516,14 +516,13 @@ public final class EntityTracker implements Listener {
     }
 
     public synchronized Map<EntityType, Integer> typeTotals(UUID world) {
+        if (world != null) {
+            Map<EntityType, Integer> counts = worldTypes.get(world);
+            return counts == null ? Map.of() : new HashMap<>(counts);
+        }
         Map<EntityType, Integer> out = new HashMap<>();
-        for (Map.Entry<UUID, Map<Long, ChunkStats>> w : stats.entrySet()) {
-            if (world != null && !w.getKey().equals(world)) {
-                continue;
-            }
-            for (ChunkStats cs : w.getValue().values()) {
-                cs.types.forEach((type, n) -> out.merge(type, n, Integer::sum));
-            }
+        for (Map<EntityType, Integer> counts : worldTypes.values()) {
+            counts.forEach((type, amount) -> out.merge(type, amount, Integer::sum));
         }
         return out;
     }
