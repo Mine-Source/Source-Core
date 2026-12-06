@@ -20,6 +20,8 @@ entity-limiter:
   per-world:
     default: {}
     worlds: {}
+    # Límites por tipo exacto y mundo; tienen prioridad sobre la categoría de ese mundo.
+    types: {}
   disabled-worlds: []
   # Solo se limitan las apariciones con estos motivos (CreatureSpawnEvent.SpawnReason). Por defecto solo NATURAL:
   # spawners, crianza, huevos, comandos, golems, raids, etc. NO se tocan salvo que los añadas aquí.
@@ -43,6 +45,8 @@ redstone-limiter:
   # ALERT solo avisa; LIMIT cancela las activaciones en exceso.
   mode: ALERT
   window-ticks: 20
+  # 0 desactiva el límite adicional; Paper/Minecraft ya impone su máximo vanilla.
+  piston-max-moved-blocks: 0
   # Activaciones máximas por ventana (per-block y per-chunk; 0 = sin límite).
   mechanisms:
     PISTON:
@@ -71,6 +75,17 @@ redstone-limiter:
   exempt-blocks: []
   # Formato "mundo,chunkX,chunkZ"
   exempt-chunks: []
+  # Regiones 3D opcionales (máximo 128). Los límites regionales se suman a los globales.
+  # Cada región usa coordenadas inclusivas y límites por bloque/chunk.
+  regions: {}
+  # Ejemplo:
+  # regions:
+  #   spawn:
+  #     world: world
+  #     bounds: {min-x: -100, min-y: 0, min-z: -100, max-x: 100, max-y: 320, max-z: 100}
+  #     mechanisms:
+  #       PISTON: {per-block: 20, per-chunk: 200}
+  #       DISPENSER: {per-block: 10, per-chunk: 100}
 
 block-limiter:
   # Chunks recientes recordados para evitar re-escaneos.

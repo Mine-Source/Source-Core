@@ -80,12 +80,15 @@ public final class EntityTracker implements Listener {
     private static final int MIN_SYNC_BATCH = 50;
     /** Tope absoluto de entidades revisadas por tick aunque el presupuesto de tiempo lo permitiera. */
     private static final int SYNC_HARD_CAP = 20_000;
+    /** Presupuesto máximo de candidatos por búsqueda de objetos; evita costes cuadráticos en chunks densos. */
+    private static final int ITEM_SEARCH_CANDIDATE_CAP = 128;
 
     private final SourceCorePlugin plugin;
     private final Map<UUID, Tracked> tracked = new HashMap<>();
     private final Map<UUID, Map<Long, ChunkStats>> stats = new HashMap<>();
     private final Map<UUID, Map<Long, Set<UUID>>> itemIndex = new HashMap<>();
     private final Map<UUID, int[]> worldCats = new HashMap<>();
+    private final Map<UUID, Map<EntityType, Integer>> worldTypes = new HashMap<>();
     private final Deque<Tracked> ring = new ArrayDeque<>();
     private int users;
     private BukkitTask populateTask;
@@ -140,6 +143,7 @@ public final class EntityTracker implements Listener {
             stats.clear();
             itemIndex.clear();
             worldCats.clear();
+            worldTypes.clear();
         }
     }
 
@@ -324,9 +328,10 @@ public final class EntityTracker implements Listener {
         cs.types.merge(type, 1, Integer::sum);
         cs.total++;
         worldCats.computeIfAbsent(world, k -> new int[EntityCategory.values().length])[category.ordinal()]++;
+        worldTypes.computeIfAbsent(world, k -> new HashMap<>()).merge(type, 1, Integer::sum);
         if (item) {
             itemIndex.computeIfAbsent(world, k -> new HashMap<>())
-                    .computeIfAbsent(chunk, k -> new HashSet<>()).add(id);
+                    .computeIfAbsent(chunk, k -> new java.util.LinkedHashSet<>()).add(id);
         }
     }
 
@@ -373,6 +378,13 @@ public final class EntityTracker implements Listener {
                 if (worldItems.isEmpty()) {
                     itemIndex.remove(t.world);
                 }
+            }
+        }
+        Map<EntityType, Integer> typeCounts = worldTypes.get(t.world);
+        if (typeCounts != null) {
+            typeCounts.computeIfPresent(t.type, (key, value) -> value <= 1 ? null : value - 1);
+            if (typeCounts.isEmpty()) {
+                worldTypes.remove(t.world);
             }
         }
         if (cats != null) {
@@ -496,17 +508,29 @@ public final class EntityTracker implements Listener {
         return cs == null ? 0 : cs.categories[category.ordinal()];
     }
 
+    /** Tipos y cantidades de entidades de un chunk (copia independiente). */
+    public synchronized Map<EntityType, Integer> chunkTypeTotals(UUID world, long chunkKey) {
+        Map<Long, ChunkStats> worldStats = stats.get(world);
+        ChunkStats chunk = worldStats == null ? null : worldStats.get(chunkKey);
+        return chunk == null ? Map.of() : new HashMap<>(chunk.types);
+    }
+
     public synchronized Map<EntityType, Integer> typeTotals(UUID world) {
+        if (world != null) {
+            Map<EntityType, Integer> counts = worldTypes.get(world);
+            return counts == null ? Map.of() : new HashMap<>(counts);
+        }
         Map<EntityType, Integer> out = new HashMap<>();
-        for (Map.Entry<UUID, Map<Long, ChunkStats>> w : stats.entrySet()) {
-            if (world != null && !w.getKey().equals(world)) {
-                continue;
-            }
-            for (ChunkStats cs : w.getValue().values()) {
-                cs.types.forEach((type, n) -> out.merge(type, n, Integer::sum));
-            }
+        for (Map<EntityType, Integer> counts : worldTypes.values()) {
+            counts.forEach((type, amount) -> out.merge(type, amount, Integer::sum));
         }
         return out;
+    }
+
+    /** Entidades de un tipo exacto en un mundo (contador incremental, O(1)). */
+    public synchronized int worldTypeCount(UUID world, EntityType type) {
+        Map<EntityType, Integer> counts = worldTypes.get(world);
+        return counts == null ? 0 : counts.getOrDefault(type, 0);
     }
 
     public synchronized int worldTotal(UUID world) {
@@ -592,20 +616,33 @@ public final class EntityTracker implements Listener {
         int minZ = (int) Math.floor((location.getZ() - radius)) >> 4;
         int maxZ = (int) Math.floor((location.getZ() + radius)) >> 4;
         double r2 = radius * radius;
+        int examined = 0;
+        search:
         for (int cx = minX; cx <= maxX; cx++) {
             for (int cz = minZ; cz <= maxZ; cz++) {
                 Set<UUID> ids = worldItems.get(Chunks.key(cx, cz));
-                if (ids == null) {
+                if (ids == null || ids.isEmpty()) {
                     continue;
                 }
-                for (UUID id : ids) {
+                // El índice es LinkedHashSet: rotar cada candidato revisado ofrece round-robin O(1)
+                // sin saltar linealmente hasta un cursor ni favorecer siempre a los primeros IDs.
+                while (!ids.isEmpty() && examined < ITEM_SEARCH_CANDIDATE_CAP) {
+                    UUID id = ids.iterator().next();
+                    ids.remove(id);
+                    ids.add(id);
+                    examined++;
                     Entity entity = Bukkit.getEntity(id);
-                    if (entity instanceof Item item && item.isValid()
-                            && item.getWorld().equals(world)
-                            && item.getLocation().distanceSquared(location) <= r2) {
+                    if (!(entity instanceof Item item) || !item.isValid() || !item.getWorld().equals(world)) {
+                        continue;
+                    }
+                    double dx = item.getX() - location.getX();
+                    double dy = item.getY() - location.getY();
+                    double dz = item.getZ() - location.getZ();
+                    if (dx * dx + dy * dy + dz * dz <= r2) {
                         out.add(item);
                     }
                 }
+                if (examined >= ITEM_SEARCH_CANDIDATE_CAP) break search;
             }
         }
         return out;

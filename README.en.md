@@ -145,6 +145,18 @@ What `menus.yml` can and cannot change:
 
 ## Feature details
 
+### Entity type diagnostics and hotspot navigation
+
+`/sourcecore entities [world]` shows categories and the top 10 exact entity types per world. `/sourcecore chunks info [world] [x] [z]` displays category and exact type counts using tracker data only. In the hotspot menu, click opens diagnostics; Shift-click teleports only if the chunk is already loaded and never force-loads it.
+
+### Limit and ItemStacking editors
+
+Tools exposes category and exact-type limits, per-world and radius scopes, plus BlockLimiter and RedstoneLimiter editors. The ItemStacking editor manages radius, maximum stack amount, minimum age, retry delay, whitelist, blacklist and disabled worlds. An empty whitelist allows all materials; once materials are added, only those are merged. BlockLimiter keeps up to 512 recent changes in memory, with material activity totals and safe navigation to coordinates only when their chunk is already loaded.
+
+### Per-world exact type limits
+
+In addition to category limits, `entity-limiter.per-world.types.<world>` lets you set a cap for a specific entity type (for example `VILLAGER: 30`). An exact type limit takes priority over that world's category limit. Configure it in Tools → World and type limits. Per-type counters are maintained incrementally and each limit lookup is O(1); no entity scans are triggered.
+
 - **Player utilities:** `/fly` and `/speed` values are stored in vanilla player data, so SourceCore **restores them on
   quit** and when the module is disabled (flight is only removed in Survival/Adventure; Creative and Spectator keep
   theirs). `/god` is memory-only. `/whois` IP and location need extra permissions.
@@ -178,8 +190,10 @@ What `menus.yml` can and cannot change:
   include entities outside the configured radius, while other chunks that only intersect the circle's edge are omitted.
   This is an approximation and can overcount or undercount compared with a true circular radius; radii under 16 only
   count the spawn chunk.
-- **Item stacking:** merges nearby identical items, preserving every unit.
+- **Item stacking:** merges nearby identical items, preserving every unit. Each spatial lookup examines at most 128 candidates; extremely dense chunks may defer some merges to later checks, but the budget never deletes or alters items.
 - **Redstone limiter:** `ALERT` by default; `LIMIT` cancels activations over the window threshold. No destructive actions.
+
+**3D redstone regions:** in addition to global per-block and per-chunk limits, `redstone-limiter.regions` supports up to 128 cuboid regions per world with inclusive X/Y/Z coordinates and per-mechanism thresholds. Regional limits apply alongside global limits; world, block and chunk exemptions take precedence. `piston-max-moved-blocks` optionally cancels piston extensions/retractions that move more than the configured threshold (0 = disabled). Create, edit and delete regions in Tools → Redstone regions; per-mechanism thresholds are edited from that menu. This does not force-load chunks or scan blocks.
 - **Block limiter:** off by default; denies placement above the limit. Bypass: `sourcecore.limits.bypass`.
 - **Cleanup:** preview + confirmation, `exclude-items` (diamond, netherite, elytra, totem, nether star, enchanted golden
   apple, shulker boxes by default), protection radius around players, batch deletion. It is never automatic.

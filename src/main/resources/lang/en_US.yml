@@ -143,6 +143,7 @@ commands:
     description: "SourceCore administration panel."
     diagnose-header: "<aqua>Server diagnosis:"
     entities-line: "<dark_gray> - <gray><category>: <white><count>"
+    entities-type-line: "<dark_gray>   <gray><type>: <white><count>"
     entities-world: "<aqua>World <white><world></white>: <white><total></white> tracked entities"
     help-header: "<gradient:#4facfe:#00f2fe><bold>SourceCore</bold></gradient> <gray>- available subcommands"
     help-line: "<aqua>/sourcecore <sub></aqua> <dark_gray>-</dark_gray> <gray><description>"
@@ -254,9 +255,61 @@ gui:
     none: "<red>There are no backups of <white><file></white>."
     restored: "<green><white><file></white> restored from its backup."
     title: "<dark_aqua>Backups"
-  chunks:
+  redstone-settings:
+    title: "<dark_aqua>Redstone settings"
+    number-prompt: "the new value"
+    saved: "<green>Redstone settings saved."
+    mode:
+      lore: "<gray>Current mode: <white><value>\n<yellow>Click to toggle ALERT / LIMIT."
+      name: "<gold>Operating mode"
+    window:
+      lore: "<gray>Window duration: <white><value> ticks"
+      name: "<aqua>Activation window"
+    piston:
+      lore: "<gray>Maximum moved blocks: <white><value>\n<gray>0 = disabled (vanilla)."
+      name: "<aqua>Piston movement cap"
+  redstone-regions:
+    title: "<dark_aqua>Redstone regions"
+    prompt-name: "the region name (A-Z, 0-9, hyphen or underscore)"
+    confirm-delete: "type DELETE to remove this region"
+    invalid-name: "<red>Invalid name. Use 1-32 characters: A-Z, 0-9, hyphen or underscore."
+    exists: "<red>Region <white><region></white> already exists."
+    invalid-y: "<red>Height must be between <white><min></white> and <white><max></white>."
+    saved: "<green>Redstone region saved."
+    coordinate:
+      min-x: "the minimum X coordinate"
+      min-y: "the minimum Y coordinate"
+      min-z: "the minimum Z coordinate"
+      max-x: "the maximum X coordinate"
+      max-y: "the maximum Y coordinate"
+      max-z: "the maximum Z coordinate"
+    add:
+      lore: "<gray>Create a 3D cuboid region."
+      name: "<green>Add region"
+    help:
+      lore: "<gray>Click: edit mechanism limits\n<gray>Shift-click: edit coordinates\n<gray>Right-click: delete (typed confirmation)"
+      name: "<aqua>Help"
     entry:
-      lore: "<gray>Entities: <white><total>\n<gray>Dominant: <white><category> (<count>)\n<yellow>Click for details"
+      lore: "<gray>World: <white><world>\n<gray>Min: <white><min-x>, <min-y>, <min-z>\n<gray>Max: <white><max-x>, <max-y>, <max-z>\n<gray>Blocked activations: <white><blocked>\n<yellow>Click: mechanisms\n<yellow>Shift-click: coordinates\n<yellow>Right-click: delete"
+      name: "<gold><region>"
+  block-history:
+    title: "<dark_aqua>Block history"
+    chunk-not-loaded: "<red>The chunk is no longer loaded; it will not be force-loaded."
+    details: "<gray><action> <white><material></white> at <white><world> <x>, <y>, <z></white> <dark_gray>(<player>, tick <tick>)"
+    actions:
+      place: "Placed"
+      break: "Broken"
+      remove: "Removed"
+    activity:
+      empty: "<gray>No activity recorded."
+      name: "<gold>Activity by material"
+    entry:
+      name: "<white><action>: <material>"
+      lore: "<gray>World: <white><world>\n<gray>Coordinates: <white><x>, <y>, <z>\n<gray>Player: <white><player>\n<dark_gray>Tick: <tick>\n<yellow>Click: details\n<yellow>Shift + click: teleport (loaded chunk only)"
+  chunks:
+    chunk-not-loaded: "<red>That chunk is no longer loaded; it will not be force-loaded."
+    entry:
+      lore: "<gray>Entities: <white><total>\n<gray>Dominant: <white><category> (<count>)\n<yellow>Click: view diagnostics\n<yellow>Shift + click: teleport (loaded only)"
       name: "<white><world> <gray>[<x>, <z>]"
     title: "<dark_aqua>Chunk analyzer"
   cleanup:
@@ -398,6 +451,32 @@ gui:
     world:
       lore: "<gray>Click to switch world (* = all)."
       name: "<aqua>World: <white><world>"
+  item-stacking:
+    title: "<dark_aqua>Item stacking"
+    number-prompt: "the new value"
+    pick-material: "<dark_aqua>Choose a material"
+    saved: "<green>Item stacking settings saved."
+    radius:
+      lore: "<gray>Search radius: <white><value> blocks"
+      name: "<aqua>Radius"
+    max-amount:
+      lore: "<gray>Maximum per stack (0 = vanilla): <white><value>"
+      name: "<aqua>Maximum amount"
+    min-age:
+      lore: "<gray>Minimum age before merging: <white><value> ticks"
+      name: "<aqua>Minimum age"
+    recheck:
+      lore: "<gray>Retry after first search: <white><value> ticks"
+      name: "<aqua>Recheck delay"
+    whitelist:
+      lore: "<gray>Allowed materials: <white><count>\n<yellow>Select to add or remove."
+      name: "<green>Whitelist"
+    blacklist:
+      lore: "<gray>Excluded materials: <white><count>\n<yellow>Select to add or remove."
+      name: "<red>Blacklist"
+    disabled-worlds:
+      lore: "<gray>Excluded worlds: <white><count>\n<yellow>Select to enable or disable."
+      name: "<red>Disabled worlds"
   input:
     cancelled: "<yellow>Operation cancelled."
     hint: "<gray>Type <white>cancel</white> to abort. You have 60 seconds."
@@ -502,6 +581,21 @@ gui:
         lore: "<gray>Maximum of an exact type within the configured radius.\n<gray>0 disables the limit.\n<gray>Saved immediately."
         name: "<aqua>Help"
       title: "<dark_aqua>Radius limits by type"
+    redstone-options:
+      lore: "<gray>ALERT/LIMIT mode, activation window\n<gray>and piston moved-block cap."
+      name: "<gold>Global redstone options"
+    redstone-region:
+      entry: "<gray>Per chunk: <white><value>\n<gray>Per block: <white><block>\n<yellow>Left click: change per chunk\n<yellow>Shift-left: change per block\n<yellow>Right click: remove"
+      help:
+        lore: "<gray>Activation thresholds for this mechanism\n<gray>inside the selected 3D region."
+        name: "<aqua>Help"
+      title: "<dark_aqua>Mechanisms: <world>"
+    entity-world-types:
+      entry: "<gray>Maximum per world: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
+      help:
+        lore: "<gray>Limit an exact entity type in the selected world.\n<gray>Takes priority over the world category limit."
+        name: "<aqua>Help"
+      title: "<dark_aqua>Per-type limits in <world>"
     entity-types:
       entry: "<gray>Maximum per chunk: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
       help:
@@ -1164,12 +1258,36 @@ gui:
     entity-types:
       lore: "<gray>Maximum entities per chunk\n<gray>by exact type."
       name: "<gold>Type limits"
+    entity-world-limits:
+      lore: "<gray>Select a world and configure\n<gray>entity type limits."
+      name: "<gold>World and type limits"
+    entity-world-defaults:
+      lore: "<gray>Fallback category limits\n<gray>for every world."
+      name: "<gold>Global category defaults"
+    entity-world-categories:
+      lore: "<gray>Configure category limits\n<gray>for each world."
+      name: "<gold>World and category limits"
+    entity-radius-categories:
+      lore: "<gray>Category limits within the radius\n<gray>of each creature spawn."
+      name: "<gold>Radius limits"
+    entity-radius-types:
+      lore: "<gray>Exact type limits within a radius."
+      name: "<gold>Radius limits by type"
+    block-history:
+      lore: "<gray>Recent history and material\n<gray>activity from BlockLimiter."
+      name: "<gold>Block history"
+    item-stacking:
+      lore: "<gray>Radius, minimum age and item\n<gray>merge filters."
+      name: "<gold>Item stacking"
     optimize:
       lore: "<gray>Recommendations for server\n<gray>files."
       name: "<green>Optimization"
     presets:
       lore: "<gray>Predefined limits per\n<gray>server type."
       name: "<light_purple>Profile presets"
+    redstone-regions:
+      lore: "<gray>3D regions with custom limits\n<gray>for redstone mechanisms."
+      name: "<gold>Redstone regions"
     redstone-limits:
       lore: "<gray>Maximum activations per mechanism."
       name: "<gold>Redstone limits"

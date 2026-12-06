@@ -42,6 +42,7 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
     private final Map<EntityType, Integer> radiusType = new HashMap<>();
     private final Map<EntityCategory, Integer> worldDefault = new EnumMap<>(EntityCategory.class);
     private final Map<String, Map<EntityCategory, Integer>> worldOverrides = new HashMap<>();
+    private final Map<String, Map<EntityType, Integer>> worldTypeOverrides = new HashMap<>();
     private final Set<String> disabledWorlds = new HashSet<>();
     private final Set<String> limitedReasons = new HashSet<>();
     private final Set<EntityType> exemptTypes = new HashSet<>();
@@ -81,6 +82,7 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
         radiusType.clear();
         worldDefault.clear();
         worldOverrides.clear();
+        worldTypeOverrides.clear();
         disabledWorlds.clear();
         limitedReasons.clear();
         exemptTypes.clear();
@@ -94,11 +96,19 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
         radiusBlocks = Math.max(0, Math.min(512, root.getInt("per-radius.radius", 32)));
         readCategories(root.getConfigurationSection("per-world.default"), worldDefault);
         ConfigurationSection worlds = root.getConfigurationSection("per-world.worlds");
+        ConfigurationSection worldTypes = root.getConfigurationSection("per-world.types");
         if (worlds != null) {
             for (String name : worlds.getKeys(false)) {
                 Map<EntityCategory, Integer> map = new EnumMap<>(EntityCategory.class);
                 readCategories(worlds.getConfigurationSection(name), map);
                 worldOverrides.put(name, map);
+            }
+        }
+        if (worldTypes != null) {
+            for (String name : worldTypes.getKeys(false)) {
+                Map<EntityType, Integer> types = new HashMap<>();
+                readTypes(worldTypes.getConfigurationSection(name), types);
+                worldTypeOverrides.put(name, types);
             }
         }
         disabledWorlds.addAll(root.getStringList("disabled-worlds"));
@@ -219,16 +229,16 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
         int cz = location.getBlockZ() >> 4;
         long chunk = Chunks.key(cx, cz);
 
-        Integer limit = chunkCategory.get(category);
         Integer typeLimit = chunkType.get(type);
+        Integer limit = typeLimit == null ? chunkCategory.get(category) : null;
         if (limit != null && tracker.chunkCategoryCount(id, chunk, category) >= limit) {
             return "chunk";
         }
         if (typeLimit != null && tracker.chunkTypeCount(id, chunk, type) >= typeLimit) {
             return "chunk";
         }
-        Integer radiusLimit = radiusCategory.get(category);
         Integer radiusTypeLimit = radiusType.get(type);
+        Integer radiusLimit = radiusTypeLimit == null ? radiusCategory.get(category) : null;
         if ((radiusLimit != null || radiusTypeLimit != null) && radiusBlocks > 0) {
             int categoryCount = 0;
             int typeCount = 0;
@@ -259,7 +269,12 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
             }
         }
         Map<EntityCategory, Integer> perWorld = worldOverrides.getOrDefault(world.getName(), worldDefault);
-        Integer worldLimit = perWorld.get(category);
+        Map<EntityType, Integer> perWorldTypes = worldTypeOverrides.get(world.getName());
+        Integer worldTypeLimit = perWorldTypes == null ? null : perWorldTypes.get(type);
+        Integer worldLimit = worldTypeLimit == null ? perWorld.get(category) : null;
+        if (worldTypeLimit != null && tracker.worldTypeCount(id, type) >= worldTypeLimit) {
+            return "world";
+        }
         if (worldLimit != null && tracker.worldCategoryCount(id, category) >= worldLimit) {
             return "world";
         }
