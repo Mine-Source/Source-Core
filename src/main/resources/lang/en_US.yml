@@ -255,6 +255,20 @@ gui:
     none: "<red>There are no backups of <white><file></white>."
     restored: "<green><white><file></white> restored from its backup."
     title: "<dark_aqua>Backups"
+  block-history:
+    title: "<dark_aqua>Block history"
+    chunk-not-loaded: "<red>The chunk is no longer loaded; it will not be force-loaded."
+    details: "<gray><action> <white><material></white> at <white><world> <x>, <y>, <z></white> <dark_gray>(<player>, tick <tick>)"
+    actions:
+      place: "Placed"
+      break: "Broken"
+      remove: "Removed"
+    activity:
+      empty: "<gray>No activity recorded."
+      name: "<gold>Activity by material"
+    entry:
+      name: "<white><action>: <material>"
+      lore: "<gray>World: <white><world>\n<gray>Coordinates: <white><x>, <y>, <z>\n<gray>Player: <white><player>\n<dark_gray>Tick: <tick>\n<yellow>Click: details\n<yellow>Shift + click: teleport (loaded chunk only)"
   chunks:
     chunk-not-loaded: "<red>That chunk is no longer loaded; it will not be force-loaded."
     entry:
@@ -1210,6 +1224,9 @@ gui:
     entity-radius-types:
       lore: "<gray>Exact type limits within a radius."
       name: "<gold>Radius limits by type"
+    block-history:
+      lore: "<gray>Recent history and material\n<gray>activity from BlockLimiter."
+      name: "<gold>Block history"
     item-stacking:
       lore: "<gray>Radius, minimum age and item\n<gray>merge filters."
       name: "<gold>Item stacking"
