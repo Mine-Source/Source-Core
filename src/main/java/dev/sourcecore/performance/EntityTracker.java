@@ -624,9 +624,10 @@ public final class EntityTracker implements Listener {
                 if (ids == null || ids.isEmpty()) {
                     continue;
                 }
-                // El índice es LinkedHashSet: rotar cada candidato revisado ofrece round-robin O(1)
-                // sin saltar linealmente hasta un cursor ni favorecer siempre a los primeros IDs.
-                while (!ids.isEmpty() && examined < ITEM_SEARCH_CANDIDATE_CAP) {
+                // Examina cada ID como máximo una vez por consulta. Sin este límite local,
+                // un chunk con pocos objetos se recorría repetidamente hasta consumir el presupuesto global.
+                int chunkBudget = Math.min(ids.size(), ITEM_SEARCH_CANDIDATE_CAP - examined);
+                for (int visited = 0; visited < chunkBudget; visited++) {
                     UUID id = ids.iterator().next();
                     ids.remove(id);
                     ids.add(id);
