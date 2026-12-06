@@ -2,11 +2,13 @@ package dev.sourcecore.gui.admin;
 
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.gui.Menu;
+import dev.sourcecore.gui.SelectorMenu;
 import dev.sourcecore.performance.cleanup.CleanupMenu;
 import dev.sourcecore.performance.cleanup.CleanupModule;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.Bukkit;
 
 /** Herramientas administrativas: limpieza, editores de límites, optimización y copias de seguridad. */
 public final class ToolsMenu extends Menu {
@@ -37,6 +39,10 @@ public final class ToolsMenu extends Menu {
                 click -> new LimitsEditorMenu(plugin, viewer, LimitsEditorMenu.Kind.ENTITY_CATEGORIES).open());
         set(12, icon(Material.SPAWNER, "gui.tools.entity-types"),
                 click -> new LimitsEditorMenu(plugin, viewer, LimitsEditorMenu.Kind.ENTITY_TYPES).open());
+        set(21, icon(Material.GRASS_BLOCK, "gui.tools.entity-world-limits"), click ->
+                SelectorMenu.worlds(plugin, viewer, "gui.limits.pick-world", () -> new ToolsMenu(plugin, viewer),
+                        world -> new LimitsEditorMenu(plugin, viewer, LimitsEditorMenu.Kind.ENTITY_WORLD_TYPES, world.getName(),
+                                () -> new ToolsMenu(plugin, viewer))).open());
         set(13, icon(Material.HOPPER, "gui.tools.block-limits"),
                 click -> new LimitsEditorMenu(plugin, viewer, LimitsEditorMenu.Kind.BLOCKS).open());
         set(14, icon(Material.REDSTONE, "gui.tools.redstone-limits"),
