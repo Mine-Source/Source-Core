@@ -6,9 +6,10 @@ a setup wizard and two complete languages.
 
 > Versión en español (guía completa para principiantes): [README.md](README.md)
 
-> **Honest status:** SourceCore was written and reviewed **statically**. It has **not been compiled or run on a real
-> server yet**; the real compilation is done by GitHub Actions (`mvn clean package`). If something does not behave as
-> described here, report it so it can be fixed. There are no automated tests in this project.
+> **Honest status:** The published version has been **successfully compiled by GitHub Actions**, and its JAR passed the workflow's
+> structural checks. This confirms compilation and packaging (including resources and SQLite), but **does not replace
+> functional testing on a real Paper server**. This project has no automated tests: install it on a test server first
+> and follow the verification checklist in this guide.
 
 ## Requirements and compatibility
 
@@ -62,6 +63,14 @@ module releases its commands, listeners, tasks and services.
 | `block-limiter` | **off** | Per-chunk block limits (denies placement only) |
 | `cleanup` | on | Safe item/mob cleanup with preview, confirmation and batching |
 | `protection` | on | Action rate limits, ender pearl rules, oversized stack handling. **Not an anticheat** |
+
+## Protection details
+
+Oversized item stacks are inspected on inventory clicks and item pickups. When automatic splitting is enabled,
+SourceCore preserves every unit and returns overflow to the inventory or drops leftovers beside the player. To avoid
+memory exhaustion from maliciously huge stack amounts, automatic splitting is capped at **256 additional stacks per
+anomalous stack**. Above that threshold the original stack is left untouched and a console warning asks for manual
+review; SourceCore will not allocate thousands or millions of item stacks in one tick.
 
 ## Commands
 

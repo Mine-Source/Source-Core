@@ -33,6 +33,17 @@ jobs:
         id: v
         run: echo "version=$(mvn -B -ntp -q -DforceStdout help:evaluate -Dexpression=project.version)" >> "$GITHUB_OUTPUT"
 
+      - name: Validar etiqueta de versión
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$TAG_VERSION" != "$VERSION" ]; then
+            echo "La etiqueta ${GITHUB_REF_NAME} no coincide con la versión ${VERSION} del pom.xml."
+            exit 1
+          fi
+
       - name: Verificar JAR
         run: |
           JAR="target/SourceCore-${{ steps.v.outputs.version }}.jar"
