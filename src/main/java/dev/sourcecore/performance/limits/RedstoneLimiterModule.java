@@ -127,8 +127,10 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                     plugin.getLogger().warning("limits.yml redstone-limiter: material desconocido '" + name + "'");
                     continue;
                 }
-                limits.put(material, new Limit(Math.max(0, Math.min(100_000, mechanisms.getInt(name + ".per-block", 0))),
-                        Math.max(0, Math.min(1_000_000, mechanisms.getInt(name + ".per-chunk", 0)))));
+                int perBlock = Math.max(0, Math.min(100_000, mechanisms.getInt(name + ".per-block", 0)));
+                int perChunk = Math.max(0, Math.min(1_000_000, mechanisms.getInt(name + ".per-chunk", 0)));
+                if (perBlock == 0 && perChunk == 0) continue;
+                limits.put(material, new Limit(perBlock, perChunk));
                 if (material != Material.PISTON && material != Material.STICKY_PISTON
                         && material != Material.DISPENSER && material != Material.DROPPER) {
                     redstoneEventMaterials.add(material);
