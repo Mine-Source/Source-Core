@@ -3,6 +3,7 @@ package dev.sourcecore.gui.admin;
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.gui.Menu;
 import dev.sourcecore.gui.SelectorMenu;
+import dev.sourcecore.performance.limits.BlockLimiterModule;
 import dev.sourcecore.performance.cleanup.CleanupMenu;
 import dev.sourcecore.performance.cleanup.CleanupModule;
 import net.kyori.adventure.text.Component;
@@ -52,6 +53,14 @@ public final class ToolsMenu extends Menu {
                 click -> new LimitsEditorMenu(plugin, viewer, LimitsEditorMenu.Kind.ENTITY_RADIUS_TYPES).open());
         set(25, icon(Material.HOPPER, "gui.tools.item-stacking"),
                 click -> new ItemStackingMenu(plugin, viewer).open());
+        set(26, icon(Material.BRICKS, "gui.tools.block-history"), click -> {
+            BlockLimiterModule module = plugin.modules().active(BlockLimiterModule.class);
+            if (module == null) {
+                Ui.requireActive(plugin, viewer, "block-limiter");
+                return;
+            }
+            new BlockHistoryMenu(plugin, viewer, module).open();
+        });
         set(13, icon(Material.HOPPER, "gui.tools.block-limits"),
                 click -> new LimitsEditorMenu(plugin, viewer, LimitsEditorMenu.Kind.BLOCKS).open());
         set(14, icon(Material.REDSTONE, "gui.tools.redstone-limits"),
