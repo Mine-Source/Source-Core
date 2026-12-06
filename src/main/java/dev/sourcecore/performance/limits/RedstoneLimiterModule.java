@@ -174,6 +174,12 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                 regions.add(new Region(id, world,
                         Math.min(minX, maxX), Math.min(minY, maxY), Math.min(minZ, maxZ),
                         Math.max(minX, maxX), Math.max(minY, maxY), Math.max(minZ, maxZ), regionLimits));
+                for (Material material : regionLimits.keySet()) {
+                    if (material != Material.PISTON && material != Material.STICKY_PISTON
+                            && material != Material.DISPENSER && material != Material.DROPPER) {
+                        redstoneEventMaterials.add(material);
+                    }
+                }
                 loaded++;
             }
         }
@@ -225,7 +231,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         long now = nowTicks();
         Limit global = limits.get(material);
         boolean over = false;
-        boolean first = false;
+        String alertScope = null;
         if (global != null) {
             int blockCount = bump(blocks, blockKey, now);
             int chunkCount = bump(chunks, chunk, now);
@@ -233,9 +239,9 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                     || (global.perChunk() > 0 && chunkCount > global.perChunk());
             if (globalOver) {
                 over = true;
-                first |= (global.perBlock() > 0 && blockCount == global.perBlock() + 1)
+                boolean first = (global.perBlock() > 0 && blockCount == global.perBlock() + 1)
                         || (global.perChunk() > 0 && chunkCount == global.perChunk() + 1);
-                raiseAlert(block, material, "global", now);
+                if (first && alertScope == null) alertScope = "global";
             }
         }
         for (Region region : regions) {
@@ -250,12 +256,13 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                     || (regional.perChunk() > 0 && chunkCount > regional.perChunk());
             if (regionalOver) {
                 over = true;
-                first |= (regional.perBlock() > 0 && blockCount == regional.perBlock() + 1)
+                boolean first = (regional.perBlock() > 0 && blockCount == regional.perBlock() + 1)
                         || (regional.perChunk() > 0 && chunkCount == regional.perChunk() + 1);
-                raiseAlert(block, material, region.id(), now);
+                if (first && alertScope == null) alertScope = region.id();
             }
         }
         if (!over) return false;
+        if (alertScope != null) raiseAlert(block, material, alertScope, now);
         if (limitMode) blocked.computeIfAbsent(material.name(), key -> new LongAdder()).increment();
         return limitMode;
     }
