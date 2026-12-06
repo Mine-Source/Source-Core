@@ -143,6 +143,7 @@ commands:
     description: "Panel de administración de SourceCore."
     diagnose-header: "<aqua>Diagnóstico del servidor:"
     entities-line: "<dark_gray> - <gray><category>: <white><count>"
+    entities-type-line: "<dark_gray>   <gray><type>: <white><count>"
     entities-world: "<aqua>Mundo <white><world></white>: <white><total></white> entidades seguidas"
     help-header: "<gradient:#4facfe:#00f2fe><bold>SourceCore</bold></gradient> <gray>- subcomandos disponibles"
     help-line: "<aqua>/sourcecore <sub></aqua> <dark_gray>-</dark_gray> <gray><description>"
@@ -255,8 +256,9 @@ gui:
     restored: "<green><white><file></white> restaurado desde su copia."
     title: "<dark_aqua>Copias de seguridad"
   chunks:
+    chunk-not-loaded: "<red>Ese chunk ya no está cargado; no se forzará su carga."
     entry:
-      lore: "<gray>Entidades: <white><total>\n<gray>Dominante: <white><category> (<count>)\n<yellow>Clic para ver el detalle"
+      lore: "<gray>Entidades: <white><total>\n<gray>Dominante: <white><category> (<count>)\n<yellow>Clic: ver diagnóstico\n<yellow>Mayús + clic: teletransportarse (solo cargado)"
       name: "<white><world> <gray>[<x>, <z>]"
     title: "<dark_aqua>Analizador de chunks"
   cleanup:
