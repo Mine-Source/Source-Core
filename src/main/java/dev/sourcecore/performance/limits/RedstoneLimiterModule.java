@@ -227,12 +227,10 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
     /** Registra una activación global y en cada región 3D coincidente. */
     private boolean record(Block block) {
         Material material = block.getType();
-        if (exemptWorlds.contains(block.getWorld().getName())) return false;
+        if (isExempt(block)) return false;
         UUID world = block.getWorld().getUID();
         long chunkKey = Chunks.keyOfBlock(block.getX(), block.getZ());
         Key blockKey = new Key(world, Chunks.blockKey(block.getX(), block.getY(), block.getZ()));
-        Key chunk = new Key(world, chunkKey);
-        if (exemptBlocks.contains(blockKey) || exemptChunks.contains(chunk)) return false;
 
         long now = nowTicks();
         Limit global = limits.get(material);
@@ -273,8 +271,15 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         return limitMode;
     }
 
+    private boolean isExempt(Block block) {
+        if (exemptWorlds.contains(block.getWorld().getName())) return true;
+        UUID world = block.getWorld().getUID();
+        return exemptBlocks.contains(new Key(world, Chunks.blockKey(block.getX(), block.getY(), block.getZ())))
+                || exemptChunks.contains(new Key(world, Chunks.keyOfBlock(block.getX(), block.getZ())));
+    }
+
     private boolean tooManyPistonBlocks(Block piston, int movedBlocks) {
-        if (pistonMaxMovedBlocks <= 0 || movedBlocks <= pistonMaxMovedBlocks) return false;
+        if (isExempt(piston) || pistonMaxMovedBlocks <= 0 || movedBlocks <= pistonMaxMovedBlocks) return false;
         raiseAlert(piston, piston.getType(), "piston-moved-blocks");
         if (limitMode) {
             blocked.computeIfAbsent(piston.getType().name(), key -> new LongAdder()).increment();
