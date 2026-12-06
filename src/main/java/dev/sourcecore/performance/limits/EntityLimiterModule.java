@@ -99,11 +99,16 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
         ConfigurationSection worldTypes = root.getConfigurationSection("per-world.types");
         if (worlds != null) {
             for (String name : worlds.getKeys(false)) {
-                ConfigurationSection worldSection = worlds.getConfigurationSection(name);
                 Map<EntityCategory, Integer> map = new EnumMap<>(EntityCategory.class);
-                readCategories(worldSection, map);
+                readCategories(worlds.getConfigurationSection(name), map);
                 worldOverrides.put(name, map);
             }
+        }
+        if (worldTypes != null) {
+            for (String name : worldTypes.getKeys(false)) {
+                Map<EntityType, Integer> types = new HashMap<>();
+                readTypes(worldTypes.getConfigurationSection(name), types);
+                worldTypeOverrides.put(name, types);
             }
         }
         disabledWorlds.addAll(root.getStringList("disabled-worlds"));
