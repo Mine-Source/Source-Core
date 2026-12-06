@@ -149,8 +149,11 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                 String world = section.getString("world", "").trim();
                 ConfigurationSection bounds = section.getConfigurationSection("bounds");
                 ConfigurationSection mechanisms = section.getConfigurationSection("mechanisms");
-                if (world.isEmpty() || bounds == null || mechanisms == null) {
-                    plugin.getLogger().warning("limits.yml redstone-limiter: región '" + id + "' incompleta (world/bounds/mechanisms).");
+                if (id.isBlank() || id.length() > 64 || world.isEmpty() || world.length() > 128
+                        || bounds == null || mechanisms == null
+                        || !bounds.contains("min-x") || !bounds.contains("min-y") || !bounds.contains("min-z")
+                        || !bounds.contains("max-x") || !bounds.contains("max-y") || !bounds.contains("max-z")) {
+                    plugin.getLogger().warning("limits.yml redstone-limiter: región '" + id + "' incompleta o inválida (id/world/bounds/mechanisms).");
                     continue;
                 }
                 int minX = bounds.getInt("min-x");
