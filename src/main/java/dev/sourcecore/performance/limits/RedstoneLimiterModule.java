@@ -124,8 +124,8 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                     plugin.getLogger().warning("limits.yml redstone-limiter: material desconocido '" + name + "'");
                     continue;
                 }
-                limits.put(material, new Limit(Math.max(0, mechanisms.getInt(name + ".per-block", 0)),
-                        Math.max(0, mechanisms.getInt(name + ".per-chunk", 0))));
+                limits.put(material, new Limit(Math.max(0, Math.min(100_000, mechanisms.getInt(name + ".per-block", 0))),
+                        Math.max(0, Math.min(1_000_000, mechanisms.getInt(name + ".per-chunk", 0)))));
                 if (material != Material.PISTON && material != Material.STICKY_PISTON
                         && material != Material.DISPENSER && material != Material.DROPPER) {
                     redstoneEventMaterials.add(material);
@@ -262,12 +262,12 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
             }
         }
         if (!over) return false;
-        if (alertScope != null) raiseAlert(block, material, alertScope, now);
+        if (alertScope != null) raiseAlert(block, material, alertScope);
         if (limitMode) blocked.computeIfAbsent(material.name(), key -> new LongAdder()).increment();
         return limitMode;
     }
 
-    private void raiseAlert(Block block, Material material, String scope, long now) {
+    private void raiseAlert(Block block, Material material, String scope) {
         int cx = block.getX() >> 4;
         int cz = block.getZ() >> 4;
         String mechanism = material.name();
