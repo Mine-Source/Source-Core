@@ -68,6 +68,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
     private final Map<String, LongAdder> blocked = new ConcurrentHashMap<>();
     private boolean limitMode;
     private long windowTicks = 20;
+    private int pistonMaxMovedBlocks;
 
     public RedstoneLimiterModule(SourceCorePlugin plugin) {
         super(plugin, "redstone-limiter");
@@ -117,6 +118,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         }
         limitMode = "LIMIT".equalsIgnoreCase(root.getString("mode", "ALERT"));
         windowTicks = Math.max(5, Math.min(72_000, root.getInt("window-ticks", 20)));
+        pistonMaxMovedBlocks = Math.max(0, Math.min(12, root.getInt("piston-max-moved-blocks", 0)));
         ConfigurationSection mechanisms = root.getConfigurationSection("mechanisms");
         if (mechanisms != null) {
             for (String name : mechanisms.getKeys(false)) {
@@ -268,6 +270,15 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         return limitMode;
     }
 
+    private boolean tooManyPistonBlocks(Block piston, int movedBlocks) {
+        if (pistonMaxMovedBlocks <= 0 || movedBlocks <= pistonMaxMovedBlocks) return false;
+        raiseAlert(piston, piston.getType(), "piston-moved-blocks");
+        if (limitMode) {
+            blocked.computeIfAbsent(piston.getType().name(), key -> new LongAdder()).increment();
+        }
+        return limitMode;
+    }
+
     private void raiseAlert(Block block, Material material, String scope) {
         int cx = block.getX() >> 4;
         int cz = block.getZ() >> 4;
@@ -301,19 +312,19 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onExtend(BlockPistonExtendEvent event) {
-        if (record(event.getBlock())) {
+        if (tooManyPistonBlocks(event.getBlock(), event.getBlocks().size()) || record(event.getBlock())) {
             event.setCancelled(true);
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onRetract(BlockPistonRetractEvent event) {
-        if (record(event.getBlock())) {
+        if (tooManyPistonBlocks(event.getBlock(), event.getBlocks().size()) || record(event.getBlock())) {
             event.setCancelled(true);
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDispense(BlockDispenseEvent event) {
         if (record(event.getBlock())) {
             event.setCancelled(true);
