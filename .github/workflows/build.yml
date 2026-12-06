@@ -3,41 +3,74 @@ name: Build
 on:
   push:
     branches: [main]
+    tags: ['v*']
 
 permissions:
   contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - name: Java 21
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
 
       - name: Compilar
-        run: mvn -B -ntp -Dmaven.test.skip=true clean package
+        run: mvn -B -ntp clean package
 
-      - name: Leer versión
+      - name: Leer versión del pom
         id: v
         run: echo "version=$(mvn -B -ntp -q -DforceStdout help:evaluate -Dexpression=project.version)" >> "$GITHUB_OUTPUT"
 
-      - name: Crear ZIP del código fuente
+      - name: Verificar JAR
+        run: |
+          JAR="target/SourceCore-${{ steps.v.outputs.version }}.jar"
+          test -f "$JAR"
+          unzip -l "$JAR" | grep -q "plugin.yml"
+          unzip -l "$JAR" | grep -q "org/sqlite/JDBC.class"
+          unzip -l "$JAR" | grep -q "META-INF/services/java.sql.Driver"
+          if unzip -l "$JAR" | grep -q "io/papermc/paper/"; then echo "Paper API empaquetada"; exit 1; fi
+
+      - name: ZIP del código fuente
         run: git archive --format=zip --prefix="SourceCore-${{ steps.v.outputs.version }}/" -o "SourceCore-${{ steps.v.outputs.version }}-source.zip" HEAD
+
+      - name: Subir artefactos
+        uses: actions/upload-artifact@v4
+        with:
+          name: SourceCore-${{ steps.v.outputs.version }}
+          path: |
+            target/SourceCore-${{ steps.v.outputs.version }}.jar
+            SourceCore-${{ steps.v.outputs.version }}-source.zip
 
       - name: Publicar release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.v.outputs.version }}
         run: |
-          TAG="v$VERSION"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="v${VERSION}"
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "La release $TAG ya existe, no se duplica."
+            echo "La release $TAG ya existe; no se duplica."
             exit 0
           fi
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "SourceCore $VERSION" --generate-notes \
-            "target/SourceCore-$VERSION.jar" "SourceCore-$VERSION-source.zip"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TARGET_ARGS="--verify-tag"
+          else
+            TARGET_ARGS="--target ${GITHUB_SHA}"
+          fi
+          gh release create "$TAG" $TARGET_ARGS --title "SourceCore ${VERSION}" --generate-notes \
+            "target/SourceCore-${VERSION}.jar" "SourceCore-${VERSION}-source.zip"
