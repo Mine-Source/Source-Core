@@ -108,8 +108,8 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         cacheMax = 2048;
         areaRadius = 0;
         if (root != null) {
-            cacheMax = Math.max(16, root.getInt("cache-max-chunks", 2048));
-            rescanMillis = Math.max(30, root.getInt("rescan-interval-seconds", 600)) * 1000L;
+            cacheMax = Math.max(16, Math.min(16_384, root.getInt("cache-max-chunks", 2048)));
+            rescanMillis = Math.max(30L, Math.min(86_400L, root.getLong("rescan-interval-seconds", 600L))) * 1000L;
             areaRadius = Math.max(0, Math.min(3, root.getInt("per-area.radius-chunks", 0)));
             readMaterials(root.getConfigurationSection("per-chunk"), chunkLimits);
             readMaterials(root.getConfigurationSection("per-area.limits"), areaLimits);
