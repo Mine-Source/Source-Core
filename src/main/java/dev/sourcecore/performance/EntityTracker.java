@@ -508,6 +508,13 @@ public final class EntityTracker implements Listener {
         return cs == null ? 0 : cs.categories[category.ordinal()];
     }
 
+    /** Tipos y cantidades de entidades de un chunk (copia independiente). */
+    public synchronized Map<EntityType, Integer> chunkTypeTotals(UUID world, long chunkKey) {
+        Map<Long, ChunkStats> worldStats = stats.get(world);
+        ChunkStats chunk = worldStats == null ? null : worldStats.get(chunkKey);
+        return chunk == null ? Map.of() : new HashMap<>(chunk.types);
+    }
+
     public synchronized Map<EntityType, Integer> typeTotals(UUID world) {
         Map<EntityType, Integer> out = new HashMap<>();
         for (Map.Entry<UUID, Map<Long, ChunkStats>> w : stats.entrySet()) {
