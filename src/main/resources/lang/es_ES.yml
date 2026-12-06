@@ -255,6 +255,20 @@ gui:
     none: "<red>No hay copias de <white><file></white>."
     restored: "<green><white><file></white> restaurado desde su copia."
     title: "<dark_aqua>Copias de seguridad"
+  block-history:
+    title: "<dark_aqua>Historial de bloques"
+    chunk-not-loaded: "<red>El chunk ya no está cargado; no se forzará su carga."
+    details: "<gray><action> <white><material></white> en <white><world> <x>, <y>, <z></white> <dark_gray>(<player>, tick <tick>)"
+    actions:
+      place: "Colocado"
+      break: "Roto"
+      remove: "Retirado"
+    activity:
+      empty: "<gray>Sin actividad registrada."
+      name: "<gold>Actividad por material"
+    entry:
+      name: "<white><action>: <material>"
+      lore: "<gray>Mundo: <white><world>\n<gray>Coordenadas: <white><x>, <y>, <z>\n<gray>Jugador: <white><player>\n<dark_gray>Tick: <tick>\n<yellow>Clic: detalles\n<yellow>Mayús + clic: teletransportarse (solo chunk cargado)"
   chunks:
     chunk-not-loaded: "<red>Ese chunk ya no está cargado; no se forzará su carga."
     entry:
@@ -1210,6 +1224,9 @@ gui:
     entity-radius-types:
       lore: "<gray>Límites por tipo exacto en un radio."
       name: "<gold>Límites por radio y tipo"
+    block-history:
+      lore: "<gray>Historial reciente y actividad\n<gray>por material del BlockLimiter."
+      name: "<gold>Historial de bloques"
     item-stacking:
       lore: "<gray>Radio, edad mínima y filtros\n<gray>de fusión de objetos."
       name: "<gold>Apilamiento de objetos"
