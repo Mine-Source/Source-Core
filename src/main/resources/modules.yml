@@ -1,0 +1,18 @@
+# SourceCore - modules.yml
+# Cada módulo es independiente. Al desactivar uno se liberan sus comandos, listeners y tareas.
+modules:
+  player-utilities: true
+  player-info: true
+  preferences: true
+  afk: true
+  interactions: true
+  server-utilities: true
+  guide: true
+  performance: true
+  entity-limiter: true
+  item-stacking: true
+  redstone-limiter: true
+  # Desactivado por defecto: solo tiene sentido en servidores que quieran limitar bloques.
+  block-limiter: false
+  cleanup: true
+  protection: true

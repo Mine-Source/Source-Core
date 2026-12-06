@@ -1,0 +1,6 @@
+# SourceCore - storage.yml
+sqlite:
+  # Archivo dentro de plugins/SourceCore/
+  file: data.db
+  wal: true
+  busy-timeout-ms: 5000

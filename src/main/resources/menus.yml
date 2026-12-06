@@ -1,0 +1,370 @@
+# SourceCore - menus.yml
+# Personalización de TODOS los menús. Los textos NO se escriben aquí: se usan claves de idioma (lang/*.yml).
+# Tras editar, usa /sourcecore reload.
+#
+# menus.<id>:
+#   rows: 1-6                 número de filas (no aplica a menús paginados: siempre 6)
+#   title: clave.de.idioma    otro título (opcional; debe existir en el idioma)
+#   filler: true|false|MATERIAL   relleno de huecos de este menú (por defecto style.filler)
+#   decorations:              elementos decorativos en huecos libres: [{slot: 0, material: BLACK_STAINED_GLASS_PANE}]
+#                             (opcional name: clave de idioma con .name y .lore)
+#   items.<elemento>:         slot, material, visible, glow, lang (otra clave de idioma base: <lang>.name / <lang>.lore)
+#
+# El <elemento> es la clave de idioma del botón sin "gui." y con guiones: gui.tools.cleanup = tools-cleanup.
+# Un botón oculto (visible: false) no se muestra ni se puede pulsar. Los botones de navegación comunes
+# (common-back, common-close, common-prev, common-next, common-page) se personalizan igual.
+# Un elemento que no aparece en este archivo conserva su aspecto por defecto; puedes añadir cualquiera.
+#
+# Elementos dinámicos (se repiten o cambian según el estado). Admiten material, glow, visible y lang
+# (el slot solo se aplica a los que tienen un identificador propio e invariable):
+#   modules / wizard    module-<id> (spawn, afk, ...) y el grupo "module" para todos a la vez
+#   presets / wizard    profile-<id> (survival, skyblock, ...) y el grupo "profile"
+#   wizard              language-<código>, grupo "language"; intensity-<strict|balanced|permissive>, grupo "intensity"
+#   languagemanager     language-<código>, grupo "language"
+#   entities            category-<hostile|animal|...>, grupo "category"; top
+#   performance         tps, mspt, memory, gc, cpu, world-totals y "world" (un icono por mundo; sin slot)
+#   settings            setting-<id del ajuste> y el grupo "setting" (todos los ajustes)
+#   backups / optimize  entry-<archivo o regla> y el grupo "entry"
+#   alerts              entry-<critical|warning|info> (sin slot)
+#   diagnose            finding-<nivel> (sin slot)
+#   translationkeys     entry-<missing|modified|ok> (sin slot)
+#   chunks, listeditor, limitseditor, translationcategory, selector   grupo "entry" (sin slot)
+#   guide               page-<id de la página> y el grupo "page"
+# Con "lang" se sustituye la clave base de idioma (<lang>.name y el resto de sufijos que use el elemento);
+# si la clave no existe o está incompleta se ignora y se usa la original.
+
+style:
+  # Material decorativo que rellena los huecos de los menús.
+  filler: GRAY_STAINED_GLASS_PANE
+
+guide:
+  # Abre la guía automáticamente a jugadores que entran por primera vez.
+  show-on-first-join: true
+  # Cada página usa las claves de idioma guide.page.<id>.name/.summary/.lore
+  pages:
+    start:
+      icon: COMPASS
+      slot: 10
+      command: help
+    stations:
+      icon: CRAFTING_TABLE
+      slot: 12
+      command: craft
+    info:
+      icon: SPYGLASS
+      slot: 14
+      command: list
+    afk:
+      icon: CLOCK
+      slot: 16
+      command: afk
+    personal:
+      icon: DAYLIGHT_DETECTOR
+      slot: 20
+      command: preferences
+    language:
+      icon: BOOK
+      slot: 22
+      command: language
+
+menus:
+  alerts:  # AlertsMenu
+    decorations: []
+    items:
+      common-back: {slot: 45, material: ARROW, visible: true}
+      alerts-clear: {slot: 46, material: LAVA_BUCKET, visible: true}
+      common-prev: {slot: 48, material: ARROW, visible: true}
+      common-page: {slot: 49, material: PAPER, visible: true}
+      common-next: {slot: 50, material: ARROW, visible: true}
+      common-close: {slot: 53, material: BARRIER, visible: true}
+  backups:  # BackupsMenu
+    decorations: []
+    items:
+      common-back: {slot: 45, material: ARROW, visible: true}
+      common-prev: {slot: 48, material: ARROW, visible: true}
+      common-page: {slot: 49, material: PAPER, visible: true}
+      common-next: {slot: 50, material: ARROW, visible: true}
+      common-close: {slot: 53, material: BARRIER, visible: true}
+  chunks:  # ChunksMenu
+    decorations: []
+    items:
+      common-back: {slot: 45, material: ARROW, visible: true}
+      common-prev: {slot: 48, material: ARROW, visible: true}
+      common-page: {slot: 49, material: PAPER, visible: true}
+      common-next: {slot: 50, material: ARROW, visible: true}
+      common-close: {slot: 53, material: BARRIER, visible: true}
+  cleanup:  # CleanupMenu
+    rows: 4
+    decorations: []
+    items:
+      cleanup-world: {slot: 10, material: GRASS_BLOCK, visible: true}
+      cleanup-all-worlds: {slot: 11, material: BARRIER, visible: true}
+      cleanup-items: {slot: 12, material: DROPPER, visible: true}
+      cleanup-execute: {slot: 22, material: LIME_CONCRETE, visible: true}
+      common-back: {slot: 27, material: ARROW, visible: true}
+      common-close: {slot: 31, material: BARRIER, visible: true}
+  confirm:  # ConfirmMenu
+    rows: 3
+    decorations: []
+  dashboard:  # DashboardMenu
+    rows: 5
+    decorations: []
+    items:
+      dashboard-performance: {slot: 10, material: REDSTONE_TORCH, visible: true}
+      dashboard-modules: {slot: 11, material: COMPARATOR, visible: true}
+      dashboard-settings: {slot: 12, material: WRITABLE_BOOK, visible: true}
+      dashboard-protection: {slot: 13, material: SHIELD, visible: true}
+      dashboard-language: {slot: 14, material: BOOK, visible: true}
+      dashboard-server: {slot: 15, material: OAK_SIGN, visible: true}
+      dashboard-tools: {slot: 16, material: ANVIL, visible: true}
+      dashboard-diagnose: {slot: 19, material: SPYGLASS, visible: true}
+      dashboard-optimize: {slot: 20, material: EXPERIENCE_BOTTLE, visible: true}
+      dashboard-entities: {slot: 21, material: SPAWNER, visible: true}
+      dashboard-chunks: {slot: 22, material: FILLED_MAP, visible: true}
+      dashboard-alerts: {slot: 23, material: BELL, visible: true}
+      dashboard-setup: {slot: 24, material: NETHER_STAR, visible: true}
+      dashboard-reload: {slot: 25, material: SUGAR, visible: true}
+      common-close: {slot: 40, material: BARRIER, visible: true}
+  diagnose:  # DiagnoseMenu
+    rows: 5
+    decorations: []
+    items:
+      common-back: {slot: 36, material: ARROW, visible: true}
+      diagnose-rerun: {slot: 37, material: LIGHT, visible: true}
+      common-close: {slot: 40, material: BARRIER, visible: true}
+  entities:  # EntitiesMenu
+    rows: 5
+    decorations: []
+    items:
+      top: {slot: 31, material: SPAWNER, visible: true}
+      entities-world: {slot: 30, material: FILLED_MAP, visible: true}
+      entities-chunks: {slot: 32, material: COMPASS, visible: true}
+      entities-initializing: {slot: 38, material: CLOCK, visible: true}
+      common-back: {slot: 36, material: ARROW, visible: true}
+      common-close: {slot: 40, material: BARRIER, visible: true}
+  guide:  # GuideMenu (índice y páginas; el botón cerrar está en slots distintos y se deja a la guía)
+    decorations: []
+    items:
+      common-back: {slot: 18, material: ARROW, visible: true}
+      common-close: {material: BARRIER, visible: true}
+  languagedetail:  # LanguageDetailMenu
+    rows: 4
+    decorations: []
+    items:
+      language-set-default: {slot: 10, material: NETHER_STAR, visible: true}
+      language-edit: {slot: 12, material: WRITABLE_BOOK, visible: true}
+      language-missing: {slot: 13, material: SPYGLASS, visible: true}
+      language-compare: {slot: 14, material: COMPARATOR, visible: true}
+      language-preview: {slot: 15, material: PAINTING, visible: true}
+      language-duplicate: {slot: 16, material: CHEST, visible: true}
+      language-export: {slot: 19, material: ENDER_CHEST, visible: true}
+      language-delete: {slot: 20, material: TNT, visible: true}
+      language-restore: {slot: 20, material: ANVIL, visible: true}
+      common-back: {slot: 27, material: ARROW, visible: true}
+      common-close: {slot: 31, material: BARRIER, visible: true}
+  languagemanager:  # LanguageManagerMenu
+    decorations: []
+    items:
+      common-back: {slot: 45, material: ARROW, visible: true}
+      languages-create: {slot: 46, material: LIME_DYE, visible: true}
+      common-prev: {slot: 48, material: ARROW, visible: true}
+      common-page: {slot: 49, material: PAPER, visible: true}
+      common-next: {slot: 50, material: ARROW, visible: true}
+      languages-import: {slot: 51, material: HOPPER, visible: true}
+      common-close: {slot: 53, material: BARRIER, visible: true}
+  limitseditor:  # LimitsEditorMenu
+    decorations: []
+    items:
+      common-back: {slot: 45, material: ARROW, visible: true}
+      limits-add: {slot: 46, material: LIME_DYE, visible: true}
+      common-prev: {slot: 48, material: ARROW, visible: true}
+      common-page: {slot: 49, material: PAPER, visible: true}
+      common-next: {slot: 50, material: ARROW, visible: true}
+      limits-entity-categories-help: {slot: 51, material: BOOK, visible: true}
+      limits-entity-types-help: {slot: 51, material: BOOK, visible: true}
+      limits-entity-radius-categories-help: {slot: 51, material: BOOK, visible: true}
+      limits-entity-radius-types-help: {slot: 51, material: BOOK, visible: true}
+      limits-entity-world-default-help: {slot: 51, material: BOOK, visible: true}
+      limits-entity-world-help: {slot: 51, material: BOOK, visible: true}
+      limits-blocks-help: {slot: 51, material: BOOK, visible: true}
+      limits-redstone-help: {slot: 51, material: BOOK, visible: true}
+      limits-module-off: {slot: 52, material: RED_STAINED_GLASS_PANE, visible: true}
+      common-close: {slot: 53, material: BARRIER, visible: true}
+  listeditor:  # ListEditorMenu (editor de listas)
+    decorations: []
+    items:
+      common-back: {slot: 45, material: ARROW, visible: true}
+      list-add: {slot: 46, material: LIME_DYE, visible: true}
+      common-prev: {slot: 48, material: ARROW, visible: true}
+      common-page: {slot: 49, material: PAPER, visible: true}
+      common-next: {slot: 50, material: ARROW, visible: true}
+      common-close: {slot: 53, material: BARRIER, visible: true}
+  modules:  # ModulesMenu
+    decorations: []
+    items:
+      common-back: {slot: 45, material: ARROW, visible: true}
+      common-prev: {slot: 48, material: ARROW, visible: true}
+      common-page: {slot: 49, material: PAPER, visible: true}
+      common-next: {slot: 50, material: ARROW, visible: true}
+      common-close: {slot: 53, material: BARRIER, visible: true}
+  optimize:  # OptimizeMenu
+    decorations: []
+    items:
+      optimize-none: {slot: 22, material: LIME_STAINED_GLASS_PANE, visible: true}
+      common-back: {slot: 45, material: ARROW, visible: true}
+      optimize-apply-all: {slot: 46, material: LIME_DYE, visible: true}
+      common-prev: {slot: 48, material: ARROW, visible: true}
+      common-page: {slot: 49, material: PAPER, visible: true}
+      common-next: {slot: 50, material: ARROW, visible: true}
+      common-close: {slot: 53, material: BARRIER, visible: true}
+  performance:  # PerformanceMenu
+    rows: 5
+    decorations: []
+    items:
+      tps: {slot: 10, visible: true}
+      mspt: {slot: 11, visible: true}
+      memory: {slot: 12, visible: true}
+      gc: {slot: 13, visible: true}
+      cpu: {slot: 14, visible: true}
+      world-totals: {slot: 15, visible: true}
+      world: {visible: true}
+      performance-disabled: {slot: 22, material: RED_STAINED_GLASS_PANE, visible: true}
+      performance-no-samples: {slot: 22, material: CLOCK, visible: true}
+      performance-diagnose: {slot: 29, material: SPYGLASS, visible: true}
+      performance-entities: {slot: 30, material: SPAWNER, visible: true}
+      performance-chunks: {slot: 31, material: FILLED_MAP, visible: true}
+      performance-optimize: {slot: 32, material: EXPERIENCE_BOTTLE, visible: true}
+      performance-refresh: {slot: 33, material: LIGHT, visible: true}
+      performance-spark: {slot: 34, material: LIGHTNING_ROD, visible: true}
+      common-back: {slot: 36, material: ARROW, visible: true}
+      common-close: {slot: 40, material: BARRIER, visible: true}
+  preferences:  # PreferencesMenu
+    rows: 3
+    decorations: []
+    items:
+      prefs-sounds: {slot: 10, material: NOTE_BLOCK, visible: true}
+      prefs-notifications: {slot: 11, material: BELL, visible: true}
+      prefs-actionbar: {slot: 12, material: OAK_SIGN, visible: true}
+      prefs-hide-players: {slot: 13, material: ENDER_EYE, visible: true}
+      prefs-language: {slot: 14, material: WRITABLE_BOOK, visible: true}
+      prefs-time: {slot: 15, material: CLOCK, visible: true}
+      prefs-weather: {slot: 16, material: WATER_BUCKET, visible: true}
+      common-close: {slot: 22, material: BARRIER, visible: true}
+  presets:  # PresetsMenu
+    rows: 4
+    decorations: []
+    items:
+      presets-intensity: {slot: 22, material: COMPARATOR, visible: true}
+      common-back: {slot: 27, material: ARROW, visible: true}
+      common-close: {slot: 31, material: BARRIER, visible: true}
+  protection:  # ProtectionMenu
+    rows: 4
+    decorations: []
+    items:
+      protection-server: {slot: 10, material: SHIELD, visible: true}
+      protection-entities: {slot: 11, material: ZOMBIE_HEAD, visible: true}
+      protection-items: {slot: 12, material: HOPPER, visible: true}
+      protection-redstone: {slot: 13, material: REDSTONE, visible: true}
+      protection-blocks: {slot: 14, material: BARRIER, visible: true}
+      protection-settings: {slot: 16, material: WRITABLE_BOOK, visible: true}
+      common-back: {slot: 27, material: ARROW, visible: true}
+      common-close: {slot: 31, material: BARRIER, visible: true}
+  selector:  # SelectorMenu
+    decorations: []
+    items:
+      common-back: {slot: 45, material: ARROW, visible: true}
+      common-prev: {slot: 48, material: ARROW, visible: true}
+      common-page: {slot: 49, material: PAPER, visible: true}
+      common-next: {slot: 50, material: ARROW, visible: true}
+      common-close: {slot: 53, material: BARRIER, visible: true}
+  serverinfo:  # ServerInfoMenu
+    rows: 4
+    decorations: []
+    items:
+      server-software: {slot: 10, material: GRASS_BLOCK, visible: true}
+      server-java: {slot: 11, material: COAL, visible: true}
+      server-uptime: {slot: 12, material: CLOCK, visible: true}
+      server-players: {slot: 13, material: PLAYER_HEAD, visible: true}
+      server-worlds: {slot: 14, material: FILLED_MAP, visible: true}
+      server-plugins: {slot: 15, material: BOOKSHELF, visible: true}
+      server-sourcecore: {slot: 16, material: REDSTONE_TORCH, visible: true}
+      common-back: {slot: 27, material: ARROW, visible: true}
+      common-close: {slot: 31, material: BARRIER, visible: true}
+  settings:  # SettingsMenu
+    decorations: []
+    items:
+      common-back: {slot: 45, material: ARROW, visible: true}
+      common-prev: {slot: 48, material: ARROW, visible: true}
+      common-page: {slot: 49, material: PAPER, visible: true}
+      common-next: {slot: 50, material: ARROW, visible: true}
+      settings-restore-defaults: {slot: 52, material: TNT, visible: true}
+      common-close: {slot: 53, material: BARRIER, visible: true}
+  settingscategory:  # SettingsCategoryMenu
+    rows: 5
+    decorations: []
+    items:
+      settings-category-general: {slot: 10, visible: true}
+      settings-category-player: {slot: 11, visible: true}
+      settings-category-afk: {slot: 12, visible: true}
+      settings-category-interactions: {slot: 13, visible: true}
+      settings-category-preferences: {slot: 14, visible: true}
+      settings-category-performance: {slot: 15, visible: true}
+      settings-category-entities: {slot: 16, visible: true}
+      settings-category-items: {slot: 19, visible: true}
+      settings-category-redstone: {slot: 20, visible: true}
+      settings-category-blocks: {slot: 21, visible: true}
+      settings-category-cleanup: {slot: 22, visible: true}
+      settings-category-protection: {slot: 23, visible: true}
+      settings-category-languages: {slot: 24, visible: true}
+      settings-category-storage: {slot: 25, visible: true}
+      settings-presets: {slot: 29, material: NETHER_STAR, visible: true}
+      settings-backups: {slot: 31, material: CLOCK, visible: true}
+      settings-pending-info: {slot: 33, visible: true}
+      common-back: {slot: 36, material: ARROW, visible: true}
+      common-close: {slot: 40, material: BARRIER, visible: true}
+  tools:  # ToolsMenu
+    rows: 4
+    decorations: []
+    items:
+      tools-cleanup: {slot: 10, material: SPONGE, visible: true}
+      tools-entity-limits: {slot: 11, material: ZOMBIE_HEAD, visible: true}
+      tools-entity-types: {slot: 12, material: SPAWNER, visible: true}
+      tools-block-limits: {slot: 13, material: HOPPER, visible: true}
+      tools-redstone-limits: {slot: 14, material: REDSTONE, visible: true}
+      tools-alerts: {slot: 15, material: BELL, visible: true}
+      tools-optimize: {slot: 16, material: EXPERIENCE_BOTTLE, visible: true}
+      tools-backups: {slot: 19, material: CLOCK, visible: true}
+      tools-presets: {slot: 20, material: NETHER_STAR, visible: true}
+      common-back: {slot: 27, material: ARROW, visible: true}
+      common-close: {slot: 31, material: BARRIER, visible: true}
+  translationcategory:  # TranslationCategoryMenu
+    decorations: []
+    items:
+      common-back: {slot: 45, material: ARROW, visible: true}
+      common-prev: {slot: 48, material: ARROW, visible: true}
+      common-page: {slot: 49, material: PAPER, visible: true}
+      common-next: {slot: 50, material: ARROW, visible: true}
+      common-close: {slot: 53, material: BARRIER, visible: true}
+  translationkeys:  # TranslationKeysMenu
+    decorations: []
+    items:
+      common-back: {slot: 45, material: ARROW, visible: true}
+      common-prev: {slot: 48, material: ARROW, visible: true}
+      common-page: {slot: 49, material: PAPER, visible: true}
+      common-next: {slot: 50, material: ARROW, visible: true}
+      common-close: {slot: 53, material: BARRIER, visible: true}
+  wizard:  # SetupWizard
+    rows: 4
+    decorations: []
+    items:
+      wizard-summary-language: {slot: 11, material: BOOK, visible: true}
+      wizard-summary-modules: {slot: 13, material: COMPARATOR, visible: true}
+      wizard-pearl: {slot: 14, material: ENDER_PEARL, visible: true}
+      wizard-summary-protection: {slot: 14, material: SHIELD, visible: true}
+      wizard-summary-personalization: {slot: 15, material: NAME_TAG, visible: true}
+      wizard-distances: {slot: 22, material: COMPARATOR, visible: true}
+      common-back: {slot: 27, material: ARROW, visible: true}
+      wizard-previous: {slot: 27, material: ARROW, visible: true}
+      wizard-cancel: {slot: 31, material: BARRIER, visible: true}
+      wizard-finish: {slot: 35, material: EMERALD, visible: true}
+      wizard-next: {slot: 35, material: LIME_DYE, visible: true}
