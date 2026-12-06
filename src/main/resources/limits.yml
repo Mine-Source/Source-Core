@@ -20,6 +20,8 @@ entity-limiter:
   per-world:
     default: {}
     worlds: {}
+    # Límites por tipo exacto y mundo; tienen prioridad sobre la categoría de ese mundo.
+    types: {}
   disabled-worlds: []
   # Solo se limitan las apariciones con estos motivos (CreatureSpawnEvent.SpawnReason). Por defecto solo NATURAL:
   # spawners, crianza, huevos, comandos, golems, raids, etc. NO se tocan salvo que los añadas aquí.
