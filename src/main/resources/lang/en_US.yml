@@ -255,6 +255,19 @@ gui:
     none: "<red>There are no backups of <white><file></white>."
     restored: "<green><white><file></white> restored from its backup."
     title: "<dark_aqua>Backups"
+  redstone-settings:
+    title: "<dark_aqua>Redstone settings"
+    number-prompt: "the new value"
+    saved: "<green>Redstone settings saved."
+    mode:
+      lore: "<gray>Current mode: <white><value>\n<yellow>Click to toggle ALERT / LIMIT."
+      name: "<gold>Operating mode"
+    window:
+      lore: "<gray>Window duration: <white><value> ticks"
+      name: "<aqua>Activation window"
+    piston:
+      lore: "<gray>Maximum moved blocks: <white><value>\n<gray>0 = disabled (vanilla)."
+      name: "<aqua>Piston movement cap"
   redstone-regions:
     title: "<dark_aqua>Redstone regions"
     prompt-name: "the region name (A-Z, 0-9, hyphen or underscore)"
@@ -568,6 +581,9 @@ gui:
         lore: "<gray>Maximum of an exact type within the configured radius.\n<gray>0 disables the limit.\n<gray>Saved immediately."
         name: "<aqua>Help"
       title: "<dark_aqua>Radius limits by type"
+    redstone-options:
+      lore: "<gray>ALERT/LIMIT mode, activation window\n<gray>and piston moved-block cap."
+      name: "<gold>Global redstone options"
     redstone-region:
       entry: "<gray>Per chunk: <white><value>\n<gray>Per block: <white><block>\n<yellow>Left click: change per chunk\n<yellow>Shift-left: change per block\n<yellow>Right click: remove"
       help:
