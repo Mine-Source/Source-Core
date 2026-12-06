@@ -8,7 +8,10 @@ import dev.sourcecore.gui.PagedMenu;
 import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.performance.EntityTracker;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -55,6 +58,18 @@ public final class ChunksMenu extends PagedMenu<EntityTracker.Hotspot> {
 
     @Override
     protected void onSelect(EntityTracker.Hotspot h, MenuItem.MenuClick click) {
+        if (click.isShift()) {
+            World world = Bukkit.getWorld(h.worldName());
+            if (world == null || !world.isChunkLoaded(h.chunkX(), h.chunkZ())) {
+                msg().error(viewer, "gui.chunks.chunk-not-loaded");
+                return;
+            }
+            int x = (h.chunkX() << 4) + 8;
+            int z = (h.chunkZ() << 4) + 8;
+            int y = Math.min(world.getMaxHeight() - 1, world.getHighestBlockYAt(x, z) + 1);
+            viewer.teleport(new Location(world, x + 0.5, Math.max(world.getMinHeight() + 1, y), z + 0.5));
+            return;
+        }
         viewer.closeInventory();
         viewer.performCommand("sourcecore chunks info " + h.worldName() + " " + h.chunkX() + " " + h.chunkZ());
     }
