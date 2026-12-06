@@ -255,6 +255,30 @@ gui:
     none: "<red>There are no backups of <white><file></white>."
     restored: "<green><white><file></white> restored from its backup."
     title: "<dark_aqua>Backups"
+  redstone-regions:
+    title: "<dark_aqua>Redstone regions"
+    prompt-name: "the region name (A-Z, 0-9, hyphen or underscore)"
+    confirm-delete: "type DELETE to remove this region"
+    invalid-name: "<red>Invalid name. Use 1-32 characters: A-Z, 0-9, hyphen or underscore."
+    exists: "<red>Region <white><region></white> already exists."
+    invalid-y: "<red>Height must be between <white><min></white> and <white><max></white>."
+    saved: "<green>Redstone region saved."
+    coordinate:
+      min-x: "the minimum X coordinate"
+      min-y: "the minimum Y coordinate"
+      min-z: "the minimum Z coordinate"
+      max-x: "the maximum X coordinate"
+      max-y: "the maximum Y coordinate"
+      max-z: "the maximum Z coordinate"
+    add:
+      lore: "<gray>Create a 3D cuboid region."
+      name: "<green>Add region"
+    help:
+      lore: "<gray>Click: edit mechanism limits\n<gray>Shift-click: edit coordinates\n<gray>Right-click: delete (typed confirmation)"
+      name: "<aqua>Help"
+    entry:
+      lore: "<gray>World: <white><world>\n<gray>Min: <white><min-x>, <min-y>, <min-z>\n<gray>Max: <white><max-x>, <max-y>, <max-z>\n<yellow>Click: mechanisms\n<yellow>Shift-click: coordinates\n<yellow>Right-click: delete"
+      name: "<gold><region>"
   block-history:
     title: "<dark_aqua>Block history"
     chunk-not-loaded: "<red>The chunk is no longer loaded; it will not be force-loaded."
@@ -544,6 +568,12 @@ gui:
         lore: "<gray>Maximum of an exact type within the configured radius.\n<gray>0 disables the limit.\n<gray>Saved immediately."
         name: "<aqua>Help"
       title: "<dark_aqua>Radius limits by type"
+    redstone-region:
+      entry: "<gray>Per chunk: <white><value>\n<gray>Per block: <white><block>\n<yellow>Left click: change per chunk\n<yellow>Shift-left: change per block\n<yellow>Right click: remove"
+      help:
+        lore: "<gray>Activation thresholds for this mechanism\n<gray>inside the selected 3D region."
+        name: "<aqua>Help"
+      title: "<dark_aqua>Mechanisms: <world>"
     entity-world-types:
       entry: "<gray>Maximum per world: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
       help:
@@ -1239,6 +1269,9 @@ gui:
     presets:
       lore: "<gray>Predefined limits per\n<gray>server type."
       name: "<light_purple>Profile presets"
+    redstone-regions:
+      lore: "<gray>3D regions with custom limits\n<gray>for redstone mechanisms."
+      name: "<gold>Redstone regions"
     redstone-limits:
       lore: "<gray>Maximum activations per mechanism."
       name: "<gold>Redstone limits"
