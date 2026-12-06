@@ -47,6 +47,9 @@ public final class ProtectionModule extends AbstractModule implements Listener {
 
     public static final String BYPASS = "sourcecore.protection.bypass";
 
+    /** Máximo de pilas adicionales generadas por cada pila anómala durante una sanitización. */
+    private static final int MAX_EXTRA_STACKS_PER_ITEM = 256;
+
     /** Acciones con límite de frecuencia (clave de configuración = nombre de la acción). */
     public enum RateAction {
         INTERACT("interact"), INVENTORY_CLICK("inventory-click"), DROP("drop"), COMMAND("command"), BLOCK_PLACE("block-place");
