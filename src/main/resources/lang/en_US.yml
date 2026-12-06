@@ -400,6 +400,31 @@ gui:
     world:
       lore: "<gray>Click to switch world (* = all)."
       name: "<aqua>World: <white><world>"
+  item-stacking:
+    title: "<dark_aqua>Item stacking"
+    number-prompt: "the new value"
+    saved: "<green>Item stacking settings saved."
+    radius:
+      lore: "<gray>Search radius: <white><value> blocks"
+      name: "<aqua>Radius"
+    max-amount:
+      lore: "<gray>Maximum per stack (0 = vanilla): <white><value>"
+      name: "<aqua>Maximum amount"
+    min-age:
+      lore: "<gray>Minimum age before merging: <white><value> ticks"
+      name: "<aqua>Minimum age"
+    recheck:
+      lore: "<gray>Retry after first search: <white><value> ticks"
+      name: "<aqua>Recheck delay"
+    whitelist:
+      lore: "<gray>Allowed materials: <white><count>\n<yellow>Select to add or remove."
+      name: "<green>Whitelist"
+    blacklist:
+      lore: "<gray>Excluded materials: <white><count>\n<yellow>Select to add or remove."
+      name: "<red>Blacklist"
+    disabled-worlds:
+      lore: "<gray>Excluded worlds: <white><count>\n<yellow>Select to enable or disable."
+      name: "<red>Disabled worlds"
   input:
     cancelled: "<yellow>Operation cancelled."
     hint: "<gray>Type <white>cancel</white> to abort. You have 60 seconds."
@@ -1175,6 +1200,18 @@ gui:
     entity-world-limits:
       lore: "<gray>Select a world and configure\n<gray>entity type limits."
       name: "<gold>World and type limits"
+    entity-world-categories:
+      lore: "<gray>Configure category limits\n<gray>for each world."
+      name: "<gold>World and category limits"
+    entity-radius-categories:
+      lore: "<gray>Category limits within a radius\n<gray>around the spawn."
+      name: "<gold>Radius limits"
+    entity-radius-types:
+      lore: "<gray>Exact type limits within a radius."
+      name: "<gold>Radius limits by type"
+    item-stacking:
+      lore: "<gray>Radius, minimum age and item\n<gray>merge filters."
+      name: "<gold>Item stacking"
     optimize:
       lore: "<gray>Recommendations for server\n<gray>files."
       name: "<green>Optimization"
