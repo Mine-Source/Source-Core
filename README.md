@@ -799,15 +799,15 @@ protection:
 - **Límites de frecuencia:** cuando un jugador supera el límite en un segundo, **las acciones sobrantes se
   cancelan** (no se expulsa a nadie) y se registra una infracción. Un jugador normal nunca los alcanza.
 - **Perlas de ender:** enfriamiento opcional, bloqueo de endermites y mundos donde no se permite teletransportarse.
-- **Pilas anómalas:** al detectar (en clics de inventario o al recoger objetos) una pila mayor que su máximo, el
+- **Pilas anómalas:** al detectar (al entrar al servidor, en clics de inventario o al recoger objetos) una pila mayor que su máximo, el
   inventario del jugador (inventario principal, armadura, mano secundaria y cursor) se revisa **en el siguiente tick**,
   nunca dentro del evento (evita duplicaciones). La pila se **divide** en pilas válidas: las unidades sobrantes van al
   inventario y, si no caben, **se dejan en el suelo junto al jugador**. Nunca se elimina ninguna unidad. Con
   `split-oversized: false` solo se detecta y se avisa (no se modifica nada y no cuenta como división).
-  Por seguridad, la división automática se limita a **256 pilas adicionales por cada pila anómala**. Si un stack
-  supera ese umbral, se deja intacto y se registra un aviso para revisión manual: no se intenta crear miles o millones
-  de objetos en memoria. Limitación: solo se detecta al hacer clic en un inventario o al recoger un objeto; no se
-  escanean los inventarios.
+  Por seguridad, la división automática se limita a **256 pilas adicionales por revisión completa del inventario** y nunca más de 256 por pila. Si una pila
+  supera el presupuesto disponible, se deja intacto y se registra un aviso para revisión manual: no se intenta crear miles o millones
+  de objetos en memoria. Al entrar se realiza una revisión única, diferida un tick; después se revisa por clics y
+  recogidas. No hay escaneos globales ni tareas periódicas por jugador.
 - Los jugadores con `sourcecore.protection.bypass` están exentos.
 
 Panel de estadísticas: `/sourcecore` → **Protección** (infracciones, apariciones bloqueadas, objetos unidos, redstone

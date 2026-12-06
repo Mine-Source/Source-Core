@@ -2,6 +2,7 @@ package dev.sourcecore.gui.admin;
 
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.config.Profiles;
+import dev.sourcecore.config.Settings;
 import dev.sourcecore.gui.ConfirmMenu;
 import dev.sourcecore.gui.ItemBuilder;
 import dev.sourcecore.gui.Menu;
@@ -11,6 +12,7 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 import java.io.IOException;
+import java.util.List;
 
 /** Presets de perfil: aplican límites y protecciones razonables (con confirmación y copia de seguridad). */
 public final class PresetsMenu extends Menu {
@@ -53,12 +55,14 @@ public final class PresetsMenu extends Menu {
         new ConfirmMenu(plugin, viewer, "gui.presets.confirm", () -> {
             try {
                 Profiles.applyPreset(plugin, profile, intensity);
-                for (String file : new String[]{"limits.yml", "config.yml", "performance.yml"}) {
-                    plugin.configs().save(file);
-                }
+                Settings.validateAll(plugin.configs(), plugin.getLogger());
+                plugin.configs().saveAll(List.of("limits.yml", "config.yml", "performance.yml"));
                 plugin.modules().reloadActive();
                 msg().ok(viewer, "gui.presets.applied", Messenger.p("profile", profile.id()));
             } catch (IOException ex) {
+                if (!plugin.configs().reload().isEmpty()) {
+                    plugin.getLogger().severe("No se pudo restaurar la configuración en memoria después de aplicar el perfil.");
+                }
                 msg().error(viewer, "errors.save-failed", Messenger.p("file", "limits.yml"));
             }
         }, () -> new PresetsMenu(plugin, viewer).open(), Messenger.p("profile", profile.id())).open();

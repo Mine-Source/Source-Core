@@ -29,6 +29,7 @@ import org.bukkit.event.world.ChunkUnloadEvent;
 
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -63,6 +64,8 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
     private final Set<String> disabledWorlds = new HashSet<>();
     private final Map<Material, LongAdder> denied = new ConcurrentHashMap<>();
     private LinkedHashMap<Key, Counts> cache;
+    /** Resultado del escaneo previo asociado al evento hasta que MONITOR confirme su resultado final. */
+    private final Map<BlockPlaceEvent, Boolean> placementScans = new IdentityHashMap<>();
     private int cacheMax = 2048;
     private long rescanMillis = 600_000L;
     private int areaRadius;
@@ -81,6 +84,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
     protected void stop() {
         cache = null;
         denied.clear();
+        placementScans.clear();
     }
 
     @Override
@@ -213,13 +217,13 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
      * @param alreadyPlaced true si el bloque ya está en el mundo (evento de colocación)
      * @return null si es válido; en caso contrario, el límite superado
      */
-    private Integer violation(Block block, Material material, boolean alreadyPlaced) {
+    private Integer violation(Block block, Material material, boolean alreadyPlaced, boolean[] scanState) {
         World world = block.getWorld();
         if (cache == null || !tracked.contains(material) || disabledWorlds.contains(world.getName())) {
             return null;
         }
         long chunkKey = Chunks.keyOfBlock(block.getX(), block.getZ());
-        boolean[] scanned = {false};
+        boolean[] scanned = scanState == null ? new boolean[]{false} : scanState;
         Counts counts = countsFor(world, chunkKey, scanned);
         if (counts == null) {
             return null;
@@ -242,9 +246,6 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
                         total += c.map.getOrDefault(material, 0);
                     }
                 }
-            }
-            if (scanned[0] && alreadyPlaced) {
-                total = Math.max(0, total);
             }
             if (total > area) {
                 return area;
@@ -269,7 +270,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
 
     // ---- Eventos ----
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent event) {
         Block block = event.getBlockPlaced();
         Material material = block.getType();
@@ -278,19 +279,34 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         if (!tracked.contains(material) && !tracked.contains(replaced.getType())) {
             return;
         }
-        if (!player.hasPermission(BYPASS)) {
-            Integer limit = violation(block, material, true);
-            if (limit != null) {
-                event.setCancelled(true);
-                deny(player, block, material, limit);
-                return;
-            }
+        boolean[] scanned = {false};
+        Integer limit = player.hasPermission(BYPASS) ? null : violation(block, material, true, scanned);
+        // El resultado se conserva incluso si el evento se cancela; MONITOR siempre libera la entrada.
+        placementScans.put(event, scanned[0]);
+        if (limit != null) {
+            event.setCancelled(true);
+            deny(player, block, material, limit);
         }
-        // Colocación válida: el reemplazado deja de contar y el nuevo cuenta (si el chunk ya estaba en caché).
+    }
+
+    /** Actualiza los contadores solo cuando todos los plugins han aceptado finalmente la colocación. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlaceMonitor(BlockPlaceEvent event) {
+        Boolean scanned = placementScans.remove(event);
+        if (event.isCancelled()) {
+            return;
+        }
+        Block block = event.getBlockPlaced();
+        Material material = block.getType();
+        BlockState replaced = event.getBlockReplacedState();
+        if (!tracked.contains(material) && !tracked.contains(replaced.getType())) {
+            return;
+        }
         adjust(block, replaced.getType(), -1);
         Counts counts = cache == null ? null
                 : cache.get(new Key(block.getWorld().getUID(), Chunks.keyOfBlock(block.getX(), block.getZ())));
-        if (counts != null && tracked.contains(material) && System.currentTimeMillis() - counts.scannedAt > 50) {
+        // Un escaneo realizado durante el chequeo ya incluye el bloque; una caché anterior necesita el incremento.
+        if (counts != null && tracked.contains(material) && !Boolean.TRUE.equals(scanned)) {
             counts.map.merge(material, 1, Integer::sum);
         }
     }
@@ -324,20 +340,33 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onGrow(BlockGrowEvent event) {
         Material material = event.getNewState().getType();
         if (!tracked.contains(material)) {
             return;
         }
         Block block = event.getBlock();
-        Integer limit = violation(block, material, false);
+        // El crecimiento de una planta sobre el mismo bloque no aumenta el número de bloques.
+        if (block.getType() == material) {
+            return;
+        }
+        Integer limit = violation(block, material, false, null);
         if (limit != null) {
             event.setCancelled(true);
             denied.computeIfAbsent(material, key -> new LongAdder()).increment();
-            return;
         }
-        adjust(block, material, 1);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onGrowMonitor(BlockGrowEvent event) {
+        Block block = event.getBlock();
+        Material from = block.getType();
+        Material to = event.getNewState().getType();
+        if (from != to) {
+            adjust(block, from, -1);
+            adjust(block, to, 1);
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

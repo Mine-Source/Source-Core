@@ -10,13 +10,18 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.stream.Stream;
@@ -120,9 +125,82 @@ public final class ConfigManager {
 
     /** Guarda un archivo creando antes una copia de seguridad. */
     public void save(String file) throws IOException {
-        File target = new File(plugin.getDataFolder(), file);
-        backup(file);
-        get(file).save(target);
+        saveAll(List.of(file));
+    }
+
+    /**
+     * Guarda varios archivos como una operación coordinada: prepara todos los temporales y backups antes de sustituir
+     * cualquiera. Si falla una sustitución, restaura los archivos ya sustituidos desde sus backups.
+     */
+    public void saveAll(Collection<String> files) throws IOException {
+        LinkedHashSet<String> unique = new LinkedHashSet<>(files);
+        if (unique.isEmpty()) {
+            return;
+        }
+        Path root = plugin.getDataFolder().toPath().toAbsolutePath().normalize();
+        Map<String, Path> backups = new LinkedHashMap<>();
+        Map<String, Path> temporaries = new LinkedHashMap<>();
+        List<String> replaced = new ArrayList<>();
+        try {
+            for (String file : unique) {
+                if (!FILES.contains(file)) {
+                    throw new IOException("Archivo de configuración no permitido: " + file);
+                }
+                Path target = root.resolve(file).normalize();
+                if (!target.startsWith(root)) {
+                    throw new IOException("Ruta de configuración fuera de SourceCore: " + file);
+                }
+                Files.createDirectories(target.getParent());
+                Path backup = backup(file);
+                if (backup != null) {
+                    backups.put(file, backup);
+                }
+                Path temporary = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".sourcecore.tmp");
+                temporaries.put(file, temporary);
+                get(file).save(temporary.toFile());
+            }
+
+            for (String file : unique) {
+                Path target = root.resolve(file).normalize();
+                Path temporary = temporaries.get(file);
+                try {
+                    Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } catch (AtomicMoveNotSupportedException ex) {
+                    Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+                replaced.add(file);
+            }
+        } catch (IOException failure) {
+            for (int i = replaced.size() - 1; i >= 0; i--) {
+                String file = replaced.get(i);
+                Path target = root.resolve(file).normalize();
+                Path backup = backups.get(file);
+                try {
+                    if (backup == null) {
+                        Files.deleteIfExists(target);
+                    } else {
+                        Path restore = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".restore.tmp");
+                        try {
+                            Files.copy(backup, restore, StandardCopyOption.REPLACE_EXISTING);
+                            try {
+                                Files.move(restore, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                            } catch (AtomicMoveNotSupportedException ex) {
+                                Files.move(restore, target, StandardCopyOption.REPLACE_EXISTING);
+                            }
+                        } finally {
+                            Files.deleteIfExists(restore);
+                        }
+                    }
+                } catch (IOException rollbackFailure) {
+                    failure.addSuppressed(rollbackFailure);
+                }
+            }
+            throw failure;
+        } finally {
+            for (Path temporary : temporaries.values()) {
+                Files.deleteIfExists(temporary);
+            }
+        }
     }
 
     /** Copia el archivo actual a backups/. Devuelve la copia o null si no existía. */
@@ -132,8 +210,9 @@ public final class ConfigManager {
             return null;
         }
         Files.createDirectories(backupDir());
-        Path copy = backupDir().resolve(file + "." + LocalDateTime.now().format(STAMP) + ".bak");
-        Files.copy(source, copy, StandardCopyOption.REPLACE_EXISTING);
+        Path copy = backupDir().resolve(file + "." + LocalDateTime.now().format(STAMP)
+                + "-" + UUID.randomUUID().toString().substring(0, 8) + ".bak");
+        Files.copy(source, copy);
         prune(file);
         return copy;
     }
@@ -166,17 +245,51 @@ public final class ConfigManager {
         if (backups.isEmpty()) {
             return false;
         }
-        Path source = plugin.getDataFolder().toPath().resolve(file);
-        Files.copy(backups.get(0), source, StandardCopyOption.REPLACE_EXISTING);
-        Files.delete(backups.get(0));
-        configs.put(file, loadFile(file));
+        Path backup = backups.get(0);
+        YamlConfiguration restored = new YamlConfiguration();
+        restored.load(backup.toFile());
+        restored.setDefaults(defaults.getOrDefault(file, loadBundled(file)));
+
+        Path target = plugin.getDataFolder().toPath().resolve(file);
+        Path temporary = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".rollback.tmp");
+        try {
+            Files.copy(backup, temporary, StandardCopyOption.REPLACE_EXISTING);
+            try {
+                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException ex) {
+                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+        configs.put(file, restored);
+        Files.deleteIfExists(backup);
         return true;
     }
 
     /** Restaura el archivo completo a los valores incluidos en el JAR (con copia previa). */
     public void resetFile(String file) throws IOException, InvalidConfigurationException {
         backup(file);
-        plugin.saveResource(file, true);
-        configs.put(file, loadFile(file));
+        Path target = plugin.getDataFolder().toPath().resolve(file);
+        Path temporary = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".reset.tmp");
+        try {
+            try (InputStream resource = plugin.getResource(file)) {
+                if (resource == null) {
+                    throw new IOException("No existe el recurso predeterminado: " + file);
+                }
+                Files.copy(resource, temporary, StandardCopyOption.REPLACE_EXISTING);
+            }
+            YamlConfiguration reset = new YamlConfiguration();
+            reset.load(temporary.toFile());
+            reset.setDefaults(defaults.getOrDefault(file, loadBundled(file)));
+            try {
+                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException ex) {
+                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+            configs.put(file, reset);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
     }
 }

@@ -66,10 +66,10 @@ module releases its commands, listeners, tasks and services.
 
 ## Protection details
 
-Oversized item stacks are inspected on inventory clicks and item pickups. When automatic splitting is enabled,
+Oversized item stacks are inspected once on player join (deferred by one tick), as well as on inventory clicks and item pickups. There are no recurring per-player scans. When automatic splitting is enabled,
 SourceCore preserves every unit and returns overflow to the inventory or drops leftovers beside the player. To avoid
-memory exhaustion from maliciously huge stack amounts, automatic splitting is capped at **256 additional stacks per
-anomalous stack**. Above that threshold the original stack is left untouched and a console warning asks for manual
+memory exhaustion from maliciously huge stack amounts, automatic splitting is capped at **256 additional stacks per inventory scan** (and never more than 256 for one
+anomalous stack). If the remaining budget is exhausted the original stack is left untouched and a console warning asks for manual
 review; SourceCore will not allocate thousands or millions of item stacks in one tick.
 
 ## Commands
@@ -186,7 +186,7 @@ What `menus.yml` can and cannot change:
 - **Protection:** per-second action limits cancel the excess actions (nobody is kicked); ender pearl cooldown, endermite
   blocking and pearl-disabled worlds; **oversized stacks are split** into valid stacks, handled on the next tick (never
   inside the event), leftovers go to the inventory or, if full, to the ground next to the player. No unit is ever deleted.
-  Main inventory, armor, off hand and cursor are checked. Detected on inventory clicks and item pickups, logged and
+  Main inventory, armor, off hand and cursor are checked. Detected on join, inventory clicks and item pickups, logged and
   alerted. With `split-oversized: false` stacks are only detected (nothing is modified and it does not count as a split).
   Bypass: `sourcecore.protection.bypass`.
 - **Performance metrics:** TPS, MSPT, heap, GC time share and process CPU load. If the JVM does not provide CPU load the
@@ -252,7 +252,7 @@ tests), JAR verification (plugin.yml, SQLite driver and services present, Paper 
 - Not compiled or tested on a real server yet (GitHub Actions performs the first real compile).
 - The entity limiter only controls creature spawns; there is no mob stacking.
 - Per-chunk counts of moving entities are not instant, and per-radius limits are a chunk-based approximation.
-- Oversized stacks are only detected on inventory clicks and item pickups; inventories are not scanned.
+- Oversized stacks are checked once on join and then on inventory clicks and item pickups; no recurring inventory scans run.
 - Protection is not an anticheat and does not work at packet level.
 - Paper-only.
 

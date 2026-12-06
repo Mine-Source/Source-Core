@@ -61,6 +61,11 @@ public final class Migrations {
     /** Aplica las migraciones pendientes, cada una dentro de su propia transacción. */
     public static void apply(Connection connection) throws SQLException {
         int current = currentVersion(connection);
+        if (current > latestVersion()) {
+            throw new SQLException("La base de datos utiliza un esquema más reciente (" + current
+                    + ") que el compatible con esta versión de SourceCore (" + latestVersion()
+                    + "). Se cancela el inicio para evitar degradar o dañar los datos.");
+        }
         boolean previousAutoCommit = connection.getAutoCommit();
         try {
             connection.setAutoCommit(false);

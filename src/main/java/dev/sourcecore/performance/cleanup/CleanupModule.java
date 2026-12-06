@@ -74,6 +74,7 @@ public final class CleanupModule extends AbstractModule {
     }
 
     private static final String CONSOLE = "console";
+    private static final int MAX_PENDING_CONFIRMATIONS = 256;
 
     private final Map<String, Pending> pending = new HashMap<>();
     private BukkitTask running;
@@ -245,15 +246,29 @@ public final class CleanupModule extends AbstractModule {
 
     /** Guarda la selección pendiente de confirmación explícita. */
     public void request(CommandSender sender, Selection selection) {
+        long now = System.currentTimeMillis();
+        pending.entrySet().removeIf(entry -> entry.getValue().expiresAt() <= now);
+        String key = keyOf(sender);
+        if (!pending.containsKey(key) && pending.size() >= MAX_PENDING_CONFIRMATIONS) {
+            var iterator = pending.keySet().iterator();
+            if (iterator.hasNext()) {
+                pending.remove(iterator.next());
+            }
+        }
         long timeout = Math.max(10, cfg().getInt("cleanup.confirm-timeout-seconds", 60)) * 1000L;
-        pending.put(keyOf(sender), new Pending(selection.copy(), System.currentTimeMillis() + timeout));
+        pending.put(key, new Pending(selection.copy(), now + timeout));
         sendPreview(sender, selection);
         plugin.messenger().sendRaw(sender, "cleanup.pending", Messenger.p("seconds", timeout / 1000L));
     }
 
     public Selection pendingSelection(CommandSender sender) {
-        Pending p = pending.get(keyOf(sender));
-        return p == null || p.expiresAt() < System.currentTimeMillis() ? null : p.selection();
+        String key = keyOf(sender);
+        Pending p = pending.get(key);
+        if (p != null && p.expiresAt() < System.currentTimeMillis()) {
+            pending.remove(key);
+            return null;
+        }
+        return p == null ? null : p.selection();
     }
 
     /** Confirma y ejecuta la limpieza pendiente del remitente. */

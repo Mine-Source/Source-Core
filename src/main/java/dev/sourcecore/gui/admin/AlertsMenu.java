@@ -32,7 +32,7 @@ public final class AlertsMenu extends PagedMenu<AlertRecord> {
     }
 
     public static void openFor(SourceCorePlugin plugin, Player viewer) {
-        plugin.alerts().recent(200).whenComplete((list, error) -> plugin.getServer().getScheduler().runTask(plugin, () -> {
+        plugin.alerts().recent(200).whenComplete((list, error) -> plugin.runSync(() -> {
             if (!viewer.isOnline()) {
                 return;
             }
@@ -87,7 +87,10 @@ public final class AlertsMenu extends PagedMenu<AlertRecord> {
     @Override
     protected void extraButtons() {
         set(46, icon(Material.LAVA_BUCKET, "gui.alerts.clear"), click -> new ConfirmMenu(plugin, viewer, "gui.alerts.confirm-clear", () ->
-                plugin.alerts().clearHistory().whenComplete((ignored, error) -> plugin.getServer().getScheduler().runTask(plugin, () -> {
+                plugin.alerts().clearHistory().whenComplete((ignored, error) -> plugin.runSync(() -> {
+                    if (!viewer.isOnline()) {
+                        return;
+                    }
                     if (error == null) {
                         msg().ok(viewer, "gui.alerts.cleared");
                     } else {

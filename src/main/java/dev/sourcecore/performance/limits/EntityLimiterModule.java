@@ -169,7 +169,7 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
 
     // ---- Control ----
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onSpawn(CreatureSpawnEvent event) {
         Entity entity = event.getEntity();
         Location location = event.getLocation();

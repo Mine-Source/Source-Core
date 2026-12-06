@@ -10,7 +10,7 @@ import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -26,7 +26,8 @@ public final class AlertService {
     public static final String PERMISSION = "sourcecore.alerts";
 
     private final SourceCorePlugin plugin;
-    private final Map<String, Long> lastSent = new HashMap<>();
+    private static final int MAX_COOLDOWN_ENTRIES = 4096;
+    private final Map<String, Long> lastSent = new LinkedHashMap<>(64, 0.75f, true);
 
     public AlertService(SourceCorePlugin plugin) {
         this.plugin = plugin;
@@ -50,6 +51,15 @@ public final class AlertService {
             return false;
         }
         lastSent.put(id, now);
+        // Los IDs pueden incluir mundos/chunks. El LRU impide crecimiento ilimitado durante uptime largo.
+        while (lastSent.size() > MAX_COOLDOWN_ENTRIES) {
+            var iterator = lastSent.entrySet().iterator();
+            if (!iterator.hasNext()) {
+                break;
+            }
+            iterator.next();
+            iterator.remove();
+        }
 
         Component defaultText = plugin.localization().component(plugin.localization().defaultLanguage(), key, resolvers);
         String plain = PlainTextComponentSerializer.plainText().serialize(defaultText);

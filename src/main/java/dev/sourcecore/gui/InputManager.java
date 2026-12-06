@@ -11,6 +11,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.plugin.IllegalPluginAccessException;
 
 import java.util.Map;
 import java.util.UUID;
@@ -72,7 +73,7 @@ public final class InputManager implements Listener {
         pending.clear();
     }
 
-    @EventHandler(priority = EventPriority.LOWEST)
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onChat(AsyncChatEvent event) {
         Prompt prompt = pending.remove(event.getPlayer().getUniqueId());
         if (prompt == null) {
@@ -82,14 +83,21 @@ public final class InputManager implements Listener {
         prompt.timeout().cancel();
         String text = PlainTextComponentSerializer.plainText().serialize(event.message()).trim();
         Player player = event.getPlayer();
-        Bukkit.getScheduler().runTask(plugin, () -> {
-            if (text.equalsIgnoreCase("cancelar") || text.equalsIgnoreCase("cancel") || text.isEmpty()) {
-                plugin.messenger().send(player, "gui.input.cancelled");
-                prompt.onCancel().run();
-            } else {
-                prompt.onInput().accept(text);
-            }
-        });
+        try {
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!player.isOnline()) {
+                    return;
+                }
+                if (text.equalsIgnoreCase("cancelar") || text.equalsIgnoreCase("cancel") || text.isEmpty()) {
+                    plugin.messenger().send(player, "gui.input.cancelled");
+                    prompt.onCancel().run();
+                } else {
+                    prompt.onInput().accept(text);
+                }
+            });
+        } catch (IllegalPluginAccessException ignored) {
+            // El servidor puede estar apagándose mientras llega el último mensaje de chat.
+        }
     }
 
     @EventHandler

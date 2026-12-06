@@ -21,6 +21,7 @@ import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -49,6 +50,7 @@ public final class ProtectionModule extends AbstractModule implements Listener {
 
     /** Máximo de pilas adicionales generadas por cada pila anómala durante una sanitización. */
     private static final int MAX_EXTRA_STACKS_PER_ITEM = 256;
+    private static final int MAX_EXTRA_STACKS_PER_SCAN = 256;
 
     /** Acciones con límite de frecuencia (clave de configuración = nombre de la acción). */
     public enum RateAction {
@@ -161,7 +163,7 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInteract(PlayerInteractEvent event) {
         if (event.getAction() == Action.PHYSICAL) {
             return;
@@ -180,7 +182,7 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) {
             return;
@@ -196,24 +198,33 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDrop(PlayerDropItemEvent event) {
         if (limited(event.getPlayer(), RateAction.DROP)) {
             event.setCancelled(true);
         }
     }
 
-    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onCommand(PlayerCommandPreprocessEvent event) {
         if (limited(event.getPlayer(), RateAction.COMMAND)) {
             event.setCancelled(true);
         }
     }
 
-    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent event) {
         if (limited(event.getPlayer(), RateAction.BLOCK_PLACE)) {
             event.setCancelled(true);
+        }
+    }
+
+    /** Revisa también los inventarios heredados al entrar, sin tocar el evento de login. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        if (oversizeEnabled() && !player.hasPermission(BYPASS)) {
+            scheduleSanitize(player);
         }
     }
 
@@ -244,7 +255,7 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPearlTeleport(PlayerTeleportEvent event) {
         if (event.getCause() != PlayerTeleportEvent.TeleportCause.ENDER_PEARL || event.getTo() == null
                 || event.getPlayer().hasPermission(BYPASS)) {
@@ -256,7 +267,7 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEndermite(CreatureSpawnEvent event) {
         if (event.getEntityType() == EntityType.ENDERMITE
                 && event.getSpawnReason() == CreatureSpawnEvent.SpawnReason.ENDER_PEARL
@@ -291,7 +302,7 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         later(() -> {
             sanitizing.remove(id);
             Player online = Bukkit.getPlayer(id);
-            if (online != null && !online.hasPermission(BYPASS)) {
+            if (online != null && !online.hasPermission(BYPASS) && oversizeEnabled()) {
                 sanitize(online);
             }
         }, 1L);
@@ -309,13 +320,16 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         ItemStack offHand = inventory.getItemInOffHand();
         ItemStack cursor = player.getItemOnCursor();
         List<ItemStack> extra = new ArrayList<>();
-        boolean storageChanged = scan(player, storage, doSplit, extra);
-        boolean armorChanged = scan(player, armor, doSplit, extra);
+        int[] splitBudget = {MAX_EXTRA_STACKS_PER_SCAN};
+        boolean storageChanged = scan(player, storage, doSplit, extra, splitBudget);
+        boolean armorChanged = scan(player, armor, doSplit, extra, splitBudget);
         boolean offHandChanged = false;
         if (isOversized(offHand)) {
             report(player, offHand);
-            if (doSplit && canSplitSafely(offHand)) {
-                extra.addAll(split(offHand));
+            if (doSplit && canSplitSafely(offHand, splitBudget[0])) {
+                List<ItemStack> parts = split(offHand);
+                splitBudget[0] -= parts.size();
+                extra.addAll(parts);
                 oversizeSplits++;
                 offHandChanged = true;
             } else if (doSplit) {
@@ -325,8 +339,10 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         boolean cursorChanged = false;
         if (isOversized(cursor)) {
             report(player, cursor);
-            if (doSplit && canSplitSafely(cursor)) {
-                extra.addAll(split(cursor));
+            if (doSplit && canSplitSafely(cursor, splitBudget[0])) {
+                List<ItemStack> parts = split(cursor);
+                splitBudget[0] -= parts.size();
+                extra.addAll(parts);
                 oversizeSplits++;
                 cursorChanged = true;
             } else if (doSplit) {
@@ -356,13 +372,15 @@ public final class ProtectionModule extends AbstractModule implements Listener {
     }
 
     /** Recorre una lista de huecos: registra cada pila anómala y, si se pide, la reduce y acumula el resto en {@code extra}. */
-    private boolean scan(Player player, ItemStack[] slots, boolean doSplit, List<ItemStack> extra) {
+    private boolean scan(Player player, ItemStack[] slots, boolean doSplit, List<ItemStack> extra, int[] splitBudget) {
         boolean changed = false;
         for (ItemStack stack : slots) {
             if (isOversized(stack)) {
                 report(player, stack);
-                if (doSplit && canSplitSafely(stack)) {
-                    extra.addAll(split(stack));
+                if (doSplit && canSplitSafely(stack, splitBudget[0])) {
+                    List<ItemStack> parts = split(stack);
+                    splitBudget[0] -= parts.size();
+                    extra.addAll(parts);
                     oversizeSplits++;
                     changed = true;
                 } else if (doSplit) {
@@ -374,21 +392,21 @@ public final class ProtectionModule extends AbstractModule implements Listener {
     }
 
     /** Evita crear miles o millones de objetos a partir de un único stack corrupto. */
-    private static boolean canSplitSafely(ItemStack stack) {
+    private static boolean canSplitSafely(ItemStack stack, int remainingBudget) {
         int max = stack.getMaxStackSize();
         if (max <= 0 || stack.getAmount() <= max) {
             return false;
         }
         long additionalStacks = (stack.getAmount() - 1L) / max;
-        return additionalStacks <= MAX_EXTRA_STACKS_PER_ITEM;
+        return additionalStacks <= MAX_EXTRA_STACKS_PER_ITEM && additionalStacks <= remainingBudget;
     }
 
     /** Informa una sola vez por jugador cuando una pila es demasiado grande para dividirla de forma segura. */
     private void warnDeferredSplit(Player player, ItemStack stack) {
         if (deferredSplitWarnings.add(player.getUniqueId())) {
             plugin.getLogger().warning("[Protección] Se omitió la división automática de un stack anómalo de "
-                    + stack.getType().name() + " en " + player.getName() + ": supera el límite seguro de "
-                    + MAX_EXTRA_STACKS_PER_ITEM + " pilas adicionales. El stack se dejó intacto para evitar "
+                    + stack.getType().name() + " en " + player.getName() + ": supera el límite seguro por pila o se agotó el presupuesto de esta revisión (máximo "
+                    + MAX_EXTRA_STACKS_PER_SCAN + " pilas adicionales). El stack se dejó intacto para evitar "
                     + "un consumo excesivo de memoria; requiere revisión manual.");
         }
     }

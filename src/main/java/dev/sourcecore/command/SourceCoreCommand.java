@@ -32,7 +32,7 @@ import org.bukkit.entity.Player;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -47,7 +47,8 @@ public final class SourceCoreCommand extends SimpleCommand {
     private record PendingOptimization(List<OptimizationAdvisor.Recommendation> items, long expiresAt) {
     }
 
-    private final Map<String, PendingOptimization> pendingOptimizations = new HashMap<>();
+    private static final int MAX_PENDING_OPTIMIZATIONS = 128;
+    private final Map<String, PendingOptimization> pendingOptimizations = new LinkedHashMap<>();
 
     public SourceCoreCommand(SourceCorePlugin plugin) {
         super(plugin, "sourcecore", "sourcecore.use", "sc", "score");
@@ -194,6 +195,9 @@ public final class SourceCoreCommand extends SimpleCommand {
                 try {
                     plugin.configs().save("modules.yml");
                 } catch (IOException ex) {
+                    if (!plugin.configs().reload().isEmpty()) {
+                        plugin.getLogger().severe("No se pudo restaurar modules.yml después de un guardado fallido.");
+                    }
                     msg().error(sender, "errors.save-failed", Messenger.p("file", "modules.yml"));
                     return;
                 }
@@ -271,7 +275,17 @@ public final class SourceCoreCommand extends SimpleCommand {
                     msg().error(sender, "gui.optimize.nothing");
                     return;
                 }
-                pendingOptimizations.put(senderKey(sender), new PendingOptimization(chosen, System.currentTimeMillis() + 60_000L));
+                long now = System.currentTimeMillis();
+                pendingOptimizations.entrySet().removeIf(entry -> entry.getValue().expiresAt() <= now);
+                pendingOptimizations.put(senderKey(sender), new PendingOptimization(chosen, now + 60_000L));
+                while (pendingOptimizations.size() > MAX_PENDING_OPTIMIZATIONS) {
+                    var iterator = pendingOptimizations.entrySet().iterator();
+                    if (!iterator.hasNext()) {
+                        break;
+                    }
+                    iterator.next();
+                    iterator.remove();
+                }
                 msg().sendRaw(sender, "commands.sourcecore.optimize-pending", Messenger.p("count", chosen.size()),
                         Messenger.p("backup", OptimizationAdvisor.backupDir(plugin).toString()));
             }

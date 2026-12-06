@@ -203,6 +203,25 @@ public final class Settings {
                 fixed++;
             }
         }
+        YamlConfiguration performance = configs.get(PERF);
+        double tpsWarn = performance.getDouble("alerts.tps-warn", 17.0);
+        double tpsCritical = performance.getDouble("alerts.tps-critical", 12.0);
+        if (tpsCritical > tpsWarn) {
+            performance.set("alerts.tps-critical", tpsWarn);
+            logger.warning("performance.yml: alerts.tps-critical no puede ser mayor que alerts.tps-warn; se ajustó a "
+                    + tpsWarn + ".");
+            fixed++;
+        }
+
+        YamlConfiguration config = configs.get(CFG);
+        int nearDefault = config.getInt("player-info.near.default-radius", 50);
+        int nearMax = config.getInt("player-info.near.max-radius", 500);
+        if (nearMax < nearDefault) {
+            config.set("player-info.near.max-radius", nearDefault);
+            logger.warning("config.yml: player-info.near.max-radius no puede ser menor que default-radius; se ajustó a "
+                    + nearDefault + ".");
+            fixed++;
+        }
         return fixed;
     }
 }

@@ -9,7 +9,8 @@ import java.sql.Statement;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -39,11 +40,12 @@ public final class Database implements AutoCloseable {
         this.wal = wal;
         this.busyTimeoutMs = busyTimeoutMs;
         this.logger = logger;
-        this.executor = Executors.newSingleThreadExecutor(runnable -> {
-            Thread thread = new Thread(runnable, "SourceCore-SQLite");
-            thread.setDaemon(true);
-            return thread;
-        });
+        this.executor = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
+                new ArrayBlockingQueue<>(4096), runnable -> {
+                    Thread thread = new Thread(runnable, "SourceCore-SQLite");
+                    thread.setDaemon(true);
+                    return thread;
+                }, new ThreadPoolExecutor.AbortPolicy());
     }
 
     /** Abre la conexión y aplica las migraciones. Bloquea; llamar solo durante el arranque. */
@@ -60,7 +62,7 @@ public final class Database implements AutoCloseable {
                 }
                 connection = DriverManager.getConnection("jdbc:sqlite:" + file.toAbsolutePath());
                 try (Statement st = connection.createStatement()) {
-                    st.execute("PRAGMA busy_timeout=" + Math.max(0, busyTimeoutMs));
+                    st.execute("PRAGMA busy_timeout=" + Math.max(100, Math.min(60_000, busyTimeoutMs)));
                     st.execute("PRAGMA foreign_keys=ON");
                     if (wal) {
                         st.execute("PRAGMA journal_mode=WAL");

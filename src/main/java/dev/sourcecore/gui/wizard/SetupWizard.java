@@ -2,6 +2,7 @@ package dev.sourcecore.gui.wizard;
 
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.config.Profiles;
+import dev.sourcecore.config.Settings;
 import dev.sourcecore.core.Module;
 import dev.sourcecore.gui.ConfirmMenu;
 import dev.sourcecore.gui.ItemBuilder;
@@ -261,14 +262,16 @@ public final class SetupWizard extends Menu {
             config.set("commands.override-builtin", overrideBuiltin);
             plugin.configs().get("menus.yml").set("guide.show-on-first-join", guideOnJoin);
             config.set("setup-complete", true);
-            for (String file : new String[]{"config.yml", "modules.yml", "menus.yml", "performance.yml", "limits.yml"}) {
-                plugin.configs().save(file);
-            }
+            Settings.validateAll(plugin.configs(), plugin.getLogger());
+            plugin.configs().saveAll(List.of("config.yml", "modules.yml", "menus.yml", "performance.yml", "limits.yml"));
             plugin.localization().setDefaultLanguage(language);
             plugin.modules().reconcile();
             plugin.modules().reloadActive();
             msg().ok(viewer, "gui.wizard.done");
         } catch (IOException ex) {
+            if (!plugin.configs().reload().isEmpty()) {
+                plugin.getLogger().severe("No se pudo restaurar la configuración en memoria después de aplicar el asistente.");
+            }
             msg().error(viewer, "errors.save-failed", Messenger.p("file", "config.yml"));
         }
     }

@@ -57,6 +57,9 @@ public final class ModulesMenu extends PagedMenu<Module> {
         try {
             plugin.configs().save("modules.yml");
         } catch (IOException ex) {
+            if (!plugin.configs().reload().isEmpty()) {
+                plugin.getLogger().severe("No se pudo restaurar modules.yml después de un guardado fallido.");
+            }
             msg().error(viewer, "errors.save-failed", Messenger.p("file", "modules.yml"));
             return;
         }

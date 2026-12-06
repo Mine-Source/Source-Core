@@ -21,7 +21,7 @@ public final class CoreListener implements Listener {
         this.plugin = plugin;
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onPreLogin(AsyncPlayerPreLoginEvent event) {
         if (event.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) {
             return;
@@ -35,7 +35,12 @@ public final class CoreListener implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        plugin.players().ensure(player);
+        if (plugin.players().ensure(player) == null) {
+            plugin.getLogger().severe("No hay una carga de datos válida para " + player.getName()
+                    + "; se rechaza la sesión para evitar sobrescribir preferencias persistentes.");
+            player.kick(Component.text("SourceCore no pudo validar tus datos. Vuelve a conectarte."));
+            return;
+        }
         if (player.hasPermission("sourcecore.setup")
                 && !plugin.configs().get("config.yml").getBoolean("setup-complete", false)) {
             Component message = plugin.messenger().component(player, "general.prefix")

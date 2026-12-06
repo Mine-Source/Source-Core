@@ -170,7 +170,8 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         }
         String mechanism = block.getType().name();
         // Solo se cuenta/avisa en la primera superación de cada ventana para no inundar al staff.
-        boolean first = blockCount == limit.perBlock() + 1 || chunkCount == limit.perChunk() + 1;
+        boolean first = (limit.perBlock() > 0 && blockCount == limit.perBlock() + 1)
+                || (limit.perChunk() > 0 && chunkCount == limit.perChunk() + 1);
         if (limitMode) {
             blocked.computeIfAbsent(mechanism, key -> new LongAdder()).increment();
         }
@@ -207,7 +208,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onExtend(BlockPistonExtendEvent event) {
         if (record(event.getBlock())) {
             event.setCancelled(true);
@@ -228,7 +229,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGH)
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onRedstone(BlockRedstoneEvent event) {
         if (redstoneEventMaterials.isEmpty() || event.getNewCurrent() <= event.getOldCurrent()
                 || !redstoneEventMaterials.contains(event.getBlock().getType())) {

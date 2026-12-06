@@ -35,9 +35,12 @@ import dev.sourcecore.storage.PlayerService;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.ServicePriority;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.sql.SQLException;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -66,10 +69,26 @@ public final class SourceCorePlugin extends JavaPlugin {
         Settings.validateAll(configs, getLogger());
 
         YamlConfiguration storage = configs.get("storage.yml");
+        Path dataDirectory = getDataFolder().toPath().toAbsolutePath().normalize();
+        Path databaseFile;
+        String configuredDatabaseFile = storage.getString("sqlite.file", "data.db");
+        try {
+            Path relativeFile = Path.of(configuredDatabaseFile == null ? "" : configuredDatabaseFile);
+            databaseFile = dataDirectory.resolve(relativeFile).normalize();
+            if (configuredDatabaseFile == null || configuredDatabaseFile.isBlank()
+                    || relativeFile.isAbsolute() || !databaseFile.startsWith(dataDirectory)
+                    || databaseFile.equals(dataDirectory) || configuredDatabaseFile.contains("?")
+                    || configuredDatabaseFile.contains("#")) {
+                throw new InvalidPathException(String.valueOf(configuredDatabaseFile), "La ruta debe ser relativa y permanecer dentro de la carpeta del plugin");
+            }
+        } catch (InvalidPathException ex) {
+            getLogger().severe("Ruta SQLite inválida en storage.yml; se utilizará data.db dentro de SourceCore: " + ex.getMessage());
+            databaseFile = dataDirectory.resolve("data.db");
+        }
         database = new Database(
-                getDataFolder().toPath().resolve(storage.getString("sqlite.file", "data.db")),
+                databaseFile,
                 storage.getBoolean("sqlite.wal", true),
-                storage.getInt("sqlite.busy-timeout-ms", 5000),
+                Math.max(100, Math.min(60_000, storage.getInt("sqlite.busy-timeout-ms", 5000))),
                 getLogger());
         try {
             database.open();
@@ -170,6 +189,22 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules.reconcile();
         modules.reloadActive();
         return errors;
+    }
+
+    /** Programa una devolución al hilo principal sin fallar si el plugin ya está apagándose. */
+    public void runSync(Runnable action) {
+        if (!isEnabled()) {
+            return;
+        }
+        try {
+            Bukkit.getScheduler().runTask(this, () -> {
+                if (isEnabled()) {
+                    action.run();
+                }
+            });
+        } catch (IllegalPluginAccessException ignored) {
+            // Una operación asíncrona puede terminar justo después de iniciar el apagado.
+        }
     }
 
     public Set<String> enabledLanguages() {

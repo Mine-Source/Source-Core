@@ -16,7 +16,7 @@ public final class MenuListener implements Listener {
         return inventory != null && inventory.getHolder() instanceof Menu menu ? menu : null;
     }
 
-    @EventHandler(priority = EventPriority.LOWEST)
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onClick(InventoryClickEvent event) {
         Menu menu = menuOf(event.getView().getTopInventory());
         if (menu == null) {
@@ -33,7 +33,7 @@ public final class MenuListener implements Listener {
         menu.handleClick(new MenuItem.MenuClick(player, event.getClick(), menu, raw));
     }
 
-    @EventHandler(priority = EventPriority.LOWEST)
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onDrag(InventoryDragEvent event) {
         if (menuOf(event.getView().getTopInventory()) != null) {
             event.setCancelled(true);

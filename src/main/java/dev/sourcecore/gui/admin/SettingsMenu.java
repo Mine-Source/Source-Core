@@ -280,13 +280,19 @@ public final class SettingsMenu extends PagedMenu<Setting> {
             restart |= setting.restart();
             applied++;
         }
-        for (String file : files) {
-            try {
-                plugin.configs().save(file);
-            } catch (IOException ex) {
-                msg().error(viewer, "errors.save-failed", Messenger.p("file", file));
-                return;
+        int corrected = Settings.validateAll(plugin.configs(), plugin.getLogger());
+        if (corrected > 0) {
+            files.add("config.yml");
+            files.add("performance.yml");
+        }
+        try {
+            plugin.configs().saveAll(files);
+        } catch (IOException ex) {
+            if (!plugin.configs().reload().isEmpty()) {
+                plugin.getLogger().severe("No se pudo restaurar la configuración en memoria después de un guardado fallido.");
             }
+            msg().error(viewer, "errors.save-failed", Messenger.p("file", String.join(", ", files)));
+            return;
         }
         pending.clear();
         plugin.modules().reloadActive();

@@ -7,6 +7,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
@@ -14,6 +15,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 
 /**
  * Asesor de optimización: lee los archivos de configuración reales del servidor (server.properties,
@@ -156,39 +158,60 @@ public final class OptimizationAdvisor {
     /** Aplica una recomendación creando antes una copia de seguridad del archivo. Devuelve la copia. */
     public static Path apply(SourceCorePlugin plugin, Recommendation rec) throws IOException {
         Path root = serverRoot(plugin);
-        Path target = root.resolve(rec.rule().file());
-        if (!Files.isRegularFile(target)) {
-            throw new IOException("No existe " + target);
+        Path target = root.resolve(rec.rule().file()).normalize();
+        if (!target.startsWith(root.normalize()) || !Files.isRegularFile(target)) {
+            throw new IOException("La ruta de configuración no es válida o el archivo no existe: " + rec.rule().file());
         }
+
+        // La configuración puede haber cambiado mientras el administrador revisaba la vista previa.
+        Object current = read(root, rec.rule().file(), rec.rule().path());
+        if (current == null || !String.valueOf(current).equals(String.valueOf(rec.current()))) {
+            throw new IOException("El valor de " + rec.rule().path()
+                    + " cambió desde la vista previa. Vuelve a ejecutar el diagnóstico antes de aplicar.");
+        }
+        if (!needsChange(rec.rule(), current)) {
+            throw new IOException("La recomendación " + rec.id() + " ya no requiere cambios.");
+        }
+
         Files.createDirectories(backupDir(plugin));
         String name = rec.rule().file().replace('/', '_');
-        Path backup = backupDir(plugin).resolve(name + "." + LocalDateTime.now().format(STAMP) + ".bak");
-        Files.copy(target, backup, StandardCopyOption.REPLACE_EXISTING);
+        Path backup = backupDir(plugin).resolve(name + "." + LocalDateTime.now().format(STAMP)
+                + "-" + UUID.randomUUID().toString().substring(0, 8) + ".bak");
+        Files.copy(target, backup);
 
-        if (rec.rule().file().endsWith(".properties")) {
-            List<String> lines = new ArrayList<>(Files.readAllLines(target, StandardCharsets.UTF_8));
-            boolean replaced = false;
-            for (int i = 0; i < lines.size(); i++) {
-                if (lines.get(i).trim().startsWith(rec.rule().path() + "=")) {
-                    lines.set(i, rec.rule().path() + "=" + rec.recommended());
-                    replaced = true;
-                    break;
+        Path temporary = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".sourcecore.tmp");
+        try {
+            if (rec.rule().file().endsWith(".properties")) {
+                List<String> lines = new ArrayList<>(Files.readAllLines(target, StandardCharsets.UTF_8));
+                boolean replaced = false;
+                for (int i = 0; i < lines.size(); i++) {
+                    if (lines.get(i).trim().startsWith(rec.rule().path() + "=")) {
+                        lines.set(i, rec.rule().path() + "=" + rec.recommended());
+                        replaced = true;
+                        break;
+                    }
                 }
+                if (!replaced) {
+                    throw new IOException("Clave no encontrada: " + rec.rule().path());
+                }
+                Files.write(temporary, lines, StandardCharsets.UTF_8);
+            } else {
+                YamlConfiguration yaml = new YamlConfiguration();
+                try {
+                    yaml.load(target.toFile());
+                } catch (org.bukkit.configuration.InvalidConfigurationException ex) {
+                    throw new IOException("YAML inválido: " + ex.getMessage(), ex);
+                }
+                yaml.set(rec.rule().path(), rec.recommended());
+                yaml.save(temporary.toFile());
             }
-            if (!replaced) {
-                throw new IOException("Clave no encontrada: " + rec.rule().path());
-            }
-            Files.write(target, lines, StandardCharsets.UTF_8);
-        } else {
-            File file = target.toFile();
-            YamlConfiguration yaml = new YamlConfiguration();
             try {
-                yaml.load(file);
-            } catch (org.bukkit.configuration.InvalidConfigurationException ex) {
-                throw new IOException("YAML inválido: " + ex.getMessage(), ex);
+                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException ex) {
+                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
             }
-            yaml.set(rec.rule().path(), rec.recommended());
-            yaml.save(file);
+        } finally {
+            Files.deleteIfExists(temporary);
         }
         return backup;
     }

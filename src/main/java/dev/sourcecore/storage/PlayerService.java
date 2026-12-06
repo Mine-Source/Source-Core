@@ -3,6 +3,9 @@ package dev.sourcecore.storage;
 import dev.sourcecore.SourceCorePlugin;
 import org.bukkit.Statistic;
 import org.bukkit.entity.Player;
+import org.bukkit.Bukkit;
+import org.bukkit.plugin.IllegalPluginAccessException;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.util.Map;
 import java.util.Optional;
@@ -16,7 +19,15 @@ public final class PlayerService {
 
     private final SourceCorePlugin plugin;
     private final PlayerRepository repository;
+    private static final int MAX_PENDING_LOADS = 2048;
+    private static final long PENDING_LOAD_TTL_MILLIS = 5 * 60 * 1000L;
+    private record PendingLoad(PlayerData data, long loadedAtMillis) {
+    }
+
     private final Map<UUID, PlayerData> cache = new ConcurrentHashMap<>();
+    /** Datos leídos durante pre-login que solo se promueven a la caché al entrar realmente. */
+    private final Map<UUID, PendingLoad> pendingLoads = new ConcurrentHashMap<>();
+    private BukkitTask pendingCleanup;
 
     public PlayerService(SourceCorePlugin plugin, PlayerRepository repository) {
         this.plugin = plugin;
@@ -46,13 +57,51 @@ public final class PlayerService {
             data = new PlayerData(uuid, name);
         }
         data.name(name);
-        cache.put(uuid, data);
+        long now = System.currentTimeMillis();
+        pendingLoads.entrySet().removeIf(entry -> now - entry.getValue().loadedAtMillis() > PENDING_LOAD_TTL_MILLIS);
+        if (pendingLoads.size() >= MAX_PENDING_LOADS && !pendingLoads.containsKey(uuid)) {
+            plugin.getLogger().warning("Cola de cargas de pre-login llena; se rechaza temporalmente la conexión de "
+                    + name + " para proteger la memoria y los datos persistentes.");
+            return false;
+        }
+        pendingLoads.put(uuid, new PendingLoad(data, now));
+        schedulePendingCleanup();
         return true;
     }
 
-    /** Garantiza datos en caché (si la carga previa falló) y registra primera conexión. */
+    /** Programa una única limpieza diferida para liberar intentos de conexión que nunca llegaron a entrar. */
+    private synchronized void schedulePendingCleanup() {
+        if (pendingCleanup != null && !pendingCleanup.isCancelled()) {
+            return;
+        }
+        try {
+            pendingCleanup = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                long now = System.currentTimeMillis();
+                pendingLoads.entrySet().removeIf(entry -> now - entry.getValue().loadedAtMillis() > PENDING_LOAD_TTL_MILLIS);
+                synchronized (PlayerService.this) {
+                    pendingCleanup = null;
+                    if (!pendingLoads.isEmpty()) {
+                        schedulePendingCleanup();
+                    }
+                }
+            }, 20L * 60L * 5L);
+        } catch (IllegalPluginAccessException ignored) {
+            pendingCleanup = null;
+        }
+    }
+
+    /** Promueve la carga de pre-login a la caché; null significa que no hay datos fiables para esta sesión. */
     public PlayerData ensure(Player player) {
-        PlayerData data = cache.computeIfAbsent(player.getUniqueId(), id -> new PlayerData(id, player.getName()));
+        UUID uuid = player.getUniqueId();
+        PlayerData data = cache.get(uuid);
+        if (data == null) {
+            PendingLoad pending = pendingLoads.remove(uuid);
+            if (pending == null || System.currentTimeMillis() - pending.loadedAtMillis() > PENDING_LOAD_TTL_MILLIS) {
+                return null;
+            }
+            PlayerData previous = cache.putIfAbsent(uuid, pending.data());
+            data = previous == null ? pending.data() : previous;
+        }
         data.name(player.getName());
         if (data.firstJoin() == 0L) {
             data.firstJoin(System.currentTimeMillis());
@@ -73,7 +122,9 @@ public final class PlayerService {
     }
 
     public void handleQuit(Player player) {
-        PlayerData data = cache.remove(player.getUniqueId());
+        UUID uuid = player.getUniqueId();
+        pendingLoads.remove(uuid);
+        PlayerData data = cache.remove(uuid);
         if (data == null) {
             return;
         }
@@ -88,6 +139,13 @@ public final class PlayerService {
             handleQuit(player);
         }
         cache.clear();
+        pendingLoads.clear();
+        synchronized (this) {
+            if (pendingCleanup != null) {
+                pendingCleanup.cancel();
+                pendingCleanup = null;
+            }
+        }
     }
 
     public static long playtimeTicks(Player player) {

@@ -13,6 +13,8 @@ import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.HashSet;
+import java.util.PriorityQueue;
+import java.util.Comparator;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
@@ -28,6 +30,10 @@ import java.util.concurrent.atomic.LongAdder;
 public final class ItemStackingModule extends AbstractModule implements Listener {
 
     private static final int SPECIAL_PICKUP_DELAY = 32767;
+    private static final int MAX_PENDING_CHECKS = 8192;
+    private static final int CHECKS_PER_TASK = 64;
+    private record PendingCheck(UUID id, int dueTick) {
+    }
 
     private final Set<Material> whitelist = new HashSet<>();
     private final Set<Material> blacklist = new HashSet<>();
@@ -37,6 +43,8 @@ public final class ItemStackingModule extends AbstractModule implements Listener
     private int minAgeTicks;
     private int recheckTicks;
     private final LongAdder merged = new LongAdder();
+    private final PriorityQueue<PendingCheck> pendingChecks = new PriorityQueue<>((a, b) -> Integer.compare(a.dueTick() - b.dueTick(), 0));
+    private boolean queueScheduled;
 
     public ItemStackingModule(SourceCorePlugin plugin) {
         super(plugin, "item-stacking");
@@ -52,6 +60,8 @@ public final class ItemStackingModule extends AbstractModule implements Listener
     @Override
     protected void stop() {
         plugin.tracker().release();
+        pendingChecks.clear();
+        queueScheduled = false;
         merged.reset();
     }
 
@@ -73,9 +83,9 @@ public final class ItemStackingModule extends AbstractModule implements Listener
             return;
         }
         radius = Math.max(0.5, Math.min(16.0, section.getDouble("radius", 3.0)));
-        maxAmount = Math.max(0, section.getInt("max-amount", 0));
-        minAgeTicks = Math.max(0, section.getInt("min-age-ticks", 0));
-        recheckTicks = Math.max(0, section.getInt("recheck-delay-ticks", 20));
+        maxAmount = Math.max(0, Math.min(99_999, section.getInt("max-amount", 0)));
+        minAgeTicks = Math.max(0, Math.min(72_000, section.getInt("min-age-ticks", 0)));
+        recheckTicks = Math.max(0, Math.min(72_000, section.getInt("recheck-delay-ticks", 20)));
         read(section.getStringList("whitelist"), whitelist);
         read(section.getStringList("blacklist"), blacklist);
         disabledWorlds.addAll(section.getStringList("disabled-worlds"));
@@ -112,13 +122,39 @@ public final class ItemStackingModule extends AbstractModule implements Listener
         if (!eligible(item)) {
             return;
         }
-        // Solo se guarda el UUID: la entidad se vuelve a buscar al ejecutar (puede haber desaparecido o descargado).
+        // Cola diferida compartida: evita crear dos tareas Bukkit por cada objeto que aparece.
+        if (pendingChecks.size() >= MAX_PENDING_CHECKS) {
+            return; // Bajo una ráfaga extrema se omite la optimización, nunca se afecta al objeto.
+        }
         UUID id = item.getUniqueId();
         long first = Math.max(1, minAgeTicks);
-        later(() -> mergeById(id), first);
-        if (recheckTicks > 0) {
-            later(() -> mergeById(id), first + recheckTicks);
+        int now = Bukkit.getCurrentTick();
+        pendingChecks.add(new PendingCheck(id, now + (int) first));
+        if (recheckTicks > 0 && pendingChecks.size() < MAX_PENDING_CHECKS) {
+            pendingChecks.add(new PendingCheck(id, now + (int) (first + (long) recheckTicks)));
         }
+        scheduleQueue();
+    }
+
+    private void scheduleQueue() {
+        if (queueScheduled || pendingChecks.isEmpty() || !isActive()) {
+            return;
+        }
+        int remaining = pendingChecks.peek().dueTick() - Bukkit.getCurrentTick();
+        queueScheduled = true;
+        later(this::processQueue, Math.max(1, remaining));
+    }
+
+    private void processQueue() {
+        queueScheduled = false;
+        int now = Bukkit.getCurrentTick();
+        int processed = 0;
+        while (!pendingChecks.isEmpty() && now - pendingChecks.peek().dueTick() >= 0
+                && processed < CHECKS_PER_TASK) {
+            mergeById(pendingChecks.poll().id());
+            processed++;
+        }
+        scheduleQueue();
     }
 
     private void mergeById(UUID id) {
@@ -152,11 +188,15 @@ public final class ItemStackingModule extends AbstractModule implements Listener
             ItemStack a = item.getItemStack();
             ItemStack b = other.getItemStack();
             int max = limitFor(a);
-            if (a.getAmount() >= max && b.getAmount() >= max) {
+            boolean itemHasSpace = a.getAmount() < max;
+            boolean otherHasSpace = b.getAmount() < max;
+            if (!itemHasSpace && !otherHasSpace) {
                 continue;
             }
-            // El stack más grande absorbe al más pequeño; el pequeño conserva el sobrante si no cabe.
-            Item target = a.getAmount() >= b.getAmount() ? item : other;
+            // Prefiere el stack con espacio; si ambos caben, el mayor absorbe al menor.
+            Item target = !itemHasSpace ? other
+                    : !otherHasSpace ? item
+                    : a.getAmount() >= b.getAmount() ? item : other;
             Item source = target == item ? other : item;
             ItemStack targetStack = target.getItemStack();
             ItemStack sourceStack = source.getItemStack();
