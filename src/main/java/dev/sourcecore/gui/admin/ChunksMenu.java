@@ -61,7 +61,7 @@ public final class ChunksMenu extends PagedMenu<EntityTracker.Hotspot> {
         if (click.isShift()) {
             World world = Bukkit.getWorld(h.worldName());
             if (world == null || !world.isChunkLoaded(h.chunkX(), h.chunkZ())) {
-                msg().error(viewer, "gui.chunks.chunk-not-loaded");
+                msg().send(viewer, "gui.chunks.chunk-not-loaded");
                 return;
             }
             int x = (h.chunkX() << 4) + 8;
