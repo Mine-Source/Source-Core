@@ -182,7 +182,7 @@ In addition to category limits, `entity-limiter.per-world.types.<world>` lets yo
   include entities outside the configured radius, while other chunks that only intersect the circle's edge are omitted.
   This is an approximation and can overcount or undercount compared with a true circular radius; radii under 16 only
   count the spawn chunk.
-- **Item stacking:** merges nearby identical items, preserving every unit.
+- **Item stacking:** merges nearby identical items, preserving every unit. Each spatial lookup examines at most 128 candidates; extremely dense chunks may defer some merges to later checks, but the budget never deletes or alters items.
 - **Redstone limiter:** `ALERT` by default; `LIMIT` cancels activations over the window threshold. No destructive actions.
 - **Block limiter:** off by default; denies placement above the limit. Bypass: `sourcecore.limits.bypass`.
 - **Cleanup:** preview + confirmation, `exclude-items` (diamond, netherite, elytra, totem, nether star, enchanted golden
