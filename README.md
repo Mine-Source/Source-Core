@@ -4,8 +4,8 @@ Esta guía explica **qué hace cada parte de SourceCore, cómo se usa y cómo se
 nada por sabido. Si nunca has configurado un plugin, empieza por el capítulo 1 y sigue en orden.
 
 > **Aviso honesto:** SourceCore fue escrito y revisado de forma estática. Todavía **no se ha compilado ni
-> probado en un servidor real**; la primera compilación ocurre en GitHub Actions. Si algo no se comporta como
-> aquí se describe, avísalo para corregirlo.
+> probado en un servidor real**; la compilación real la hace GitHub Actions (`mvn clean package`). Si algo no se
+> comporta como aquí se describe, avísalo para corregirlo. English version: [README.en.md](README.en.md).
 
 ---
 
@@ -35,7 +35,8 @@ nada por sabido. Si nunca has configurado un plugin, empieza por el capítulo 1 
 22. [Base de datos](#22-base-de-datos)
 23. [Recetas: configuraciones listas para copiar](#23-recetas-configuraciones-listas-para-copiar)
 24. [Solución de problemas y preguntas frecuentes](#24-solución-de-problemas-y-preguntas-frecuentes)
-25. [Glosario](#25-glosario)
+25. [Compatibilidad, limitaciones y compilación](#25-compatibilidad-limitaciones-y-compilación)
+26. [Glosario](#26-glosario)
 
 ---
 
@@ -71,10 +72,12 @@ Ideas clave que conviene entender desde el principio:
 
 **Requisitos**
 
-- Servidor **Paper 1.21.11** (o compatible con su API).
+- Servidor **Paper 1.21.11**. **SourceCore es solo para Paper**: usa APIs propias de Paper (por ejemplo
+  `EntityAddToWorldEvent`) y no funciona en Spigot ni en Bukkit puro.
 - **Java 21**.
 - *Opcionales:* **PlaceholderAPI** (para usar datos de SourceCore en otros plugins) y **Spark** (si está instalado,
-  SourceCore no duplica su perfilado).
+  SourceCore lo detecta, lo recomienda para perfilar y no duplica su trabajo).
+- No necesita instalar ninguna base de datos: el driver de **SQLite va incluido dentro del JAR**.
 
 **Pasos**
 
@@ -132,12 +135,15 @@ encienden:
 
 | Perfil | Entidades por chunk (hostiles / animales / agua / ambientales) | Bloques limitados | Redstone | Perlas (cooldown) | Módulos distintos |
 |---|---|---|---|---|---|
-| **Survival** | 60 / 40 / 30 / 15 | — | ALERT | 0 s | — |
-| **SkyBlock** | 30 / 30 / 15 / 10 (+ aldeanos 30) | Tolvas 40, cofres 100, pistones 50, cactus 100 | ALERT | 0 s | activa `block-limiter` |
-| **Factions** | 40 / 30 / 20 / 10 | Tolvas 60, cofres 150, pistones 60 | **LIMIT** | 10 s | activa `block-limiter` y `redstone-limiter` |
-| **Creative** | 100 / 80 / 50 / 30 (+ aldeanos 80) | — | ALERT | 0 s | — |
-| **Minigames** | 80 / 60 / 40 / 20 | — | ALERT | 0 s | **apaga** `afk`, `guide`, `entity-limiter`, `item-stacking`, `redstone-limiter`, `block-limiter` |
-| **General-purpose** | 60 / 50 / 30 / 15 | Tolvas 100, cofres 200, pistones 100, cactus 200 | ALERT | 0 s | — |
+| **Survival** | 80 / 60 / 40 / 20 | — | ALERT | 0 s | — |
+| **SkyBlock** | 40 / 40 / 20 / 10 (+ aldeanos 40) | Tolvas 40, cofres 100, pistones 50, cactus 100 | ALERT | 0 s | activa `block-limiter` |
+| **Factions** | 60 / 40 / 30 / 15 | Tolvas 60, cofres 150, pistones 60 | ALERT | 10 s | activa `block-limiter` y `redstone-limiter` |
+| **Creative** | 120 / 100 / 60 / 30 (+ aldeanos 100) | — | ALERT | 0 s | — |
+| **Minigames** | 100 / 80 / 50 / 25 | — | ALERT | 0 s | **apaga** `afk`, `guide`, `entity-limiter`, `item-stacking`, `redstone-limiter`, `block-limiter` |
+| **General-purpose** | 80 / 80 / 40 / 20 | Tolvas 100, cofres 200, pistones 100, cactus 200 | ALERT | 0 s | — |
+
+Todos los perfiles dejan el limitador de redstone en **ALERT** (solo avisa). Pasar a `LIMIT` es una decisión tuya.
+Estos límites de entidades solo actúan sobre apariciones **naturales** (ver [limitador de entidades](#131-limitador-de-entidades-entity-limiter)).
 
 > La **intensidad** multiplica los números anteriores. Ejemplo: 60 hostiles con *Estricto* → 42; con *Permisivo* → 90.
 
@@ -156,25 +162,79 @@ Puedes repetir el asistente cuando quieras con `/sourcecore setup`.
 (o `/sourcecore` sin argumentos para el panel principal). Desde ahí accedes a:
 
 - **Módulos:** enciende/apaga cada módulo con un clic.
-- **Ajustes por categoría:** General, Jugador, AFK, Rendimiento, Límites, Protección, Almacenamiento. Cada ajuste
-  muestra **su explicación**, su valor actual y sus límites permitidos.
+- **Ajustes por categoría** (14 categorías, 94 ajustes): General, Jugadores, AFK, Interacciones, Preferencias,
+  Rendimiento, Entidades, Objetos, Redstone, Bloques, Limpieza, Protección, Idiomas y Almacenamiento. Cada ajuste
+  muestra **su explicación**, su valor actual, su valor por defecto y sus límites permitidos.
 - **Presets:** aplica de golpe un perfil recomendado.
-- **Copias de seguridad:** restaura configuraciones anteriores.
-- **Editores de límites:** para entidades, tipos, bloques y redstone.
+- **Copias de seguridad:** restaura la copia más reciente de cualquier archivo de configuración.
+- **Editores de límites** (Herramientas): límites de entidades por categoría, por tipo, por radio y por mundo;
+  límites de bloques y de mecanismos de redstone.
+- **Listas** (mundos, materiales, tipos de entidad, motivos de aparición…): botón para añadir con un selector y
+  clic derecho para quitar.
 - **Idiomas:** gestor de idiomas y editor de traducciones.
 
 **Cómo editar un ajuste**
 
 - *Interruptores (sí/no):* un clic los cambia.
-- *Números:* clic izquierdo/derecho para subir/bajar, o escribe el valor en el chat cuando se te pida. Escribe
-  `cancelar` (o `cancel`) para abortar.
+- *Números:* clic izquierdo = sube un paso, clic derecho = baja un paso, **Mayús + clic izquierdo** = escribir el
+  valor en el chat (`cancelar` o `cancel` para abortar), **Mayús + clic derecho** = restablecer el valor por defecto.
 - *Opciones (como `ALERT`/`LIMIT`):* cada clic pasa a la siguiente.
 
 **Cambios pendientes:** al modificar ajustes, estos quedan *pendientes* hasta que los **apliques/guardes**. Antes
 de guardar, SourceCore **valida** los valores (rangos, tipos) y crea una **copia de seguridad** automática. Si algo
 sale mal puedes **restaurar el archivo** o **volver a los valores por defecto**.
 
-Algunos ajustes (los de almacenamiento/SQLite) están marcados como **requieren reinicio**.
+Algunos ajustes (los de almacenamiento/SQLite y la sustitución de comandos integrados) están marcados como
+**requieren reinicio**. Los cambios del editor de límites se aplican al instante.
+
+### 4.4 Personalizar los menús (`menus.yml`)
+
+Todos los menús se pueden personalizar sin tocar el código. Los **textos nunca se escriben en `menus.yml`**: se usan
+claves de idioma (`lang/*.yml`), así que siguen funcionando con cualquier idioma.
+
+Menús personalizables (`menus.<id>`): `dashboard`, `settings`, `settingscategory`, `modules`, `performance`,
+`diagnose`, `entities`, `chunks`, `optimize`, `protection`, `alerts`, `cleanup`, `tools`, `presets`, `backups`,
+`serverinfo`, `limitseditor`, `languagemanager`, `languagedetail`, `translationcategory`, `translationkeys`,
+`wizard` (asistente inicial), `preferences`, `guide`, `confirm` y `selector`.
+
+```yaml
+menus:
+  tools:
+    rows: 4                       # filas (1-6; los menús paginados siempre tienen 6)
+    title: gui.tools.title        # clave de idioma de otro título (opcional)
+    filler: false                 # false = sin relleno | true | MATERIAL (por defecto, style.filler)
+    decorations:                  # elementos decorativos en huecos libres
+      - {slot: 0, material: BLACK_STAINED_GLASS_PANE}
+    items:
+      tools-cleanup:              # = clave de idioma gui.tools.cleanup sin "gui." y con guiones
+        slot: 10                  # posición
+        material: SPONGE          # material
+        visible: true             # false = oculto (no se muestra ni se puede pulsar)
+        glow: false               # brillo
+        lang: gui.tools.cleanup   # otra clave de idioma base (<lang>.name y <lang>.lore)
+```
+
+- El **orden** de los elementos se controla con su `slot`.
+- Los botones de navegación comunes (`common-back`, `common-close`, `common-prev`, `common-next`, `common-page`)
+  se personalizan igual dentro de cada menú.
+- Cada menú ya trae sus valores por defecto escritos en `menus.yml`; edita solo lo que quieras cambiar y ejecuta
+  `/sourcecore reload`.
+- Un valor inválido (material desconocido, clave de idioma inexistente) se ignora y se usa el valor por defecto.
+
+**Qué puede cambiar `menus.yml` (y qué no):**
+
+- Por menú: **filas** (1-6), **título** (otra clave de idioma), **relleno** y **decoraciones**. Los menús paginados
+  (selectores, listas, chunks, idiomas...) tienen siempre 6 filas.
+- Por elemento: **slot, material, visibilidad, brillo y clave de idioma**. También los elementos dinámicos: módulos
+  (`module-<id>`), perfiles (`profile-<id>`), idiomas (`language-<código>`), indicadores de rendimiento (`tps`, `mspt`,
+  `memory`, `gc`, `cpu`...), ajustes (`setting-<id>`), páginas de la guía (`page-<id>`), etc. Un grupo
+  (`module`, `profile`, `language`, `entry`, `setting`...) cambia material, brillo, visibilidad o idioma de todos a la vez.
+- El **slot** solo se aplica a elementos con identificador propio y fijo; en las listas y cuadrículas dinámicas
+  (entradas de lista, un icono por mundo...) lo decide el menú. Un slot fuera del inventario oculta el elemento.
+- El orden de dibujo es: botones, **decoraciones** (solo en huecos libres) y **relleno** (lo que siga libre).
+  Con `filler: false` no se rellena nada.
+- **No** cambia los textos (están en `lang/`), **no** cambia lo que hace cada botón y **no** crea botones nuevos.
+  Tampoco es un editor dentro de Minecraft: se edita el archivo y se ejecuta `/sourcecore reload`.
 
 ### 4.2 La forma manual: editar archivos
 
@@ -279,6 +339,11 @@ player-utilities:
 
 > Aplicar estos comandos **a otros jugadores** requiere los permisos `.others` (ver [Permisos](#19-permisos)).
 
+**Estados temporales:** el vuelo (`/fly`) y las velocidades (`/speed`) se guardan en los datos del jugador de
+Minecraft, así que SourceCore los **restaura al desconectarse** y al apagar el módulo (el vuelo solo se retira en
+Survival/Aventura; Creative y Spectator conservan el suyo), para que nadie vuelva a entrar con vuelo o velocidad
+accidentales. El modo `/god` vive solo en memoria y se pierde al salir.
+
 ---
 
 ## 7. Información de jugadores (`player-info`)
@@ -370,6 +435,11 @@ interactions:
 
 Necesita el permiso `sourcecore.sit` (por defecto, todos).
 
+Detalles de seguridad: cada asiento se identifica por **mundo + coordenadas** (dos mundos nunca comparten bloqueo),
+se exige espacio libre de dos bloques sobre el asiento (sin sólidos ni líquidos) y el asiento (un armor stand
+invisible **no persistente**, que nunca se guarda en disco) se elimina al bajar, desconectarse, morir,
+teletransportarse, romperse el bloque o apagar el módulo/servidor, devolviendo al jugador a una posición segura.
+
 ---
 
 ## 11. Utilidades de servidor y guía
@@ -383,9 +453,11 @@ Necesita el permiso `sourcecore.sit` (por defecto, todos).
 | `/rules` | Muestra las reglas del servidor |
 | `/help [comando\|página]` | Ayuda de **los comandos que tú puedes usar** |
 
-> Por defecto (`commands.override-builtin: true`) estos comandos **sustituyen a los integrados** de Paper con el
-> mismo nombre (`/help`, `/list`…) mientras su módulo esté activo. Al apagar el módulo se restauran los originales.
-> Si prefieres mantener los de Paper, pon `override-builtin: false`.
+> Por defecto (`commands.override-builtin: false`) SourceCore **no reemplaza** ningún comando existente (ni los de
+> Paper/vanilla ni los de otros plugins). Si un nombre como `/help` o `/list` ya está ocupado, el de SourceCore
+> sigue disponible como `/sourcecore:help`, `/sourcecore:list`… Si activas `override-builtin: true`, los comandos
+> integrados del servidor con el mismo nombre se sustituyen mientras el módulo esté activo y se restauran al
+> desactivarlo; los comandos de otros plugins nunca se tocan.
 
 ### La guía (`/guide`)
 
@@ -532,47 +604,65 @@ Editor en el juego: `/sourcecore` → **Herramientas**.
 
 ### 13.1 Limitador de entidades (`entity-limiter`)
 
-Impide que se acumulen demasiadas entidades en un chunk (granjas de mobs descontroladas, cría masiva, etc.).
-Cuando se supera el límite, **se bloquea la aparición de nuevas entidades** (no mata las existentes).
+Impide que se acumulen demasiadas criaturas en un chunk. Cuando se supera el límite, **se cancela la aparición de
+la nueva criatura** (nunca mata ni elimina las existentes). Es deliberadamente conservador:
+
+- Solo controla **criaturas vivas** (`HOSTILE`, `ANIMAL`, `VILLAGER`, `WATER`, `AMBIENT`, `OTHER_LIVING`), porque
+  usa `CreatureSpawnEvent`. Ítems, orbes de experiencia, vehículos, proyectiles y armor stands **no se pueden
+  limitar** con este mecanismo: solo se analizan (`/sourcecore entities`).
+- Solo se limitan las apariciones con los motivos de `limited-spawn-reasons` (**por defecto solo `NATURAL`**).
+  Spawners, crianza, huevos, comandos, golems, raids, etc. **no se tocan** salvo que los añadas tú.
+- Los límites por defecto son altos (hostiles 80, animales 80, agua 40, ambientales 20, otros 80 por chunk).
+- Los jefes (`Boss`) nunca se limitan.
 
 ```yaml
 entity-limiter:
   per-chunk:
-    categories:          # límite por categoría
-      HOSTILE: 60
-      ANIMAL: 50
-      WATER: 30
-      AMBIENT: 15
-      OTHER_LIVING: 50
-    types: {}            # límite por tipo exacto (prioridad sobre la categoría), p. ej. VILLAGER: 20
+    categories:          # límite por categoría (0 o ausente = sin límite)
+      HOSTILE: 80
+      ANIMAL: 80
+      WATER: 40
+      AMBIENT: 20
+      OTHER_LIVING: 80
+    types: {}            # límite por tipo exacto (prioridad sobre la categoría), p. ej. VILLAGER: 30
   per-radius:
-    radius: 32           # también se pueden fijar límites por radio
+    radius: 32           # radio en bloques (0-512); ver "Cómo se cuenta el radio" abajo
     categories: {}
     types: {}
   per-world:
-    default: {}
-    worlds: {}           # límites distintos por mundo
+    default: {}          # límites por categoría aplicados al mundo entero
+    worlds: {}           # límites distintos por nombre de mundo
   disabled-worlds: []    # mundos donde NO se aplica
-  exempt-spawn-reasons:  # motivos de aparición que nunca se limitan
-    - CUSTOM
-    - COMMAND
-    - SPAWNER_EGG
-    - BREEDING
+  limited-spawn-reasons: # motivos de aparición que SÍ se limitan
+    - NATURAL
   exempt-types: []       # tipos de entidad que nunca se limitan
 ```
 
-Categorías disponibles: `HOSTILE`, `ANIMAL`, `VILLAGER`, `WATER`, `AMBIENT`, `VEHICLE`, `PROJECTILE`,
-`ARMOR_STAND`, `OTHER_LIVING`, `OTHER`.
+Todo esto se edita desde la GUI: `/sourcecore` → **Herramientas** (por categoría, por tipo, por radio, por mundo) y
+categoría **Entidades** de los ajustes (motivos, tipos exentos, mundos). Cada vez que se bloquea una aparición se
+genera una alerta (con tiempo de espera para no saturar al staff). Este limitador no tiene permiso de bypass porque
+las apariciones no están ligadas a un jugador: usa `exempt-types` y `disabled-worlds`.
 
-**Ejemplo:** quieres como máximo 20 aldeanos por chunk:
+**Cómo se cuenta el radio:** el rastreador cuenta entidades **por chunk**, no por bloque. Para un radio de R bloques
+alrededor del punto de aparición se suman los chunks que caen **completos** dentro de ese círculo, más siempre el chunk
+de la aparición. Es una aproximación conservadora: nunca cuenta entidades que puedan estar fuera del radio, así que no
+bloquea más apariciones de las que configuraste (puede bloquear algo menos). Con radios menores de 16 solo cuenta el
+chunk de la aparición.
 
-```yaml
-    types:
-      VILLAGER: 20
-```
+**Cómo se mantiene el recuento (y su retraso real):**
 
-Se genera una alerta (con aviso limitado para no saturar) cuando un chunk alcanza el límite. Los jugadores con
-`sourcecore.limits.bypass` quedan exentos.
+- El rastreador se alimenta de eventos de Paper (entrada/salida del mundo y teletransporte de entidades). Paper no
+  tiene un evento de cambio de chunk, así que las entidades que **se mueven** entre chunks se reconcilian en lotes por
+  tick (`analyzer.tracker-cycle-ticks`, 40 por defecto = unos 2 s): el recuento por chunk puede ir **con ese retraso**.
+- El trabajo de cada tick tiene un **presupuesto de tiempo** (`analyzer.tracker-budget-micros`, 750 µs). Si el servidor
+  tiene tantas entidades que no caben en el ciclo configurado, la vuelta real se alarga en lugar de saturar el tick (y
+  se avisa una vez en la consola). Nunca escanea todo el servidor de golpe ni carga chunks.
+- **Población inicial:** al activarse, las entidades ya cargadas se cuentan repartidas en varios ticks
+  (`analyzer.tracker-populate-budget-micros`, 1000 µs; el presupuesto cuenta también las entidades dentro de cada chunk).
+  Mientras dura, los comandos y menús de entidades avisan de que los datos están incompletos. El limitador de
+  entidades **no usa contadores incompletos**: resuelve al momento el chunk (y los del radio) donde va a aparecer una
+  criatura, solo si ya está cargado, y **no aplica los límites por mundo** hasta que la población termina. En caso de
+  duda nunca bloquea una aparición. Otros plugins pueden saberlo con `entities().isTrackingComplete()` de la API.
 
 ### 13.2 Unión de ítems (`item-stacking`)
 
@@ -634,7 +724,9 @@ block-limiter:
   disabled-worlds: []
 ```
 
-Cuando un jugador intenta superar el límite, **no puede colocar** más de ese bloque en ese chunk.
+Cuando un jugador intenta superar el límite, **no puede colocar** más de ese bloque en ese chunk (no se elimina
+ningún bloque existente). Los jugadores con `sourcecore.limits.bypass` están exentos. `per-area` suma los chunks
+vecinos (hasta 3 de radio) y `worlds` permite límites distintos por mundo.
 
 ---
 
@@ -678,36 +770,43 @@ cleanup:
 
 ## 15. Protección
 
-Módulo `protection`. **No es un anticheat**: son límites básicos contra abusos de ráfagas y casos concretos.
+Módulo `protection`. **No es un anticheat ni una protección a nivel de paquetes**: son límites básicos, basados en
+eventos de Bukkit, contra ráfagas de acciones y casos concretos.
 
 ```yaml
 protection:
   log-to-console: true     # registrar infracciones en consola
-  notify-staff: true       # avisar al staff
+  notify-staff: true       # avisar al staff (alertas)
   rate-limits:
     enabled: true
-    # acciones máximas por segundo y jugador:
+    # acciones máximas por segundo y jugador (0 = sin límite):
     interact: 40
     inventory-click: 60
     drop: 30
     command: 10
     block-place: 40
   ender-pearls:
-    cooldown-seconds: 0    # espera entre perlas (0 = sin espera)
+    cooldown-seconds: 0    # espera entre perlas (0 = sin espera; usa el cooldown nativo del objeto)
     block-endermites: false
-    disabled-worlds: []
+    disabled-worlds: []    # mundos donde el teletransporte con perla se cancela
   items:
-    detect-oversized: true # detecta pilas con cantidad imposible
-    clamp-oversized: true  # las corrige al máximo legal
+    detect-oversized: true # detecta pilas con más unidades que su máximo
+    split-oversized: true  # las divide en pilas válidas (nunca se pierden unidades)
 ```
 
-- **Límites de velocidad:** frenan clientes/macros que envían miles de acciones por segundo (que pueden tirar el
-  servidor). Un jugador normal nunca los alcanza.
-- **Perlas de ender:** puedes añadir enfriamiento y bloquear la aparición de endermites por perlas.
-- **Ítems anómalos:** detecta y corrige pilas más grandes de lo permitido.
-- Los operadores/jugadores con `sourcecore.protection.bypass` están exentos.
+- **Límites de frecuencia:** cuando un jugador supera el límite en un segundo, **las acciones sobrantes se
+  cancelan** (no se expulsa a nadie) y se registra una infracción. Un jugador normal nunca los alcanza.
+- **Perlas de ender:** enfriamiento opcional, bloqueo de endermites y mundos donde no se permite teletransportarse.
+- **Pilas anómalas:** al detectar (en clics de inventario o al recoger objetos) una pila mayor que su máximo, el
+  inventario del jugador (inventario principal, armadura, mano secundaria y cursor) se revisa **en el siguiente tick**,
+  nunca dentro del evento (evita duplicaciones). La pila se **divide** en pilas válidas: las unidades sobrantes van al
+  inventario y, si no caben, **se dejan en el suelo junto al jugador**. Nunca se elimina ninguna unidad. Con
+  `split-oversized: false` solo se detecta y se avisa (no se modifica nada y no cuenta como división).
+  Limitación: solo se detecta al hacer clic en un inventario o al recoger un objeto; no se escanean los inventarios.
+- Los jugadores con `sourcecore.protection.bypass` están exentos.
 
-Panel de estadísticas: `/sourcecore` → **Protección** (infracciones, bloqueos de límites, ítems unidos…).
+Panel de estadísticas: `/sourcecore` → **Protección** (infracciones, apariciones bloqueadas, objetos unidos, redstone
+y bloques denegados).
 
 ---
 
@@ -890,7 +989,9 @@ Añade SourceCore como dependencia opcional (`softdepend: [SourceCore]`) en tu `
 ## 22. Base de datos
 
 SourceCore guarda datos (jugadores, preferencias, alertas) en **SQLite** (`data.db`), sin necesidad de
-instalar nada. Todas las operaciones se hacen en un **hilo aparte**, así que no provocan lag.
+instalar nada: el driver `sqlite-jdbc` va **incluido en el JAR** (Maven Shade, con los servicios JDBC
+conservados) y se carga con el ClassLoader del plugin. La base usa migraciones versionadas, sentencias preparadas y
+transacciones. Todas las operaciones se hacen en un **hilo aparte**, así que no provocan lag.
 
 ```yaml
 sqlite:
@@ -999,7 +1100,38 @@ commands:
 
 ---
 
-## 25. Glosario
+## 25. Compatibilidad, limitaciones y compilación
+
+**Compatibilidad**
+
+- **Solo Paper 1.21.11 y Java 21.** SourceCore usa APIs específicas de Paper; **no es compatible con Spigot ni con
+  Bukkit puro**. No usa NMS, CraftBukkit interno ni reflexión frágil.
+- **PlaceholderAPI** y **Spark** son opcionales. SourceCore no depende de ningún otro plugin (ni de otros plugins
+  «Source»): su API se usa a través del `ServicesManager` de Bukkit.
+
+**Limitaciones conocidas**
+
+- El limitador de entidades solo controla **criaturas vivas** en apariciones por los motivos configurados; ítems,
+  orbes, vehículos, proyectiles y armor stands solo se analizan.
+- No hay *mob stacking*: no está implementado.
+- El recuento de entidades por chunk **no es instantáneo** para entidades que se mueven (ver 13.1) y los límites por
+  radio son una aproximación por chunks. Tras activar el seguimiento hay una breve población inicial.
+- Las métricas dependen de la plataforma: si la JVM no ofrece la carga de CPU, el panel muestra «-» en lugar de
+  inventar un valor. Para perfilar a fondo, usa **Spark** (SourceCore lo recomienda, no lo sustituye).
+- La protección no es un anticheat.
+- Aún no se ha compilado ni probado en un servidor real: la compilación real es la de GitHub Actions.
+
+**Compilar y publicar (GitHub Actions)**
+
+`.github/workflows/build.yml` se ejecuta en cada push a `main` y en cada tag `v*`: instala Java 21, ejecuta
+`mvn clean package` (sin pruebas automatizadas), comprueba que el JAR incluye `plugin.yml` y el driver SQLite y que
+no empaqueta la API de Paper, sube los artefactos y crea la **release** `vX.Y.Z` (versión del `pom.xml`, o el nombre
+del tag) con `SourceCore-x.x.x.jar` y `SourceCore-x.x.x-source.zip`. Si la release ya existe **no se duplica**; para una
+nueva, sube la versión del `pom.xml`. Usa `GITHUB_TOKEN` con `contents: write`, que no lanza workflows nuevos.
+
+---
+
+## 26. Glosario
 
 | Término | Significado |
 |---|---|
