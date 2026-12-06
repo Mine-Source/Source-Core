@@ -45,6 +45,8 @@ redstone-limiter:
   # ALERT solo avisa; LIMIT cancela las activaciones en exceso.
   mode: ALERT
   window-ticks: 20
+  # 0 desactiva el límite adicional; Paper/Minecraft ya impone su máximo vanilla.
+  piston-max-moved-blocks: 0
   # Activaciones máximas por ventana (per-block y per-chunk; 0 = sin límite).
   mechanisms:
     PISTON:
