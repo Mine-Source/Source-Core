@@ -33,19 +33,21 @@ public final class PlayerService {
     }
 
     /** Carga bloqueante: usar solo desde hilos asíncronos (AsyncPlayerPreLoginEvent). */
-    public void loadBlocking(UUID uuid, String name) {
+    public boolean loadBlocking(UUID uuid, String name) {
         PlayerData data;
         try {
             data = repository.load(uuid).join().orElse(null);
         } catch (RuntimeException ex) {
-            plugin.getLogger().log(Level.WARNING, "No se pudieron cargar los datos de " + name, ex);
-            data = null;
+            plugin.getLogger().log(Level.SEVERE, "No se pudieron cargar los datos persistentes de " + name
+                    + ". Se rechazará el acceso para evitar sobrescribir sus preferencias con valores vacíos.", ex);
+            return false;
         }
         if (data == null) {
             data = new PlayerData(uuid, name);
         }
         data.name(name);
         cache.put(uuid, data);
+        return true;
     }
 
     /** Garantiza datos en caché (si la carga previa falló) y registra primera conexión. */
