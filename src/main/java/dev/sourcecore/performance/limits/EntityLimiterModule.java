@@ -268,7 +268,7 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
         Map<EntityType, Integer> perWorldTypes = worldTypeOverrides.get(world.getName());
         Integer worldTypeLimit = perWorldTypes == null ? null : perWorldTypes.get(type);
         Integer worldLimit = worldTypeLimit == null ? perWorld.get(category) : null;
-        if (worldTypeLimit != null && tracker.typeTotals(id).getOrDefault(type, 0) >= worldTypeLimit) {
+        if (worldTypeLimit != null && tracker.worldTypeCount(id, type) >= worldTypeLimit) {
             return "world";
         }
         if (worldLimit != null && tracker.worldCategoryCount(id, category) >= worldLimit) {
