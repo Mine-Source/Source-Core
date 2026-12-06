@@ -502,6 +502,12 @@ gui:
         lore: "<gray>Maximum of an exact type within the configured radius.\n<gray>0 disables the limit.\n<gray>Saved immediately."
         name: "<aqua>Help"
       title: "<dark_aqua>Radius limits by type"
+    entity-world-types:
+      entry: "<gray>Maximum per world: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
+      help:
+        lore: "<gray>Limit an exact entity type in the selected world.\n<gray>Takes priority over the world category limit."
+        name: "<aqua>Help"
+      title: "<dark_aqua>Per-type limits in <world>"
     entity-types:
       entry: "<gray>Maximum per chunk: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
       help:
@@ -1164,6 +1170,9 @@ gui:
     entity-types:
       lore: "<gray>Maximum entities per chunk\n<gray>by exact type."
       name: "<gold>Type limits"
+    entity-world-limits:
+      lore: "<gray>Select a world and configure\n<gray>entity type limits."
+      name: "<gold>World and type limits"
     optimize:
       lore: "<gray>Recommendations for server\n<gray>files."
       name: "<green>Optimization"
