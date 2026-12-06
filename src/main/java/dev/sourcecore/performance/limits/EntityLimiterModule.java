@@ -201,17 +201,19 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
     /**
      * Ámbito superado ("chunk", "radius" o "world") o null si se puede crear la entidad.
      * <p>
-     * Mientras la población inicial del rastreador no ha terminado, los contadores pueden estar incompletos: cada
-     * chunk consultado se resuelve antes con {@link EntityTracker#ensureChunk} (solo si ya está cargado, sin cargar
-     * nada) y los límites por mundo, que no se pueden calcular exactos todavía, no se aplican. En caso de duda
-     * nunca se bloquea una aparición.
+     * Durante la población inicial no se aplica ningún límite. Así el evento de aparición nunca inicia escaneos
+     * síncronos de chunks ni utiliza contadores incompletos. Una vez poblado, las consultas usan únicamente los
+     * índices incrementales del rastreador.
      */
     private String exceeded(World world, Location location, EntityCategory category, EntityType type) {
         EntityTracker tracker = plugin.tracker();
         if (!tracker.isRunning()) {
             return null;
         }
-        boolean populated = tracker.isPopulated();
+        // Fail-open durante la población inicial: no escanear chunks desde CreatureSpawnEvent.
+        if (!tracker.isPopulated()) {
+            return null;
+        }
         UUID id = world.getUID();
         int cx = location.getBlockX() >> 4;
         int cz = location.getBlockZ() >> 4;
@@ -219,9 +221,6 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
 
         Integer limit = chunkCategory.get(category);
         Integer typeLimit = chunkType.get(type);
-        if (!populated && (limit != null || typeLimit != null || hasRadius(category, type))) {
-            tracker.ensureChunk(world, cx, cz);
-        }
         if (limit != null && tracker.chunkCategoryCount(id, chunk, category) >= limit) {
             return "chunk";
         }
@@ -245,9 +244,6 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
                     if (!own && farthestSquared(x, z, chunkX, chunkZ) > r2) {
                         continue;
                     }
-                    if (!populated) {
-                        tracker.ensureChunk(world, chunkX, chunkZ);
-                    }
                     long key = Chunks.key(chunkX, chunkZ);
                     if (radiusLimit != null) {
                         categoryCount += tracker.chunkCategoryCount(id, key, category);
@@ -261,9 +257,6 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
                     || (radiusTypeLimit != null && typeCount >= radiusTypeLimit)) {
                 return "radius";
             }
-        }
-        if (!populated) {
-            return null;
         }
         Map<EntityCategory, Integer> perWorld = worldOverrides.getOrDefault(world.getName(), worldDefault);
         Integer worldLimit = perWorld.get(category);

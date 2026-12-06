@@ -644,10 +644,11 @@ genera una alerta (con tiempo de espera para no saturar al staff). Este limitado
 las apariciones no están ligadas a un jugador: usa `exempt-types` y `disabled-worlds`.
 
 **Cómo se cuenta el radio:** el rastreador cuenta entidades **por chunk**, no por bloque. Para un radio de R bloques
-alrededor del punto de aparición se suman los chunks que caen **completos** dentro de ese círculo, más siempre el chunk
-de la aparición. Es una aproximación conservadora: nunca cuenta entidades que puedan estar fuera del radio, así que no
-bloquea más apariciones de las que configuraste (puede bloquear algo menos). Con radios menores de 16 solo cuenta el
-chunk de la aparición.
+alrededor del punto de aparición se suman los chunks que caen **completos** dentro del círculo y también siempre el
+chunk de la aparición. Es una aproximación, no una distancia exacta: el chunk de aparición puede contener entidades
+que estén fuera del radio, mientras que los demás chunks que solo intersectan el borde del círculo se omiten. Por
+eso el límite puede contar de más dentro del chunk de aparición o de menos en los bordes. Con radios menores de 16
+solo se cuenta el chunk de aparición.
 
 **Cómo se mantiene el recuento (y su retraso real):**
 
@@ -659,10 +660,10 @@ chunk de la aparición.
   se avisa una vez en la consola). Nunca escanea todo el servidor de golpe ni carga chunks.
 - **Población inicial:** al activarse, las entidades ya cargadas se cuentan repartidas en varios ticks
   (`analyzer.tracker-populate-budget-micros`, 1000 µs; el presupuesto cuenta también las entidades dentro de cada chunk).
-  Mientras dura, los comandos y menús de entidades avisan de que los datos están incompletos. El limitador de
-  entidades **no usa contadores incompletos**: resuelve al momento el chunk (y los del radio) donde va a aparecer una
-  criatura, solo si ya está cargado, y **no aplica los límites por mundo** hasta que la población termina. En caso de
-  duda nunca bloquea una aparición. Otros plugins pueden saberlo con `entities().isTrackingComplete()` de la API.
+  Mientras dura, los comandos y menús de entidades avisan de que los datos están incompletos. El limitador
+  **no aplica ningún límite de aparición hasta que termina la población inicial**: durante ese intervalo permite
+  aparecer a las criaturas. Así evita escanear chunks de forma síncrona desde `CreatureSpawnEvent` y nunca consulta
+  contadores incompletos. Otros plugins pueden comprobarlo con `entities().isTrackingComplete()` de la API.
 
 ### 13.2 Unión de ítems (`item-stacking`)
 

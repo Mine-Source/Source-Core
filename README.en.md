@@ -160,13 +160,15 @@ What `menus.yml` can and cannot change:
   at once and never loads chunks.
 - **Initial population:** when tracking starts, already-loaded entities are counted over several ticks
   (`analyzer.tracker-populate-budget-micros`, 1000 µs; the budget also counts the entities inside each chunk). Until it
-  finishes, entity commands and menus warn that data is incomplete. The entity limiter never uses incomplete counters: it
-  resolves the spawn chunk (and radius chunks) on demand, only if already loaded, and **does not apply per-world limits**
-  until population ends; when in doubt it never blocks a spawn. Other plugins can check
-  `entities().isTrackingComplete()` in the API.
-- **Per-radius limits:** counting is per chunk. For a radius of R blocks around the spawn point, chunks that fall
-  entirely inside that circle are summed, plus always the spawn chunk. This is conservative (never counts entities that
-  may be outside the radius, so it never blocks more than configured); radii under 16 only count the spawn chunk.
+  finishes, entity commands and menus warn that data is incomplete. The entity limiter **does not enforce any spawn
+  limits until initial population is complete**; creature spawns are allowed during that interval. This avoids
+  synchronous chunk scans inside `CreatureSpawnEvent` and prevents decisions based on incomplete counters. Other
+  plugins can check `entities().isTrackingComplete()` in the API.
+- **Per-radius limits:** counting is per chunk, not by exact entity distance. For a radius of R blocks around the spawn
+  point, chunks that fall entirely inside the circle are summed, plus always the spawn chunk. The spawn chunk can
+  include entities outside the configured radius, while other chunks that only intersect the circle's edge are omitted.
+  This is an approximation and can overcount or undercount compared with a true circular radius; radii under 16 only
+  count the spawn chunk.
 - **Item stacking:** merges nearby identical items, preserving every unit.
 - **Redstone limiter:** `ALERT` by default; `LIMIT` cancels activations over the window threshold. No destructive actions.
 - **Block limiter:** off by default; denies placement above the limit. Bypass: `sourcecore.limits.bypass`.
