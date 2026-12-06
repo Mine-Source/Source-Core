@@ -6,6 +6,7 @@ import dev.sourcecore.gui.MenuItem;
 import dev.sourcecore.gui.PagedMenu;
 import dev.sourcecore.gui.SelectorMenu;
 import dev.sourcecore.lang.Messenger;
+import dev.sourcecore.performance.limits.RedstoneLimiterModule;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -71,7 +72,9 @@ public final class RedstoneRegionsMenu extends PagedMenu<String> {
                         Messenger.p("min-z", cfg().getInt(path + ".bounds.min-z")),
                         Messenger.p("max-x", cfg().getInt(path + ".bounds.max-x")),
                         Messenger.p("max-y", cfg().getInt(path + ".bounds.max-y")),
-                        Messenger.p("max-z", cfg().getInt(path + ".bounds.max-z")))));
+                        Messenger.p("max-z", cfg().getInt(path + ".bounds.max-z")),
+                        Messenger.p("blocked", plugin.modules().active(RedstoneLimiterModule.class) == null ? 0L
+                                : plugin.modules().active(RedstoneLimiterModule.class).blockedByRegion().getOrDefault(id, 0L)))));
     }
 
     @Override
