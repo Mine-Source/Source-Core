@@ -255,6 +255,19 @@ gui:
     none: "<red>No hay copias de <white><file></white>."
     restored: "<green><white><file></white> restaurado desde su copia."
     title: "<dark_aqua>Copias de seguridad"
+  redstone-settings:
+    title: "<dark_aqua>Opciones de redstone"
+    number-prompt: "el nuevo valor"
+    saved: "<green>Opciones de redstone guardadas."
+    mode:
+      lore: "<gray>Modo actual: <white><value>\n<yellow>Clic para alternar ALERT / LIMIT."
+      name: "<gold>Modo de funcionamiento"
+    window:
+      lore: "<gray>Duración de la ventana: <white><value> ticks"
+      name: "<aqua>Ventana de activación"
+    piston:
+      lore: "<gray>Máximo de bloques movidos: <white><value>\n<gray>0 = desactivado (vanilla)."
+      name: "<aqua>Límite de pistones"
   redstone-regions:
     title: "<dark_aqua>Regiones de redstone"
     prompt-name: "el nombre de la región (A-Z, 0-9, guion o guion bajo)"
@@ -568,6 +581,9 @@ gui:
         lore: "<gray>Máximo de un tipo exacto dentro del radio configurado.\n<gray>0 desactiva el límite.\n<gray>Se guarda al instante."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Límites por radio y tipo"
+    redstone-options:
+      lore: "<gray>Modo ALERT/LIMIT, ventana de activación\n<gray>y límite de bloques por pistón."
+      name: "<gold>Opciones globales de redstone"
     redstone-region:
       entry: "<gray>Por chunk: <white><value>\n<gray>Por bloque: <white><block>\n<yellow>Clic izq: cambiar por chunk\n<yellow>Mayús+izq: cambiar por bloque\n<yellow>Clic der: eliminar"
       help:
