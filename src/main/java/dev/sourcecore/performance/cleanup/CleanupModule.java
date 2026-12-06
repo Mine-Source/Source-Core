@@ -323,24 +323,38 @@ public final class CleanupModule extends AbstractModule {
         final int[] removed = {0, 0};
         final int[] index = {0};
         running = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            int processed = 0;
-            while (index[0] < candidates.size() && processed < batch) {
-                Entity entity = candidates.get(index[0]++);
-                processed++;
-                if (!entity.isValid()) {
-                    continue;
+            try {
+                int processed = 0;
+                while (index[0] < candidates.size() && processed < batch) {
+                    Entity entity = candidates.get(index[0]++);
+                    processed++;
+                    if (!entity.isValid()) {
+                        continue;
+                    }
+                    // Se revalida justo antes de eliminar: el estado pudo cambiar desde la vista previa.
+                    boolean safe = entity instanceof Item item
+                            ? !protectedItem(item, excluded, minAge)
+                            : entity instanceof LivingEntity mob && !protectedMob(mob, near);
+                    if (safe) {
+                        entity.remove();
+                        removed[entity instanceof Item ? 0 : 1]++;
+                    }
                 }
-                // Se revalida justo antes de eliminar: el estado pudo cambiar desde la vista previa.
-                boolean safe = entity instanceof Item item
-                        ? !protectedItem(item, excluded, minAge)
-                        : entity instanceof LivingEntity mob && !protectedMob(mob, near);
-                if (safe) {
-                    entity.remove();
-                    removed[entity instanceof Item ? 0 : 1]++;
+                if (index[0] >= candidates.size()) {
+                    finish(senderId, senderName, removed[0], removed[1]);
                 }
-            }
-            if (index[0] >= candidates.size()) {
-                finish(senderId, senderName, removed[0], removed[1]);
+            } catch (RuntimeException ex) {
+                BukkitTask failedTask = running;
+                running = null;
+                if (failedTask != null) {
+                    failedTask.cancel();
+                }
+                plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                        "La limpieza segura se interrumpió; no se continuará eliminando entidades.", ex);
+                CommandSender target = senderId == null ? Bukkit.getConsoleSender() : Bukkit.getPlayer(senderId);
+                if (target != null) {
+                    plugin.messenger().error(target, "errors.internal");
+                }
             }
         }, 1L, 1L);
     }
