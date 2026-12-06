@@ -175,6 +175,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                 }
                 // Una región recién creada puede no tener mecanismos aún; se conserva en YAML
                 // y se omite del runtime hasta que el administrador añada el primer límite.
+                if (regionLimits.isEmpty()) continue;
                 regions.add(new Region(id, world,
                         Math.min(minX, maxX), Math.min(minY, maxY), Math.min(minZ, maxZ),
                         Math.max(minX, maxX), Math.max(minY, maxY), Math.max(minZ, maxZ), regionLimits));
