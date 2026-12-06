@@ -150,6 +150,19 @@ public abstract class Menu implements InventoryHolder {
         viewer.updateInventory();
     }
 
+    /**
+     * Reconstruye el inventario con el título actual y conserva el estado del mismo menú.
+     * Útil para asistentes o páginas cuyo título cambia al navegar.
+     */
+    protected final void refreshTitle() {
+        if (inventory == null) {
+            return;
+        }
+        inventory = Bukkit.createInventory(this, rows * 9, resolvedTitle());
+        render();
+        viewer.openInventory(inventory);
+    }
+
     /** El título puede cambiarse en menus.yml con otra clave de idioma (menus.<id>.title). */
     private Component resolvedTitle() {
         ConfigurationSection layout = layout();

@@ -87,7 +87,7 @@ public final class SetupWizard extends Menu {
         if (step > 0) {
             set(27, icon(Material.ARROW, "gui.wizard.previous"), click -> {
                 step--;
-                refresh();
+                refreshTitle();
             });
         } else {
             set(27, icon(Material.ARROW, "gui.common.back"), click -> new DashboardMenu(plugin, viewer).open());
@@ -96,7 +96,7 @@ public final class SetupWizard extends Menu {
         if (step < STEPS - 1) {
             set(35, icon(Material.LIME_DYE, "gui.wizard.next"), click -> {
                 step++;
-                refresh();
+                refreshTitle();
             });
         } else {
             set(35, iconGlow(Material.EMERALD, true, "gui.wizard.finish"), click -> new ConfirmMenu(plugin, viewer, "gui.wizard.confirm",
