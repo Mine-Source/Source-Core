@@ -1,0 +1,408 @@
+package dev.sourcecore.protection;
+
+import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.core.AbstractModule;
+import dev.sourcecore.lang.Messenger;
+import dev.sourcecore.performance.AlertService.Severity;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.EnderPearl;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+
+import java.util.EnumMap;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Protecciones generales limitadas a lo que la API de Bukkit/Paper permite hacer con fiabilidad:
+ * límites de frecuencia por acción, cooldown y reglas de perlas de ender, y validación de stacks.
+ * No es un anti-cheat ni intercepta paquetes.
+ */
+public final class ProtectionModule extends AbstractModule implements Listener {
+
+    public static final String BYPASS = "sourcecore.protection.bypass";
+
+    /** Acciones con límite de frecuencia (clave de configuración = nombre de la acción). */
+    public enum RateAction {
+        INTERACT("interact"), INVENTORY_CLICK("inventory-click"), DROP("drop"), COMMAND("command"), BLOCK_PLACE("block-place");
+
+        final String key;
+
+        RateAction(String key) {
+            this.key = key;
+        }
+    }
+
+    private static final class Window {
+        long start;
+        int count;
+    }
+
+    private final Map<UUID, Map<RateAction, Window>> windows = new HashMap<>();
+    private final Map<RateAction, Long> violations = new EnumMap<>(RateAction.class);
+    private final Set<UUID> sanitizing = new HashSet<>();
+    /** Pilas anómalas detectadas y pilas realmente divididas (solo estas últimas son "divisiones"). */
+    private long oversizeDetected;
+    private long oversizeSplits;
+
+    public ProtectionModule(SourceCorePlugin plugin) {
+        super(plugin, "protection");
+    }
+
+    @Override
+    protected void start() {
+        listen(this);
+        repeat(this::cleanup, 1200L, 1200L);
+    }
+
+    @Override
+    protected void stop() {
+        windows.clear();
+        violations.clear();
+        sanitizing.clear();
+        oversizeDetected = 0L;
+        oversizeSplits = 0L;
+    }
+
+    /** Pilas anómalas que se han dividido de verdad desde el arranque del módulo (no cuenta las solo detectadas). */
+    public long oversizeSplits() {
+        return oversizeSplits;
+    }
+
+    /** Pilas anómalas detectadas desde el arranque del módulo, se hayan dividido o no. */
+    public long oversizeDetected() {
+        return oversizeDetected;
+    }
+
+    public Map<RateAction, Long> violations() {
+        return new EnumMap<>(violations);
+    }
+
+    private YamlConfiguration cfg() {
+        return plugin.configs().get("config.yml");
+    }
+
+    private void cleanup() {
+        long now = System.currentTimeMillis();
+        windows.values().removeIf(map -> {
+            map.values().removeIf(window -> now - window.start > 5000L);
+            return map.isEmpty();
+        });
+    }
+
+    // ---- Límites de frecuencia ----
+
+    /** Devuelve true si la acción excede el límite por segundo y debe cancelarse. */
+    private boolean limited(Player player, RateAction action) {
+        if (!cfg().getBoolean("protection.rate-limits.enabled", true) || player.hasPermission(BYPASS)) {
+            return false;
+        }
+        int limit = cfg().getInt("protection.rate-limits." + action.key, 0);
+        if (limit <= 0) {
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        Window window = windows.computeIfAbsent(player.getUniqueId(), id -> new EnumMap<>(RateAction.class))
+                .computeIfAbsent(action, key -> new Window());
+        if (now - window.start >= 1000L) {
+            window.start = now;
+            window.count = 0;
+        }
+        window.count++;
+        if (window.count <= limit) {
+            return false;
+        }
+        if (window.count == limit + 1) {
+            violations.merge(action, 1L, Long::sum);
+            report(player, action, limit);
+        }
+        return true;
+    }
+
+    private void report(Player player, RateAction action, int limit) {
+        if (cfg().getBoolean("protection.log-to-console", true)) {
+            plugin.getLogger().warning("[Protección] " + player.getName() + " excedió el límite de " + action.key
+                    + " (" + limit + "/s)");
+        }
+        if (cfg().getBoolean("protection.notify-staff", true)) {
+            plugin.alerts().raise("protection:" + player.getUniqueId() + ":" + action.key, "protection", Severity.WARNING,
+                    "/whois " + player.getName(), "alerts.protection-rate", Messenger.p("player", player.getName()),
+                    Messenger.p("action", action.key), Messenger.p("limit", limit));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onInteract(PlayerInteractEvent event) {
+        if (event.getAction() == Action.PHYSICAL) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (limited(player, RateAction.INTERACT)) {
+            event.setCancelled(true);
+            return;
+        }
+        ItemStack item = event.getItem();
+        if (item != null && item.getType() == Material.ENDER_PEARL && (event.getAction() == Action.RIGHT_CLICK_AIR
+                || event.getAction() == Action.RIGHT_CLICK_BLOCK) && pearlWorldDisabled(player.getWorld().getName())
+                && !player.hasPermission(BYPASS)) {
+            event.setUseItemInHand(Event.Result.DENY);
+            plugin.messenger().error(player, "protection.pearl-world");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) {
+            return;
+        }
+        if (limited(player, RateAction.INVENTORY_CLICK)) {
+            event.setCancelled(true);
+            return;
+        }
+        if (oversizeEnabled() && !player.hasPermission(BYPASS)
+                && (isOversized(event.getCurrentItem()) || isOversized(event.getCursor())
+                || (event.getHotbarButton() >= 0 && isOversized(player.getInventory().getItem(event.getHotbarButton()))))) {
+            scheduleSanitize(player);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onDrop(PlayerDropItemEvent event) {
+        if (limited(event.getPlayer(), RateAction.DROP)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onCommand(PlayerCommandPreprocessEvent event) {
+        if (limited(event.getPlayer(), RateAction.COMMAND)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent event) {
+        if (limited(event.getPlayer(), RateAction.BLOCK_PLACE)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        windows.remove(event.getPlayer().getUniqueId());
+    }
+
+    // ---- Perlas de ender ----
+
+    private boolean pearlWorldDisabled(String world) {
+        List<String> disabled = cfg().getStringList("protection.ender-pearls.disabled-worlds");
+        return disabled.contains(world);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onLaunch(ProjectileLaunchEvent event) {
+        if (!(event.getEntity() instanceof EnderPearl pearl) || !(pearl.getShooter() instanceof Player player)
+                || player.hasPermission(BYPASS)) {
+            return;
+        }
+        int seconds = Math.max(0, cfg().getInt("protection.ender-pearls.cooldown-seconds", 0));
+        if (seconds > 0) {
+            // Cooldown nativo del objeto: el cliente lo muestra y el servidor lo aplica sin cancelar eventos.
+            player.setCooldown(Material.ENDER_PEARL, seconds * 20);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPearlTeleport(PlayerTeleportEvent event) {
+        if (event.getCause() != PlayerTeleportEvent.TeleportCause.ENDER_PEARL || event.getTo() == null
+                || event.getPlayer().hasPermission(BYPASS)) {
+            return;
+        }
+        if (event.getTo().getWorld() != null && pearlWorldDisabled(event.getTo().getWorld().getName())) {
+            event.setCancelled(true);
+            plugin.messenger().error(event.getPlayer(), "protection.pearl-world");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEndermite(CreatureSpawnEvent event) {
+        if (event.getEntityType() == EntityType.ENDERMITE
+                && event.getSpawnReason() == CreatureSpawnEvent.SpawnReason.ENDER_PEARL
+                && cfg().getBoolean("protection.ender-pearls.block-endermites", false)) {
+            event.setCancelled(true);
+        }
+    }
+
+    // ---- Validación de objetos ----
+
+    private boolean oversizeEnabled() {
+        return cfg().getBoolean("protection.items.detect-oversized", true);
+    }
+
+    private static boolean isOversized(ItemStack stack) {
+        if (stack == null || stack.getType().isAir()) {
+            return false;
+        }
+        int max = stack.getMaxStackSize();
+        return max > 0 && stack.getAmount() > max;
+    }
+
+    /**
+     * La corrección nunca se hace dentro del evento (evita duplicaciones): se revisa el inventario real del jugador
+     * en el siguiente tick, una sola vez por jugador.
+     */
+    private void scheduleSanitize(Player player) {
+        if (!sanitizing.add(player.getUniqueId())) {
+            return;
+        }
+        UUID id = player.getUniqueId();
+        later(() -> {
+            sanitizing.remove(id);
+            Player online = Bukkit.getPlayer(id);
+            if (online != null && !online.hasPermission(BYPASS)) {
+                sanitize(online);
+            }
+        }, 1L);
+    }
+
+    /**
+     * Revisa el inventario principal, la armadura, la mano secundaria y el cursor. Con {@code split-oversized} divide
+     * las pilas anómalas en pilas válidas sin perder ni crear unidades; sin él, solo las detecta y registra.
+     */
+    private void sanitize(Player player) {
+        boolean doSplit = cfg().getBoolean("protection.items.split-oversized", true);
+        PlayerInventory inventory = player.getInventory();
+        ItemStack[] storage = inventory.getStorageContents();
+        ItemStack[] armor = inventory.getArmorContents();
+        ItemStack offHand = inventory.getItemInOffHand();
+        ItemStack cursor = player.getItemOnCursor();
+        List<ItemStack> extra = new ArrayList<>();
+        boolean storageChanged = scan(player, storage, doSplit, extra);
+        boolean armorChanged = scan(player, armor, doSplit, extra);
+        boolean offHandChanged = false;
+        if (isOversized(offHand)) {
+            report(player, offHand);
+            if (doSplit) {
+                extra.addAll(split(offHand));
+                oversizeSplits++;
+                offHandChanged = true;
+            }
+        }
+        boolean cursorChanged = false;
+        if (isOversized(cursor)) {
+            report(player, cursor);
+            if (doSplit) {
+                extra.addAll(split(cursor));
+                oversizeSplits++;
+                cursorChanged = true;
+            }
+        }
+        if (storageChanged) {
+            inventory.setStorageContents(storage);
+        }
+        if (armorChanged) {
+            inventory.setArmorContents(armor);
+        }
+        if (offHandChanged) {
+            inventory.setItemInOffHand(offHand);
+        }
+        if (cursorChanged) {
+            player.setItemOnCursor(cursor);
+        }
+        if (extra.isEmpty()) {
+            return;
+        }
+        // Los sobrantes se entregan al inventario; lo que no quepa se deja en el suelo junto al jugador.
+        Map<Integer, ItemStack> leftovers = inventory.addItem(extra.toArray(new ItemStack[0]));
+        for (ItemStack rest : leftovers.values()) {
+            player.getWorld().dropItem(player.getLocation(), rest);
+        }
+    }
+
+    /** Recorre una lista de huecos: registra cada pila anómala y, si se pide, la reduce y acumula el resto en {@code extra}. */
+    private boolean scan(Player player, ItemStack[] slots, boolean doSplit, List<ItemStack> extra) {
+        boolean changed = false;
+        for (ItemStack stack : slots) {
+            if (isOversized(stack)) {
+                report(player, stack);
+                if (doSplit) {
+                    extra.addAll(split(stack));
+                    oversizeSplits++;
+                    changed = true;
+                }
+            }
+        }
+        return changed;
+    }
+
+    /**
+     * Reduce {@code stack} a su máximo y devuelve las pilas adicionales (cada una dentro del máximo) que contienen
+     * el resto exacto de unidades.
+     */
+    private static List<ItemStack> split(ItemStack stack) {
+        int max = stack.getMaxStackSize();
+        int remaining = stack.getAmount() - max;
+        stack.setAmount(max);
+        List<ItemStack> extra = new ArrayList<>();
+        while (remaining > 0) {
+            ItemStack part = stack.clone();
+            int size = Math.min(max, remaining);
+            part.setAmount(size);
+            extra.add(part);
+            remaining -= size;
+        }
+        return extra;
+    }
+
+    private void report(Player player, ItemStack stack) {
+        oversizeDetected++;
+        int amount = stack.getAmount();
+        int max = stack.getMaxStackSize();
+        if (cfg().getBoolean("protection.log-to-console", true)) {
+            plugin.getLogger().warning("[Protección] Stack anómalo de " + stack.getType().name() + " (" + amount + "/" + max
+                    + ") detectado en " + player.getName());
+        }
+        if (cfg().getBoolean("protection.notify-staff", true)) {
+            plugin.alerts().raise("protection-oversize:" + player.getUniqueId(), "protection", Severity.WARNING,
+                    "/whois " + player.getName(), "alerts.protection-oversize", Messenger.p("player", player.getName()),
+                    Messenger.p("item", stack.getType().name().toLowerCase(Locale.ROOT)), Messenger.p("amount", amount),
+                    Messenger.p("max", max));
+        }
+    }
+
+    /** La recogida no se modifica en el evento: se revisa el inventario real en el siguiente tick. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPickup(EntityPickupItemEvent event) {
+        if (!(event.getEntity() instanceof Player player) || !oversizeEnabled() || player.hasPermission(BYPASS)) {
+            return;
+        }
+        if (isOversized(event.getItem().getItemStack())) {
+            scheduleSanitize(player);
+        }
+    }
+}

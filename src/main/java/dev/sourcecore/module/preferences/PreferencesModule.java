@@ -1,0 +1,376 @@
+package dev.sourcecore.module.preferences;
+
+import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.api.event.LanguageChangedEvent;
+import dev.sourcecore.api.event.PreferenceChangedEvent;
+import dev.sourcecore.command.SimpleCommand;
+import dev.sourcecore.core.AbstractModule;
+import dev.sourcecore.gui.SelectorMenu;
+import dev.sourcecore.lang.Messenger;
+import dev.sourcecore.storage.PlayerData;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.WeatherType;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+/** Preferencias personales persistentes: hora, clima, visibilidad, sonidos, notificaciones e idioma. */
+public final class PreferencesModule extends AbstractModule implements Listener {
+
+    /** Valores nombrados para /ptime (ticks del día). */
+    public static final Map<String, Long> TIMES = Map.of(
+            "sunrise", 23000L, "day", 1000L, "noon", 6000L, "sunset", 12000L, "night", 13000L, "midnight", 18000L);
+
+    public PreferencesModule(SourceCorePlugin plugin) {
+        super(plugin, "preferences");
+    }
+
+    @Override
+    protected void start() {
+        listen(this);
+        commands(new PtimeCommand(), new PweatherCommand(), new PreferencesCommand(), new LanguageCommand());
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            apply(player);
+        }
+    }
+
+    @Override
+    protected void stop() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            player.resetPlayerTime();
+            player.resetPlayerWeather();
+            for (Player other : Bukkit.getOnlinePlayers()) {
+                if (!other.equals(player)) {
+                    player.showPlayer(plugin, other);
+                }
+            }
+        }
+    }
+
+    /** Interruptores del servidor (config.yml: preferences.allow-time, -weather, -hide-players, -language). */
+    public boolean allows(String feature) {
+        return plugin.configs().get("config.yml").getBoolean("preferences.allow-" + feature, true);
+    }
+
+    private boolean denied(CommandSender sender, String feature) {
+        if (allows(feature)) {
+            return false;
+        }
+        plugin.messenger().error(sender, "player.preferences.disabled");
+        return true;
+    }
+
+    // ---- Aplicación ----
+
+    public void apply(Player player) {
+        PlayerData data = plugin.players().ensure(player);
+        if (data.ptime() >= 0) {
+            player.setPlayerTime(data.ptime(), data.ptimeRelative());
+        }
+        if (data.pweather() != null) {
+            try {
+                player.setPlayerWeather(WeatherType.valueOf(data.pweather()));
+            } catch (IllegalArgumentException ignored) {
+                data.pweather(null);
+            }
+        }
+        for (Player other : Bukkit.getOnlinePlayers()) {
+            if (other.equals(player)) {
+                continue;
+            }
+            PlayerData otherData = plugin.players().get(other.getUniqueId());
+            if (data.hidePlayers()) {
+                player.hidePlayer(plugin, other);
+            }
+            if (otherData != null && otherData.hidePlayers()) {
+                other.hidePlayer(plugin, player);
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent event) {
+        apply(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onRespawn(PlayerRespawnEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        later(() -> {
+            Player player = Bukkit.getPlayer(id);
+            if (player != null) {
+                apply(player);
+            }
+        }, 1L);
+    }
+
+    // ---- Cambios de preferencias ----
+
+    private PlayerData data(Player player) {
+        return plugin.players().ensure(player);
+    }
+
+    private void changed(Player player, PlayerData data, String preference, String value) {
+        plugin.players().changed(data);
+        Bukkit.getPluginManager().callEvent(new PreferenceChangedEvent(player, preference, value));
+    }
+
+    public void setSounds(Player player, boolean value) {
+        PlayerData data = data(player);
+        data.sounds(value);
+        changed(player, data, "sounds", String.valueOf(value));
+    }
+
+    public void setNotifications(Player player, boolean value) {
+        PlayerData data = data(player);
+        data.notifications(value);
+        changed(player, data, "notifications", String.valueOf(value));
+    }
+
+    public void setActionBar(Player player, boolean value) {
+        PlayerData data = data(player);
+        data.actionbar(value);
+        changed(player, data, "actionbar", String.valueOf(value));
+    }
+
+    public void setHidePlayers(Player player, boolean value) {
+        PlayerData data = data(player);
+        data.hidePlayers(value);
+        for (Player other : Bukkit.getOnlinePlayers()) {
+            if (other.equals(player)) {
+                continue;
+            }
+            if (value) {
+                player.hidePlayer(plugin, other);
+            } else {
+                player.showPlayer(plugin, other);
+            }
+        }
+        changed(player, data, "hide-players", String.valueOf(value));
+    }
+
+    /** ticks &lt; 0 restablece la hora real. */
+    public void setTime(Player player, long ticks) {
+        PlayerData data = data(player);
+        if (ticks < 0) {
+            data.ptime(-1L);
+            player.resetPlayerTime();
+        } else {
+            data.ptime(ticks % 24000L);
+            data.ptimeRelative(false);
+            player.setPlayerTime(data.ptime(), false);
+        }
+        changed(player, data, "ptime", String.valueOf(data.ptime()));
+    }
+
+    /** null restablece el clima real. */
+    public void setWeather(Player player, WeatherType weather) {
+        PlayerData data = data(player);
+        if (weather == null) {
+            data.pweather(null);
+            player.resetPlayerWeather();
+        } else {
+            data.pweather(weather.name());
+            player.setPlayerWeather(weather);
+        }
+        changed(player, data, "pweather", String.valueOf(data.pweather()));
+    }
+
+    /** Cambia el idioma individual; false si no existe o no está habilitado. */
+    public boolean setLanguage(Player player, String code) {
+        String normalized = dev.sourcecore.lang.Localization.normalize(code);
+        if (normalized == null || !plugin.localization().exists(normalized)
+                || !plugin.enabledLanguages().contains(normalized)) {
+            return false;
+        }
+        PlayerData data = data(player);
+        String old = plugin.messenger().language(player);
+        data.language(normalized);
+        plugin.players().changed(data);
+        Bukkit.getPluginManager().callEvent(new LanguageChangedEvent(player, old, normalized));
+        return true;
+    }
+
+    public void resetLanguage(Player player) {
+        PlayerData data = data(player);
+        String old = plugin.messenger().language(player);
+        data.language(null);
+        plugin.players().changed(data);
+        Bukkit.getPluginManager().callEvent(new LanguageChangedEvent(player, old, plugin.messenger().language(player)));
+    }
+
+    // ---- Comandos ----
+
+    private final class PtimeCommand extends SimpleCommand {
+        PtimeCommand() {
+            super(PreferencesModule.this.plugin, "ptime", "sourcecore.ptime");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            if (denied(sender, "time")) {
+                return;
+            }
+            Player player = requirePlayer(sender);
+            if (player == null) {
+                return;
+            }
+            if (args.length == 0) {
+                usage(sender);
+                return;
+            }
+            String arg = args[0].toLowerCase(Locale.ROOT);
+            if (arg.equals("reset")) {
+                setTime(player, -1L);
+                plugin.messenger().ok(player, "player.ptime.reset");
+                return;
+            }
+            Long ticks = TIMES.get(arg);
+            if (ticks == null) {
+                int parsed = parseInt(arg);
+                if (parsed < 0 || parsed > 24000) {
+                    usage(sender);
+                    return;
+                }
+                ticks = (long) parsed;
+            }
+            setTime(player, ticks);
+            plugin.messenger().ok(player, "player.ptime.set", Messenger.p("time", ticks));
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            if (args.length != 1) {
+                return List.of();
+            }
+            List<String> options = new ArrayList<>(TIMES.keySet());
+            options.add("reset");
+            return filter(args[0], options);
+        }
+    }
+
+    private final class PweatherCommand extends SimpleCommand {
+        PweatherCommand() {
+            super(PreferencesModule.this.plugin, "pweather", "sourcecore.pweather");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            if (denied(sender, "weather")) {
+                return;
+            }
+            Player player = requirePlayer(sender);
+            if (player == null) {
+                return;
+            }
+            if (args.length == 0) {
+                usage(sender);
+                return;
+            }
+            switch (args[0].toLowerCase(Locale.ROOT)) {
+                case "clear", "sun" -> {
+                    setWeather(player, WeatherType.CLEAR);
+                    plugin.messenger().ok(player, "player.pweather.clear");
+                }
+                case "rain", "downfall", "storm" -> {
+                    setWeather(player, WeatherType.DOWNFALL);
+                    plugin.messenger().ok(player, "player.pweather.rain");
+                }
+                case "reset" -> {
+                    setWeather(player, null);
+                    plugin.messenger().ok(player, "player.pweather.reset");
+                }
+                default -> usage(sender);
+            }
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            return args.length == 1 ? filter(args[0], List.of("clear", "rain", "reset")) : List.of();
+        }
+    }
+
+    private final class PreferencesCommand extends SimpleCommand {
+        PreferencesCommand() {
+            super(PreferencesModule.this.plugin, "preferences", "sourcecore.preferences", "prefs");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            Player player = requirePlayer(sender);
+            if (player != null) {
+                new PreferencesMenu(plugin, player, PreferencesModule.this).open();
+            }
+        }
+    }
+
+    private final class LanguageCommand extends SimpleCommand {
+        LanguageCommand() {
+            super(PreferencesModule.this.plugin, "language", "sourcecore.preferences.language", "idioma", "lang");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            if (denied(sender, "language")) {
+                return;
+            }
+            Player player = requirePlayer(sender);
+            if (player == null) {
+                return;
+            }
+            if (args.length == 0) {
+                openSelector(player, null);
+                return;
+            }
+            if (args[0].equalsIgnoreCase("reset")) {
+                resetLanguage(player);
+                plugin.messenger().ok(player, "player.language.reset");
+                return;
+            }
+            if (setLanguage(player, args[0])) {
+                plugin.messenger().ok(player, "player.language.changed", Messenger.p("language", args[0]));
+            } else {
+                plugin.messenger().error(player, "player.language.unknown", Messenger.p("language", args[0]));
+            }
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            if (args.length != 1) {
+                return List.of();
+            }
+            List<String> options = new ArrayList<>(plugin.enabledLanguages());
+            options.add("reset");
+            return filter(args[0], options);
+        }
+    }
+
+    /** Abre el selector de idioma individual. */
+    public void openSelector(Player player, java.util.function.Supplier<dev.sourcecore.gui.Menu> parent) {
+        SelectorMenu.strings(plugin, player, "gui.language.player-title", new ArrayList<>(plugin.enabledLanguages()),
+                Material.WRITABLE_BOOK, parent, code -> {
+                    if (setLanguage(player, code)) {
+                        plugin.messenger().ok(player, "player.language.changed", Messenger.p("language", code));
+                    }
+                    if (parent != null) {
+                        dev.sourcecore.gui.Menu menu = parent.get();
+                        if (menu != null) {
+                            menu.open();
+                            return;
+                        }
+                    }
+                    player.closeInventory();
+                }).open();
+    }
+}

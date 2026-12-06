@@ -1,0 +1,613 @@
+package dev.sourcecore.performance;
+
+import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
+import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
+import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.util.Chunks;
+import dev.sourcecore.util.EntityCategory;
+import org.bukkit.Bukkit;
+import org.bukkit.Chunk;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Item;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityTeleportEvent;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Seguimiento incremental de entidades basado en eventos de Paper (añadir/quitar del mundo y teletransporte).
+ * <p>
+ * El cambio de chunk de las entidades que se mueven se reconcilia en lotes por tick (cola circular, sin escanear
+ * todo el servidor ni cargar chunks). El objetivo es completar una vuelta en {@code analyzer.tracker-cycle-ticks},
+ * pero el trabajo de cada tick tiene un presupuesto de tiempo ({@code analyzer.tracker-budget-micros}): si el
+ * servidor tiene tantas entidades que no cabe, la vuelta real se alarga en lugar de saturar el tick
+ * ({@link #effectiveCycleTicks()} lo indica).
+ * <p>
+ * Al activarse hay una <b>población inicial</b> de las entidades ya cargadas, repartida en ticks con presupuesto de
+ * tiempo que cuenta también las entidades dentro de cada chunk. Hasta que termina, los datos están incompletos:
+ * {@link #isPopulated()} y {@link #populationProgress()} lo indican, y {@link #ensureChunk} permite obtener datos
+ * exactos de un chunk concreto sin esperar al resto.
+ */
+public final class EntityTracker implements Listener {
+
+    public record Hotspot(UUID worldId, String worldName, int chunkX, int chunkZ, int total,
+                          EntityCategory dominant, int dominantCount) {
+    }
+
+    private static final class Tracked {
+        final UUID id;
+        final UUID world;
+        final long chunk;
+        final EntityCategory category;
+        final EntityType type;
+        final boolean item;
+        boolean dead;
+
+        Tracked(UUID id, UUID world, long chunk, EntityCategory category, EntityType type, boolean item) {
+            this.id = id;
+            this.world = world;
+            this.chunk = chunk;
+            this.category = category;
+            this.type = type;
+            this.item = item;
+        }
+    }
+
+    private static final class ChunkStats {
+        final int[] categories = new int[EntityCategory.values().length];
+        final Map<EntityType, Integer> types = new HashMap<>();
+        int total;
+    }
+
+    private static final int MIN_SYNC_BATCH = 50;
+    /** Tope absoluto de entidades revisadas por tick aunque el presupuesto de tiempo lo permitiera. */
+    private static final int SYNC_HARD_CAP = 20_000;
+
+    private final SourceCorePlugin plugin;
+    private final Map<UUID, Tracked> tracked = new HashMap<>();
+    private final Map<UUID, Map<Long, ChunkStats>> stats = new HashMap<>();
+    private final Map<UUID, Map<Long, Set<UUID>>> itemIndex = new HashMap<>();
+    private final Map<UUID, int[]> worldCats = new HashMap<>();
+    private final Deque<Tracked> ring = new ArrayDeque<>();
+    private int users;
+    private BukkitTask populateTask;
+    private BukkitTask syncTask;
+    /** Población inicial terminada: los contadores de todos los chunks ya cargados al activarse están completos. */
+    private boolean populated;
+    private volatile double progress;
+    private long populationStartedNanos;
+    /** Chunks cuya población se ha resuelto bajo demanda mientras la inicial seguía en curso (por mundo). */
+    private final Map<UUID, Set<Long>> ensured = new HashMap<>();
+    private double averagePerTick;
+    /** Evita repetir el aviso de ciclo excedido mientras siga excedido. */
+    private boolean lagWarned;
+
+    public EntityTracker(SourceCorePlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    /** Un módulo solicita el seguimiento. El primero lo activa. */
+    public synchronized void acquire() {
+        users++;
+        if (users == 1) {
+            populated = false;
+            progress = 0.0;
+            averagePerTick = 0.0;
+            ensured.clear();
+            lagWarned = false;
+            Bukkit.getPluginManager().registerEvents(this, plugin);
+            startPopulation();
+            syncTask = Bukkit.getScheduler().runTaskTimer(plugin, this::syncBatch, 2L, 1L);
+        }
+    }
+
+    /** El último módulo en liberarlo detiene el seguimiento y libera toda la memoria. */
+    public synchronized void release() {
+        users = Math.max(0, users - 1);
+        if (users == 0) {
+            HandlerList.unregisterAll(this);
+            if (populateTask != null) {
+                populateTask.cancel();
+                populateTask = null;
+            }
+            if (syncTask != null) {
+                syncTask.cancel();
+                syncTask = null;
+            }
+            populated = false;
+            progress = 0.0;
+            ensured.clear();
+            ring.clear();
+            tracked.clear();
+            stats.clear();
+            itemIndex.clear();
+            worldCats.clear();
+        }
+    }
+
+    public synchronized boolean isRunning() {
+        return users > 0;
+    }
+
+    /** ¿Ha terminado la población inicial? Mientras sea false, los contadores pueden estar incompletos. */
+    public synchronized boolean isPopulated() {
+        return users > 0 && populated;
+    }
+
+    /** Progreso aproximado de la población inicial, de 0.0 a 1.0 (1.0 cuando ha terminado). */
+    public double populationProgress() {
+        return populated ? 1.0 : progress;
+    }
+
+    /** Progreso de la población inicial en porcentaje entero (0-100). */
+    public int populationPercent() {
+        return (int) Math.round(populationProgress() * 100.0);
+    }
+
+    /**
+     * Vuelta completa real de la cola de reconciliación en ticks, según el trabajo que cabe en el presupuesto de
+     * cada tick. 0 si no hay datos. Si supera {@code analyzer.tracker-cycle-ticks}, el servidor tiene más entidades
+     * de las que se pueden revisar en ese tiempo y el retraso del seguimiento es mayor que el configurado.
+     */
+    public synchronized int effectiveCycleTicks() {
+        return averagePerTick <= 0.0 ? 0 : (int) Math.ceil(ring.size() / averagePerTick);
+    }
+
+    /**
+     * Garantiza que los contadores del chunk son exactos. Durante la población inicial analiza ese chunk ahora
+     * (solo si ya está cargado, sin cargar nada) y lo recuerda; después no hace nada. Devuelve false si el
+     * seguimiento no está activo.
+     */
+    public synchronized boolean ensureChunk(World world, int chunkX, int chunkZ) {
+        if (users == 0) {
+            return false;
+        }
+        if (populated) {
+            return true;
+        }
+        Set<Long> done = ensured.computeIfAbsent(world.getUID(), k -> new HashSet<>());
+        if (!done.add(Chunks.key(chunkX, chunkZ))) {
+            return true;
+        }
+        if (world.isChunkLoaded(chunkX, chunkZ)) {
+            Chunk chunk = world.getChunkAt(chunkX, chunkZ);
+            if (chunk.isEntitiesLoaded()) {
+                for (Entity entity : chunk.getEntities()) {
+                    track(entity);
+                }
+            }
+        }
+        return true;
+    }
+
+    private synchronized boolean isEnsured(World world, Chunk chunk) {
+        Set<Long> done = ensured.get(world.getUID());
+        return done != null && done.contains(Chunks.key(chunk.getX(), chunk.getZ()));
+    }
+
+    private long populateBudgetNanos() {
+        long micros = plugin.configs().get("performance.yml").getLong("analyzer.tracker-populate-budget-micros", 1000L);
+        return Math.max(100L, Math.min(10_000L, micros)) * 1000L;
+    }
+
+    private synchronized void finishPopulation() {
+        if (populateTask != null) {
+            populateTask.cancel();
+            populateTask = null;
+        }
+        populated = true;
+        progress = 1.0;
+        ensured.clear();
+        plugin.getLogger().info("Seguimiento de entidades inicializado: " + tracked.size() + " entidades en "
+                + (System.nanoTime() - populationStartedNanos) / 1_000_000L + " ms.");
+    }
+
+    /**
+     * Población inicial: un mundo cada vez, con presupuesto de tiempo por tick que cuenta también cada entidad
+     * dentro de los chunks (un chunk muy denso se reparte en varios ticks). Solo lee chunks ya cargados y con sus
+     * entidades cargadas; nunca fuerza una carga.
+     */
+    private void startPopulation() {
+        populationStartedNanos = System.nanoTime();
+        Deque<World> worlds = new ArrayDeque<>(Bukkit.getWorlds());
+        int worldCount = Math.max(1, worlds.size());
+        World[] world = new World[1];
+        Chunk[][] chunks = new Chunk[1][];
+        Entity[][] entities = new Entity[1][];
+        int[] indexes = new int[3]; // 0 = chunk actual, 1 = entidad actual, 2 = mundos terminados
+        populateTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            long deadline = System.nanoTime() + populateBudgetNanos();
+            int work = 0;
+            while (true) {
+                if (entities[0] != null) {
+                    while (indexes[1] < entities[0].length) {
+                        track(entities[0][indexes[1]++]);
+                        if ((++work & 15) == 0 && System.nanoTime() >= deadline) {
+                            return;
+                        }
+                    }
+                    entities[0] = null;
+                }
+                if (world[0] == null) {
+                    world[0] = worlds.poll();
+                    if (world[0] == null) {
+                        finishPopulation();
+                        return;
+                    }
+                    chunks[0] = null;
+                }
+                if (chunks[0] == null) {
+                    if (work > 0 && System.nanoTime() >= deadline) {
+                        return; // la lista de chunks cargados de un mundo se toma al inicio del siguiente tick
+                    }
+                    chunks[0] = world[0].getLoadedChunks();
+                    indexes[0] = 0;
+                    work += 16;
+                    continue;
+                }
+                if (indexes[0] >= chunks[0].length) {
+                    world[0] = null;
+                    chunks[0] = null;
+                    indexes[2]++;
+                    progress = Math.min(0.999, indexes[2] / (double) worldCount);
+                    continue;
+                }
+                Chunk chunk = chunks[0][indexes[0]++];
+                if (chunk.isLoaded() && chunk.isEntitiesLoaded() && !isEnsured(world[0], chunk)) {
+                    entities[0] = chunk.getEntities();
+                    indexes[1] = 0;
+                }
+                progress = Math.min(0.999, (indexes[2] + indexes[0] / (double) Math.max(1, chunks[0].length)) / worldCount);
+                if ((++work & 15) == 0 && System.nanoTime() >= deadline) {
+                    return;
+                }
+            }
+        }, 1L, 1L);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onAdd(EntityAddToWorldEvent event) {
+        track(event.getEntity());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onRemove(EntityRemoveFromWorldEvent event) {
+        untrack(event.getEntity().getUniqueId());
+    }
+
+    /** Los teletransportes (no de jugadores) actualizan el índice al instante. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTeleport(EntityTeleportEvent event) {
+        Location to = event.getTo();
+        if (to == null || to.getWorld() == null) {
+            return;
+        }
+        relocate(event.getEntity(), to.getWorld().getUID(), Chunks.keyOfBlock(to.getBlockX(), to.getBlockZ()));
+    }
+
+    private static long chunkOf(Entity entity) {
+        return Chunks.keyOfBlock((int) Math.floor(entity.getX()), (int) Math.floor(entity.getZ()));
+    }
+
+    private synchronized void track(Entity entity) {
+        if (entity instanceof Player || tracked.containsKey(entity.getUniqueId())) {
+            return;
+        }
+        register(entity.getUniqueId(), entity.getWorld().getUID(), chunkOf(entity), EntityCategory.of(entity), entity.getType(),
+                entity instanceof Item);
+    }
+
+    private void register(UUID id, UUID world, long chunk, EntityCategory category, EntityType type, boolean item) {
+        Tracked t = new Tracked(id, world, chunk, category, type, item);
+        tracked.put(id, t);
+        ring.addLast(t);
+        ChunkStats cs = stats.computeIfAbsent(world, k -> new HashMap<>()).computeIfAbsent(chunk, k -> new ChunkStats());
+        cs.categories[category.ordinal()]++;
+        cs.types.merge(type, 1, Integer::sum);
+        cs.total++;
+        worldCats.computeIfAbsent(world, k -> new int[EntityCategory.values().length])[category.ordinal()]++;
+        if (item) {
+            itemIndex.computeIfAbsent(world, k -> new HashMap<>())
+                    .computeIfAbsent(chunk, k -> new HashSet<>()).add(id);
+        }
+    }
+
+    private synchronized void untrack(UUID id) {
+        Tracked t = tracked.get(id);
+        if (t != null) {
+            unregister(t);
+        }
+    }
+
+    /** Elimina la entidad de todos los índices y la marca como muerta para que la cola circular la descarte. */
+    private void unregister(Tracked t) {
+        t.dead = true;
+        tracked.remove(t.id, t);
+        int[] cats = worldCats.get(t.world);
+        if (cats != null && cats[t.category.ordinal()] > 0) {
+            cats[t.category.ordinal()]--;
+        }
+        Map<Long, ChunkStats> worldStats = stats.get(t.world);
+        if (worldStats != null) {
+            ChunkStats cs = worldStats.get(t.chunk);
+            if (cs != null) {
+                cs.categories[t.category.ordinal()]--;
+                cs.types.computeIfPresent(t.type, (k, v) -> v <= 1 ? null : v - 1);
+                cs.total--;
+                if (cs.total <= 0) {
+                    worldStats.remove(t.chunk);
+                }
+            }
+            if (worldStats.isEmpty()) {
+                stats.remove(t.world);
+            }
+        }
+        if (t.item) {
+            Map<Long, Set<UUID>> worldItems = itemIndex.get(t.world);
+            if (worldItems != null) {
+                Set<UUID> set = worldItems.get(t.chunk);
+                if (set != null) {
+                    set.remove(t.id);
+                    if (set.isEmpty()) {
+                        worldItems.remove(t.chunk);
+                    }
+                }
+                if (worldItems.isEmpty()) {
+                    itemIndex.remove(t.world);
+                }
+            }
+        }
+        if (cats != null) {
+            boolean empty = true;
+            for (int n : cats) {
+                if (n > 0) {
+                    empty = false;
+                    break;
+                }
+            }
+            if (empty) {
+                worldCats.remove(t.world);
+            }
+        }
+    }
+
+    /** Mueve una entidad ya seguida a su nuevo chunk si cambió. */
+    private synchronized void relocate(Entity entity, UUID world, long chunk) {
+        Tracked t = tracked.get(entity.getUniqueId());
+        if (t == null || (t.chunk == chunk && t.world.equals(world))) {
+            return;
+        }
+        unregister(t);
+        register(t.id, world, chunk, t.category, t.type, t.item);
+    }
+
+    /**
+     * Reconciliación incremental: revisa un lote de entidades por tick (cola circular) y mueve en los índices las
+     * que cambiaron de chunk. El lote objetivo completa una vuelta en {@code tracker-cycle-ticks}, pero se corta al
+     * agotar el presupuesto de tiempo del tick. Solo consulta entidades ya cargadas; nunca carga chunks.
+     */
+    private synchronized void syncBatch() {
+        int size = ring.size();
+        if (size == 0) {
+            averagePerTick = 0.0;
+            return;
+        }
+        var config = plugin.configs().get("performance.yml");
+        int cycle = Math.max(5, config.getInt("analyzer.tracker-cycle-ticks", 40));
+        long budget = Math.max(100L, Math.min(5000L, config.getLong("analyzer.tracker-budget-micros", 750L))) * 1000L;
+        int target = Math.min(Math.min(size, SYNC_HARD_CAP), Math.max(MIN_SYNC_BATCH, (size + cycle - 1) / cycle));
+        long deadline = System.nanoTime() + budget;
+        int processed = 0;
+        while (processed < target) {
+            if ((processed & 15) == 15 && System.nanoTime() >= deadline) {
+                break;
+            }
+            Tracked t = ring.pollFirst();
+            if (t == null) {
+                break;
+            }
+            processed++;
+            if (t.dead) {
+                continue;
+            }
+            Entity entity = Bukkit.getEntity(t.id);
+            if (entity == null || !entity.isValid()) {
+                unregister(t);
+                continue;
+            }
+            UUID world = entity.getWorld().getUID();
+            long chunk = chunkOf(entity);
+            if (chunk != t.chunk || !world.equals(t.world)) {
+                unregister(t);
+                register(t.id, world, chunk, t.category, t.type, t.item);
+            } else {
+                ring.addLast(t);
+            }
+        }
+        averagePerTick = averagePerTick <= 0.0 ? processed : averagePerTick * 0.9 + processed * 0.1;
+        int effective = effectiveCycleTicks();
+        if (!lagWarned && effective > cycle * 4) {
+            lagWarned = true;
+            plugin.getLogger().warning("El seguimiento de entidades necesita ~" + effective + " ticks por vuelta (objetivo "
+                    + cycle + "): hay muchas entidades para el presupuesto de tiempo por tick. Los recuentos por chunk"
+                    + " tardarán más en actualizarse; sube analyzer.tracker-budget-micros o analyzer.tracker-cycle-ticks.");
+        } else if (lagWarned && effective <= cycle * 2) {
+            lagWarned = false;
+        }
+    }
+
+    // ---- Consultas (devuelven copias) ----
+
+    public synchronized int totalTracked() {
+        return tracked.size();
+    }
+
+    public synchronized Map<EntityCategory, Integer> categoryTotals(UUID world) {
+        Map<EntityCategory, Integer> out = new EnumMap<>(EntityCategory.class);
+        for (Map.Entry<UUID, int[]> entry : worldCats.entrySet()) {
+            if (world != null && !entry.getKey().equals(world)) {
+                continue;
+            }
+            for (EntityCategory category : EntityCategory.values()) {
+                int n = entry.getValue()[category.ordinal()];
+                if (n > 0) {
+                    out.merge(category, n, Integer::sum);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Entidades de una categoría en un mundo (contador incremental, O(1)). */
+    public synchronized int worldCategoryCount(UUID world, EntityCategory category) {
+        int[] cats = worldCats.get(world);
+        return cats == null ? 0 : cats[category.ordinal()];
+    }
+
+    /** Entidades de un tipo en un chunk. */
+    public synchronized int chunkTypeCount(UUID world, long chunkKey, EntityType type) {
+        Map<Long, ChunkStats> worldStats = stats.get(world);
+        ChunkStats cs = worldStats == null ? null : worldStats.get(chunkKey);
+        return cs == null ? 0 : cs.types.getOrDefault(type, 0);
+    }
+
+    /** Entidades de una categoría en un chunk. */
+    public synchronized int chunkCategoryCount(UUID world, long chunkKey, EntityCategory category) {
+        Map<Long, ChunkStats> worldStats = stats.get(world);
+        ChunkStats cs = worldStats == null ? null : worldStats.get(chunkKey);
+        return cs == null ? 0 : cs.categories[category.ordinal()];
+    }
+
+    public synchronized Map<EntityType, Integer> typeTotals(UUID world) {
+        Map<EntityType, Integer> out = new HashMap<>();
+        for (Map.Entry<UUID, Map<Long, ChunkStats>> w : stats.entrySet()) {
+            if (world != null && !w.getKey().equals(world)) {
+                continue;
+            }
+            for (ChunkStats cs : w.getValue().values()) {
+                cs.types.forEach((type, n) -> out.merge(type, n, Integer::sum));
+            }
+        }
+        return out;
+    }
+
+    public synchronized int worldTotal(UUID world) {
+        int total = 0;
+        Map<Long, ChunkStats> worldStats = stats.get(world);
+        if (worldStats != null) {
+            for (ChunkStats cs : worldStats.values()) {
+                total += cs.total;
+            }
+        }
+        return total;
+    }
+
+    public synchronized int chunkTotal(UUID world, long chunkKey) {
+        Map<Long, ChunkStats> worldStats = stats.get(world);
+        ChunkStats cs = worldStats == null ? null : worldStats.get(chunkKey);
+        return cs == null ? 0 : cs.total;
+    }
+
+    public synchronized Map<EntityCategory, Integer> chunkCategories(UUID world, long chunkKey) {
+        Map<EntityCategory, Integer> out = new EnumMap<>(EntityCategory.class);
+        Map<Long, ChunkStats> worldStats = stats.get(world);
+        ChunkStats cs = worldStats == null ? null : worldStats.get(chunkKey);
+        if (cs != null) {
+            for (EntityCategory category : EntityCategory.values()) {
+                int n = cs.categories[category.ordinal()];
+                if (n > 0) {
+                    out.put(category, n);
+                }
+            }
+        }
+        return out;
+    }
+
+    public synchronized int trackedChunks(UUID world) {
+        Map<Long, ChunkStats> worldStats = stats.get(world);
+        return worldStats == null ? 0 : worldStats.size();
+    }
+
+    /** Chunks con más entidades que {@code minEntities}, ordenados de mayor a menor. */
+    public synchronized List<Hotspot> hotspots(int minEntities, int limit) {
+        List<Hotspot> list = new ArrayList<>();
+        for (Map.Entry<UUID, Map<Long, ChunkStats>> w : stats.entrySet()) {
+            World world = Bukkit.getWorld(w.getKey());
+            if (world == null) {
+                continue;
+            }
+            for (Map.Entry<Long, ChunkStats> c : w.getValue().entrySet()) {
+                ChunkStats cs = c.getValue();
+                if (cs.total < minEntities) {
+                    continue;
+                }
+                EntityCategory dominant = EntityCategory.OTHER;
+                int best = -1;
+                for (EntityCategory category : EntityCategory.values()) {
+                    int n = cs.categories[category.ordinal()];
+                    if (n > best) {
+                        best = n;
+                        dominant = category;
+                    }
+                }
+                list.add(new Hotspot(w.getKey(), world.getName(), Chunks.x(c.getKey()), Chunks.z(c.getKey()),
+                        cs.total, dominant, best));
+            }
+        }
+        list.sort(Comparator.comparingInt(Hotspot::total).reversed());
+        return list.size() > limit ? new ArrayList<>(list.subList(0, limit)) : list;
+    }
+
+    /** Entidades Item vivas dentro de {@code radius} bloques, buscadas solo en los chunks cercanos. */
+    public synchronized List<Item> itemsNear(Location location, double radius) {
+        List<Item> out = new ArrayList<>();
+        World world = location.getWorld();
+        if (world == null) {
+            return out;
+        }
+        Map<Long, Set<UUID>> worldItems = itemIndex.get(world.getUID());
+        if (worldItems == null) {
+            return out;
+        }
+        int minX = (int) Math.floor((location.getX() - radius)) >> 4;
+        int maxX = (int) Math.floor((location.getX() + radius)) >> 4;
+        int minZ = (int) Math.floor((location.getZ() - radius)) >> 4;
+        int maxZ = (int) Math.floor((location.getZ() + radius)) >> 4;
+        double r2 = radius * radius;
+        for (int cx = minX; cx <= maxX; cx++) {
+            for (int cz = minZ; cz <= maxZ; cz++) {
+                Set<UUID> ids = worldItems.get(Chunks.key(cx, cz));
+                if (ids == null) {
+                    continue;
+                }
+                for (UUID id : ids) {
+                    Entity entity = Bukkit.getEntity(id);
+                    if (entity instanceof Item item && item.isValid()
+                            && item.getWorld().equals(world)
+                            && item.getLocation().distanceSquared(location) <= r2) {
+                        out.add(item);
+                    }
+                }
+            }
+        }
+        return out;
+    }
+}

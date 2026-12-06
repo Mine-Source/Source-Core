@@ -1,0 +1,385 @@
+package dev.sourcecore.performance.limits;
+
+import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.core.AbstractModule;
+import dev.sourcecore.lang.Messenger;
+import dev.sourcecore.performance.AlertService.Severity;
+import dev.sourcecore.util.Chunks;
+import org.bukkit.Chunk;
+import org.bukkit.ChunkSnapshot;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockBurnEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockGrowEvent;
+import org.bukkit.event.block.BlockPistonExtendEvent;
+import org.bukkit.event.block.BlockPistonRetractEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.world.ChunkUnloadEvent;
+
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.LongAdder;
+
+/**
+ * Límites de bloques por material, chunk, mundo (límites distintos por mundo) y zona (chunks cercanos).
+ * El conteo se mantiene con eventos de colocar, romper, explotar, quemar, crecer y reemplazar. Cada chunk se
+ * cuenta una vez bajo demanda con una instantánea (nunca se cargan chunks) y se revalida pasado un intervalo.
+ */
+public final class BlockLimiterModule extends AbstractModule implements Listener {
+
+    public static final String BYPASS = "sourcecore.limits.bypass";
+
+    private record Key(UUID world, long chunk) {
+    }
+
+    private static final class Counts {
+        final Map<Material, Integer> map = new EnumMap<>(Material.class);
+        final long scannedAt = System.currentTimeMillis();
+    }
+
+    private final Map<Material, Integer> chunkLimits = new EnumMap<>(Material.class);
+    private final Map<String, Map<Material, Integer>> worldLimits = new HashMap<>();
+    private final Map<Material, Integer> areaLimits = new EnumMap<>(Material.class);
+    private final Set<Material> tracked = new HashSet<>();
+    private final Set<String> disabledWorlds = new HashSet<>();
+    private final Map<Material, LongAdder> denied = new ConcurrentHashMap<>();
+    private LinkedHashMap<Key, Counts> cache;
+    private int cacheMax = 2048;
+    private long rescanMillis = 600_000L;
+    private int areaRadius;
+
+    public BlockLimiterModule(SourceCorePlugin plugin) {
+        super(plugin, "block-limiter");
+    }
+
+    @Override
+    protected void start() {
+        loadConfig();
+        listen(this);
+    }
+
+    @Override
+    protected void stop() {
+        cache = null;
+        denied.clear();
+    }
+
+    @Override
+    public void reload() {
+        loadConfig();
+    }
+
+    public Map<Material, Long> deniedByMaterial() {
+        Map<Material, Long> out = new EnumMap<>(Material.class);
+        denied.forEach((key, value) -> out.put(key, value.sum()));
+        return out;
+    }
+
+    private void loadConfig() {
+        chunkLimits.clear();
+        worldLimits.clear();
+        areaLimits.clear();
+        tracked.clear();
+        disabledWorlds.clear();
+        ConfigurationSection root = plugin.configs().get("limits.yml").getConfigurationSection("block-limiter");
+        cacheMax = 2048;
+        areaRadius = 0;
+        if (root != null) {
+            cacheMax = Math.max(16, root.getInt("cache-max-chunks", 2048));
+            rescanMillis = Math.max(30, root.getInt("rescan-interval-seconds", 600)) * 1000L;
+            areaRadius = Math.max(0, Math.min(3, root.getInt("per-area.radius-chunks", 0)));
+            readMaterials(root.getConfigurationSection("per-chunk"), chunkLimits);
+            readMaterials(root.getConfigurationSection("per-area.limits"), areaLimits);
+            ConfigurationSection worlds = root.getConfigurationSection("worlds");
+            if (worlds != null) {
+                for (String world : worlds.getKeys(false)) {
+                    Map<Material, Integer> map = new EnumMap<>(Material.class);
+                    readMaterials(worlds.getConfigurationSection(world), map);
+                    worldLimits.put(world, map);
+                    tracked.addAll(map.keySet());
+                }
+            }
+            disabledWorlds.addAll(root.getStringList("disabled-worlds"));
+        }
+        tracked.addAll(chunkLimits.keySet());
+        tracked.addAll(areaLimits.keySet());
+        final int max = cacheMax;
+        cache = new LinkedHashMap<>(256, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<Key, Counts> eldest) {
+                return size() > max;
+            }
+        };
+    }
+
+    private void readMaterials(ConfigurationSection section, Map<Material, Integer> out) {
+        if (section == null) {
+            return;
+        }
+        for (String name : section.getKeys(false)) {
+            Material material = Material.matchMaterial(name.toUpperCase(Locale.ROOT));
+            int value = section.getInt(name, 0);
+            if (material == null || !material.isBlock()) {
+                plugin.getLogger().warning("limits.yml block-limiter: material inválido '" + name + "'");
+            } else if (value > 0) {
+                out.put(material, value);
+            }
+        }
+    }
+
+    // ---- Conteo ----
+
+    private Counts countsFor(World world, long chunkKey, boolean[] scanned) {
+        Key key = new Key(world.getUID(), chunkKey);
+        Counts counts = cache.get(key);
+        if (counts != null && System.currentTimeMillis() - counts.scannedAt <= rescanMillis) {
+            return counts;
+        }
+        int cx = Chunks.x(chunkKey);
+        int cz = Chunks.z(chunkKey);
+        if (!world.isChunkLoaded(cx, cz)) {
+            return null; // nunca se fuerza la carga de chunks
+        }
+        counts = scan(world.getChunkAt(cx, cz));
+        cache.put(key, counts);
+        if (scanned != null) {
+            scanned[0] = true;
+        }
+        return counts;
+    }
+
+    private Counts scan(Chunk chunk) {
+        Counts counts = new Counts();
+        if (tracked.isEmpty()) {
+            return counts;
+        }
+        World world = chunk.getWorld();
+        ChunkSnapshot snapshot = chunk.getChunkSnapshot(false, false, false);
+        int min = world.getMinHeight();
+        int maxY = world.getMaxHeight() - 1;
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                int top = Math.min(maxY, snapshot.getHighestBlockYAt(x, z));
+                for (int y = min; y <= top; y++) {
+                    Material material = snapshot.getBlockType(x, y, z);
+                    if (tracked.contains(material)) {
+                        counts.map.merge(material, 1, Integer::sum);
+                    }
+                }
+            }
+        }
+        return counts;
+    }
+
+    private void adjust(Block block, Material material, int delta) {
+        if (cache == null || !tracked.contains(material)) {
+            return;
+        }
+        Counts counts = cache.get(new Key(block.getWorld().getUID(), Chunks.keyOfBlock(block.getX(), block.getZ())));
+        if (counts != null) {
+            counts.map.merge(material, delta, (a, b) -> Math.max(0, a + b));
+        }
+    }
+
+    private int limitFor(World world, Material material) {
+        Map<Material, Integer> override = worldLimits.get(world.getName());
+        if (override != null && override.containsKey(material)) {
+            return override.get(material);
+        }
+        return chunkLimits.getOrDefault(material, 0);
+    }
+
+    /**
+     * Comprueba si colocar {@code material} en el bloque supera algún límite.
+     * @param alreadyPlaced true si el bloque ya está en el mundo (evento de colocación)
+     * @return null si es válido; en caso contrario, el límite superado
+     */
+    private Integer violation(Block block, Material material, boolean alreadyPlaced) {
+        World world = block.getWorld();
+        if (cache == null || !tracked.contains(material) || disabledWorlds.contains(world.getName())) {
+            return null;
+        }
+        long chunkKey = Chunks.keyOfBlock(block.getX(), block.getZ());
+        boolean[] scanned = {false};
+        Counts counts = countsFor(world, chunkKey, scanned);
+        if (counts == null) {
+            return null;
+        }
+        // Si el chunk acaba de escanearse y el bloque ya existe, el recuento ya lo incluye.
+        int extra = (alreadyPlaced && scanned[0]) ? 0 : 1;
+        int limit = limitFor(world, material);
+        if (limit > 0 && counts.map.getOrDefault(material, 0) + extra > limit) {
+            return limit;
+        }
+        Integer area = areaLimits.get(material);
+        if (area != null && areaRadius > 0) {
+            int cx = Chunks.x(chunkKey);
+            int cz = Chunks.z(chunkKey);
+            int total = extra;
+            for (int x = cx - areaRadius; x <= cx + areaRadius; x++) {
+                for (int z = cz - areaRadius; z <= cz + areaRadius; z++) {
+                    Counts c = countsFor(world, Chunks.key(x, z), null);
+                    if (c != null) {
+                        total += c.map.getOrDefault(material, 0);
+                    }
+                }
+            }
+            if (scanned[0] && alreadyPlaced) {
+                total = Math.max(0, total);
+            }
+            if (total > area) {
+                return area;
+            }
+        }
+        return null;
+    }
+
+    private void deny(Player player, Block block, Material material, int limit) {
+        denied.computeIfAbsent(material, key -> new LongAdder()).increment();
+        if (player != null) {
+            plugin.messenger().error(player, "limits.block-denied", Messenger.p("block", material.name().toLowerCase(Locale.ROOT)),
+                    Messenger.p("limit", limit));
+        }
+        int cx = block.getX() >> 4;
+        int cz = block.getZ() >> 4;
+        plugin.alerts().raise("block-limit:" + block.getWorld().getUID() + ":" + cx + ":" + cz + ":" + material.name(), "blocks",
+                Severity.INFO, "/sourcecore chunks info " + block.getWorld().getName() + " " + cx + " " + cz, "alerts.block-limit",
+                Messenger.p("block", material.name().toLowerCase(Locale.ROOT)), Messenger.p("world", block.getWorld().getName()),
+                Messenger.p("x", cx), Messenger.p("z", cz), Messenger.p("limit", limit));
+    }
+
+    // ---- Eventos ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent event) {
+        Block block = event.getBlockPlaced();
+        Material material = block.getType();
+        Player player = event.getPlayer();
+        BlockState replaced = event.getBlockReplacedState();
+        if (!tracked.contains(material) && !tracked.contains(replaced.getType())) {
+            return;
+        }
+        if (!player.hasPermission(BYPASS)) {
+            Integer limit = violation(block, material, true);
+            if (limit != null) {
+                event.setCancelled(true);
+                deny(player, block, material, limit);
+                return;
+            }
+        }
+        // Colocación válida: el reemplazado deja de contar y el nuevo cuenta (si el chunk ya estaba en caché).
+        adjust(block, replaced.getType(), -1);
+        Counts counts = cache == null ? null
+                : cache.get(new Key(block.getWorld().getUID(), Chunks.keyOfBlock(block.getX(), block.getZ())));
+        if (counts != null && tracked.contains(material) && System.currentTimeMillis() - counts.scannedAt > 50) {
+            counts.map.merge(material, 1, Integer::sum);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent event) {
+        adjust(event.getBlock(), event.getBlock().getType(), -1);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBurn(BlockBurnEvent event) {
+        adjust(event.getBlock(), event.getBlock().getType(), -1);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onExplode(BlockExplodeEvent event) {
+        removeAll(event.blockList());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onExplode(EntityExplodeEvent event) {
+        removeAll(event.blockList());
+    }
+
+    private void removeAll(List<Block> blocks) {
+        if (cache == null || tracked.isEmpty()) {
+            return;
+        }
+        for (Block block : blocks) {
+            adjust(block, block.getType(), -1);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onGrow(BlockGrowEvent event) {
+        Material material = event.getNewState().getType();
+        if (!tracked.contains(material)) {
+            return;
+        }
+        Block block = event.getBlock();
+        Integer limit = violation(block, material, false);
+        if (limit != null) {
+            event.setCancelled(true);
+            denied.computeIfAbsent(material, key -> new LongAdder()).increment();
+            return;
+        }
+        adjust(block, material, 1);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onEntityChange(EntityChangeBlockEvent event) {
+        Block block = event.getBlock();
+        Material from = block.getType();
+        Material to = event.getTo();
+        if (from == to) {
+            return;
+        }
+        adjust(block, from, -1);
+        adjust(block, to, 1);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPistonExtend(BlockPistonExtendEvent event) {
+        invalidate(event.getBlocks(), event.getDirection());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPistonRetract(BlockPistonRetractEvent event) {
+        invalidate(event.getBlocks(), event.getDirection());
+    }
+
+    /** Los bloques movidos por pistones pueden cambiar de chunk: se descarta la caché de los chunks implicados. */
+    private void invalidate(List<Block> moved, org.bukkit.block.BlockFace direction) {
+        if (cache == null) {
+            return;
+        }
+        for (Block block : moved) {
+            if (tracked.contains(block.getType())) {
+                cache.remove(new Key(block.getWorld().getUID(), Chunks.keyOfBlock(block.getX(), block.getZ())));
+                Block target = block.getRelative(direction);
+                cache.remove(new Key(block.getWorld().getUID(), Chunks.keyOfBlock(target.getX(), target.getZ())));
+            }
+        }
+    }
+
+    @EventHandler
+    public void onChunkUnload(ChunkUnloadEvent event) {
+        if (cache != null) {
+            cache.remove(new Key(event.getWorld().getUID(), Chunks.key(event.getChunk())));
+        }
+    }
+}

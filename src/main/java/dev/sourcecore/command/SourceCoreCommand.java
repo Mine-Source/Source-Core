@@ -1,0 +1,594 @@
+package dev.sourcecore.command;
+
+import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.api.PerformanceSnapshot;
+import dev.sourcecore.core.Module;
+import dev.sourcecore.gui.admin.AlertsMenu;
+import dev.sourcecore.gui.admin.ChunksMenu;
+import dev.sourcecore.gui.admin.DashboardMenu;
+import dev.sourcecore.gui.admin.DiagnoseMenu;
+import dev.sourcecore.gui.admin.EntitiesMenu;
+import dev.sourcecore.gui.admin.ModulesMenu;
+import dev.sourcecore.gui.admin.OptimizeMenu;
+import dev.sourcecore.gui.admin.PerformanceMenu;
+import dev.sourcecore.gui.admin.SettingsCategoryMenu;
+import dev.sourcecore.gui.lang.LanguageManagerMenu;
+import dev.sourcecore.gui.wizard.SetupWizard;
+import dev.sourcecore.lang.Messenger;
+import dev.sourcecore.performance.Diagnostics;
+import dev.sourcecore.performance.OptimizationAdvisor;
+import dev.sourcecore.performance.PerformanceModule;
+import dev.sourcecore.performance.cleanup.CleanupMenu;
+import dev.sourcecore.performance.cleanup.CleanupModule;
+import dev.sourcecore.util.Chunks;
+import dev.sourcecore.util.EntityCategory;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import org.bukkit.Bukkit;
+import org.bukkit.World;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+/** Comando raíz /sourcecore con todos sus subcomandos. */
+public final class SourceCoreCommand extends SimpleCommand {
+
+    private static final List<String> SUBCOMMANDS = List.of("help", "setup", "reload", "modules", "performance", "optimize",
+            "diagnose", "entities", "chunks", "cleanup", "alerts", "language", "settings", "info");
+
+    private record PendingOptimization(List<OptimizationAdvisor.Recommendation> items, long expiresAt) {
+    }
+
+    private final Map<String, PendingOptimization> pendingOptimizations = new HashMap<>();
+
+    public SourceCoreCommand(SourceCorePlugin plugin) {
+        super(plugin, "sourcecore", "sourcecore.use", "sc", "score");
+    }
+
+    private Messenger msg() {
+        return plugin.messenger();
+    }
+
+    private static String permissionOf(String sub) {
+        return switch (sub) {
+            case "help", "info" -> "sourcecore.use";
+            case "settings" -> "sourcecore.admin";
+            case "entities", "chunks" -> "sourcecore.performance";
+            default -> "sourcecore." + sub;
+        };
+    }
+
+    private boolean allowed(CommandSender sender, String sub) {
+        return sender.hasPermission(permissionOf(sub));
+    }
+
+    private static String senderKey(CommandSender sender) {
+        return sender instanceof Player player ? player.getUniqueId().toString() : "console";
+    }
+
+    @Override
+    protected void run(CommandSender sender, String label, String[] args) throws Exception {
+        if (args.length == 0) {
+            if (sender instanceof Player player && player.hasPermission("sourcecore.admin")) {
+                new DashboardMenu(plugin, player).open();
+            } else {
+                help(sender);
+            }
+            return;
+        }
+        String sub = args[0].toLowerCase(Locale.ROOT);
+        if (!SUBCOMMANDS.contains(sub)) {
+            msg().error(sender, "commands.sourcecore.unknown", Messenger.p("sub", args[0]));
+            return;
+        }
+        if (!allowed(sender, sub)) {
+            msg().error(sender, "errors.no-permission");
+            return;
+        }
+        String[] rest = new String[args.length - 1];
+        System.arraycopy(args, 1, rest, 0, rest.length);
+        switch (sub) {
+            case "help" -> help(sender);
+            case "setup" -> setup(sender);
+            case "reload" -> reload(sender);
+            case "modules" -> modules(sender, rest);
+            case "performance" -> performance(sender, rest);
+            case "optimize" -> optimize(sender, rest);
+            case "diagnose" -> diagnose(sender, rest);
+            case "entities" -> entities(sender, rest);
+            case "chunks" -> chunks(sender, rest);
+            case "cleanup" -> cleanup(sender, rest);
+            case "alerts" -> alerts(sender, rest);
+            case "language" -> language(sender, rest);
+            case "settings" -> {
+                Player player = requirePlayer(sender);
+                if (player != null) {
+                    new SettingsCategoryMenu(plugin, player).open();
+                }
+            }
+            default -> info(sender);
+        }
+    }
+
+    // ---- help / info ----
+
+    private void help(CommandSender sender) {
+        msg().sendRaw(sender, "commands.sourcecore.help-header");
+        for (String sub : SUBCOMMANDS) {
+            if (allowed(sender, sub)) {
+                msg().sendRaw(sender, "commands.sourcecore.help-line", Messenger.p("sub", sub),
+                        Messenger.c("description", msg().component(sender, "commands.sourcecore.sub." + sub)));
+            }
+        }
+    }
+
+    private void info(CommandSender sender) {
+        int active = 0;
+        for (Module module : plugin.modules().all()) {
+            if (plugin.modules().isActive(module.id())) {
+                active++;
+            }
+        }
+        msg().sendRaw(sender, "commands.sourcecore.info", Messenger.p("version", plugin.getPluginMeta().getVersion()),
+                Messenger.p("modules", active + "/" + plugin.modules().all().size()),
+                Messenger.p("language", plugin.localization().defaultLanguage()),
+                Messenger.p("server", Bukkit.getName() + " " + Bukkit.getMinecraftVersion()),
+                Messenger.p("spark", msg().plain(sender, Diagnostics.sparkAvailable() ? "gui.common.yes" : "gui.common.no")),
+                Messenger.p("papi", msg().plain(sender, plugin.getServer().getPluginManager().isPluginEnabled("PlaceholderAPI")
+                        ? "gui.common.yes" : "gui.common.no")));
+    }
+
+    // ---- setup / reload ----
+
+    private void setup(CommandSender sender) {
+        Player player = requirePlayer(sender);
+        if (player != null) {
+            new SetupWizard(plugin, player).open();
+        }
+    }
+
+    private void reload(CommandSender sender) {
+        List<String> errors = plugin.reloadAll();
+        if (errors.isEmpty()) {
+            msg().ok(sender, "system.reloaded");
+        } else {
+            msg().error(sender, "system.reload-failed", Messenger.p("errors", String.join("; ", errors)));
+        }
+    }
+
+    // ---- modules ----
+
+    private void modules(CommandSender sender, String[] args) {
+        if (args.length == 0) {
+            if (sender instanceof Player player) {
+                new ModulesMenu(plugin, player).open();
+                return;
+            }
+            args = new String[]{"list"};
+        }
+        String action = args[0].toLowerCase(Locale.ROOT);
+        switch (action) {
+            case "list" -> {
+                msg().sendRaw(sender, "commands.sourcecore.modules-header");
+                for (Module module : plugin.modules().all()) {
+                    boolean on = plugin.modules().isActive(module.id());
+                    msg().sendRaw(sender, "commands.sourcecore.modules-line", Messenger.p("id", module.id()),
+                            Messenger.c("state", msg().component(sender, on ? "gui.common.on" : "gui.common.off")));
+                }
+            }
+            case "enable", "disable" -> {
+                if (args.length < 2 || plugin.modules().get(args[1]).isEmpty()) {
+                    msg().error(sender, "commands.sourcecore.module-unknown", Messenger.p("module", args.length < 2 ? "?" : args[1]));
+                    return;
+                }
+                boolean enable = action.equals("enable");
+                plugin.configs().get("modules.yml").set("modules." + args[1], enable);
+                try {
+                    plugin.configs().save("modules.yml");
+                } catch (IOException ex) {
+                    msg().error(sender, "errors.save-failed", Messenger.p("file", "modules.yml"));
+                    return;
+                }
+                plugin.modules().reconcile();
+                boolean now = plugin.modules().isActive(args[1]);
+                msg().ok(sender, now ? "commands.sourcecore.module-enabled" : "commands.sourcecore.module-disabled",
+                        Messenger.p("module", args[1]));
+            }
+            default -> msg().error(sender, "commands.sourcecore.modules-usage");
+        }
+    }
+
+    // ---- performance ----
+
+    private void performance(CommandSender sender, String[] args) {
+        PerformanceModule perf = plugin.modules().active(PerformanceModule.class);
+        if (perf == null) {
+            msg().error(sender, "errors.module-disabled", Messenger.p("module", "performance"));
+            return;
+        }
+        if (sender instanceof Player player && args.length == 0) {
+            new PerformanceMenu(plugin, player).open();
+            return;
+        }
+        PerformanceSnapshot snap = perf.latest().orElse(null);
+        if (snap == null) {
+            msg().error(sender, "commands.sourcecore.no-samples");
+            return;
+        }
+        msg().sendRaw(sender, "commands.sourcecore.performance-body", Messenger.p("tps", fmt(snap.tps())),
+                Messenger.p("mspt", fmt(snap.mspt())), Messenger.p("used", snap.heapUsedBytes() / 1048576L),
+                Messenger.p("max", snap.heapMaxBytes() / 1048576L), Messenger.p("percent", fmt(snap.heapUsedPercent())),
+                Messenger.p("gc", fmt(snap.gcTimePercent())),
+                Messenger.p("cpu", snap.cpuLoad() < 0 ? "-" : fmt(snap.cpuLoad() * 100.0)),
+                Messenger.p("chunks", snap.loadedChunks()), Messenger.p("entities", snap.entities()),
+                Messenger.p("players", snap.onlinePlayers()));
+        for (PerformanceModule.WorldStats ws : perf.worldStats()) {
+            msg().sendRaw(sender, "commands.sourcecore.performance-world", Messenger.p("world", ws.name()),
+                    Messenger.p("players", ws.players()), Messenger.p("chunks", ws.chunks()),
+                    Messenger.p("entities", ws.entities()), Messenger.p("tiles", ws.tileEntities()));
+        }
+        if (Diagnostics.sparkAvailable()) {
+            msg().sendRaw(sender, "commands.sourcecore.spark-hint");
+        }
+    }
+
+    private static String fmt(double value) {
+        return value < 0 ? "-" : PerformanceModule.fmt(value);
+    }
+
+    // ---- optimize ----
+
+    private void optimize(CommandSender sender, String[] args) {
+        if (args.length == 0) {
+            if (sender instanceof Player player) {
+                new OptimizeMenu(plugin, player).open();
+                return;
+            }
+            listRecommendations(sender);
+            return;
+        }
+        String action = args[0].toLowerCase(Locale.ROOT);
+        switch (action) {
+            case "list" -> listRecommendations(sender);
+            case "apply" -> {
+                List<OptimizationAdvisor.Recommendation> all = OptimizationAdvisor.analyze(plugin);
+                List<OptimizationAdvisor.Recommendation> chosen = new ArrayList<>();
+                String target = args.length > 1 ? args[1] : "all";
+                for (OptimizationAdvisor.Recommendation rec : all) {
+                    if (target.equalsIgnoreCase("all") || rec.id().equalsIgnoreCase(target)) {
+                        chosen.add(rec);
+                    }
+                }
+                if (chosen.isEmpty()) {
+                    msg().error(sender, "gui.optimize.nothing");
+                    return;
+                }
+                pendingOptimizations.put(senderKey(sender), new PendingOptimization(chosen, System.currentTimeMillis() + 60_000L));
+                msg().sendRaw(sender, "commands.sourcecore.optimize-pending", Messenger.p("count", chosen.size()),
+                        Messenger.p("backup", OptimizationAdvisor.backupDir(plugin).toString()));
+            }
+            case "confirm" -> {
+                PendingOptimization pending = pendingOptimizations.remove(senderKey(sender));
+                if (pending == null || pending.expiresAt() < System.currentTimeMillis()) {
+                    msg().error(sender, "commands.sourcecore.optimize-none");
+                    return;
+                }
+                int applied = 0;
+                for (OptimizationAdvisor.Recommendation rec : pending.items()) {
+                    try {
+                        OptimizationAdvisor.apply(plugin, rec);
+                        applied++;
+                    } catch (IOException ex) {
+                        msg().error(sender, "gui.optimize.failed", Messenger.p("rule", rec.id()),
+                                Messenger.p("error", String.valueOf(ex.getMessage())));
+                    }
+                }
+                if (applied > 0) {
+                    msg().ok(sender, "gui.optimize.applied", Messenger.p("count", applied),
+                            Messenger.p("backup", OptimizationAdvisor.backupDir(plugin).toString()));
+                    msg().send(sender, "gui.optimize.restart-needed");
+                }
+            }
+            default -> msg().error(sender, "commands.sourcecore.optimize-usage");
+        }
+    }
+
+    private void listRecommendations(CommandSender sender) {
+        List<OptimizationAdvisor.Recommendation> list = OptimizationAdvisor.analyze(plugin);
+        if (list.isEmpty()) {
+            msg().send(sender, "commands.sourcecore.optimize-clean");
+            return;
+        }
+        msg().sendRaw(sender, "commands.sourcecore.optimize-header", Messenger.p("count", list.size()),
+                Messenger.p("rules", OptimizationAdvisor.ruleCount()));
+        for (OptimizationAdvisor.Recommendation rec : list) {
+            msg().sendRaw(sender, "commands.sourcecore.optimize-line", Messenger.p("rule", rec.id()),
+                    Messenger.p("file", rec.rule().file()), Messenger.p("path", rec.rule().path()),
+                    Messenger.p("current", String.valueOf(rec.current())), Messenger.p("recommended", String.valueOf(rec.recommended())),
+                    Messenger.c("reason", msg().component(sender, rec.textKey("reason"))));
+        }
+        msg().sendRaw(sender, "commands.sourcecore.optimize-footer");
+    }
+
+    // ---- diagnose ----
+
+    private void diagnose(CommandSender sender, String[] args) {
+        if (sender instanceof Player player && args.length == 0) {
+            new DiagnoseMenu(plugin, player).open();
+            return;
+        }
+        msg().sendRaw(sender, "commands.sourcecore.diagnose-header");
+        for (Diagnostics.Finding finding : Diagnostics.run(plugin)) {
+            Component line = msg().component(sender, "diag.level." + finding.level().name().toLowerCase(Locale.ROOT))
+                    .append(Component.space())
+                    .append(msg().component(sender, finding.key(), finding.resolvers()));
+            if (finding.command() != null) {
+                line = line.clickEvent(ClickEvent.suggestCommand(finding.command()));
+            }
+            sender.sendMessage(line);
+        }
+    }
+
+    // ---- entities / chunks ----
+
+    private boolean requirePerformance(CommandSender sender) {
+        if (plugin.modules().isActive("performance")) {
+            return true;
+        }
+        msg().error(sender, "errors.module-disabled", Messenger.p("module", "performance"));
+        return false;
+    }
+
+    private void entities(CommandSender sender, String[] args) {
+        if (!requirePerformance(sender)) {
+            return;
+        }
+        if (sender instanceof Player player && args.length == 0) {
+            new EntitiesMenu(plugin, player, null).open();
+            return;
+        }
+        notifyInitializing(sender);
+        List<World> worlds = new ArrayList<>();
+        if (args.length > 0) {
+            World world = Bukkit.getWorld(args[0]);
+            if (world == null) {
+                msg().error(sender, "commands.sourcecore.world-unknown", Messenger.p("world", args[0]));
+                return;
+            }
+            worlds.add(world);
+        } else {
+            worlds.addAll(Bukkit.getWorlds());
+        }
+        for (World world : worlds) {
+            msg().sendRaw(sender, "commands.sourcecore.entities-world", Messenger.p("world", world.getName()),
+                    Messenger.p("total", plugin.tracker().worldTotal(world.getUID())));
+            Map<EntityCategory, Integer> totals = new EnumMap<>(EntityCategory.class);
+            totals.putAll(plugin.tracker().categoryTotals(world.getUID()));
+            for (Map.Entry<EntityCategory, Integer> entry : totals.entrySet()) {
+                if (entry.getValue() > 0) {
+                    msg().sendRaw(sender, "commands.sourcecore.entities-line",
+                            Messenger.p("category", entry.getKey().name().toLowerCase(Locale.ROOT)),
+                            Messenger.p("count", entry.getValue()));
+                }
+            }
+        }
+    }
+
+    /** Avisa si la población inicial del seguimiento aún no ha terminado (los recuentos pueden estar incompletos). */
+    private void notifyInitializing(CommandSender sender) {
+        if (plugin.tracker().isRunning() && !plugin.tracker().isPopulated()) {
+            msg().send(sender, "commands.sourcecore.tracker-initializing",
+                    Messenger.p("percent", plugin.tracker().populationPercent()));
+        }
+    }
+
+    private void chunks(CommandSender sender, String[] args) {
+        if (!requirePerformance(sender)) {
+            return;
+        }
+        if (args.length >= 1 && args[0].equalsIgnoreCase("info")) {
+            chunkInfo(sender, args);
+            return;
+        }
+        notifyInitializing(sender);
+        if (sender instanceof Player player) {
+            new ChunksMenu(plugin, player).open();
+            return;
+        }
+        int min = Math.max(1, plugin.configs().get("performance.yml").getInt("analyzer.hotspot-min-entities", 100) / 4);
+        List<dev.sourcecore.performance.EntityTracker.Hotspot> list = plugin.tracker().hotspots(min, 10);
+        if (list.isEmpty()) {
+            msg().send(sender, "commands.sourcecore.chunks-none");
+            return;
+        }
+        for (dev.sourcecore.performance.EntityTracker.Hotspot h : list) {
+            msg().sendRaw(sender, "commands.sourcecore.chunks-line", Messenger.p("world", h.worldName()),
+                    Messenger.p("x", h.chunkX()), Messenger.p("z", h.chunkZ()), Messenger.p("total", h.total()),
+                    Messenger.p("category", h.dominant().name().toLowerCase(Locale.ROOT)));
+        }
+    }
+
+    /** /sourcecore chunks info &lt;mundo&gt; &lt;x&gt; &lt;z&gt; (coordenadas de chunk). Solo lee el tracker: no carga chunks. */
+    private void chunkInfo(CommandSender sender, String[] args) {
+        World world;
+        int x;
+        int z;
+        if (args.length >= 4) {
+            world = Bukkit.getWorld(args[1]);
+            try {
+                x = Integer.parseInt(args[2]);
+                z = Integer.parseInt(args[3]);
+            } catch (NumberFormatException ex) {
+                msg().error(sender, "errors.invalid-number", Messenger.p("value", args[2] + " " + args[3]));
+                return;
+            }
+        } else if (sender instanceof Player player) {
+            world = player.getWorld();
+            x = player.getLocation().getBlockX() >> 4;
+            z = player.getLocation().getBlockZ() >> 4;
+        } else {
+            msg().error(sender, "commands.sourcecore.chunks-usage");
+            return;
+        }
+        if (world == null) {
+            msg().error(sender, "commands.sourcecore.world-unknown", Messenger.p("world", args.length > 1 ? args[1] : "?"));
+            return;
+        }
+        notifyInitializing(sender);
+        UUID id = world.getUID();
+        long key = Chunks.key(x, z);
+        msg().sendRaw(sender, "commands.sourcecore.chunk-info", Messenger.p("world", world.getName()), Messenger.p("x", x),
+                Messenger.p("z", z), Messenger.p("total", plugin.tracker().chunkTotal(id, key)));
+        for (Map.Entry<EntityCategory, Integer> entry : plugin.tracker().chunkCategories(id, key).entrySet()) {
+            msg().sendRaw(sender, "commands.sourcecore.entities-line",
+                    Messenger.p("category", entry.getKey().name().toLowerCase(Locale.ROOT)), Messenger.p("count", entry.getValue()));
+        }
+    }
+
+    // ---- cleanup ----
+
+    private void cleanup(CommandSender sender, String[] args) {
+        CleanupModule module = plugin.modules().active(CleanupModule.class);
+        if (module == null) {
+            msg().error(sender, "errors.module-disabled", Messenger.p("module", "cleanup"));
+            return;
+        }
+        if (args.length == 0) {
+            if (sender instanceof Player player) {
+                new CleanupMenu(plugin, player, module, module.defaultSelection(true, true)).open();
+            } else {
+                module.sendPreview(sender, module.defaultSelection(true, true));
+            }
+            return;
+        }
+        switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "items" -> module.request(sender, module.defaultSelection(true, false));
+            case "mobs" -> module.request(sender, module.defaultSelection(false, true));
+            case "preview" -> module.sendPreview(sender, module.defaultSelection(true, true));
+            case "confirm" -> module.confirm(sender);
+            default -> msg().error(sender, "commands.sourcecore.cleanup-usage");
+        }
+    }
+
+    // ---- alerts / language ----
+
+    private void alerts(CommandSender sender, String[] args) {
+        if (args.length > 0 && args[0].equalsIgnoreCase("clear")) {
+            plugin.alerts().clearHistory().whenComplete((ignored, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
+                if (error == null) {
+                    msg().ok(sender, "gui.alerts.cleared");
+                } else {
+                    msg().error(sender, "errors.database");
+                }
+            }));
+            return;
+        }
+        if (sender instanceof Player player) {
+            AlertsMenu.openFor(plugin, player);
+            return;
+        }
+        plugin.alerts().recent(10).whenComplete((list, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
+            if (error != null || list == null) {
+                msg().error(sender, "errors.database");
+                return;
+            }
+            if (list.isEmpty()) {
+                msg().send(sender, "commands.sourcecore.alerts-none");
+            }
+            for (var record : list) {
+                msg().sendRaw(sender, "commands.sourcecore.alerts-line", Messenger.p("severity", record.severity()),
+                        Messenger.p("category", record.category()), Messenger.p("message", record.message()));
+            }
+        }));
+    }
+
+    private void language(CommandSender sender, String[] args) {
+        if (sender instanceof Player player && args.length == 0) {
+            new LanguageManagerMenu(plugin, player).open();
+            return;
+        }
+        for (String code : plugin.localization().available()) {
+            msg().sendRaw(sender, "commands.sourcecore.language-line", Messenger.p("language", code),
+                    Messenger.p("default", code.equals(plugin.localization().defaultLanguage()) ? "*" : ""),
+                    Messenger.p("enabled", plugin.enabledLanguages().contains(code) ? "+" : "-"),
+                    Messenger.p("missing", plugin.localization().missingKeys(code, "es_ES").size()));
+        }
+    }
+
+    // ---- autocompletado ----
+
+    @Override
+    protected List<String> complete(CommandSender sender, String[] args) {
+        if (args.length == 1) {
+            List<String> allowedSubs = new ArrayList<>();
+            for (String sub : SUBCOMMANDS) {
+                if (allowed(sender, sub)) {
+                    allowedSubs.add(sub);
+                }
+            }
+            return filter(args[0], allowedSubs);
+        }
+        String sub = args[0].toLowerCase(Locale.ROOT);
+        if (!SUBCOMMANDS.contains(sub) || !allowed(sender, sub)) {
+            return List.of();
+        }
+        if (args.length == 2) {
+            switch (sub) {
+                case "modules" -> {
+                    return filter(args[1], List.of("list", "enable", "disable"));
+                }
+                case "optimize" -> {
+                    return filter(args[1], List.of("list", "apply", "confirm"));
+                }
+                case "cleanup" -> {
+                    return filter(args[1], List.of("items", "mobs", "preview", "confirm"));
+                }
+                case "chunks" -> {
+                    return filter(args[1], List.of("info"));
+                }
+                case "alerts" -> {
+                    return filter(args[1], List.of("clear"));
+                }
+                case "performance", "diagnose" -> {
+                    return filter(args[1], List.of("text"));
+                }
+                case "entities" -> {
+                    return filter(args[1], worldNames());
+                }
+                default -> {
+                    return List.of();
+                }
+            }
+        }
+        if (args.length == 3 && sub.equals("modules") && (args[1].equalsIgnoreCase("enable") || args[1].equalsIgnoreCase("disable"))) {
+            return filter(args[2], plugin.modules().ids());
+        }
+        if (args.length == 3 && sub.equals("optimize") && args[1].equalsIgnoreCase("apply")) {
+            List<String> ids = new ArrayList<>(List.of("all"));
+            for (OptimizationAdvisor.Recommendation rec : OptimizationAdvisor.analyze(plugin)) {
+                ids.add(rec.id());
+            }
+            return filter(args[2], ids);
+        }
+        if (args.length == 3 && sub.equals("chunks") && args[1].equalsIgnoreCase("info")) {
+            return filter(args[2], worldNames());
+        }
+        return List.of();
+    }
+
+    private static List<String> worldNames() {
+        List<String> names = new ArrayList<>();
+        for (World world : Bukkit.getWorlds()) {
+            names.add(world.getName());
+        }
+        return names;
+    }
+}

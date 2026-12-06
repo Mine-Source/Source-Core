@@ -1,0 +1,239 @@
+package dev.sourcecore.api;
+
+import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.module.afk.AfkModule;
+import dev.sourcecore.module.playerutils.PlayerUtilitiesModule;
+import dev.sourcecore.module.preferences.PreferencesModule;
+import dev.sourcecore.performance.EntityTracker;
+import dev.sourcecore.performance.PerformanceModule;
+import dev.sourcecore.storage.PlayerData;
+import dev.sourcecore.util.Chunks;
+import dev.sourcecore.util.Durations;
+import net.kyori.adventure.text.Component;
+import org.bukkit.World;
+import org.bukkit.entity.Player;
+
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/** Implementación de {@link SourceCoreApi}. Cada servicio es seguro si su módulo está desactivado. */
+public final class SourceCoreApiImpl implements SourceCoreApi {
+
+    private final SourceCorePlugin plugin;
+    private final ModuleService modules = new ModuleService() {
+        @Override
+        public Collection<String> ids() {
+            return plugin.modules().ids();
+        }
+
+        @Override
+        public boolean isActive(String moduleId) {
+            return plugin.modules().isActive(moduleId);
+        }
+    };
+    private final PlayerInfoService players = new PlayerInfoService() {
+        @Override
+        public int ping(Player player) {
+            return player.getPing();
+        }
+
+        @Override
+        public long playtimeTicks(Player player) {
+            return dev.sourcecore.storage.PlayerService.playtimeTicks(player);
+        }
+
+        @Override
+        public long firstJoinMillis(Player player) {
+            PlayerData data = plugin.players().get(player.getUniqueId());
+            return data == null ? 0L : data.firstJoin();
+        }
+    };
+    private final AfkService afk = new AfkService() {
+        @Override
+        public boolean isAfk(Player player) {
+            AfkModule module = plugin.modules().active(AfkModule.class);
+            return module != null && module.isAfk(player);
+        }
+
+        @Override
+        public boolean setAfk(Player player, boolean value) {
+            AfkModule module = plugin.modules().active(AfkModule.class);
+            return module != null && module.setAfk(player, value, false);
+        }
+
+        @Override
+        public long idleMillis(Player player) {
+            AfkModule module = plugin.modules().active(AfkModule.class);
+            return module == null ? -1L : module.idleMillis(player);
+        }
+    };
+    private final PreferenceService preferences = new PreferenceService() {
+        @Override
+        public boolean sounds(Player player) {
+            PlayerData data = plugin.players().get(player.getUniqueId());
+            return data == null || data.sounds();
+        }
+
+        @Override
+        public boolean notifications(Player player) {
+            PlayerData data = plugin.players().get(player.getUniqueId());
+            return data == null || data.notifications();
+        }
+
+        @Override
+        public boolean hidesPlayers(Player player) {
+            PlayerData data = plugin.players().get(player.getUniqueId());
+            return data != null && data.hidePlayers();
+        }
+
+        @Override
+        public boolean actionBar(Player player) {
+            PlayerData data = plugin.players().get(player.getUniqueId());
+            return data == null || data.actionbar();
+        }
+
+        @Override
+        public void setSounds(Player player, boolean value) {
+            PreferencesModule module = plugin.modules().active(PreferencesModule.class);
+            if (module != null) {
+                module.setSounds(player, value);
+            }
+        }
+
+        @Override
+        public void setNotifications(Player player, boolean value) {
+            PreferencesModule module = plugin.modules().active(PreferencesModule.class);
+            if (module != null) {
+                module.setNotifications(player, value);
+            }
+        }
+    };
+    private final LanguageService language = new LanguageService() {
+        @Override
+        public String languageOf(Player player) {
+            return plugin.messenger().language(player);
+        }
+
+        @Override
+        public boolean setLanguage(Player player, String code) {
+            PreferencesModule module = plugin.modules().active(PreferencesModule.class);
+            return module != null && module.setLanguage(player, code);
+        }
+
+        @Override
+        public String defaultLanguage() {
+            return plugin.localization().defaultLanguage();
+        }
+
+        @Override
+        public Set<String> available() {
+            return plugin.enabledLanguages();
+        }
+
+        @Override
+        public Component translate(Player player, String key) {
+            return plugin.messenger().component(player, key);
+        }
+    };
+    private final PerformanceService performance = new PerformanceService() {
+        @Override
+        public Optional<PerformanceSnapshot> latest() {
+            PerformanceModule module = plugin.modules().active(PerformanceModule.class);
+            return module == null ? Optional.empty() : module.latest();
+        }
+    };
+    private final EntityService entities = new EntityService() {
+        @Override
+        public int totalTracked() {
+            EntityTracker tracker = plugin.tracker();
+            return tracker.isRunning() ? tracker.totalTracked() : 0;
+        }
+
+        @Override
+        public Map<String, Integer> categoryTotals(World world) {
+            Map<String, Integer> out = new LinkedHashMap<>();
+            if (world == null || !plugin.tracker().isRunning()) {
+                return out;
+            }
+            plugin.tracker().categoryTotals(world.getUID()).forEach((category, count) -> out.put(category.name(), count));
+            return out;
+        }
+
+        @Override
+        public int trackedInChunk(World world, int chunkX, int chunkZ) {
+            if (world == null || !plugin.tracker().isRunning()) {
+                return 0;
+            }
+            return plugin.tracker().chunkTotal(world.getUID(), Chunks.key(chunkX, chunkZ));
+        }
+
+        @Override
+        public boolean isTrackingComplete() {
+            return plugin.tracker().isPopulated();
+        }
+    };
+    private final UtilityService utilities = new UtilityService() {
+        @Override
+        public String formatDuration(long seconds) {
+            return Durations.format(seconds);
+        }
+
+        @Override
+        public boolean isGod(Player player) {
+            PlayerUtilitiesModule module = plugin.modules().active(PlayerUtilitiesModule.class);
+            return module != null && module.isGod(player.getUniqueId());
+        }
+    };
+
+    public SourceCoreApiImpl(SourceCorePlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    @Override
+    public String version() {
+        return plugin.getPluginMeta().getVersion();
+    }
+
+    @Override
+    public ModuleService modules() {
+        return modules;
+    }
+
+    @Override
+    public PlayerInfoService players() {
+        return players;
+    }
+
+    @Override
+    public AfkService afk() {
+        return afk;
+    }
+
+    @Override
+    public PreferenceService preferences() {
+        return preferences;
+    }
+
+    @Override
+    public LanguageService language() {
+        return language;
+    }
+
+    @Override
+    public PerformanceService performance() {
+        return performance;
+    }
+
+    @Override
+    public EntityService entities() {
+        return entities;
+    }
+
+    @Override
+    public UtilityService utilities() {
+        return utilities;
+    }
+}
