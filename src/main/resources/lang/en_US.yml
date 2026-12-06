@@ -277,7 +277,7 @@ gui:
       lore: "<gray>Click: edit mechanism limits\n<gray>Shift-click: edit coordinates\n<gray>Right-click: delete (typed confirmation)"
       name: "<aqua>Help"
     entry:
-      lore: "<gray>World: <white><world>\n<gray>Min: <white><min-x>, <min-y>, <min-z>\n<gray>Max: <white><max-x>, <max-y>, <max-z>\n<yellow>Click: mechanisms\n<yellow>Shift-click: coordinates\n<yellow>Right-click: delete"
+      lore: "<gray>World: <white><world>\n<gray>Min: <white><min-x>, <min-y>, <min-z>\n<gray>Max: <white><max-x>, <max-y>, <max-z>\n<gray>Blocked activations: <white><blocked>\n<yellow>Click: mechanisms\n<yellow>Shift-click: coordinates\n<yellow>Right-click: delete"
       name: "<gold><region>"
   block-history:
     title: "<dark_aqua>Block history"
