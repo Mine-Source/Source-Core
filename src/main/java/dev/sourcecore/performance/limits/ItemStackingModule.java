@@ -79,6 +79,10 @@ public final class ItemStackingModule extends AbstractModule implements Listener
         whitelist.clear();
         blacklist.clear();
         disabledWorlds.clear();
+        radius = 3.0;
+        maxAmount = 0;
+        minAgeTicks = 0;
+        recheckTicks = 20;
         if (section == null) {
             return;
         }
