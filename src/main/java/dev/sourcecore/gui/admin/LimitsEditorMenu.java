@@ -36,7 +36,7 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
         ENTITY_RADIUS_TYPES("entity-limiter.per-radius.types", "entity-limiter", Material.COMPASS),
         ENTITY_WORLD_DEFAULT("entity-limiter.per-world.default", "entity-limiter", Material.GRASS_BLOCK),
         ENTITY_WORLD("entity-limiter.per-world.worlds", "entity-limiter", Material.NETHERRACK),
-        ENTITY_WORLD_TYPES("entity-limiter.per-world.worlds", "entity-limiter", Material.SPAWNER),
+        ENTITY_WORLD_TYPES("entity-limiter.per-world.types", "entity-limiter", Material.SPAWNER),
         BLOCKS("block-limiter.per-chunk", "block-limiter", Material.HOPPER),
         REDSTONE("redstone-limiter.mechanisms", "redstone-limiter", Material.REDSTONE);
 
@@ -92,7 +92,7 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
         this.kind = kind;
         this.world = world;
         this.path = (kind == Kind.ENTITY_WORLD || kind == Kind.ENTITY_WORLD_TYPES) && world != null
-                ? kind.path + "." + world + (kind == Kind.ENTITY_WORLD_TYPES ? ".types" : "") : kind.path;
+                ? kind.path + "." + world : kind.path;
         this.back = back;
     }
 
