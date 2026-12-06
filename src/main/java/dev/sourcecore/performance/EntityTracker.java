@@ -87,6 +87,8 @@ public final class EntityTracker implements Listener {
     private final Map<UUID, Tracked> tracked = new HashMap<>();
     private final Map<UUID, Map<Long, ChunkStats>> stats = new HashMap<>();
     private final Map<UUID, Map<Long, Set<UUID>>> itemIndex = new HashMap<>();
+    /** Cursor por chunk para que el presupuesto de búsqueda no deje objetos antiguos sin revisar. */
+    private final Map<UUID, Map<Long, UUID>> itemSearchCursors = new HashMap<>();
     private final Map<UUID, int[]> worldCats = new HashMap<>();
     private final Map<UUID, Map<EntityType, Integer>> worldTypes = new HashMap<>();
     private final Deque<Tracked> ring = new ArrayDeque<>();
@@ -142,6 +144,7 @@ public final class EntityTracker implements Listener {
             tracked.clear();
             stats.clear();
             itemIndex.clear();
+            itemSearchCursors.clear();
             worldCats.clear();
             worldTypes.clear();
         }
@@ -331,7 +334,7 @@ public final class EntityTracker implements Listener {
         worldTypes.computeIfAbsent(world, k -> new HashMap<>()).merge(type, 1, Integer::sum);
         if (item) {
             itemIndex.computeIfAbsent(world, k -> new HashMap<>())
-                    .computeIfAbsent(chunk, k -> new HashSet<>()).add(id);
+                    .computeIfAbsent(chunk, k -> new java.util.LinkedHashSet<>()).add(id);
         }
     }
 
@@ -373,6 +376,11 @@ public final class EntityTracker implements Listener {
                     set.remove(t.id);
                     if (set.isEmpty()) {
                         worldItems.remove(t.chunk);
+                        Map<Long, UUID> cursors = itemSearchCursors.get(t.world);
+                        if (cursors != null) {
+                            cursors.remove(t.chunk);
+                            if (cursors.isEmpty()) itemSearchCursors.remove(t.world);
+                        }
                     }
                 }
                 if (worldItems.isEmpty()) {
@@ -611,28 +619,60 @@ public final class EntityTracker implements Listener {
         int maxZ = (int) Math.floor((location.getZ() + radius)) >> 4;
         double r2 = radius * radius;
         int examined = 0;
+        Map<Long, UUID> cursors = itemSearchCursors.computeIfAbsent(world.getUID(), key -> new HashMap<>());
         search:
         for (int cx = minX; cx <= maxX; cx++) {
             for (int cz = minZ; cz <= maxZ; cz++) {
-                Set<UUID> ids = worldItems.get(Chunks.key(cx, cz));
-                if (ids == null) {
+                long chunkKey = Chunks.key(cx, cz);
+                Set<UUID> ids = worldItems.get(chunkKey);
+                if (ids == null || ids.isEmpty()) {
                     continue;
                 }
-                for (UUID id : ids) {
-                    if (++examined > ITEM_SEARCH_CANDIDATE_CAP) {
-                        break search;
-                    }
-                    Entity entity = Bukkit.getEntity(id);
-                    if (!(entity instanceof Item item) || !item.isValid() || !item.getWorld().equals(world)) {
+                UUID cursor = cursors.get(chunkKey);
+                // LinkedHashSet conserva el orden mientras el índice se mantiene. Si el cursor
+                // desapareció junto con una entidad, se reanuda desde el primer candidato.
+                if (cursor != null && !ids.contains(cursor)) {
+                    cursor = null;
+                }
+                UUID lastExamined = cursor;
+                java.util.Iterator<UUID> iterator = ids.iterator();
+                boolean started = cursor == null;
+                while (iterator.hasNext() && examined < ITEM_SEARCH_CANDIDATE_CAP) {
+                    UUID id = iterator.next();
+                    if (!started) {
+                        if (id.equals(cursor)) started = true;
                         continue;
                     }
-                    double dx = item.getX() - location.getX();
-                    double dy = item.getY() - location.getY();
-                    double dz = item.getZ() - location.getZ();
-                    if (dx * dx + dy * dy + dz * dz <= r2) {
-                        out.add(item);
+                    examined++;
+                    lastExamined = id;
+                    Entity entity = Bukkit.getEntity(id);
+                    if (entity instanceof Item item && item.isValid() && item.getWorld().equals(world)) {
+                        double dx = item.getX() - location.getX();
+                        double dy = item.getY() - location.getY();
+                        double dz = item.getZ() - location.getZ();
+                        if (dx * dx + dy * dy + dz * dz <= r2) out.add(item);
                     }
                 }
+                // Si llegamos al final sin agotar el presupuesto, damos la vuelta para revisar
+                // también los IDs anteriores al cursor sin repetir candidatos en esta búsqueda.
+                if (started && examined < ITEM_SEARCH_CANDIDATE_CAP && cursor != null) {
+                    iterator = ids.iterator();
+                    while (iterator.hasNext() && examined < ITEM_SEARCH_CANDIDATE_CAP) {
+                        UUID id = iterator.next();
+                        if (id.equals(cursor)) break;
+                        examined++;
+                        lastExamined = id;
+                        Entity entity = Bukkit.getEntity(id);
+                        if (entity instanceof Item item && item.isValid() && item.getWorld().equals(world)) {
+                            double dx = item.getX() - location.getX();
+                            double dy = item.getY() - location.getY();
+                            double dz = item.getZ() - location.getZ();
+                            if (dx * dx + dy * dy + dz * dz <= r2) out.add(item);
+                        }
+                    }
+                }
+                if (lastExamined != null) cursors.put(chunkKey, lastExamined);
+                if (examined >= ITEM_SEARCH_CANDIDATE_CAP) break search;
             }
         }
         return out;
