@@ -145,6 +145,14 @@ What `menus.yml` can and cannot change:
 
 ## Feature details
 
+### Entity type diagnostics and hotspot navigation
+
+`/sourcecore entities [world]` shows categories and the top 10 exact entity types per world. `/sourcecore chunks info [world] [x] [z]` displays category and exact type counts using tracker data only. In the hotspot menu, click opens diagnostics; Shift-click teleports only if the chunk is already loaded and never force-loads it.
+
+### Limit and ItemStacking editors
+
+Tools exposes category and exact-type limits, per-world and radius scopes, plus BlockLimiter and RedstoneLimiter editors. The ItemStacking editor manages radius, maximum stack amount, minimum age, retry delay, whitelist, blacklist and disabled worlds. An empty whitelist allows all materials; once materials are added, only those are merged.
+
 ### Per-world exact type limits
 
 In addition to category limits, `entity-limiter.per-world.types.<world>` lets you set a cap for a specific entity type (for example `VILLAGER: 30`). An exact type limit takes priority over that world's category limit. Configure it in Tools → World and type limits. Per-type counters are maintained incrementally and each limit lookup is O(1); no entity scans are triggered.
