@@ -173,10 +173,8 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                     int perChunk = Math.max(0, Math.min(1_000_000, regionMechanisms.getInt(name + ".per-chunk", 0)));
                     if (perBlock > 0 || perChunk > 0) regionLimits.put(material, new Limit(perBlock, perChunk));
                 }
-                if (regionLimits.isEmpty()) {
-                    plugin.getLogger().warning("limits.yml redstone-limiter: región '" + id + "' no tiene límites válidos.");
-                    continue;
-                }
+                // Una región recién creada puede no tener mecanismos aún; se conserva en YAML
+                // y se omite del runtime hasta que el administrador añada el primer límite.
                 regions.add(new Region(id, world,
                         Math.min(minX, maxX), Math.min(minY, maxY), Math.min(minZ, maxZ),
                         Math.max(minX, maxX), Math.max(minY, maxY), Math.max(minZ, maxZ), regionLimits));
