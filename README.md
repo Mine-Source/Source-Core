@@ -666,6 +666,14 @@ solo se cuenta el chunk de aparición.
   aparecer a las criaturas. Así evita escanear chunks de forma síncrona desde `CreatureSpawnEvent` y nunca consulta
   contadores incompletos. Otros plugins pueden comprobarlo con `entities().isTrackingComplete()` de la API.
 
+#### Diagnóstico de tipos y navegación a hotspots
+
+El comando `/sourcecore entities [mundo]` muestra categorías y hasta 10 tipos exactos más frecuentes por mundo. `/sourcecore chunks info [mundo] [x] [z]` muestra el desglose por categoría y tipo del chunk usando únicamente datos del tracker. En el menú de hotspots, clic abre el diagnóstico y Mayús + clic teletransporta únicamente si el chunk ya está cargado; nunca fuerza su carga.
+
+#### Editor de límites y ItemStacking
+
+Herramientas permite editar límites por categoría y tipo exacto, por mundo y por radio, además de BlockLimiter y RedstoneLimiter. El editor de ItemStacking administra radio, cantidad máxima, edad mínima, retraso de reintento, whitelist, blacklist y mundos excluidos. Una whitelist vacía permite todos los materiales; al añadir materiales, solo esos se fusionan.
+
 #### Límites por tipo y mundo
 
 Además de los límites por categoría, `entity-limiter.per-world.types.<mundo>` permite establecer un máximo para una entidad concreta (por ejemplo `VILLAGER: 30`). El límite exacto por tipo tiene prioridad sobre el límite de categoría de ese mundo. Se configura desde Herramientas → Límites por mundo y tipo. Los contadores por tipo se mantienen incrementalmente y la consulta del límite es O(1); no provoca escaneos de entidades.
