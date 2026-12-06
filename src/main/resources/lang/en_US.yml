@@ -403,6 +403,7 @@ gui:
   item-stacking:
     title: "<dark_aqua>Item stacking"
     number-prompt: "the new value"
+    pick-material: "<dark_aqua>Choose a material"
     saved: "<green>Item stacking settings saved."
     radius:
       lore: "<gray>Search radius: <white><value> blocks"
@@ -1204,7 +1205,7 @@ gui:
       lore: "<gray>Configure category limits\n<gray>for each world."
       name: "<gold>World and category limits"
     entity-radius-categories:
-      lore: "<gray>Category limits within a radius\n<gray>around the spawn."
+      lore: "<gray>Category limits within the radius\n<gray>of each creature spawn."
       name: "<gold>Radius limits"
     entity-radius-types:
       lore: "<gray>Exact type limits within a radius."
