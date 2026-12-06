@@ -138,9 +138,9 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
 
         ConfigurationSection regionSection = root.getConfigurationSection("regions");
         if (regionSection != null) {
-            int loaded = 0;
+            int inspected = 0;
             for (String id : regionSection.getKeys(false)) {
-                if (loaded >= 128) {
+                if (inspected++ >= 128) {
                     plugin.getLogger().warning("limits.yml redstone-limiter: se ignoran regiones después de 128.");
                     break;
                 }
@@ -185,7 +185,6 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                         redstoneEventMaterials.add(material);
                     }
                 }
-                loaded++;
             }
         }
         exemptWorlds.addAll(root.getStringList("exempt-worlds"));
