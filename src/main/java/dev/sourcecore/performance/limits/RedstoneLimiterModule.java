@@ -231,6 +231,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         UUID world = block.getWorld().getUID();
         long chunkKey = Chunks.keyOfBlock(block.getX(), block.getZ());
         Key blockKey = new Key(world, Chunks.blockKey(block.getX(), block.getY(), block.getZ()));
+        Key chunk = new Key(world, chunkKey);
 
         long now = nowTicks();
         Limit global = limits.get(material);
