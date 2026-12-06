@@ -302,12 +302,15 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         if (!tracked.contains(material) && !tracked.contains(replaced.getType())) {
             return;
         }
-        adjust(block, replaced.getType(), -1);
-        Counts counts = cache == null ? null
-                : cache.get(new Key(block.getWorld().getUID(), Chunks.keyOfBlock(block.getX(), block.getZ())));
-        // Un escaneo realizado durante el chequeo ya incluye el bloque; una caché anterior necesita el incremento.
-        if (counts != null && tracked.contains(material) && !Boolean.TRUE.equals(scanned)) {
-            counts.map.merge(material, 1, Integer::sum);
+        // Si el chequeo tuvo que escanear el chunk, el snapshot ya refleja el estado posterior
+        // a la colocación: no se debe volver a restar el bloque reemplazado ni sumar el nuevo.
+        if (!Boolean.TRUE.equals(scanned)) {
+            adjust(block, replaced.getType(), -1);
+            Counts counts = cache == null ? null
+                    : cache.get(new Key(block.getWorld().getUID(), Chunks.keyOfBlock(block.getX(), block.getZ())));
+            if (counts != null && tracked.contains(material)) {
+                counts.map.merge(material, 1, Integer::sum);
+            }
         }
     }
 
