@@ -1215,6 +1215,9 @@ gui:
     entity-world-limits:
       lore: "<gray>Selecciona un mundo y configura\n<gray>límites por tipo de entidad."
       name: "<gold>Límites por mundo y tipo"
+    entity-world-defaults:
+      lore: "<gray>Límites de categoría de respaldo\n<gray>para todos los mundos."
+      name: "<gold>Límites globales por categoría"
     entity-world-categories:
       lore: "<gray>Configura límites por categoría\n<gray>para cada mundo."
       name: "<gold>Límites por mundo y categoría"
