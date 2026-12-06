@@ -670,7 +670,7 @@ solo se cuenta el chunk de aparición.
 
 Además de los límites por categoría, `entity-limiter.per-world.types.<mundo>` permite establecer un máximo para una entidad concreta (por ejemplo `VILLAGER: 30`). El límite exacto por tipo tiene prioridad sobre el límite de categoría de ese mundo. Se configura desde Herramientas → Límites por mundo y tipo. Los contadores por tipo se mantienen incrementalmente y la consulta del límite es O(1); no provoca escaneos de entidades.
 
-## 13.2 Unión de ítems (`item-stacking`)
+### 13.2 Unión de ítems (`item-stacking`)
 
 Agrupa ítems iguales del suelo cercanos en pilas más grandes, reduciendo entidades.
 
