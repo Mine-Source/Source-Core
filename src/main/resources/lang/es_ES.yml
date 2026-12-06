@@ -277,7 +277,7 @@ gui:
       lore: "<gray>Clic: editar límites por mecanismo\n<gray>Mayús + clic: editar coordenadas\n<gray>Clic derecho: borrar (confirmación escrita)"
       name: "<aqua>Ayuda"
     entry:
-      lore: "<gray>Mundo: <white><world>\n<gray>Mín: <white><min-x>, <min-y>, <min-z>\n<gray>Máx: <white><max-x>, <max-y>, <max-z>\n<yellow>Clic: mecanismos\n<yellow>Mayús + clic: coordenadas\n<yellow>Clic derecho: borrar"
+      lore: "<gray>Mundo: <white><world>\n<gray>Mín: <white><min-x>, <min-y>, <min-z>\n<gray>Máx: <white><max-x>, <max-y>, <max-z>\n<gray>Activaciones bloqueadas: <white><blocked>\n<yellow>Clic: mecanismos\n<yellow>Mayús + clic: coordenadas\n<yellow>Clic derecho: borrar"
       name: "<gold><region>"
   block-history:
     title: "<dark_aqua>Historial de bloques"
