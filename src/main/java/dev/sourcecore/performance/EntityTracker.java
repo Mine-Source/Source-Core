@@ -80,6 +80,8 @@ public final class EntityTracker implements Listener {
     private static final int MIN_SYNC_BATCH = 50;
     /** Tope absoluto de entidades revisadas por tick aunque el presupuesto de tiempo lo permitiera. */
     private static final int SYNC_HARD_CAP = 20_000;
+    /** Presupuesto máximo de candidatos por búsqueda de objetos; evita costes cuadráticos en chunks densos. */
+    private static final int ITEM_SEARCH_CANDIDATE_CAP = 128;
 
     private final SourceCorePlugin plugin;
     private final Map<UUID, Tracked> tracked = new HashMap<>();
@@ -608,6 +610,8 @@ public final class EntityTracker implements Listener {
         int minZ = (int) Math.floor((location.getZ() - radius)) >> 4;
         int maxZ = (int) Math.floor((location.getZ() + radius)) >> 4;
         double r2 = radius * radius;
+        int examined = 0;
+        search:
         for (int cx = minX; cx <= maxX; cx++) {
             for (int cz = minZ; cz <= maxZ; cz++) {
                 Set<UUID> ids = worldItems.get(Chunks.key(cx, cz));
@@ -615,10 +619,17 @@ public final class EntityTracker implements Listener {
                     continue;
                 }
                 for (UUID id : ids) {
+                    if (++examined > ITEM_SEARCH_CANDIDATE_CAP) {
+                        break search;
+                    }
                     Entity entity = Bukkit.getEntity(id);
-                    if (entity instanceof Item item && item.isValid()
-                            && item.getWorld().equals(world)
-                            && item.getLocation().distanceSquared(location) <= r2) {
+                    if (!(entity instanceof Item item) || !item.isValid() || !item.getWorld().equals(world)) {
+                        continue;
+                    }
+                    double dx = item.getX() - location.getX();
+                    double dy = item.getY() - location.getY();
+                    double dz = item.getZ() - location.getZ();
+                    if (dx * dx + dy * dy + dz * dz <= r2) {
                         out.add(item);
                     }
                 }
