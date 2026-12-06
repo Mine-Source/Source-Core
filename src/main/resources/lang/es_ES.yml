@@ -255,6 +255,30 @@ gui:
     none: "<red>No hay copias de <white><file></white>."
     restored: "<green><white><file></white> restaurado desde su copia."
     title: "<dark_aqua>Copias de seguridad"
+  redstone-regions:
+    title: "<dark_aqua>Regiones de redstone"
+    prompt-name: "el nombre de la región (A-Z, 0-9, guion o guion bajo)"
+    confirm-delete: "escribe DELETE para borrar la región"
+    invalid-name: "<red>Nombre inválido. Usa 1-32 caracteres A-Z, 0-9, guion o guion bajo."
+    exists: "<red>Ya existe la región <white><region></white>."
+    invalid-y: "<red>La altura debe estar entre <white><min></white> y <white><max></white>."
+    saved: "<green>Región de redstone guardada."
+    coordinate:
+      min-x: "la coordenada X mínima"
+      min-y: "la coordenada Y mínima"
+      min-z: "la coordenada Z mínima"
+      max-x: "la coordenada X máxima"
+      max-y: "la coordenada Y máxima"
+      max-z: "la coordenada Z máxima"
+    add:
+      lore: "<gray>Crea una región cúbica 3D."
+      name: "<green>Añadir región"
+    help:
+      lore: "<gray>Clic: editar límites por mecanismo\n<gray>Mayús + clic: editar coordenadas\n<gray>Clic derecho: borrar (confirmación escrita)"
+      name: "<aqua>Ayuda"
+    entry:
+      lore: "<gray>Mundo: <white><world>\n<gray>Mín: <white><min-x>, <min-y>, <min-z>\n<gray>Máx: <white><max-x>, <max-y>, <max-z>\n<yellow>Clic: mecanismos\n<yellow>Mayús + clic: coordenadas\n<yellow>Clic derecho: borrar"
+      name: "<gold><region>"
   block-history:
     title: "<dark_aqua>Historial de bloques"
     chunk-not-loaded: "<red>El chunk ya no está cargado; no se forzará su carga."
@@ -544,6 +568,12 @@ gui:
         lore: "<gray>Máximo de un tipo exacto dentro del radio configurado.\n<gray>0 desactiva el límite.\n<gray>Se guarda al instante."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Límites por radio y tipo"
+    redstone-region:
+      entry: "<gray>Por chunk: <white><value>\n<gray>Por bloque: <white><block>\n<yellow>Clic izq: cambiar por chunk\n<yellow>Mayús+izq: cambiar por bloque\n<yellow>Clic der: eliminar"
+      help:
+        lore: "<gray>Umbrales de activación de este mecanismo\n<gray>dentro de la región 3D seleccionada."
+        name: "<aqua>Ayuda"
+      title: "<dark_aqua>Mecanismos: <world>"
     entity-world-types:
       entry: "<gray>Máximo por mundo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
       help:
@@ -1239,6 +1269,9 @@ gui:
     presets:
       lore: "<gray>Límites predefinidos por tipo\n<gray>de servidor."
       name: "<light_purple>Presets de perfil"
+    redstone-regions:
+      lore: "<gray>Regiones 3D con límites propios\n<gray>para mecanismos de redstone."
+      name: "<gold>Regiones de redstone"
     redstone-limits:
       lore: "<gray>Activaciones máximas por mecanismo."
       name: "<gold>Límites de redstone"
