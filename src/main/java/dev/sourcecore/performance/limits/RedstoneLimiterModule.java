@@ -221,7 +221,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
     }
 
     private static long nowTicks() {
-        return System.currentTimeMillis() / 50L;
+        return org.bukkit.Bukkit.getCurrentTick();
     }
 
     /** Registra una activación global y en cada región 3D coincidente. */
