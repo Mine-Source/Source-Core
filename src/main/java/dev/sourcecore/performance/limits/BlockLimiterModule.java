@@ -63,6 +63,14 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
     private final Set<Material> tracked = new HashSet<>();
     private final Set<String> disabledWorlds = new HashSet<>();
     private final Map<Material, LongAdder> denied = new ConcurrentHashMap<>();
+    private final Map<Material, LongAdder> placed = new ConcurrentHashMap<>();
+    private final Map<Material, LongAdder> removed = new ConcurrentHashMap<>();
+    private static final int HISTORY_LIMIT = 512;
+    private final java.util.ArrayDeque<BlockChange> history = new java.util.ArrayDeque<>();
+
+    public record BlockChange(String action, String world, int x, int y, int z,
+                              Material material, String player, long tick) { }
+    public record BlockActivity(long placed, long removed) { }
     private LinkedHashMap<Key, Counts> cache;
     /** Resultado del escaneo previo asociado al evento hasta que MONITOR confirme su resultado final. */
     private final Map<BlockPlaceEvent, Boolean> placementScans = new IdentityHashMap<>();
@@ -84,6 +92,9 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
     protected void stop() {
         cache = null;
         denied.clear();
+        placed.clear();
+        removed.clear();
+        history.clear();
         placementScans.clear();
     }
 
@@ -96,6 +107,34 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         Map<Material, Long> out = new EnumMap<>(Material.class);
         denied.forEach((key, value) -> out.put(key, value.sum()));
         return out;
+    }
+
+    /** Historial reciente en memoria, del más nuevo al más antiguo. */
+    public synchronized List<BlockChange> recentChanges() {
+        List<BlockChange> out = new java.util.ArrayList<>(history);
+        java.util.Collections.reverse(out);
+        return out;
+    }
+
+    /** Actividad agregada por material desde que se activó el módulo. */
+    public Map<Material, BlockActivity> activityByMaterial() {
+        Map<Material, BlockActivity> out = new EnumMap<>(Material.class);
+        Set<Material> materials = new HashSet<>(placed.keySet());
+        materials.addAll(removed.keySet());
+        for (Material material : materials) {
+            out.put(material, new BlockActivity(
+                    placed.getOrDefault(material, new LongAdder()).sum(),
+                    removed.getOrDefault(material, new LongAdder()).sum()));
+        }
+        return out;
+    }
+
+    private synchronized void recordChange(String action, Block block, Material material, Player player) {
+        if (!tracked.contains(material)) return;
+        history.addLast(new BlockChange(action, block.getWorld().getName(), block.getX(), block.getY(), block.getZ(),
+                material, player == null ? "" : player.getName(), org.bukkit.Bukkit.getCurrentTick()));
+        while (history.size() > HISTORY_LIMIT) history.removeFirst();
+        (action.equals("place") ? placed : removed).computeIfAbsent(material, key -> new LongAdder()).increment();
     }
 
     private void loadConfig() {
@@ -312,16 +351,22 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
                 counts.map.merge(material, 1, Integer::sum);
             }
         }
+        if (tracked.contains(replaced.getType())) recordChange("break", block, replaced.getType(), event.getPlayer());
+        if (tracked.contains(material)) recordChange("place", block, material, event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent event) {
-        adjust(event.getBlock(), event.getBlock().getType(), -1);
+        Material material = event.getBlock().getType();
+        adjust(event.getBlock(), material, -1);
+        recordChange("break", event.getBlock(), material, event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBurn(BlockBurnEvent event) {
-        adjust(event.getBlock(), event.getBlock().getType(), -1);
+        Material material = event.getBlock().getType();
+        adjust(event.getBlock(), material, -1);
+        recordChange("remove", event.getBlock(), material, null);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -339,7 +384,9 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
             return;
         }
         for (Block block : blocks) {
-            adjust(block, block.getType(), -1);
+            Material material = block.getType();
+            adjust(block, material, -1);
+            recordChange("remove", block, material, null);
         }
     }
 
@@ -382,6 +429,8 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         }
         adjust(block, from, -1);
         adjust(block, to, 1);
+        recordChange("remove", block, from, null);
+        recordChange("place", block, to, null);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
