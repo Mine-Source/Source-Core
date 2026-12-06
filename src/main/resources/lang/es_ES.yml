@@ -502,6 +502,12 @@ gui:
         lore: "<gray>Máximo de un tipo exacto dentro del radio configurado.\n<gray>0 desactiva el límite.\n<gray>Se guarda al instante."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Límites por radio y tipo"
+    entity-world-types:
+      entry: "<gray>Máximo por mundo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      help:
+        lore: "<gray>Límite de un tipo exacto en el mundo elegido.\n<gray>Tiene prioridad sobre el límite por categoría."
+        name: "<aqua>Ayuda"
+      title: "<dark_aqua>Límites por tipo en <world>"
     entity-types:
       entry: "<gray>Máximo por chunk: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
       help:
@@ -1164,6 +1170,9 @@ gui:
     entity-types:
       lore: "<gray>Entidades máximas por chunk\n<gray>según su tipo exacto."
       name: "<gold>Límites por tipo"
+    entity-world-limits:
+      lore: "<gray>Selecciona un mundo y configura\n<gray>límites por tipo de entidad."
+      name: "<gold>Límites por mundo y tipo"
     optimize:
       lore: "<gray>Recomendaciones para archivos\n<gray>del servidor."
       name: "<green>Optimización"
