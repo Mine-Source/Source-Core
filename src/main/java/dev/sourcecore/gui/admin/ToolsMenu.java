@@ -42,6 +42,16 @@ public final class ToolsMenu extends Menu {
                 SelectorMenu.worlds(plugin, viewer, "gui.limits.pick-world", () -> new ToolsMenu(plugin, viewer),
                         world -> new LimitsEditorMenu(plugin, viewer, LimitsEditorMenu.Kind.ENTITY_WORLD_TYPES, world.getName(),
                                 () -> new ToolsMenu(plugin, viewer))).open());
+        set(22, icon(Material.NETHERRACK, "gui.tools.entity-world-categories"), click ->
+                SelectorMenu.worlds(plugin, viewer, "gui.limits.pick-world", () -> new ToolsMenu(plugin, viewer),
+                        world -> new LimitsEditorMenu(plugin, viewer, LimitsEditorMenu.Kind.ENTITY_WORLD, world.getName(),
+                                () -> new ToolsMenu(plugin, viewer))).open());
+        set(23, icon(Material.COMPASS, "gui.tools.entity-radius-categories"),
+                click -> new LimitsEditorMenu(plugin, viewer, LimitsEditorMenu.Kind.ENTITY_RADIUS_CATEGORIES).open());
+        set(24, icon(Material.SPYGLASS, "gui.tools.entity-radius-types"),
+                click -> new LimitsEditorMenu(plugin, viewer, LimitsEditorMenu.Kind.ENTITY_RADIUS_TYPES).open());
+        set(25, icon(Material.HOPPER, "gui.tools.item-stacking"),
+                click -> new ItemStackingMenu(plugin, viewer).open());
         set(13, icon(Material.HOPPER, "gui.tools.block-limits"),
                 click -> new LimitsEditorMenu(plugin, viewer, LimitsEditorMenu.Kind.BLOCKS).open());
         set(14, icon(Material.REDSTONE, "gui.tools.redstone-limits"),
