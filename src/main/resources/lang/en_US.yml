@@ -1215,6 +1215,9 @@ gui:
     entity-world-limits:
       lore: "<gray>Select a world and configure\n<gray>entity type limits."
       name: "<gold>World and type limits"
+    entity-world-defaults:
+      lore: "<gray>Fallback category limits\n<gray>for every world."
+      name: "<gold>Global category defaults"
     entity-world-categories:
       lore: "<gray>Configure category limits\n<gray>for each world."
       name: "<gold>World and category limits"
