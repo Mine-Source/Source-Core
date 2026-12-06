@@ -52,7 +52,7 @@ public final class BlockHistoryMenu extends PagedMenu<BlockLimiterModule.BlockCh
         Material icon = change.material().isItem() ? change.material() : Material.PAPER;
         return styled(null, "entry", ItemBuilder.of(icon)
                 .name(msg().item(viewer, "gui.block-history.entry.name",
-                        Messenger.p("action", change.action()), Messenger.p("material", change.material().name())))
+                        Messenger.c("action", msg().component(viewer, "gui.block-history.actions." + change.action())), Messenger.p("material", change.material().name())))
                 .lore(msg().itemLines(viewer, "gui.block-history.entry.lore",
                         Messenger.p("world", change.world()), Messenger.p("x", change.x()),
                         Messenger.p("y", change.y()), Messenger.p("z", change.z()),
@@ -72,7 +72,7 @@ public final class BlockHistoryMenu extends PagedMenu<BlockLimiterModule.BlockCh
             viewer.teleport(target);
         } else {
             msg().sendRaw(viewer, "gui.block-history.details",
-                    Messenger.p("action", change.action()), Messenger.p("material", change.material().name()),
+                    Messenger.c("action", msg().component(viewer, "gui.block-history.actions." + change.action())), Messenger.p("material", change.material().name()),
                     Messenger.p("world", change.world()), Messenger.p("x", change.x()),
                     Messenger.p("y", change.y()), Messenger.p("z", change.z()),
                     Messenger.p("player", change.player().isBlank() ? "-" : change.player()),
