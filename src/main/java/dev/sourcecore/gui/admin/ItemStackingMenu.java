@@ -84,7 +84,10 @@ public final class ItemStackingMenu extends Menu {
 
     private void toggle(String path, String value) {
         List<String> values = new ArrayList<>(cfg().getStringList(path));
-        if (!values.remove(value)) values.add(value);
+        boolean materialList = path.endsWith(".whitelist") || path.endsWith(".blacklist");
+        boolean removed = values.removeIf(existing -> materialList
+                ? existing.equalsIgnoreCase(value) : existing.equals(value));
+        if (!removed) values.add(value);
         cfg().set(path, values);
         persist();
     }
