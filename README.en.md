@@ -149,8 +149,6 @@ What `menus.yml` can and cannot change:
 
 In addition to category limits, `entity-limiter.per-world.types.<world>` lets you set a cap for a specific entity type (for example `VILLAGER: 30`). An exact type limit takes priority over that world's category limit. Configure it in Tools → World and type limits. Per-type counters are maintained incrementally and each limit lookup is O(1); no entity scans are triggered.
 
-
-
 - **Player utilities:** `/fly` and `/speed` values are stored in vanilla player data, so SourceCore **restores them on
   quit** and when the module is disabled (flight is only removed in Survival/Adventure; Creative and Spectator keep
   theirs). `/god` is memory-only. `/whois` IP and location need extra permissions.
@@ -265,4 +263,3 @@ tests), JAR verification (plugin.yml, SQLite driver and services present, Paper 
 ## License
 
 MIT, see [LICENSE](LICENSE).
-
