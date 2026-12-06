@@ -193,6 +193,6 @@ public final class RedstoneRegionsMenu extends PagedMenu<String> {
 
     @Override
     protected Supplier<dev.sourcecore.gui.Menu> parent() {
-        return menu();
+        return () -> new ToolsMenu(plugin, viewer);
     }
 }
