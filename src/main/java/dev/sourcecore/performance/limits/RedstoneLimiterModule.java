@@ -66,6 +66,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
     private final Set<Key> exemptBlocks = new HashSet<>();
     private final Set<Key> exemptChunks = new HashSet<>();
     private final Map<String, LongAdder> blocked = new ConcurrentHashMap<>();
+    private final Map<String, LongAdder> blockedByRegion = new ConcurrentHashMap<>();
     private boolean limitMode;
     private long windowTicks = 20;
     private int pistonMaxMovedBlocks;
@@ -88,6 +89,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         regionBlocks.clear();
         regionChunks.clear();
         blocked.clear();
+        blockedByRegion.clear();
     }
 
     @Override
@@ -101,9 +103,16 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         return out;
     }
 
+    public Map<String, Long> blockedByRegion() {
+        Map<String, Long> out = new HashMap<>();
+        blockedByRegion.forEach((key, value) -> out.put(key, value.sum()));
+        return out;
+    }
+
     private void loadConfig() {
         limits.clear();
         regions.clear();
+        blockedByRegion.clear();
         blocks.clear();
         chunks.clear();
         regionBlocks.clear();
@@ -261,6 +270,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                     || (regional.perChunk() > 0 && chunkCount > regional.perChunk());
             if (regionalOver) {
                 over = true;
+                if (limitMode) blockedByRegion.computeIfAbsent(region.id(), key -> new LongAdder()).increment();
                 boolean first = (regional.perBlock() > 0 && blockCount == regional.perBlock() + 1)
                         || (regional.perChunk() > 0 && chunkCount == regional.perChunk() + 1);
                 if (first && alertScope == null) alertScope = region.id();
