@@ -151,7 +151,7 @@ What `menus.yml` can and cannot change:
 
 ### Limit and ItemStacking editors
 
-Tools exposes category and exact-type limits, per-world and radius scopes, plus BlockLimiter and RedstoneLimiter editors. The ItemStacking editor manages radius, maximum stack amount, minimum age, retry delay, whitelist, blacklist and disabled worlds. An empty whitelist allows all materials; once materials are added, only those are merged.
+Tools exposes category and exact-type limits, per-world and radius scopes, plus BlockLimiter and RedstoneLimiter editors. The ItemStacking editor manages radius, maximum stack amount, minimum age, retry delay, whitelist, blacklist and disabled worlds. An empty whitelist allows all materials; once materials are added, only those are merged. BlockLimiter keeps up to 512 recent changes in memory, with material activity totals and safe navigation to coordinates only when their chunk is already loaded.
 
 ### Per-world exact type limits
 
@@ -193,7 +193,7 @@ In addition to category limits, `entity-limiter.per-world.types.<world>` lets yo
 - **Item stacking:** merges nearby identical items, preserving every unit. Each spatial lookup examines at most 128 candidates; extremely dense chunks may defer some merges to later checks, but the budget never deletes or alters items.
 - **Redstone limiter:** `ALERT` by default; `LIMIT` cancels activations over the window threshold. No destructive actions.
 
-**3D redstone regions:** in addition to global per-block and per-chunk limits, `redstone-limiter.regions` supports up to 128 cuboid regions per world with inclusive X/Y/Z coordinates and per-mechanism thresholds. Regional limits apply alongside global limits; world, block and chunk exemptions take precedence. `piston-max-moved-blocks` optionally cancels piston extensions/retractions that move more than the configured threshold (0 = disabled). Configure regions in `limits.yml`; this does not force-load chunks or scan blocks.
+**3D redstone regions:** in addition to global per-block and per-chunk limits, `redstone-limiter.regions` supports up to 128 cuboid regions per world with inclusive X/Y/Z coordinates and per-mechanism thresholds. Regional limits apply alongside global limits; world, block and chunk exemptions take precedence. `piston-max-moved-blocks` optionally cancels piston extensions/retractions that move more than the configured threshold (0 = disabled). Create, edit and delete regions in Tools → Redstone regions; per-mechanism thresholds are edited from that menu. This does not force-load chunks or scan blocks.
 - **Block limiter:** off by default; denies placement above the limit. Bypass: `sourcecore.limits.bypass`.
 - **Cleanup:** preview + confirmation, `exclude-items` (diamond, netherite, elytra, totem, nether star, enchanted golden
   apple, shulker boxes by default), protection radius around players, batch deletion. It is never automatic.
