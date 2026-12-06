@@ -19,6 +19,7 @@ import org.bukkit.event.block.BlockRedstoneEvent;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -115,7 +116,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
             return;
         }
         limitMode = "LIMIT".equalsIgnoreCase(root.getString("mode", "ALERT"));
-        windowTicks = Math.max(5, root.getInt("window-ticks", 20));
+        windowTicks = Math.max(5, Math.min(72_000, root.getInt("window-ticks", 20)));
         ConfigurationSection mechanisms = root.getConfigurationSection("mechanisms");
         if (mechanisms != null) {
             for (String name : mechanisms.getKeys(false)) {
