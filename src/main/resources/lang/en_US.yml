@@ -143,6 +143,7 @@ commands:
     description: "SourceCore administration panel."
     diagnose-header: "<aqua>Server diagnosis:"
     entities-line: "<dark_gray> - <gray><category>: <white><count>"
+    entities-type-line: "<dark_gray>   <gray><type>: <white><count>"
     entities-world: "<aqua>World <white><world></white>: <white><total></white> tracked entities"
     help-header: "<gradient:#4facfe:#00f2fe><bold>SourceCore</bold></gradient> <gray>- available subcommands"
     help-line: "<aqua>/sourcecore <sub></aqua> <dark_gray>-</dark_gray> <gray><description>"
@@ -255,8 +256,9 @@ gui:
     restored: "<green><white><file></white> restored from its backup."
     title: "<dark_aqua>Backups"
   chunks:
+    chunk-not-loaded: "<red>That chunk is no longer loaded; it will not be force-loaded."
     entry:
-      lore: "<gray>Entities: <white><total>\n<gray>Dominant: <white><category> (<count>)\n<yellow>Click for details"
+      lore: "<gray>Entities: <white><total>\n<gray>Dominant: <white><category> (<count>)\n<yellow>Click: view diagnostics\n<yellow>Shift + click: teleport (loaded only)"
       name: "<white><world> <gray>[<x>, <z>]"
     title: "<dark_aqua>Chunk analyzer"
   cleanup:
