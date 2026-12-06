@@ -693,6 +693,10 @@ item-stacking:
   disabled-worlds: []
 ```
 
+#### Regiones 3D de redstone
+
+Además de límites globales por bloque y chunk, `redstone-limiter.regions` permite definir hasta 128 regiones cúbicas por mundo con coordenadas inclusivas X/Y/Z y umbrales propios por mecanismo. Los límites regionales se aplican junto con los globales; las exclusiones de mundo, bloque y chunk prevalecen. Las regiones se configuran en `limits.yml` (no se fuerza la carga de chunks ni se escanean bloques).
+
 ### 13.3 Limitador de redstone (`redstone-limiter`)
 
 Controla mecanismos que se activan demasiadas veces (relojes, granjas mal diseñadas) contando activaciones por
