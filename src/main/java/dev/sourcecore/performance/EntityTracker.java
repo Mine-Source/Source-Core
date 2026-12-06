@@ -86,6 +86,7 @@ public final class EntityTracker implements Listener {
     private final Map<UUID, Map<Long, ChunkStats>> stats = new HashMap<>();
     private final Map<UUID, Map<Long, Set<UUID>>> itemIndex = new HashMap<>();
     private final Map<UUID, int[]> worldCats = new HashMap<>();
+    private final Map<UUID, Map<EntityType, Integer>> worldTypes = new HashMap<>();
     private final Deque<Tracked> ring = new ArrayDeque<>();
     private int users;
     private BukkitTask populateTask;
@@ -140,6 +141,7 @@ public final class EntityTracker implements Listener {
             stats.clear();
             itemIndex.clear();
             worldCats.clear();
+            worldTypes.clear();
         }
     }
 
@@ -324,6 +326,7 @@ public final class EntityTracker implements Listener {
         cs.types.merge(type, 1, Integer::sum);
         cs.total++;
         worldCats.computeIfAbsent(world, k -> new int[EntityCategory.values().length])[category.ordinal()]++;
+        worldTypes.computeIfAbsent(world, k -> new HashMap<>()).merge(type, 1, Integer::sum);
         if (item) {
             itemIndex.computeIfAbsent(world, k -> new HashMap<>())
                     .computeIfAbsent(chunk, k -> new HashSet<>()).add(id);
@@ -373,6 +376,13 @@ public final class EntityTracker implements Listener {
                 if (worldItems.isEmpty()) {
                     itemIndex.remove(t.world);
                 }
+            }
+        }
+        Map<EntityType, Integer> typeCounts = worldTypes.get(t.world);
+        if (typeCounts != null) {
+            typeCounts.computeIfPresent(t.type, (key, value) -> value <= 1 ? null : value - 1);
+            if (typeCounts.isEmpty()) {
+                worldTypes.remove(t.world);
             }
         }
         if (cats != null) {
@@ -507,6 +517,12 @@ public final class EntityTracker implements Listener {
             }
         }
         return out;
+    }
+
+    /** Entidades de un tipo exacto en un mundo (contador incremental, O(1)). */
+    public synchronized int worldTypeCount(UUID world, EntityType type) {
+        Map<EntityType, Integer> counts = worldTypes.get(world);
+        return counts == null ? 0 : counts.getOrDefault(type, 0);
     }
 
     public synchronized int worldTotal(UUID world) {
