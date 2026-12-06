@@ -403,6 +403,7 @@ gui:
   item-stacking:
     title: "<dark_aqua>Apilamiento de objetos"
     number-prompt: "el nuevo valor"
+    pick-material: "<dark_aqua>Elige un material"
     saved: "<green>Configuración de ItemStacking guardada."
     radius:
       lore: "<gray>Radio de búsqueda: <white><value> bloques"
@@ -1204,7 +1205,7 @@ gui:
       lore: "<gray>Configura límites por categoría\n<gray>para cada mundo."
       name: "<gold>Límites por mundo y categoría"
     entity-radius-categories:
-      lore: "<gray>Límites por categoría en un radio\n<gray>alrededor del spawn."
+      lore: "<gray>Límites por categoría en el radio\n<gray>de aparición de cada criatura."
       name: "<gold>Límites por radio"
     entity-radius-types:
       lore: "<gray>Límites por tipo exacto en un radio."
