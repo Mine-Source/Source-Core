@@ -3,9 +3,10 @@
 Esta guía explica **qué hace cada parte de SourceCore, cómo se usa y cómo se configura**, paso a paso y sin dar
 nada por sabido. Si nunca has configurado un plugin, empieza por el capítulo 1 y sigue en orden.
 
-> **Aviso honesto:** SourceCore fue escrito y revisado de forma estática. Todavía **no se ha compilado ni
-> probado en un servidor real**; la compilación real la hace GitHub Actions (`mvn clean package`). Si algo no se
-> comporta como aquí se describe, avísalo para corregirlo. English version: [README.en.md](README.en.md).
+> **Aviso honesto:** La versión publicada se ha **compilado correctamente con GitHub Actions** y el JAR ha superado las verificaciones
+> estructurales del workflow. Eso confirma que el proyecto compila y que el paquete contiene sus recursos y SQLite;
+> **no sustituye las pruebas funcionales en un servidor Paper real**. No hay pruebas automatizadas: instala primero
+> en un servidor de pruebas y sigue la lista de verificación de esta guía. English version: [README.en.md](README.en.md).
 
 ---
 
@@ -803,7 +804,10 @@ protection:
   nunca dentro del evento (evita duplicaciones). La pila se **divide** en pilas válidas: las unidades sobrantes van al
   inventario y, si no caben, **se dejan en el suelo junto al jugador**. Nunca se elimina ninguna unidad. Con
   `split-oversized: false` solo se detecta y se avisa (no se modifica nada y no cuenta como división).
-  Limitación: solo se detecta al hacer clic en un inventario o al recoger un objeto; no se escanean los inventarios.
+  Por seguridad, la división automática se limita a **256 pilas adicionales por cada pila anómala**. Si un stack
+  supera ese umbral, se deja intacto y se registra un aviso para revisión manual: no se intenta crear miles o millones
+  de objetos en memoria. Limitación: solo se detecta al hacer clic en un inventario o al recoger un objeto; no se
+  escanean los inventarios.
 - Los jugadores con `sourcecore.protection.bypass` están exentos.
 
 Panel de estadísticas: `/sourcecore` → **Protección** (infracciones, apariciones bloqueadas, objetos unidos, redstone

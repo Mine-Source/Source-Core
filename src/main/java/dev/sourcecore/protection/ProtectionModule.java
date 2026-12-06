@@ -66,6 +66,7 @@ public final class ProtectionModule extends AbstractModule implements Listener {
     private final Map<UUID, Map<RateAction, Window>> windows = new HashMap<>();
     private final Map<RateAction, Long> violations = new EnumMap<>(RateAction.class);
     private final Set<UUID> sanitizing = new HashSet<>();
+    private final Set<UUID> deferredSplitWarnings = new HashSet<>();
     /** Pilas anómalas detectadas y pilas realmente divididas (solo estas últimas son "divisiones"). */
     private long oversizeDetected;
     private long oversizeSplits;
@@ -85,6 +86,7 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         windows.clear();
         violations.clear();
         sanitizing.clear();
+        deferredSplitWarnings.clear();
         oversizeDetected = 0L;
         oversizeSplits = 0L;
     }
@@ -214,7 +216,9 @@ public final class ProtectionModule extends AbstractModule implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        windows.remove(event.getPlayer().getUniqueId());
+        UUID id = event.getPlayer().getUniqueId();
+        windows.remove(id);
+        deferredSplitWarnings.remove(id);
     }
 
     // ---- Perlas de ender ----
@@ -307,19 +311,23 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         boolean offHandChanged = false;
         if (isOversized(offHand)) {
             report(player, offHand);
-            if (doSplit) {
+            if (doSplit && canSplitSafely(offHand)) {
                 extra.addAll(split(offHand));
                 oversizeSplits++;
                 offHandChanged = true;
+            } else if (doSplit) {
+                warnDeferredSplit(player, offHand);
             }
         }
         boolean cursorChanged = false;
         if (isOversized(cursor)) {
             report(player, cursor);
-            if (doSplit) {
+            if (doSplit && canSplitSafely(cursor)) {
                 extra.addAll(split(cursor));
                 oversizeSplits++;
                 cursorChanged = true;
+            } else if (doSplit) {
+                warnDeferredSplit(player, cursor);
             }
         }
         if (storageChanged) {
@@ -350,14 +358,36 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         for (ItemStack stack : slots) {
             if (isOversized(stack)) {
                 report(player, stack);
-                if (doSplit) {
+                if (doSplit && canSplitSafely(stack)) {
                     extra.addAll(split(stack));
                     oversizeSplits++;
                     changed = true;
+                } else if (doSplit) {
+                    warnDeferredSplit(player, stack);
                 }
             }
         }
         return changed;
+    }
+
+    /** Evita crear miles o millones de objetos a partir de un único stack corrupto. */
+    private static boolean canSplitSafely(ItemStack stack) {
+        int max = stack.getMaxStackSize();
+        if (max <= 0 || stack.getAmount() <= max) {
+            return false;
+        }
+        long additionalStacks = (stack.getAmount() - 1L) / max;
+        return additionalStacks <= MAX_EXTRA_STACKS_PER_ITEM;
+    }
+
+    /** Informa una sola vez por jugador cuando una pila es demasiado grande para dividirla de forma segura. */
+    private void warnDeferredSplit(Player player, ItemStack stack) {
+        if (deferredSplitWarnings.add(player.getUniqueId())) {
+            plugin.getLogger().warning("[Protección] Se omitió la división automática de un stack anómalo de "
+                    + stack.getType().name() + " en " + player.getName() + ": supera el límite seguro de "
+                    + MAX_EXTRA_STACKS_PER_ITEM + " pilas adicionales. El stack se dejó intacto para evitar "
+                    + "un consumo excesivo de memoria; requiere revisión manual.");
+        }
     }
 
     /**
