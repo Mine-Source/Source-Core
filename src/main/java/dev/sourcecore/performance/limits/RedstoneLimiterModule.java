@@ -148,9 +148,9 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                 if (section == null) continue;
                 String world = section.getString("world", "").trim();
                 ConfigurationSection bounds = section.getConfigurationSection("bounds");
-                ConfigurationSection mechanisms = section.getConfigurationSection("mechanisms");
+                ConfigurationSection regionMechanisms = section.getConfigurationSection("mechanisms");
                 if (id.isBlank() || id.length() > 64 || world.isEmpty() || world.length() > 128
-                        || bounds == null || mechanisms == null
+                        || bounds == null || regionMechanisms == null
                         || !bounds.contains("min-x") || !bounds.contains("min-y") || !bounds.contains("min-z")
                         || !bounds.contains("max-x") || !bounds.contains("max-y") || !bounds.contains("max-z")) {
                     plugin.getLogger().warning("limits.yml redstone-limiter: región '" + id + "' incompleta o inválida (id/world/bounds/mechanisms).");
@@ -163,14 +163,14 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                 int maxY = bounds.getInt("max-y");
                 int maxZ = bounds.getInt("max-z");
                 Map<Material, Limit> regionLimits = new HashMap<>();
-                for (String name : mechanisms.getKeys(false)) {
+                for (String name : regionMechanisms.getKeys(false)) {
                     Material material = Material.matchMaterial(name.toUpperCase(Locale.ROOT));
                     if (material == null) {
                         plugin.getLogger().warning("limits.yml redstone-limiter: mecanismo inválido '" + name + "' en región " + id);
                         continue;
                     }
-                    int perBlock = Math.max(0, Math.min(100_000, mechanisms.getInt(name + ".per-block", 0)));
-                    int perChunk = Math.max(0, Math.min(1_000_000, mechanisms.getInt(name + ".per-chunk", 0)));
+                    int perBlock = Math.max(0, Math.min(100_000, regionMechanisms.getInt(name + ".per-block", 0)));
+                    int perChunk = Math.max(0, Math.min(1_000_000, regionMechanisms.getInt(name + ".per-chunk", 0)));
                     if (perBlock > 0 || perChunk > 0) regionLimits.put(material, new Limit(perBlock, perChunk));
                 }
                 if (regionLimits.isEmpty()) {
