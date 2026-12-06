@@ -84,12 +84,14 @@ public final class BlockHistoryMenu extends PagedMenu<BlockLimiterModule.BlockCh
     @Override
     protected void onSelect(BlockLimiterModule.BlockChange change, MenuItem.MenuClick click) {
         World world = Bukkit.getWorld(change.world());
-        if (world == null || !world.isChunkLoaded(change.x() >> 4, change.z() >> 4)) {
-            msg().send(viewer, "gui.block-history.chunk-not-loaded");
-            return;
-        }
         if (click.isShift()) {
-            Location target = new Location(world, change.x() + 0.5, change.y() + 1.0, change.z() + 0.5);
+            if (world == null || !world.isChunkLoaded(change.x() >> 4, change.z() >> 4)) {
+                msg().send(viewer, "gui.block-history.chunk-not-loaded");
+                return;
+            }
+            int safeY = Math.min(world.getMaxHeight() - 1,
+                    Math.max(world.getMinHeight() + 1, world.getHighestBlockYAt(change.x(), change.z()) + 1));
+            Location target = new Location(world, change.x() + 0.5, safeY, change.z() + 0.5);
             viewer.teleport(target);
         } else {
             msg().sendRaw(viewer, "gui.block-history.details",
