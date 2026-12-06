@@ -14,7 +14,10 @@ import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /** Historial limitado de cambios de bloques observados por BlockLimiter. */
@@ -58,6 +61,24 @@ public final class BlockHistoryMenu extends PagedMenu<BlockLimiterModule.BlockCh
                         Messenger.p("y", change.y()), Messenger.p("z", change.z()),
                         Messenger.p("player", change.player().isBlank() ? "-" : change.player()),
                         Messenger.p("tick", change.tick()))));
+    }
+
+    @Override
+    protected void extraButtons() {
+        List<Map.Entry<Material, BlockLimiterModule.BlockActivity>> activity =
+                new ArrayList<>(module.activityByMaterial().entrySet());
+        activity.sort(Comparator.comparingLong(entry ->
+                -(entry.getValue().placed() + entry.getValue().removed())));
+        List<Component> lines = new ArrayList<>();
+        for (int i = 0; i < Math.min(8, activity.size()); i++) {
+            Map.Entry<Material, BlockLimiterModule.BlockActivity> entry = activity.get(i);
+            lines.add(Component.text(entry.getKey().name() + "  +" + entry.getValue().placed()
+                    + " / -" + entry.getValue().removed()));
+        }
+        if (lines.isEmpty()) lines.add(msg().item(viewer, "gui.block-history.activity.empty"));
+        set(52, styled("activity", ItemBuilder.of(Material.BOOK)
+                .name(msg().item(viewer, "gui.block-history.activity.name"))
+                .lore(lines)));
     }
 
     @Override
