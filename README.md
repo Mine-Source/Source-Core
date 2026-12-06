@@ -672,7 +672,7 @@ El comando `/sourcecore entities [mundo]` muestra categorías y hasta 10 tipos e
 
 #### Editor de límites y ItemStacking
 
-Herramientas permite editar límites por categoría y tipo exacto, por mundo y por radio, además de BlockLimiter y RedstoneLimiter. El editor de ItemStacking administra radio, cantidad máxima, edad mínima, retraso de reintento, whitelist, blacklist y mundos excluidos. Una whitelist vacía permite todos los materiales; al añadir materiales, solo esos se fusionan.
+Herramientas permite editar límites por categoría y tipo exacto, por mundo y por radio, además de BlockLimiter y RedstoneLimiter. El editor de ItemStacking administra radio, cantidad máxima, edad mínima, retraso de reintento, whitelist, blacklist y mundos excluidos. Una whitelist vacía permite todos los materiales; al añadir materiales, solo esos se fusionan. El historial de BlockLimiter conserva hasta 512 cambios recientes en memoria, con actividad agregada por material y navegación a coordenadas solo si el chunk ya está cargado.
 
 #### Límites por tipo y mundo
 
@@ -695,7 +695,7 @@ item-stacking:
 
 #### Regiones 3D de redstone
 
-Además de límites globales por bloque y chunk, `redstone-limiter.regions` permite definir hasta 128 regiones cúbicas por mundo con coordenadas inclusivas X/Y/Z y umbrales propios por mecanismo. Los límites regionales se aplican junto con los globales; las exclusiones de mundo, bloque y chunk prevalecen. `piston-max-moved-blocks` permite cancelar extensiones/retracciones que intenten mover más bloques que el umbral (0 = desactivado). Las regiones se configuran en `limits.yml` (no se fuerza la carga de chunks ni se escanean bloques).
+Además de límites globales por bloque y chunk, `redstone-limiter.regions` permite definir hasta 128 regiones cúbicas por mundo con coordenadas inclusivas X/Y/Z y umbrales propios por mecanismo. Los límites regionales se aplican junto con los globales; las exclusiones de mundo, bloque y chunk prevalecen. `piston-max-moved-blocks` permite cancelar extensiones/retracciones que intenten mover más bloques que el umbral (0 = desactivado). Las regiones se pueden crear, editar y borrar desde Herramientas → Regiones de redstone; los límites por mecanismo se editan desde el mismo menú. (No se fuerza la carga de chunks ni se escanean bloques).
 
 ### 13.3 Limitador de redstone (`redstone-limiter`)
 
