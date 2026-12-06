@@ -393,6 +393,14 @@ public final class SourceCoreCommand extends SimpleCommand {
                             Messenger.p("count", entry.getValue()));
                 }
             }
+            List<Map.Entry<EntityType, Integer>> exactTypes = new ArrayList<>(plugin.tracker().typeTotals(world.getUID()).entrySet());
+            exactTypes.sort(Map.Entry.<EntityType, Integer>comparingByValue().reversed());
+            for (int i = 0; i < Math.min(10, exactTypes.size()); i++) {
+                Map.Entry<EntityType, Integer> entry = exactTypes.get(i);
+                msg().sendRaw(sender, "commands.sourcecore.entities-type-line",
+                        Messenger.p("type", entry.getKey().name().toLowerCase(Locale.ROOT)),
+                        Messenger.p("count", entry.getValue()));
+            }
         }
     }
 
@@ -464,6 +472,10 @@ public final class SourceCoreCommand extends SimpleCommand {
         for (Map.Entry<EntityCategory, Integer> entry : plugin.tracker().chunkCategories(id, key).entrySet()) {
             msg().sendRaw(sender, "commands.sourcecore.entities-line",
                     Messenger.p("category", entry.getKey().name().toLowerCase(Locale.ROOT)), Messenger.p("count", entry.getValue()));
+        }
+        for (Map.Entry<EntityType, Integer> entry : plugin.tracker().chunkTypeTotals(id, key).entrySet()) {
+            msg().sendRaw(sender, "commands.sourcecore.entities-type-line",
+                    Messenger.p("type", entry.getKey().name().toLowerCase(Locale.ROOT)), Messenger.p("count", entry.getValue()));
         }
     }
 
