@@ -111,7 +111,7 @@ public final class RedstoneRegionsMenu extends PagedMenu<String> {
                 open();
                 return;
             }
-            SelectorMenu.worlds(plugin, viewer, "gui.limits.pick-world", this::menu, world ->
+            SelectorMenu.worlds(plugin, viewer, "gui.limits.pick-world", menu(), world ->
                     askBounds(id, world, new int[6], 0)).open();
         }, this::open);
     }
