@@ -70,6 +70,8 @@ public final class ToolsMenu extends Menu {
         }
         if (viewer.hasPermission("sourcecore.optimize")) {
             set(16, icon(Material.EXPERIENCE_BOTTLE, "gui.tools.optimize"), click -> new OptimizeMenu(plugin, viewer).open());
+        set(17, icon(Material.GRASS_BLOCK, "gui.tools.entity-world-defaults"),
+                click -> new LimitsEditorMenu(plugin, viewer, LimitsEditorMenu.Kind.ENTITY_WORLD_DEFAULT).open());
         }
         set(19, icon(Material.CLOCK, "gui.tools.backups"), click -> new BackupsMenu(plugin, viewer).open());
         set(20, icon(Material.NETHER_STAR, "gui.tools.presets"), click -> new PresetsMenu(plugin, viewer).open());
