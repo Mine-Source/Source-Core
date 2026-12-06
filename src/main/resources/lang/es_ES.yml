@@ -400,6 +400,31 @@ gui:
     world:
       lore: "<gray>Clic para cambiar de mundo (* = todos)."
       name: "<aqua>Mundo: <white><world>"
+  item-stacking:
+    title: "<dark_aqua>Apilamiento de objetos"
+    number-prompt: "el nuevo valor"
+    saved: "<green>Configuración de ItemStacking guardada."
+    radius:
+      lore: "<gray>Radio de búsqueda: <white><value> bloques"
+      name: "<aqua>Radio"
+    max-amount:
+      lore: "<gray>Máximo por pila (0 = vanilla): <white><value>"
+      name: "<aqua>Cantidad máxima"
+    min-age:
+      lore: "<gray>Edad mínima antes de fusionar: <white><value> ticks"
+      name: "<aqua>Edad mínima"
+    recheck:
+      lore: "<gray>Reintento después de la primera búsqueda: <white><value> ticks"
+      name: "<aqua>Reintento"
+    whitelist:
+      lore: "<gray>Materiales permitidos: <white><count>\n<yellow>Selecciona para añadir o quitar."
+      name: "<green>Lista permitida"
+    blacklist:
+      lore: "<gray>Materiales excluidos: <white><count>\n<yellow>Selecciona para añadir o quitar."
+      name: "<red>Lista bloqueada"
+    disabled-worlds:
+      lore: "<gray>Mundos excluidos: <white><count>\n<yellow>Selecciona para activar o desactivar."
+      name: "<red>Mundos excluidos"
   input:
     cancelled: "<yellow>Operación cancelada."
     hint: "<gray>Escribe <white>cancelar</white> para anular. Tienes 60 segundos."
@@ -1175,6 +1200,18 @@ gui:
     entity-world-limits:
       lore: "<gray>Selecciona un mundo y configura\n<gray>límites por tipo de entidad."
       name: "<gold>Límites por mundo y tipo"
+    entity-world-categories:
+      lore: "<gray>Configura límites por categoría\n<gray>para cada mundo."
+      name: "<gold>Límites por mundo y categoría"
+    entity-radius-categories:
+      lore: "<gray>Límites por categoría en un radio\n<gray>alrededor del spawn."
+      name: "<gold>Límites por radio"
+    entity-radius-types:
+      lore: "<gray>Límites por tipo exacto en un radio."
+      name: "<gold>Límites por radio y tipo"
+    item-stacking:
+      lore: "<gray>Radio, edad mínima y filtros\n<gray>de fusión de objetos."
+      name: "<gold>Apilamiento de objetos"
     optimize:
       lore: "<gray>Recomendaciones para archivos\n<gray>del servidor."
       name: "<green>Optimización"
