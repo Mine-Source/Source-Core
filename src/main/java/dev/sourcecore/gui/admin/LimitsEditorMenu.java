@@ -249,7 +249,12 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
                         (Material material) -> add(material.name())).open();
             }
         });
-        set(51, icon(Material.BOOK, "gui.limits." + kind.key() + ".help"));
+        if (kind == Kind.REDSTONE) {
+            set(51, icon(Material.REPEATER, "gui.limits.redstone-options"),
+                    click -> new RedstoneSettingsMenu(plugin, viewer).open());
+        } else {
+            set(51, icon(Material.BOOK, "gui.limits." + kind.key() + ".help"));
+        }
         if (!plugin.modules().isActive(kind.module)) {
             set(52, icon(Material.RED_STAINED_GLASS_PANE, "gui.limits.module-off", Messenger.p("module", kind.module)));
         }
