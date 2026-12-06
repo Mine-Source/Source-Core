@@ -38,7 +38,8 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
         ENTITY_WORLD("entity-limiter.per-world.worlds", "entity-limiter", Material.NETHERRACK),
         ENTITY_WORLD_TYPES("entity-limiter.per-world.types", "entity-limiter", Material.SPAWNER),
         BLOCKS("block-limiter.per-chunk", "block-limiter", Material.HOPPER),
-        REDSTONE("redstone-limiter.mechanisms", "redstone-limiter", Material.REDSTONE);
+        REDSTONE("redstone-limiter.mechanisms", "redstone-limiter", Material.REDSTONE),
+        REDSTONE_REGION("redstone-limiter.regions", "redstone-limiter", Material.REDSTONE_BLOCK);
 
         private final String path;
         private final String module;
@@ -86,13 +87,14 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
         this(plugin, viewer, kind, null, null);
     }
 
-    /** {@code world} solo se usa con {@link Kind#ENTITY_WORLD}; {@code back} null vuelve a Herramientas. */
+    /** {@code world} identifica el mundo o la región, según el tipo de editor. */
     public LimitsEditorMenu(SourceCorePlugin plugin, Player viewer, Kind kind, String world, Supplier<Menu> back) {
         super(plugin, viewer);
         this.kind = kind;
         this.world = world;
         this.path = (kind == Kind.ENTITY_WORLD || kind == Kind.ENTITY_WORLD_TYPES) && world != null
-                ? kind.path + "." + world : kind.path;
+                ? kind.path + "." + world
+                : kind == Kind.REDSTONE_REGION && world != null ? kind.path + "." + world + ".mechanisms" : kind.path;
         this.back = back;
     }
 
@@ -122,11 +124,11 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
     }
 
     private int perChunk(String key) {
-        return kind == Kind.REDSTONE ? cfg().getInt(path + "." + key + ".per-chunk", 0) : cfg().getInt(path + "." + key, 0);
+        return kind == Kind.REDSTONE || kind == Kind.REDSTONE_REGION ? cfg().getInt(path + "." + key + ".per-chunk", 0) : cfg().getInt(path + "." + key, 0);
     }
 
     private int perBlock(String key) {
-        return cfg().getInt(path + "." + key + ".per-block", 0);
+        return kind == Kind.REDSTONE || kind == Kind.REDSTONE_REGION ? cfg().getInt(path + "." + key + ".per-block", 0) : 0;
     }
 
     @Override
@@ -138,7 +140,7 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
                 Material egg = Material.matchMaterial(key.toUpperCase(Locale.ROOT) + "_SPAWN_EGG");
                 yield egg == null ? Material.NAME_TAG : egg;
             }
-            case BLOCKS, REDSTONE -> {
+            case BLOCKS, REDSTONE, REDSTONE_REGION -> {
                 Material block = Material.matchMaterial(key.toUpperCase(Locale.ROOT));
                 yield block == null || !block.isItem() ? Material.BARRIER : block;
             }
@@ -156,11 +158,11 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
             persist("gui.limits.removed", key);
             return;
         }
-        if (kind == Kind.REDSTONE && click.isShift()) {
+        if ((kind == Kind.REDSTONE || kind == Kind.REDSTONE_REGION) && click.isShift()) {
             askNumber(key, path + "." + key + ".per-block");
             return;
         }
-        askNumber(key, kind == Kind.REDSTONE ? path + "." + key + ".per-chunk" : path + "." + key);
+        askNumber(key, kind == Kind.REDSTONE || kind == Kind.REDSTONE_REGION ? path + "." + key + ".per-chunk" : path + "." + key);
     }
 
     private void askNumber(String key, String path) {
@@ -204,7 +206,7 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
             open();
             return;
         }
-        String target = kind == Kind.REDSTONE ? path + "." + normalized + ".per-chunk" : path + "." + normalized;
+        String target = kind == Kind.REDSTONE || kind == Kind.REDSTONE_REGION ? path + "." + normalized + ".per-chunk" : path + "." + normalized;
         plugin.menus().input().prompt(viewer, "gui.limits.number-prompt", text -> {
             int value;
             try {
@@ -220,7 +222,7 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
                 return;
             }
             cfg().set(target, value);
-            if (kind == Kind.REDSTONE) {
+            if (kind == Kind.REDSTONE || kind == Kind.REDSTONE_REGION) {
                 cfg().set(path + "." + normalized + ".per-block", 0);
             }
             persist("gui.limits.added", normalized);
@@ -243,7 +245,7 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
                 }
                 case ENTITY_TYPES, ENTITY_RADIUS_TYPES, ENTITY_WORLD_TYPES -> SelectorMenu.entityTypes(plugin, viewer, "gui.limits.pick-entity", back,
                         (EntityType type) -> add(type.name())).open();
-                case BLOCKS, REDSTONE -> SelectorMenu.materials(plugin, viewer, "gui.limits.pick-block", true, back,
+                case BLOCKS, REDSTONE, REDSTONE_REGION -> SelectorMenu.materials(plugin, viewer, "gui.limits.pick-block", true, back,
                         (Material material) -> add(material.name())).open();
             }
         });
