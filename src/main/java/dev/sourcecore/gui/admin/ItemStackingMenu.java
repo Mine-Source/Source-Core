@@ -51,10 +51,10 @@ public final class ItemStackingMenu extends Menu {
         List<String> blacklist = cfg().getStringList(PATH + ".blacklist");
         List<String> worlds = cfg().getStringList(PATH + ".disabled-worlds");
         set(14, icon(Material.LIME_DYE, "gui.item-stacking.whitelist", Messenger.p("count", whitelist.size())),
-                click -> SelectorMenu.materials(plugin, viewer, "gui.limits.pick-block", false,
+                click -> SelectorMenu.materials(plugin, viewer, "gui.item-stacking.pick-material", false,
                         () -> new ItemStackingMenu(plugin, viewer), material -> toggle(PATH + ".whitelist", material.name())).open());
         set(15, icon(Material.RED_DYE, "gui.item-stacking.blacklist", Messenger.p("count", blacklist.size())),
-                click -> SelectorMenu.materials(plugin, viewer, "gui.limits.pick-block", true,
+                click -> SelectorMenu.materials(plugin, viewer, "gui.item-stacking.pick-material", false,
                         () -> new ItemStackingMenu(plugin, viewer), material -> toggle(PATH + ".blacklist", material.name())).open());
         set(16, icon(Material.BARRIER, "gui.item-stacking.disabled-worlds", Messenger.p("count", worlds.size())),
                 click -> SelectorMenu.worlds(plugin, viewer, "gui.limits.pick-world", () -> new ItemStackingMenu(plugin, viewer),
