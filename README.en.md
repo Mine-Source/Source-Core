@@ -98,6 +98,7 @@ manager and in-game translation editor.
 - Settings editor changes are **pending** until you press Save. Saving **validates** values, **creates a backup** and
   keeps the rest of the file. Limit editors apply instantly (also validated and backed up).
 - Backups: `backups.keep` (default 10 per file). Restore from Tools → Backups.
+- Invalid YAML is preserved as `*.broken-*` and restored from the bundled JAR. Config files and the backup directory reject symlinks; a reload with errors does not partially apply the remaining files.
 
 ### Menu customization (`menus.yml`)
 
