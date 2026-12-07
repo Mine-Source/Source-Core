@@ -134,7 +134,7 @@ public final class PlayerInfoModule extends AbstractModule {
                 return;
             }
             String name = args[0];
-            Player online = Bukkit.getPlayerExact(name);
+            Player online = onlinePlayer(name);
             if (online != null) {
                 if (!canView(sender, online)) {
                     hiddenPlayer(sender, name);
@@ -342,7 +342,7 @@ public final class PlayerInfoModule extends AbstractModule {
                 usage(sender);
                 return;
             }
-            Player target = Bukkit.getPlayerExact(args[0]);
+            Player target = onlinePlayer(args[0]);
             if (target != null) {
                 if (!canView(sender, target)) {
                     hiddenPlayer(sender, args[0]);
