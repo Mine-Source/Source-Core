@@ -117,7 +117,7 @@ public final class ItemStackingModule extends AbstractModule implements Listener
         }
         // Entidades gestionadas por otros plugins (hologramas de objetos, decoración): no se tocan.
         return item.customName() == null && !item.isCustomNameVisible() && item.hasGravity()
-                && item.getPersistentDataContainer().getKeys().isEmpty()
+                && item.getPersistentDataContainer().getKeys().isEmpty() && item.getScoreboardTags().isEmpty()
                 // Entidades especiales o persistentes pertenecen al plugin que las creó; no se fusionan.
                 && !item.isPersistent() && item.willAge() && !item.isUnlimitedLifetime()
                 && item.canPlayerPickup() && item.canMobPickup() && item.getOwner() == null
