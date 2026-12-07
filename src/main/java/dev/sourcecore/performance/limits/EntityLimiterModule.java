@@ -292,9 +292,10 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
                 int span = (radiusBlocks >> 4) + 1;
                 for (int chunkX = cx - span; chunkX <= cx + span; chunkX++) {
                     for (int chunkZ = cz - span; chunkZ <= cz + span; chunkZ++) {
-                        // Solo cuentan chunks que caen COMPLETOS dentro del círculo. Incluir siempre el chunk
-                        // de aparición produciría falsos positivos cuando el radio es menor que su diagonal efectiva.
-                        if (farthestSquared(x, z, chunkX, chunkZ) > r2) {
+                        // El chunk de aparición siempre cuenta como mínimo: de lo contrario, radios menores
+                        // que la diagonal del chunk podrían dejar el límite completamente inactivo. Los vecinos
+                        // solo cuentan si caben enteros dentro del círculo para reducir falsos positivos.
+                        if ((chunkX != cx || chunkZ != cz) && farthestSquared(x, z, chunkX, chunkZ) > r2) {
                             continue;
                         }
                         long key = Chunks.key(chunkX, chunkZ);
