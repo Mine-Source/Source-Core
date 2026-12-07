@@ -232,7 +232,11 @@ public final class ConfigManager {
     }
 
     public Path backupDir() {
-        return plugin.getDataFolder().toPath().resolve("backups");
+        try {
+            return safeBackupDir();
+        } catch (IOException ex) {
+            throw new IllegalStateException("La carpeta de backups no es segura o no está disponible.", ex);
+        }
     }
 
     private Path safeBackupDir() throws IOException {
