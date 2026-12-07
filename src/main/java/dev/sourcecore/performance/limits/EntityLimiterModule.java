@@ -103,14 +103,14 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
         if (worlds != null) {
             for (String name : worlds.getKeys(false)) {
                 Map<EntityCategory, Integer> map = new EnumMap<>(EntityCategory.class);
-                readCategories(worlds.getConfigurationSection(name), map);
+                readWorldCategories(worlds.getConfigurationSection(name), map);
                 worldOverrides.put(WorldKeys.decode(name), map);
             }
         }
         if (worldTypes != null) {
             for (String name : worldTypes.getKeys(false)) {
                 Map<EntityType, Integer> types = new HashMap<>();
-                readTypes(worldTypes.getConfigurationSection(name), types);
+                readWorldTypes(worldTypes.getConfigurationSection(name), types);
                 worldTypeOverrides.put(WorldKeys.decode(name), types);
             }
         }
@@ -152,12 +152,21 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
     }
 
     private void readTypes(ConfigurationSection section, Map<EntityType, Integer> out) {
+        readTypes(section, out, false);
+    }
+
+    /** Los overrides por mundo conservan el cero para distinguir "desactivar" de "no declarado". */
+    private void readWorldTypes(ConfigurationSection section, Map<EntityType, Integer> out) {
+        readTypes(section, out, true);
+    }
+
+    private void readTypes(ConfigurationSection section, Map<EntityType, Integer> out, boolean allowZero) {
         if (section == null) {
             return;
         }
         for (String key : section.getKeys(false)) {
             EntityType type = type(key);
-            Integer value = readLimit(section, key);
+            Integer value = readLimit(section, key, allowZero);
             if (type != null && value != null) {
                 out.put(type, value);
             } else if (type == null) {
@@ -166,7 +175,30 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
         }
     }
 
+    private void readWorldCategories(ConfigurationSection section, Map<EntityCategory, Integer> out) {
+        if (section == null) {
+            return;
+        }
+        for (String key : section.getKeys(false)) {
+            try {
+                EntityCategory category = EntityCategory.valueOf(key.toUpperCase(Locale.ROOT));
+                Integer value = readLimit(section, key, true);
+                if (!category.limitable()) {
+                    plugin.getLogger().warning("limits.yml: la categoría " + category + " no se puede limitar (se ignora)");
+                } else if (value != null) {
+                    out.put(category, value);
+                }
+            } catch (IllegalArgumentException ignored) {
+                plugin.getLogger().warning("limits.yml: categoría de entidad desconocida '" + key + "'");
+            }
+        }
+    }
+
     private Integer readLimit(ConfigurationSection section, String key) {
+        return readLimit(section, key, false);
+    }
+
+    private Integer readLimit(ConfigurationSection section, String key, boolean allowZero) {
         Object raw = section.get(key);
         if (raw == null) {
             return null;
@@ -182,7 +214,7 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
             return null;
         }
         int value = (int) numeric;
-        return value > 0 ? value : null;
+        return value > 0 || (allowZero && value == 0) ? value : null;
     }
 
     private static EntityType type(String name) {
@@ -319,18 +351,16 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
                 }
             }
         }
-        Map<EntityCategory, Integer> perWorld = worldOverrides.get(world.getName());
-        Map<EntityType, Integer> perWorldTypes = worldTypeOverrides.get(world.getName());
-        Integer worldTypeLimit = perWorldTypes == null ? null : perWorldTypes.get(type);
-        // Un override por mundo solo reemplaza las categorías que declara; las demás heredan el valor global.
-        Integer worldLimit = worldTypeLimit != null ? null
-                : perWorld != null && perWorld.containsKey(category)
-                ? perWorld.get(category) : worldDefault.get(category);
-        if (worldTypeLimit != null && tracker.worldTypeCount(id, type) >= worldTypeLimit) {
-            return "world";
-        }
-        if (worldLimit != null && tracker.worldCategoryCount(id, category) >= worldLimit) {
-            return "world";
+        WorldEntityLimitResolver.Resolved worldLimit = WorldEntityLimitResolver.resolve(
+                worldOverrides.get(world.getName()), worldTypeOverrides.get(world.getName()), worldDefault,
+                category, type);
+        if (worldLimit != null) {
+            int count = worldLimit.exactType()
+                    ? tracker.worldTypeCount(id, type)
+                    : tracker.worldCategoryCount(id, category);
+            if (WorldEntityLimitResolver.exceeded(worldLimit, count)) {
+                return "world";
+            }
         }
         return null;
     }

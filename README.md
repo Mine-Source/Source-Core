@@ -683,7 +683,7 @@ Herramientas permite editar límites por categoría y tipo exacto, por mundo y p
 
 #### Límites por tipo y mundo
 
-Además de los límites por categoría, `entity-limiter.per-world.types.<mundo>` permite establecer un máximo para una entidad concreta (por ejemplo `VILLAGER: 30`). El límite exacto por tipo tiene prioridad sobre el límite de categoría de ese mundo. Se configura desde Herramientas → Límites por mundo y tipo. Los contadores por tipo se mantienen incrementalmente y la consulta del límite es O(1); no provoca escaneos de entidades.
+Además de los límites por categoría, `entity-limiter.per-world.types.<mundo>` permite establecer un máximo para una entidad concreta (por ejemplo `VILLAGER: 30`). El límite exacto por tipo tiene prioridad sobre el límite de categoría de ese mundo. Un override explícito `0` desactiva el límite heredado para esa categoría o tipo en ese mundo; una clave no declarada hereda el valor global. Se configura desde Herramientas → Límites por mundo y tipo. Los contadores por tipo se mantienen incrementalmente y la consulta del límite es O(1); no provoca escaneos de entidades.
 
 ### 13.2 Unión de ítems (`item-stacking`)
 
