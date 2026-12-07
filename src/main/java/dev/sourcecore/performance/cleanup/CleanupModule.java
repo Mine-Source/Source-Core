@@ -191,6 +191,7 @@ public final class CleanupModule extends AbstractModule {
                 // Los objetos no apilables (armas, herramientas, armaduras, pociones, libros, etc.) se conservan.
                 || stack.getMaxStackSize() == 1
                 || !item.getPersistentDataContainer().getKeys().isEmpty()
+                || !item.getScoreboardTags().isEmpty()
                 || item.isPersistent()
                 || item.isUnlimitedLifetime()
                 || !item.willAge()
