@@ -51,7 +51,7 @@ module releases its commands, listeners, tasks and services.
 | `player-info` | on | `/ping /seen /playtime /near /list /compass /depth /whois` |
 | `preferences` | on | `/ptime /pweather /preferences /language`: personal time and weather, visibility, sounds, notifications, per-player language |
 | `afk` | on | `/afk`; timestamp-based detection (no per-player tasks); enter/exit events |
-| `interactions` | on | Sit on stairs, slabs and extra configured blocks |
+| `interactions` | on | Sit on stairs, slabs and extra solid blocks; bounded safe-release search uses loaded chunks only and never teleports to a distant surface |
 | `server-utilities` | on | `/serverinfo /world /rules /help` |
 | `guide` | on | `/guide` GUI; pages configured in `menus.yml` |
 | `performance` | on | Monitor (TPS, MSPT, memory, GC, CPU when the JVM provides it), dashboard, entity and chunk analyzers, diagnostics, alerts, optimization advisor |
