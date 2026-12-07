@@ -244,6 +244,7 @@ gui:
         lore: "<gray>Esta acción no se puede deshacer."
         name: "<yellow>Borrar todas las alertas"
       title: "<dark_red>¿Borrar historial?"
+    initializing: "<yellow>El rastreador está inicializando (<percent>%). Los hotspots aparecerán al terminar."
     entry:
       name: "<yellow><time> <gray>[<category>]"
     title: "<dark_aqua>Alertas"
