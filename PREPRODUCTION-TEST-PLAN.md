@@ -138,7 +138,7 @@
 - [ ] Verificar que `cleanup.protect-valuable-items` conserva recursos valiosos apilables (diamantes, esmeraldas, lingotes, minerales y fragmentos raros) incluso si la lista personalizada `cleanup.exclude-items` está vacía.
 - [ ] En una copia de una configuración antigua sin `cleanup.protect-valuable-items`, confirmar que el valor predeterminado heredado protege esos recursos; desactivar el ajuste solo debe permitirlos si el administrador lo decide expresamente.
 - [ ] Cambiar mundo/categoría/estado tras la vista previa; debe revalidarse y omitirse.
-- [ ] Más de 20.000 candidatos debe rechazarse y dejar invalidada cualquier confirmación anterior del mismo administrador.
+- [ ] Desde el comando, solicitar una vista previa válida y luego otra que supere 20.000 candidatos; la segunda debe rechazarse y la confirmación anterior del mismo administrador debe quedar invalidada.
 - [ ] Confirmar que solo opera sobre entidades cargadas y por lotes.
 - [ ] Nunca probar con objetos valiosos ni en el mundo principal.
 
