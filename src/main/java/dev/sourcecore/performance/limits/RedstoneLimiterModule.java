@@ -35,7 +35,9 @@ import java.util.concurrent.atomic.LongAdder;
 public final class RedstoneLimiterModule extends AbstractModule implements Listener {
 
     private record Key(UUID world, long pos) { }
-    private record RegionKey(String region, UUID world, long pos) { }
+    /** Cada mecanismo mantiene su propia ventana: materiales distintos no deben compartir umbrales. */
+    private record CounterKey(Key location, Material material) { }
+    private record RegionKey(String region, UUID world, long pos, Material material) { }
 
     private record Region(String id, String world, int minX, int minY, int minZ,
                           int maxX, int maxY, int maxZ, Map<Material, Limit> limits) {
@@ -55,8 +57,8 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
     private record Limit(int perBlock, int perChunk) {
     }
 
-    private final Map<Key, Counter> blocks = new HashMap<>();
-    private final Map<Key, Counter> chunks = new HashMap<>();
+    private final Map<CounterKey, Counter> blocks = new HashMap<>();
+    private final Map<CounterKey, Counter> chunks = new HashMap<>();
     private final Map<RegionKey, Counter> regionBlocks = new HashMap<>();
     private final Map<RegionKey, Counter> regionChunks = new HashMap<>();
     private final Map<Material, Limit> limits = new HashMap<>();
@@ -241,14 +243,16 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         long chunkKey = Chunks.keyOfBlock(block.getX(), block.getZ());
         Key blockKey = new Key(world, Chunks.blockKey(block.getX(), block.getY(), block.getZ()));
         Key chunk = new Key(world, chunkKey);
+        CounterKey blockCounter = new CounterKey(blockKey, material);
+        CounterKey chunkCounter = new CounterKey(chunk, material);
 
         long now = nowTicks();
         Limit global = limits.get(material);
         boolean over = false;
         String alertScope = null;
         if (global != null) {
-            int blockCount = bump(blocks, blockKey, now);
-            int chunkCount = bump(chunks, chunk, now);
+            int blockCount = bump(blocks, blockCounter, now);
+            int chunkCount = bump(chunks, chunkCounter, now);
             boolean globalOver = (global.perBlock() > 0 && blockCount > global.perBlock())
                     || (global.perChunk() > 0 && chunkCount > global.perChunk());
             if (globalOver) {
@@ -262,8 +266,8 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
             if (!region.contains(block)) continue;
             Limit regional = region.limits().get(material);
             if (regional == null) continue;
-            RegionKey regionBlock = new RegionKey(region.id(), world, blockKey.pos());
-            RegionKey regionChunk = new RegionKey(region.id(), world, chunkKey);
+            RegionKey regionBlock = new RegionKey(region.id(), world, blockKey.pos(), material);
+            RegionKey regionChunk = new RegionKey(region.id(), world, chunkKey, material);
             int blockCount = bump(regionBlocks, regionBlock, now);
             int chunkCount = bump(regionChunks, regionChunk, now);
             boolean regionalOver = (regional.perBlock() > 0 && blockCount > regional.perBlock())
