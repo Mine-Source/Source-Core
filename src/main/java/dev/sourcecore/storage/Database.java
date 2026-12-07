@@ -34,6 +34,7 @@ public final class Database implements AutoCloseable {
     private final Logger logger;
     private final ExecutorService executor;
     private Connection connection;
+    private volatile SQLException connectionFailure;
     private final Object submissionLock = new Object();
     private volatile boolean closed;
 
@@ -63,6 +64,7 @@ public final class Database implements AutoCloseable {
                     throw new SQLException("El driver SQLite no está incluido en el JAR", ex);
                 }
                 connection = DriverManager.getConnection("jdbc:sqlite:" + file.toAbsolutePath());
+                connectionFailure = null;
                 try (Statement st = connection.createStatement()) {
                     st.execute("PRAGMA busy_timeout=" + Math.max(100, Math.min(60_000, busyTimeoutMs)));
                     st.execute("PRAGMA foreign_keys=ON");
@@ -96,6 +98,10 @@ public final class Database implements AutoCloseable {
             try {
                 executor.execute(() -> {
                     try {
+                        SQLException broken = connectionFailure;
+                        if (broken != null) {
+                            throw new SQLException("La conexión SQLite quedó inutilizable tras un fallo transaccional", broken);
+                        }
                         future.complete(function.apply(connection));
                     } catch (SQLException | RuntimeException ex) {
                         logger.log(Level.WARNING, "Error SQL: " + ex.getMessage(), ex);
@@ -140,6 +146,7 @@ public final class Database implements AutoCloseable {
                     conn.setAutoCommit(previous);
                 } catch (SQLException restoreFailure) {
                     // Una conexión que no puede restaurar su modo transaccional no debe reutilizarse.
+                    connectionFailure = restoreFailure;
                     try {
                         conn.close();
                     } catch (SQLException closeFailure) {
