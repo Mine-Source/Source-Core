@@ -88,10 +88,18 @@ public final class CleanupModule extends AbstractModule {
             Material.QUARTZ, Material.AMETHYST_SHARD, Material.PRISMARINE_SHARD, Material.PRISMARINE_CRYSTALS,
             Material.ECHO_SHARD, Material.HEART_OF_THE_SEA, Material.NAUTILUS_SHELL, Material.SHULKER_SHELL,
             Material.NETHERITE_BLOCK, Material.DIAMOND_BLOCK, Material.EMERALD_BLOCK, Material.GOLD_BLOCK,
-            Material.IRON_BLOCK, Material.COPPER_BLOCK, Material.ELYTRA, Material.TOTEM_OF_UNDYING,
-            Material.NETHER_STAR, Material.ENCHANTED_GOLDEN_APPLE, Material.GOLDEN_APPLE, Material.SHULKER_BOX,
-            Material.BEACON, Material.CONDUIT, Material.DRAGON_EGG, Material.DRAGON_HEAD,
-            Material.WITHER_SKELETON_SKULL, Material.TRIAL_KEY, Material.OMINOUS_TRIAL_KEY);
+            Material.IRON_BLOCK, Material.COPPER_BLOCK, Material.COAL_BLOCK, Material.LAPIS_BLOCK,
+            Material.REDSTONE_BLOCK, Material.QUARTZ_BLOCK, Material.RAW_IRON_BLOCK, Material.RAW_GOLD_BLOCK,
+            Material.RAW_COPPER_BLOCK, Material.DIAMOND_ORE, Material.DEEPSLATE_DIAMOND_ORE,
+            Material.EMERALD_ORE, Material.DEEPSLATE_EMERALD_ORE, Material.GOLD_ORE, Material.DEEPSLATE_GOLD_ORE,
+            Material.IRON_ORE, Material.DEEPSLATE_IRON_ORE, Material.COPPER_ORE, Material.DEEPSLATE_COPPER_ORE,
+            Material.LAPIS_ORE, Material.DEEPSLATE_LAPIS_ORE, Material.REDSTONE_ORE,
+            Material.DEEPSLATE_REDSTONE_ORE, Material.COAL_ORE, Material.DEEPSLATE_COAL_ORE,
+            Material.NETHER_GOLD_ORE, Material.NETHER_QUARTZ_ORE, Material.GOLD_NUGGET, Material.IRON_NUGGET,
+            Material.ELYTRA, Material.TOTEM_OF_UNDYING, Material.NETHER_STAR, Material.ENCHANTED_GOLDEN_APPLE,
+            Material.GOLDEN_APPLE, Material.SHULKER_BOX, Material.BEACON, Material.CONDUIT,
+            Material.DRAGON_EGG, Material.DRAGON_HEAD, Material.WITHER_SKELETON_SKULL,
+            Material.TRIAL_KEY, Material.OMINOUS_TRIAL_KEY, Material.DISC_FRAGMENT_5);
 
     private final Map<String, Pending> pending = new HashMap<>();
     private BukkitTask running;
