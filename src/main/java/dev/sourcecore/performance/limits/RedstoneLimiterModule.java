@@ -251,7 +251,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         CounterKey blockCounter = new CounterKey(blockKey, material);
         CounterKey chunkCounter = new CounterKey(chunk, material);
 
-        long now = nowTicks();
+        int now = nowTicks();
         Limit global = limits.get(material);
         boolean over = false;
         String alertScope = null;
