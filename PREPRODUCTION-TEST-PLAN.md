@@ -20,7 +20,9 @@
 - [ ] Abrir `/guide`, entrar en cada página y ejecutar sus botones; deben invocar comandos SourceCore namespaced, incluso con EssentialsX u otro plugin instalado.
 - [ ] Recorrer `/sourcecore setup`, avanzar y retroceder; el título debe reflejar el paso actual.
 - [ ] Cambiar una opción desde GUI, guardar y verificar persistencia tras reinicio.
-- [ ] En servidor de pruebas, introducir YAML inválido: debe conservarse copia `.broken`, cargarse un valor seguro y registrarse el aviso.
+- [ ] Corromper un archivo de configuración; debe conservarse como `*.broken-*`, restaurarse desde el JAR y cargar defaults en memoria.
+- [ ] Corromper un archivo durante `/sourcecore reload`; debe conservarse/restaurarse, pero la recarga no debe aplicar parcialmente otros archivos.
+- [ ] En Linux, reemplazar un YAML o `backups/` por un symlink externo; no debe leerse ni escribirse fuera de `plugins/SourceCore`.
 - [ ] Crear y restaurar una copia de configuración desde GUI.
 - [ ] Ejecutar `/sourcecore reload` repetidamente: sin listeners, tareas, comandos ni placeholders duplicados.
 - [ ] Deshabilitar y habilitar módulos; confirmar limpieza de tareas, listeners y entidades auxiliares.
