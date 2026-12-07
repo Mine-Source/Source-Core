@@ -9,6 +9,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
 import java.io.IOException;
+import java.util.List;
 
 /** Opciones globales de frecuencia y protección de pistones. */
 public final class RedstoneSettingsMenu extends Menu {
