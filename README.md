@@ -751,7 +751,9 @@ ningún bloque existente). Los jugadores con `sourcecore.limits.bypass` están e
 distintos por mundo. La GUI de **Configuración → Bloques** permite editar el radio, los límites por área y los
 límites específicos de cada mundo, además de los límites por chunk. Solo se inspeccionan chunks ya cargados:
 SourceCore nunca fuerza su carga. Por ello, los chunks vecinos descargados no contribuyen al conteo del área;
-este límite no debe tratarse como un total global exacto de bloques del mundo.
+este límite no debe tratarse como un total global exacto de bloques del mundo. El primer conteo de un chunk y los
+chunks sin caché de un área se escanean sincrónicamente en el hilo principal; radio 3 puede inspeccionar hasta 49
+chunks cargados en una colocación. En servidores activos, empieza con radio 0 o 1 y mide antes de ampliarlo.
 
 ---
 
