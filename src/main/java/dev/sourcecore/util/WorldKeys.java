@@ -6,14 +6,23 @@ package dev.sourcecore.util;
  */
 public final class WorldKeys {
 
+    private static final String PREFIX = "~sc~";
+
     private WorldKeys() {
     }
 
     public static String encode(String worldName) {
-        return worldName.replace("%", "%25").replace(".", "%2E");
+        if (!worldName.contains(".") && !worldName.contains("%") && !worldName.startsWith(PREFIX)) {
+            return worldName;
+        }
+        return PREFIX + worldName.replace("%", "%25").replace(".", "%2E");
     }
 
     public static String decode(String key) {
-        return key.replace("%2E", ".").replace("%2e", ".").replace("%25", "%");
+        if (!key.startsWith(PREFIX)) {
+            return key;
+        }
+        String escaped = key.substring(PREFIX.length());
+        return escaped.replace("%2E", ".").replace("%2e", ".").replace("%25", "%");
     }
 }
