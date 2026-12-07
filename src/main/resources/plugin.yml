@@ -102,6 +102,11 @@ permissions:
     children:
       sourcecore.craft: true
       sourcecore.anvil: true
+      sourcecore.grindstone: true
+      sourcecore.loom: true
+      sourcecore.stonecutter: true
+      sourcecore.cartography: true
+      sourcecore.smithing: true
       sourcecore.enchanting: true
       sourcecore.dispose: true
       sourcecore.ping: true
