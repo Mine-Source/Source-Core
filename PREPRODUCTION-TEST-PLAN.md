@@ -153,7 +153,7 @@
 - [ ] Repetir en inventario, cursor, armadura, offhand, drop, pickup, drag, swap y login.
 - [ ] Cambiar preferencias, desconectarse y entrar; deben persistir.
 - [ ] Desconectar un jugador y apagar inmediatamente; el guardado final debe incluir datos offline que sigan en caché.
-- [ ] Simular más de 2.048 pre-login concurrentes; la admisión pendiente no debe superar el límite ni aceptar nuevas cargas cuando el servicio está apagándose.
+- [ ] Simular más de 2.048 pre-login concurrentes; el cupo debe reservarse antes de encolar cada consulta SQLite y contar tanto lecturas en vuelo como resultados pendientes. La cola de SQLite no debe recibir miles de cargas excedentes ni aceptar nuevas reservas cuando el servicio está apagándose.
 - [ ] Revisar `data.db` y logs; sin errores SQLite ni consultas en el hilo principal.
 
 ## 12. GUI, idiomas y PlaceholderAPI

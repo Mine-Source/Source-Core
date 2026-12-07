@@ -34,6 +34,8 @@ public final class PlayerService {
     private final Map<UUID, PlayerData> cache = new ConcurrentHashMap<>();
     /** Datos leídos durante pre-login que solo se promueven a la caché al entrar realmente. */
     private final Map<UUID, PendingLoad> pendingLoads = new ConcurrentHashMap<>();
+    /** Reserva cupos ANTES de encolar consultas SQLite; limita también los pre-login aún en vuelo. */
+    private final LoadAdmission loadAdmission = new LoadAdmission(MAX_PENDING_LOADS);
     private BukkitTask pendingCleanup;
     private volatile boolean shuttingDown;
 
@@ -53,39 +55,54 @@ public final class PlayerService {
 
     /** Carga bloqueante: usar solo desde hilos asíncronos (AsyncPlayerPreLoginEvent). */
     public boolean loadBlocking(UUID uuid, String name) {
-        if (shuttingDown || !plugin.isEnabled()) {
-            return false;
-        }
-        PlayerData data;
-        try {
-            data = repository.load(uuid).join().orElse(null);
-        } catch (RuntimeException ex) {
-            plugin.getLogger().log(Level.SEVERE, "No se pudieron cargar los datos persistentes de " + name
-                    + ". Se rechazará el acceso para evitar sobrescribir sus preferencias con valores vacíos.", ex);
-            return false;
-        }
-        if (data == null) {
-            data = new PlayerData(uuid, name);
-        }
-        data.name(name);
-        long now = System.nanoTime();
         synchronized (this) {
             if (shuttingDown || !plugin.isEnabled()) {
                 return false;
             }
-            // La admisión y el límite comparten el mismo lock: varios pre-login simultáneos no pueden
-            // superar MAX_PENDING_LOADS por una carrera entre size() y put().
+            long now = System.nanoTime();
             pendingLoads.entrySet().removeIf(entry ->
                     now - entry.getValue().loadedAtNanos() > PENDING_LOAD_TTL_NANOS);
-            if (pendingLoads.size() >= MAX_PENDING_LOADS && !pendingLoads.containsKey(uuid)) {
-                plugin.getLogger().warning("Cola de cargas de pre-login llena; se rechaza temporalmente la conexión de "
-                        + name + " para proteger la memoria y los datos persistentes.");
+            // La reserva ocurre ANTES de consultar SQLite. El total incluye tanto lecturas en vuelo
+            // como resultados pendientes de promoción, de modo que una avalancha no llene el executor.
+            if (pendingLoads.containsKey(uuid) || !loadAdmission.tryBegin(uuid, pendingLoads.size())) {
+                plugin.getLogger().warning("Admisión de pre-login llena o duplicada; se rechaza temporalmente la conexión de "
+                        + name + " para proteger la memoria y la cola SQLite.");
                 return false;
             }
-            pendingLoads.put(uuid, new PendingLoad(data, now));
-            schedulePendingCleanup();
         }
-        return true;
+
+        try {
+            PlayerData data = repository.load(uuid).join().orElse(null);
+            if (data == null) {
+                data = new PlayerData(uuid, name);
+            }
+            data.name(name);
+            long now = System.nanoTime();
+            synchronized (this) {
+                loadAdmission.finish(uuid);
+                if (shuttingDown || !plugin.isEnabled()) {
+                    return false;
+                }
+                // El cupo reservado se convierte atómicamente en un resultado pendiente.
+                pendingLoads.entrySet().removeIf(entry ->
+                        now - entry.getValue().loadedAtNanos() > PENDING_LOAD_TTL_NANOS);
+                if (pendingLoads.size() >= MAX_PENDING_LOADS) {
+                    plugin.getLogger().warning("La cola de promoción de pre-login está llena; se rechaza " + name + ".");
+                    return false;
+                }
+                pendingLoads.put(uuid, new PendingLoad(data, now));
+                schedulePendingCleanup();
+            }
+            return true;
+        } catch (RuntimeException ex) {
+            plugin.getLogger().log(Level.SEVERE, "No se pudieron cargar los datos persistentes de " + name
+                    + ". Se rechazará el acceso para evitar sobrescribir sus preferencias con valores vacíos.", ex);
+            return false;
+        } finally {
+            synchronized (this) {
+                loadAdmission.finish(uuid);
+            }
+        }
     }
 
     /** Programa una única limpieza diferida para liberar intentos de conexión que nunca llegaron a entrar. */
