@@ -467,8 +467,10 @@ Abre un menú con páginas informativas para jugadores. Se muestra automáticame
 guide:
   show-on-first-join: true
   pages:
-    start:      { icon: COMPASS,            slot: 10, command: help }
-    stations:   { icon: CRAFTING_TABLE,     slot: 12, command: craft }
+    start:      { icon: COMPASS,            slot: 10, command: sourcecore:help }
+    stations:   { icon: CRAFTING_TABLE,     slot: 12, command: sourcecore:craft }
+    info:       { icon: SPYGLASS,           slot: 14, command: sourcecore:list }
+    afk:        { icon: CLOCK,              slot: 16, command: sourcecore:afk }
     ...
 ```
 
