@@ -198,13 +198,28 @@ public final class ConfigManager {
             throw failure;
         } finally {
             for (Path temporary : temporaries.values()) {
-                Files.deleteIfExists(temporary);
+                deleteTemporary(temporary);
             }
+        }
+    }
+
+    private void requireAllowedFile(String file) throws IOException {
+        if (!FILES.contains(file)) {
+            throw new IOException("Archivo de configuración no permitido: " + file);
+        }
+    }
+
+    private void deleteTemporary(Path temporary) {
+        try {
+            Files.deleteIfExists(temporary);
+        } catch (IOException ex) {
+            plugin.getLogger().log(Level.WARNING, "No se pudo eliminar el archivo temporal " + temporary, ex);
         }
     }
 
     /** Copia el archivo actual a backups/. Devuelve la copia o null si no existía. */
     public Path backup(String file) throws IOException {
+        requireAllowedFile(file);
         Path source = plugin.getDataFolder().toPath().resolve(file);
         if (!Files.exists(source)) {
             return null;
@@ -227,6 +242,7 @@ public final class ConfigManager {
 
     /** Copias de un archivo, de la más reciente a la más antigua. */
     public List<Path> listBackups(String file) throws IOException {
+        requireAllowedFile(file);
         Path dir = backupDir();
         if (!Files.isDirectory(dir)) {
             return List.of();
@@ -241,34 +257,50 @@ public final class ConfigManager {
 
     /** Restaura la copia más reciente y la recarga. Devuelve false si no hay copias. */
     public boolean rollback(String file) throws IOException, InvalidConfigurationException {
+        requireAllowedFile(file);
         List<Path> backups = listBackups(file);
         if (backups.isEmpty()) {
             return false;
         }
-        Path backup = backups.get(0);
-        YamlConfiguration restored = new YamlConfiguration();
-        restored.load(backup.toFile());
-        restored.setDefaults(defaults.getOrDefault(file, loadBundled(file)));
-
+        Path selectedBackup = backups.get(0);
+        Files.createDirectories(backupDir());
+        Path restoreSource = Files.createTempFile(backupDir(), "rollback-" + file + "-", ".source.tmp");
         Path target = plugin.getDataFolder().toPath().resolve(file);
-        Path temporary = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".rollback.tmp");
+        Path temporary = null;
         try {
-            Files.copy(backup, temporary, StandardCopyOption.REPLACE_EXISTING);
+            // Preserva el backup elegido antes de crear una copia de seguridad del archivo actual:
+            // el pruning podría eliminar el backup seleccionado cuando backups.keep sea 1.
+            Files.copy(selectedBackup, restoreSource, StandardCopyOption.REPLACE_EXISTING);
+            YamlConfiguration restored = new YamlConfiguration();
+            restored.load(restoreSource.toFile());
+            restored.setDefaults(defaults.getOrDefault(file, loadBundled(file)));
+
+            backup(file);
+            temporary = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".rollback.tmp");
+            Files.copy(restoreSource, temporary, StandardCopyOption.REPLACE_EXISTING);
             try {
                 Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException ex) {
                 Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
             }
+            configs.put(file, restored);
+            try {
+                Files.deleteIfExists(selectedBackup);
+            } catch (IOException ex) {
+                plugin.getLogger().log(Level.WARNING, "La configuración se restauró, pero no se pudo retirar el backup utilizado: " + selectedBackup, ex);
+            }
+            return true;
         } finally {
-            Files.deleteIfExists(temporary);
+            deleteTemporary(restoreSource);
+            if (temporary != null) {
+                deleteTemporary(temporary);
+            }
         }
-        configs.put(file, restored);
-        Files.deleteIfExists(backup);
-        return true;
     }
 
     /** Restaura el archivo completo a los valores incluidos en el JAR (con copia previa). */
     public void resetFile(String file) throws IOException, InvalidConfigurationException {
+        requireAllowedFile(file);
         backup(file);
         Path target = plugin.getDataFolder().toPath().resolve(file);
         Path temporary = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".reset.tmp");
@@ -289,7 +321,7 @@ public final class ConfigManager {
             }
             configs.put(file, reset);
         } finally {
-            Files.deleteIfExists(temporary);
+            deleteTemporary(temporary);
         }
     }
 }
