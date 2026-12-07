@@ -268,6 +268,9 @@ public final class InteractionsModule extends AbstractModule implements Listener
                             continue;
                         }
                         Location result = feet.getLocation().add(0.5, 0.0, 0.5);
+                        if (!world.getWorldBorder().isInside(result)) {
+                            continue;
+                        }
                         result.setYaw(yaw);
                         result.setPitch(pitch);
                         return result;
