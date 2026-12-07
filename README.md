@@ -821,8 +821,7 @@ protection:
     split-oversized: true  # divide en pilas válidas; si el drop se cancela, intenta el ender chest
 ```
 
-- **Límites de frecuencia:** cuando un jugador supera el límite en un segundo, **las acciones sobrantes se
-  cancelan** (no se expulsa a nadie) y se registra una infracción. Un jugador normal nunca los alcanza.
+- **Límites de frecuencia:** cubren interacciones con bloques y entidades, clicks y drags de inventario, comandos, drops y colocación. Los intentos se contabilizan incluso si otro plugin cancela el evento; al superar el límite por segundo, las acciones sobrantes se **cancelan** (no se expulsa a nadie) y se registra una infracción.
 - **Perlas de ender:** enfriamiento opcional, bloqueo de endermites y mundos donde no se permite teletransportarse.
 - **Pilas anómalas:** al detectar (al entrar al servidor, en clics de inventario o al recoger objetos) una pila mayor que su máximo, el
   inventario del jugador (inventario principal, armadura, mano secundaria y cursor) se revisa **en el siguiente tick**,
