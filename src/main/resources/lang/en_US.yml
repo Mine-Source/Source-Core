@@ -35,6 +35,7 @@ cleanup:
   preview-mobs: "<dark_gray> - <gray>Mobs (<category>): <white><count></white> to remove, <green><protected></green> protected"
   preview-total: "<gray>Total to remove: <white><count>"
   running: "<yellow>Cleaning <white><count></white> entities in batches..."
+  too-many: "<red>The preview exceeds the safe limit of <white><limit></white> entities. Narrow the selection or split the cleanup."
 commands:
   afk:
     description: "Toggles your AFK status."
