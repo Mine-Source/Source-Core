@@ -80,7 +80,6 @@ public final class CleanupModule extends AbstractModule {
     private static final int MAX_PENDING_CONFIRMATIONS = 32;
     /** Límite poka-yoke para que una vista previa no retenga cientos de miles de UUID en memoria. */
     private static final int MAX_PREVIEW_CANDIDATES = 20_000;
-    private static final int SPECIAL_PICKUP_DELAY = 32_767;
 
     private final Map<String, Pending> pending = new HashMap<>();
     private BukkitTask running;
