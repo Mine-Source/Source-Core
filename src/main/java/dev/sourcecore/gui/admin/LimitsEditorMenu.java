@@ -8,6 +8,7 @@ import dev.sourcecore.gui.PagedMenu;
 import dev.sourcecore.gui.SelectorMenu;
 import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.util.EntityCategory;
+import dev.sourcecore.util.WorldKeys;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
@@ -95,7 +96,7 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
         this.kind = kind;
         this.world = world;
         this.path = (kind == Kind.ENTITY_WORLD || kind == Kind.ENTITY_WORLD_TYPES || kind == Kind.BLOCK_WORLD) && world != null
-                ? kind.path + "." + world
+                ? kind.path + "." + WorldKeys.encode(world)
                 : kind == Kind.REDSTONE_REGION && world != null ? kind.path + "." + world + ".mechanisms" : kind.path;
         this.back = back;
     }
