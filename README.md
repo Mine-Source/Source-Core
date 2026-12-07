@@ -745,7 +745,9 @@ block-limiter:
 Cuando un jugador intenta superar el límite, **no puede colocar** más de ese bloque en ese chunk (no se elimina
 ningún bloque existente). Los jugadores con `sourcecore.limits.bypass` están exentos. `per-area` suma los chunks del cuadrado configurado (hasta 3 de radio) y `worlds` permite límites por chunk
 distintos por mundo. La GUI de **Configuración → Bloques** permite editar el radio, los límites por área y los
-límites específicos de cada mundo, además de los límites por chunk.
+límites específicos de cada mundo, además de los límites por chunk. Solo se inspeccionan chunks ya cargados:
+SourceCore nunca fuerza su carga. Por ello, los chunks vecinos descargados no contribuyen al conteo del área;
+este límite no debe tratarse como un total global exacto de bloques del mundo.
 
 ---
 
