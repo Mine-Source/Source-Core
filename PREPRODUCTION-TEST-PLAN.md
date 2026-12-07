@@ -34,8 +34,9 @@
 
 ## 3. Utilidades de jugador
 
-- [ ] Probar `/craft`, `/enderchest`, `/anvil`, `/grindstone`, `/loom`, `/stonecutter`, `/cartography`, `/smithing` y `/enchanting`.
+- [ ] Probar `/craft`, `/anvil`, `/grindstone`, `/loom`, `/stonecutter`, `/cartography`, `/smithing` y `/enchanting`.
 - [ ] Probar esas estaciones con jugador sin OP que herede `sourcecore.player` y con permisos retirados; no debe faltar ningún nodo ni permitir uso tras revocación.
+- [ ] Probar `/enderchest` con y sin `sourcecore.enderchest`; solo debe abrir el cofre propio si el permiso lo concede.
 - [ ] Probar `/hat` con mano vacía, pila, casco equipado y Binding Curse; no perder objetos.
 - [ ] Probar `/dispose`; solo debe destruir lo depositado voluntariamente.
 - [ ] Probar `/heal`, `/feed`, `/ext`, `/god`, `/fly` y `/speed`; comprobar restauración de valores previos al desactivar.
