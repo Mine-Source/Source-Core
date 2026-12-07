@@ -136,9 +136,13 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         if (root == null) {
             return;
         }
-        limitMode = "LIMIT".equalsIgnoreCase(root.getString("mode", "ALERT"));
-        windowTicks = Math.max(5, Math.min(72_000, root.getInt("window-ticks", 20)));
-        pistonMaxMovedBlocks = Math.max(0, Math.min(12, root.getInt("piston-max-moved-blocks", 0)));
+        String configuredMode = root.getString("mode", "ALERT");
+        if (!"ALERT".equalsIgnoreCase(configuredMode) && !"LIMIT".equalsIgnoreCase(configuredMode)) {
+            plugin.getLogger().warning("limits.yml redstone-limiter: modo inválido '" + configuredMode + "'; se usa ALERT.");
+        }
+        limitMode = "LIMIT".equalsIgnoreCase(configuredMode);
+        windowTicks = boundedInt(root, "window-ticks", 20, 5, 72_000);
+        pistonMaxMovedBlocks = boundedInt(root, "piston-max-moved-blocks", 0, 0, 12);
         ConfigurationSection mechanisms = root.getConfigurationSection("mechanisms");
         if (mechanisms != null) {
             for (String name : mechanisms.getKeys(false)) {
@@ -147,8 +151,8 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                     plugin.getLogger().warning("limits.yml redstone-limiter: material inválido o no limitable '" + name + "'");
                     continue;
                 }
-                int perBlock = Math.max(0, Math.min(100_000, mechanisms.getInt(name + ".per-block", 0)));
-                int perChunk = Math.max(0, Math.min(1_000_000, mechanisms.getInt(name + ".per-chunk", 0)));
+                int perBlock = boundedInt(mechanisms, name + ".per-block", 0, 0, 100_000);
+                int perChunk = boundedInt(mechanisms, name + ".per-chunk", 0, 0, 1_000_000);
                 if (perBlock == 0 && perChunk == 0) continue;
                 limits.put(material, new Limit(perBlock, perChunk));
                 if (material != Material.PISTON && material != Material.STICKY_PISTON
@@ -191,8 +195,8 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                         plugin.getLogger().warning("limits.yml redstone-limiter: mecanismo inválido '" + name + "' en región " + id);
                         continue;
                     }
-                    int perBlock = Math.max(0, Math.min(100_000, regionMechanisms.getInt(name + ".per-block", 0)));
-                    int perChunk = Math.max(0, Math.min(1_000_000, regionMechanisms.getInt(name + ".per-chunk", 0)));
+                    int perBlock = boundedInt(regionMechanisms, name + ".per-block", 0, 0, 100_000);
+                    int perChunk = boundedInt(regionMechanisms, name + ".per-chunk", 0, 0, 1_000_000);
                     if (perBlock > 0 || perChunk > 0) regionLimits.put(material, new Limit(perBlock, perChunk));
                 }
                 // Una región recién creada puede no tener mecanismos aún; se conserva en YAML
@@ -348,6 +352,27 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
             counter.count = 0;
         }
         return ++counter.count;
+    }
+
+    private int boundedInt(ConfigurationSection section, String path, int fallback, int min, int max) {
+        Object raw = section.get(path);
+        if (raw == null) {
+            return fallback;
+        }
+        if (!(raw instanceof Number number)) {
+            plugin.getLogger().warning("limits.yml redstone-limiter: '" + path + "' debe ser numérico; se usa " + fallback + ".");
+            return fallback;
+        }
+        double numeric = number.doubleValue();
+        if (!Double.isFinite(numeric) || numeric != Math.rint(numeric)) {
+            plugin.getLogger().warning("limits.yml redstone-limiter: '" + path + "' debe ser un entero; se usa " + fallback + ".");
+            return fallback;
+        }
+        if (numeric < min || numeric > max) {
+            plugin.getLogger().warning("limits.yml redstone-limiter: '" + path + "' fuera de rango; se limita a [" + min + ", " + max + "].");
+            numeric = Math.max(min, Math.min(max, numeric));
+        }
+        return (int) numeric;
     }
 
     private void cleanup() {
