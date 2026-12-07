@@ -263,10 +263,11 @@ Paper API and PlaceholderAPI are `provided` and are not packaged.
 ## Build and releases (GitHub Actions)
 
 `.github/workflows/build.yml` runs on every push to `main` and on tags `v*`: Java 21, `mvn clean package` (no automated
-tests), JAR verification (plugin.yml, SQLite driver and services present, Paper API not packaged), artifact upload and
-**release creation** `vX.Y.Z` (version from `pom.xml`, or the tag name) with `SourceCore-x.x.x.jar` and
-`SourceCore-x.x.x-source.zip`. An existing release is never duplicated; bump the `pom.xml` version for a new one. It uses
-`GITHUB_TOKEN` with `contents: write`, which does not trigger new workflow runs.
+tests), JAR verification, and artifact upload. Pull requests receive read-only permissions and run the build only; they
+cannot publish releases. A separate job receives `contents: write` only on pushes/tags and creates the `vX.Y.Z`
+**release** with `SourceCore-x.x.x.jar` and `SourceCore-x.x.x-source.zip`. Existing releases are not duplicated; bump
+the `pom.xml` version for a new one. The workflow uses checkout v7, setup-java v6, and upload/download-artifact v6
+(Node.js 24).
 
 ## Known limitations
 
