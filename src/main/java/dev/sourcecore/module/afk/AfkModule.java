@@ -114,6 +114,8 @@ public final class AfkModule extends AbstractModule implements Listener {
             AfkEnterEvent event = new AfkEnterEvent(player, automatic);
             Bukkit.getPluginManager().callEvent(event);
             if (event.isCancelled()) {
+                // Evita volver a disparar el evento cancelado en cada ciclo de comprobación.
+                lastActivity.put(player.getUniqueId(), System.nanoTime());
                 return false;
             }
             afkSince.put(player.getUniqueId(), System.nanoTime());
