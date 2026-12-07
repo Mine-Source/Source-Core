@@ -131,7 +131,8 @@ public final class ServerUtilitiesModule extends AbstractModule {
         protected void run(CommandSender sender, String label, String[] args) {
             Messenger m = plugin.messenger();
             List<SimpleCommand> visible = visibleCommands(sender);
-            if (args.length >= 1 && parseInt(args[0]) < 1) {
+            Integer requestedPage = args.length >= 1 ? parsePage(args[0]) : 1;
+            if (requestedPage == null) {
                 String name = args[0].toLowerCase(Locale.ROOT);
                 for (SimpleCommand command : visible) {
                     if (command.getName().equals(name) || command.getAliases().contains(name)) {
@@ -148,7 +149,7 @@ public final class ServerUtilitiesModule extends AbstractModule {
                 m.error(sender, "server.help.unknown", Messenger.p("command", args[0]));
                 return;
             }
-            int page = args.length >= 1 ? parseInt(args[0]) : 1;
+            int page = Math.max(1, requestedPage);
             int pages = Math.max(1, (visible.size() + HELP_PAGE_SIZE - 1) / HELP_PAGE_SIZE);
             page = Math.max(1, Math.min(page, pages));
             m.sendRaw(sender, "server.help.header", Messenger.p("page", page), Messenger.p("pages", pages));
@@ -165,6 +166,14 @@ public final class ServerUtilitiesModule extends AbstractModule {
                 Component prev = m.component(sender, "server.help.prev").clickEvent(ClickEvent.runCommand("/sourcecore:help " + (page - 1)));
                 Component next = m.component(sender, "server.help.next").clickEvent(ClickEvent.runCommand("/sourcecore:help " + (page + 1)));
                 sender.sendMessage(page > 1 ? prev.append(Component.text("  ")).append(next) : next);
+            }
+        }
+
+        private Integer parsePage(String value) {
+            try {
+                return Integer.valueOf(value);
+            } catch (NumberFormatException ignored) {
+                return null;
             }
         }
 
