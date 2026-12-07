@@ -245,6 +245,11 @@ Identifier `sourcecore`. Only placeholders of **active modules** respond (otherw
 
 ```java
 SourceCoreApi api = Bukkit.getServicesManager().load(SourceCoreApi.class);
+api.preferences().setSounds(player, false);
+api.preferences().setNotifications(player, true);
+api.preferences().setActionBar(player, true);
+api.preferences().setHidePlayers(player, false);
+api.language().setLanguage(player, "en_US");
 ```
 
 Services: `modules()`, `players()`, `afk()`, `preferences()`, `language()`, `performance()`, `entities()`,
