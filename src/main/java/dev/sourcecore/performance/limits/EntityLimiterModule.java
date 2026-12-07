@@ -248,10 +248,9 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
             int span = (radiusBlocks >> 4) + 1;
             for (int chunkX = cx - span; chunkX <= cx + span; chunkX++) {
                 for (int chunkZ = cz - span; chunkZ <= cz + span; chunkZ++) {
-                    boolean own = chunkX == cx && chunkZ == cz;
-                    // Solo cuentan los chunks que caen COMPLETOS dentro del círculo (y siempre el de la aparición):
-                    // nunca se cuentan entidades que puedan estar fuera del radio configurado.
-                    if (!own && farthestSquared(x, z, chunkX, chunkZ) > r2) {
+                    // Solo cuentan chunks que caen COMPLETOS dentro del círculo. Incluir siempre el chunk
+                    // de aparición produciría falsos positivos cuando el radio es menor que su diagonal efectiva.
+                    if (farthestSquared(x, z, chunkX, chunkZ) > r2) {
                         continue;
                     }
                     long key = Chunks.key(chunkX, chunkZ);
@@ -268,10 +267,13 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
                 return "radius";
             }
         }
-        Map<EntityCategory, Integer> perWorld = worldOverrides.getOrDefault(world.getName(), worldDefault);
+        Map<EntityCategory, Integer> perWorld = worldOverrides.get(world.getName());
         Map<EntityType, Integer> perWorldTypes = worldTypeOverrides.get(world.getName());
         Integer worldTypeLimit = perWorldTypes == null ? null : perWorldTypes.get(type);
-        Integer worldLimit = worldTypeLimit == null ? perWorld.get(category) : null;
+        // Un override por mundo solo reemplaza las categorías que declara; las demás heredan el valor global.
+        Integer worldLimit = worldTypeLimit != null ? null
+                : perWorld != null && perWorld.containsKey(category)
+                ? perWorld.get(category) : worldDefault.get(category);
         if (worldTypeLimit != null && tracker.worldTypeCount(id, type) >= worldTypeLimit) {
             return "world";
         }
