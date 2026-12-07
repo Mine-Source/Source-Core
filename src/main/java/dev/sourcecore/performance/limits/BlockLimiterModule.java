@@ -108,6 +108,11 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
     @Override
     public void reload() {
         loadConfig();
+        // Los materiales vigilados pueden cambiar en limits.yml; ningún conteo anterior es fiable
+        // hasta volver a escanear los chunks bajo la nueva selección.
+        if (cache != null) {
+            cache.clear();
+        }
     }
 
     public Map<Material, Long> deniedByMaterial() {
