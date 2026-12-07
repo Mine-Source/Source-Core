@@ -90,7 +90,7 @@ public final class Settings {
         // Límites de entidades
         add(Setting.editor("entity-categories", "entities", LIM, "ENTITY_CATEGORIES"));
         add(Setting.editor("entity-types", "entities", LIM, "ENTITY_TYPES"));
-        add(Setting.integer("entity-radius", "entities", LIM, "entity-limiter.per-radius.radius", 0, 256, 16));
+        add(Setting.integer("entity-radius", "entities", LIM, "entity-limiter.per-radius.radius", 0, 512, 16));
         add(Setting.editor("entity-radius-categories", "entities", LIM, "ENTITY_RADIUS_CATEGORIES"));
         add(Setting.editor("entity-radius-types", "entities", LIM, "ENTITY_RADIUS_TYPES"));
         add(Setting.editor("entity-world-default", "entities", LIM, "ENTITY_WORLD_DEFAULT"));
