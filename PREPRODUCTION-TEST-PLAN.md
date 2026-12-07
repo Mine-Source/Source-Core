@@ -31,6 +31,8 @@
 - [ ] Restaurar `storage.yml`; el menú y `/sourcecore reload` deben advertir que SQLite no cambia en caliente y que se requiere reiniciar. Tras reiniciar, comprobar la ruta/ajustes seleccionados.
 - [ ] Ejecutar `/sourcecore reload` repetidamente: sin listeners, tareas, comandos ni placeholders duplicados.
 - [ ] Deshabilitar y habilitar módulos; confirmar limpieza de tareas, listeners y entidades auxiliares.
+- [ ] Forzar un fallo de arranque controlado de un módulo; `modules.yml` debe quedar desactivado para ese módulo y no anunciarlo como activo.
+- [ ] Recargar rendimiento cambiando el intervalo; el módulo debe seguir activo y conservar el historial de muestras.
 - [ ] Apagado normal sin errores ni pérdida de preferencias.
 
 ## 3. Utilidades de jugador
@@ -41,6 +43,7 @@
 - [ ] Probar `/enderchest` con y sin `sourcecore.enderchest`; solo debe abrir el cofre propio si el permiso lo concede.
 - [ ] Probar `/hat` con mano vacía, pila, casco equipado y Binding Curse; no perder objetos.
 - [ ] Probar `/dispose`; solo debe destruir lo depositado voluntariamente.
+- [ ] Abrir `/dispose`, depositar objetos y desactivar/recargar `player-utilities`; los objetos deben volver al inventario o al suelo, nunca destruirse por el cierre automático.
 - [ ] Probar `/heal`, `/feed`, `/ext`, `/god`, `/fly` y `/speed`; comprobar restauración de valores previos al desactivar.
 - [ ] Activar `/fly` mientras se cae y mientras se salta/está en suelo; el detector debe usar datos del servidor y no el `isOnGround()` del cliente.
 - [ ] Probar `/repair` y `/repair all` con objetos dañados en hotbar, inventario, offhand y armadura configurable.
@@ -82,6 +85,8 @@
 ## 7. ItemStacking
 
 - [ ] Soltar pilas idénticas sobre el suelo y verificar fusión tras edad mínima.
+- [ ] Instalar un listener de prueba que cancele `ItemMergeEvent`; SourceCore no debe fusionar esa pareja.
+- [ ] Añadir scoreboard tags a un ítem; ItemStacking debe excluirlo aunque el ItemStack sea idéntico.
 - [ ] No debe fusionar ítems en el aire, incendiados, con PDC/nombre, pickup delay especial, dueño/lanzador distinto o estados incompatibles.
 - [ ] Edades separadas por más de 200 ticks: no fusionar.
 - [ ] Edades dentro de 200 ticks: la pila resultante conserva la edad más joven.
@@ -105,6 +110,8 @@
 - [ ] Un usuario con bypass puede construir, pero sus bloques siguen contabilizándose.
 - [ ] Una colocación cancelada por otro plugin no debe quedar contada.
 - [ ] Probar rotura, explosión, fuego, pistones, crecimiento, flujo y cambios ambientales.
+- [ ] Con `WATER`, `LAVA` y `POWDER_SNOW` vigilados, probar cubos vaciados/llenados por jugadores y cubos de agua/lava/powder snow colocados por dispensers; deben respetar límites y actualizar el conteo.
+- [ ] Verificar que un dropper que expulsa un cubo no se trate como si colocara el fluido; agua en el Nether no debe generar un falso bloqueo.
 - [ ] Cambiar materiales vigilados y recargar; caché invalidada y conteo nuevo.
 - [ ] Modificar bloques con WorldEdit u otro plugin sin eventos Bukkit; ejecutar `/sourcecore reload` en baja actividad y comprobar recuentos.
 - [ ] Medir radio 0, 1 y 3; radio 3 puede inspeccionar hasta 49 chunks cargados sincrónicamente.
@@ -115,7 +122,8 @@
 - [ ] Vista previa no elimina nada.
 - [ ] Protección por radio funciona para ítems y mobs.
 - [ ] Acercar un jugador después de la vista previa; la confirmación debe volver a proteger el ítem/mob.
-- [ ] Probar protección de bebés, bosses, domesticados, persistentes, equipados, nombrados, con leash, pasajeros, vehículo o PDC.
+- [ ] Probar protección de bebés, bosses, domesticados, persistentes, equipados, nombrados, con leash, pasajeros, vehículo, PDC o scoreboard tags.
+- [ ] Probar zorros con jugadores de confianza; Safe Cleanup no debe eliminarlos.
 - [ ] Probar ítems con cualquier ItemMeta: encantamientos, lore, custom model data, nombre, PDC y duración ilimitada; ninguno debe borrarse.
 - [ ] Probar pilas por encima del máximo, ítems con owner, pickup delay positivo, persistencia, `willAge=false`, recogida deshabilitada y objetos no apilables (herramientas, armas, armadura, pociones y libros); Safe Cleanup debe protegerlos incluso tras confirmar.
 - [ ] Confirmar que un objeto normal soltado por un jugador (con thrower, pero sin owner ni estado especial) sí puede limpiarse al superar la edad mínima.
