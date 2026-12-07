@@ -20,6 +20,7 @@
 - [ ] Abrir `/guide`, entrar en cada página y ejecutar sus botones; deben invocar comandos SourceCore namespaced, incluso con EssentialsX u otro plugin instalado.
 - [ ] Recorrer `/sourcecore setup`, avanzar y retroceder; el título debe reflejar el paso actual.
 - [ ] Verificar que clics previamente cancelados por otros plugins no ejecutan acciones del menú y que una vista de inventario compartida no permite a otro jugador actuar como su propietario.
+- [ ] Durante una entrada de texto de GUI, un mensaje cancelado por un filtro/moderación no debe consumirse ni ejecutar el callback; el prompt debe seguir pendiente.
 - [ ] Cambiar una opción desde GUI, guardar y verificar persistencia tras reinicio.
 - [ ] Corromper un archivo de configuración; debe conservarse como `*.broken-*`, restaurarse desde el JAR y cargar defaults en memoria.
 - [ ] Corromper un archivo durante `/sourcecore reload`; debe conservarse/restaurarse, pero la recarga no debe aplicar parcialmente otros archivos.
