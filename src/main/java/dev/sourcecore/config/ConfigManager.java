@@ -146,13 +146,13 @@ public final class ConfigManager {
         }
         YamlConfiguration cfg = new YamlConfiguration();
         cfg.load(file.toFile());
-        cfg.setDefaults(defaults.getOrDefault(name, loadBundled(name)));
+        cfg.setDefaults(bundledDefaults(name));
         return cfg;
     }
 
     private YamlConfiguration fallback(String name) {
         YamlConfiguration cfg = loadBundled(name);
-        cfg.setDefaults(loadBundled(name));
+        cfg.setDefaults(bundledDefaults(name));
         return cfg;
     }
 
@@ -205,6 +205,10 @@ public final class ConfigManager {
         } catch (AtomicMoveNotSupportedException ex) {
             Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
         }
+    }
+
+    private YamlConfiguration bundledDefaults(String name) {
+        return defaults.computeIfAbsent(name, this::loadBundled);
     }
 
     private YamlConfiguration loadBundled(String name) {
@@ -441,7 +445,7 @@ public final class ConfigManager {
             Files.copy(selectedBackup, restoreSource, StandardCopyOption.REPLACE_EXISTING);
             YamlConfiguration restored = new YamlConfiguration();
             restored.load(restoreSource.toFile());
-            restored.setDefaults(defaults.getOrDefault(file, loadBundled(file)));
+            restored.setDefaults(bundledDefaults(file));
 
             backup(file);
             temporary = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".rollback.tmp");
@@ -484,7 +488,7 @@ public final class ConfigManager {
             }
             YamlConfiguration reset = new YamlConfiguration();
             reset.load(temporary.toFile());
-            reset.setDefaults(defaults.getOrDefault(file, loadBundled(file)));
+            reset.setDefaults(bundledDefaults(file));
             try {
                 Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException ex) {
