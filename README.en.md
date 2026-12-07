@@ -192,8 +192,8 @@ In addition to category limits, `entity-limiter.per-world.types.<world>` lets yo
   the circle; chunks that merely intersect it are omitted. This approximation may include entities outside the exact
   radius in the spawn chunk while undercounting neighboring chunks near the boundary. It is not an exact per-entity
   distance check; increase the radius when you need to cover more chunks.
-- **Item stacking:** merges nearby identical items only after both stacks reach the configured minimum age, preserving
-  every unit and pickup delay. Each spatial lookup examines at most 128 candidates and rotates its starting chunk to
+- **Item stacking:** merges nearby identical items only after both stacks reach the configured minimum age; both entities must be settled and not burning, and their invulnerability, glow, silence, owner, thrower, pickup delay and lifetime states must match. It preserves
+  every unit. Each spatial lookup examines at most 128 candidates and rotates its starting chunk to
   avoid starving neighboring chunks; extremely dense areas may defer some merges to later checks, but the budget never
   deletes or alters items.
 - **Redstone limiter:** `ALERT` by default; `LIMIT` cancels activations over the window threshold. No destructive actions. Counter memory is capped at 65,536 keys per scope; once full, new keys are treated as exceeded (`LIMIT` blocks them, `ALERT` raises the normal alert) until old counters expire.
