@@ -210,7 +210,7 @@ public final class PlayerInfoModule extends AbstractModule {
                 return;
             }
             int max = Math.max(10, cfgInt("player-info.near.max-radius", 500));
-            int radius = Math.min(max, cfgInt("player-info.near.default-radius", 100));
+            int radius = Math.max(1, Math.min(max, cfgInt("player-info.near.default-radius", 100)));
             if (args.length >= 1) {
                 int parsed = parseInt(args[0]);
                 if (parsed < 1 || parsed > max) {
