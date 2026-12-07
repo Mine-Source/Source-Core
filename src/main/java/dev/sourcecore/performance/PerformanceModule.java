@@ -22,6 +22,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.logging.Level;
 import java.util.UUID;
 
 /**
@@ -44,6 +45,7 @@ public final class PerformanceModule extends AbstractModule {
     /** El ranking de hotspots recorre el índice de chunks; se limita a una consulta por minuto. */
     private long lastHotspotScanNanos;
     private BukkitTask sampleTask;
+    private boolean sampleFailureLogged;
     private volatile List<WorldStats> worlds = List.of();
 
     public PerformanceModule(SourceCorePlugin plugin) {
@@ -82,7 +84,7 @@ public final class PerformanceModule extends AbstractModule {
     private void scheduleSampling() {
         long interval = Math.max(20, plugin.configs().get("performance.yml")
                 .getInt("monitor.sample-interval-ticks", 100));
-        sampleTask = repeat(this::sample, interval, interval);
+        sampleTask = repeat(this::sampleSafely, interval, interval);
     }
 
     // ---- Datos ----
@@ -147,6 +149,19 @@ public final class PerformanceModule extends AbstractModule {
     }
 
     // ---- Muestreo ----
+
+    private void sampleSafely() {
+        try {
+            sample();
+            sampleFailureLogged = false;
+        } catch (RuntimeException ex) {
+            if (!sampleFailureLogged) {
+                plugin.getLogger().log(Level.SEVERE,
+                        "Falló una muestra de rendimiento; el monitor seguirá intentando en el siguiente intervalo.", ex);
+                sampleFailureLogged = true;
+            }
+        }
+    }
 
     private void sample() {
         long now = System.currentTimeMillis();
