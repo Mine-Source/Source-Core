@@ -21,6 +21,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.util.Map;
 import java.util.UUID;
@@ -39,6 +40,7 @@ public final class AfkModule extends AbstractModule implements Listener {
     /** Nombre de lista que había antes de aplicar el prefijo y el que se aplicó (para no pisar a otros plugins). */
     private final Map<UUID, Component> previousListName = new ConcurrentHashMap<>();
     private final Map<UUID, Component> appliedListName = new ConcurrentHashMap<>();
+    private BukkitTask checkTask;
 
     public AfkModule(SourceCorePlugin plugin) {
         super(plugin, "afk");
@@ -52,8 +54,7 @@ public final class AfkModule extends AbstractModule implements Listener {
         }
         listen(this);
         commands(new AfkCommand());
-        long interval = Math.max(1, cfgInt("afk.check-interval-seconds", 5)) * 20L;
-        repeat(this::check, interval, interval);
+        scheduleCheck();
     }
 
     @Override
@@ -68,13 +69,21 @@ public final class AfkModule extends AbstractModule implements Listener {
         lastActivity.clear();
         previousListName.clear();
         appliedListName.clear();
+        checkTask = null;
     }
 
     @Override
     public void reload() {
-        // El intervalo cambia con la configuración: se reprograma la tarea.
-        plugin.modules().disable(id());
-        plugin.modules().enable(id());
+        // Reprogramar sin desactivar el módulo: recargar no debe borrar estados AFK ni su tiempo acumulado.
+        if (checkTask != null) {
+            checkTask.cancel();
+        }
+        scheduleCheck();
+    }
+
+    private void scheduleCheck() {
+        long interval = Math.max(1, cfgInt("afk.check-interval-seconds", 5)) * 20L;
+        checkTask = repeat(this::check, interval, interval);
     }
 
     // ---- Estado ----
@@ -198,6 +207,9 @@ public final class AfkModule extends AbstractModule implements Listener {
     public void onMove(PlayerMoveEvent event) {
         var from = event.getFrom();
         var to = event.getTo();
+        if (to == null) {
+            return;
+        }
         boolean moved = from.getBlockX() != to.getBlockX() || from.getBlockY() != to.getBlockY()
                 || from.getBlockZ() != to.getBlockZ();
         boolean rotated = cfgBool("afk.detect-rotation", true)
@@ -223,11 +235,21 @@ public final class AfkModule extends AbstractModule implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onCommand(PlayerCommandPreprocessEvent event) {
-        String message = event.getMessage().toLowerCase(java.util.Locale.ROOT);
-        if (message.equals("/afk") || message.startsWith("/afk ")) {
-            return;
+        String message = event.getMessage().trim().toLowerCase(java.util.Locale.ROOT);
+        if (message.startsWith("/")) {
+            message = message.substring(1);
         }
-        activity(event.getPlayer());
+        int separator = message.indexOf(' ');
+        if (separator >= 0) {
+            message = message.substring(0, separator);
+        }
+        int namespace = message.lastIndexOf(':');
+        if (namespace >= 0) {
+            message = message.substring(namespace + 1);
+        }
+        if (!message.equals("afk")) {
+            activity(event.getPlayer());
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
