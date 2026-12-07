@@ -64,7 +64,7 @@ public final class ProtectionModule extends AbstractModule implements Listener {
     }
 
     private static final class Window {
-        long start;
+        long startNanos;
         int count;
     }
 
@@ -115,9 +115,10 @@ public final class ProtectionModule extends AbstractModule implements Listener {
     }
 
     private void cleanup() {
-        long now = System.currentTimeMillis();
+        long now = System.nanoTime();
         windows.values().removeIf(map -> {
-            map.values().removeIf(window -> now - window.start > 5000L);
+            map.values().removeIf(window -> window.startNanos != 0L
+                    && now - window.startNanos > 5_000_000_000L);
             return map.isEmpty();
         });
     }
@@ -133,11 +134,11 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         if (limit <= 0) {
             return false;
         }
-        long now = System.currentTimeMillis();
+        long now = System.nanoTime();
         Window window = windows.computeIfAbsent(player.getUniqueId(), id -> new EnumMap<>(RateAction.class))
                 .computeIfAbsent(action, key -> new Window());
-        if (now - window.start >= 1000L) {
-            window.start = now;
+        if (window.startNanos == 0L || now - window.startNanos >= 1_000_000_000L) {
+            window.startNanos = now;
             window.count = 0;
         }
         window.count++;
