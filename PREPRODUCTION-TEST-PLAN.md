@@ -84,7 +84,7 @@
 ## 6. EntityLimiter y tracker
 
 - [ ] Esperar a que termine la población inicial; verificar diagnóstico y comportamiento fail-open mientras el tracker no está completo.
-- [ ] Probar límites por mundo, tipo exacto, categoría, chunk y radio.
+- [ ] Probar límites por mundo, tipo exacto, categoría, chunk y radio (1, 32, 128 y 512 bloques); repetir con pocos y muchos chunks con entidades para recorrer ambas estrategias del índice adaptativo.
 - [ ] Probar mundos deshabilitados, tipos exentos, razones de spawn y teleports entre mundos.
 - [ ] Descargar/recargar chunks y comparar contadores.
 - [ ] Confirmar que no se cargan chunks descargados para contar.
@@ -108,6 +108,7 @@
 - [ ] Probar límites por bloque, chunk y región 3D.
 - [ ] Dos materiales/mecanismos distintos en el mismo bloque no deben compartir contadores.
 - [ ] Probar regiones superpuestas, exclusiones, límites por mundo y ventanas.
+- [ ] Configurar bounds con texto, decimales, valores fuera de `int` y min mayor que max; la región debe ignorarse con advertencia clara. Probar coordenadas negativas válidas.
 - [ ] Probar pistones y máximo opcional de bloques movidos.
 - [ ] Crear, editar y borrar regiones desde GUI; verificar confirmación.
 
@@ -122,7 +123,7 @@
 - [ ] Verificar que un dropper que expulsa un cubo no se trate como si colocara el fluido; agua en el Nether no debe generar un falso bloqueo.
 - [ ] Cambiar materiales vigilados y recargar; caché invalidada y conteo nuevo.
 - [ ] Modificar bloques con WorldEdit u otro plugin sin eventos Bukkit; ejecutar `/sourcecore reload` en baja actividad y comprobar recuentos.
-- [ ] Medir radio 0, 1 y 3; radio 3 puede inspeccionar hasta 49 chunks cargados sincrónicamente. Al activar radio 2/3 con límites de área, comprobar que aparece una advertencia de coste una sola vez por valor configurado y que reload no la repite sin necesidad.
+- [ ] Medir radio 0, 1, 2 y 3; pueden inspeccionarse hasta 0/9/25/49 chunks cargados sincrónicamente. Al activar cualquier radio mayor que 0 con límites de área, comprobar la advertencia de coste una sola vez por valor configurado y que reload no la repite sin necesidad.
 - [ ] Confirmar que vecinos descargados no se cargan ni cuentan.
 
 ## 10. Safe Cleanup (solo con objetos prescindibles)
@@ -152,6 +153,7 @@
 - [ ] Repetir en inventario, cursor, armadura, offhand, drop, pickup, drag, swap y login.
 - [ ] Cambiar preferencias, desconectarse y entrar; deben persistir.
 - [ ] Desconectar un jugador y apagar inmediatamente; el guardado final debe incluir datos offline que sigan en caché.
+- [ ] Simular más de 2.048 pre-login concurrentes; la admisión pendiente no debe superar el límite ni aceptar nuevas cargas cuando el servicio está apagándose.
 - [ ] Revisar `data.db` y logs; sin errores SQLite ni consultas en el hilo principal.
 
 ## 12. GUI, idiomas y PlaceholderAPI
