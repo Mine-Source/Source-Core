@@ -102,6 +102,8 @@ public final class EntityTracker implements Listener {
     private double averagePerTick;
     /** Evita repetir el aviso de ciclo excedido mientras siga excedido. */
     private boolean lagWarned;
+    /** Rota el chunk inicial de las búsquedas limitadas para que un chunk denso no monopolice los 128 candidatos. */
+    private int itemSearchChunkCursor;
 
     public EntityTracker(SourceCorePlugin plugin) {
         this.plugin = plugin;
@@ -144,6 +146,7 @@ public final class EntityTracker implements Listener {
             itemIndex.clear();
             worldCats.clear();
             worldTypes.clear();
+            itemSearchChunkCursor = 0;
         }
     }
 
@@ -617,9 +620,16 @@ public final class EntityTracker implements Listener {
         int maxZ = (int) Math.floor((location.getZ() + radius)) >> 4;
         double r2 = radius * radius;
         int examined = 0;
+        int width = maxX - minX + 1;
+        int depth = maxZ - minZ + 1;
+        int chunkCount = width * depth;
+        int start = Math.floorMod(itemSearchChunkCursor++, chunkCount);
         search:
-        for (int cx = minX; cx <= maxX; cx++) {
-            for (int cz = minZ; cz <= maxZ; cz++) {
+        for (int offset = 0; offset < chunkCount; offset++) {
+            int index = (start + offset) % chunkCount;
+            int cx = minX + index / depth;
+            int cz = minZ + index % depth;
+            {
                 Set<UUID> ids = worldItems.get(Chunks.key(cx, cz));
                 if (ids == null || ids.isEmpty()) {
                     continue;
