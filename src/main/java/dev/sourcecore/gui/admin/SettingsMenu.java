@@ -281,11 +281,9 @@ public final class SettingsMenu extends PagedMenu<Setting> {
             restart |= setting.restart();
             applied++;
         }
-        int corrected = Settings.validateAll(plugin.configs(), plugin.getLogger());
-        if (corrected > 0) {
-            files.add("config.yml");
-            files.add("performance.yml");
-        }
+        Set<String> correctedFiles = new HashSet<>();
+        int corrected = Settings.validateAll(plugin.configs(), plugin.getLogger(), correctedFiles);
+        files.addAll(correctedFiles);
         try {
             plugin.configs().saveAll(files);
         } catch (IOException ex) {
