@@ -129,8 +129,9 @@ public final class CleanupModule extends AbstractModule {
         }
         Map<UUID, List<Location>> positions = new HashMap<>();
         for (World world : worlds) {
-            List<Location> worldPositions = new ArrayList<>(world.getPlayers().size());
-            for (Player player : world.getPlayers()) {
+            List<Player> players = world.getPlayers();
+            List<Location> worldPositions = new ArrayList<>(players.size());
+            for (Player player : players) {
                 worldPositions.add(player.getLocation());
             }
             positions.put(world.getUID(), List.copyOf(worldPositions));
