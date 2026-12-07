@@ -387,7 +387,7 @@ public final class Localization {
         if (isBundled(code) || !languages.containsKey(code)) {
             return false;
         }
-        Path root = langDir().toAbsolutePath().normalize();
+        Path root = safeLangRoot();
         Path file = root.resolve(code + ".yml").normalize();
         if (!file.startsWith(root) || !root.equals(file.getParent()) || Files.isSymbolicLink(file)) {
             throw new IOException("Ruta de idioma no válida o enlace simbólico: " + code);
@@ -403,7 +403,7 @@ public final class Localization {
         if (!languages.containsKey(code)) {
             throw new IOException("Idioma desconocido: " + code);
         }
-        Path root = langDir().toAbsolutePath().normalize();
+        Path root = safeLangRoot();
         Path dir = root.resolve("export").normalize();
         Files.createDirectories(dir);
         if (Files.isSymbolicLink(dir) || !dir.toRealPath().startsWith(root.toRealPath())) {
@@ -484,7 +484,7 @@ public final class Localization {
         if (values == null) {
             throw new IOException("Idioma desconocido: " + code);
         }
-        Path root = langDir().toAbsolutePath().normalize();
+        Path root = safeLangRoot();
         Path target = root.resolve(code + ".yml").normalize();
         if (!target.startsWith(root) || Files.isSymbolicLink(target)) {
             throw new IOException("Ruta de idioma fuera de la carpeta lang o enlace simbólico: " + code);
