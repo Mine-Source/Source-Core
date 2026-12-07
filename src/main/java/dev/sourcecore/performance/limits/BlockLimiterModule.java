@@ -54,7 +54,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
 
     private static final class Counts {
         final Map<Material, Integer> map = new EnumMap<>(Material.class);
-        final long scannedAt = System.currentTimeMillis();
+        final long scannedAtNanos = System.nanoTime();
     }
 
     private final Map<Material, Integer> chunkLimits = new EnumMap<>(Material.class);
@@ -75,7 +75,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
     /** Resultado del escaneo previo asociado al evento hasta que MONITOR confirme su resultado final. */
     private final Map<BlockPlaceEvent, Boolean> placementScans = new IdentityHashMap<>();
     private int cacheMax = 2048;
-    private long rescanMillis = 600_000L;
+    private long rescanNanos = 600_000_000_000L;
     private int areaRadius;
 
     public BlockLimiterModule(SourceCorePlugin plugin) {
@@ -148,7 +148,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         areaRadius = 0;
         if (root != null) {
             cacheMax = Math.max(16, Math.min(16_384, root.getInt("cache-max-chunks", 2048)));
-            rescanMillis = Math.max(30L, Math.min(86_400L, root.getLong("rescan-interval-seconds", 600L))) * 1000L;
+            rescanNanos = Math.max(30L, Math.min(86_400L, root.getLong("rescan-interval-seconds", 600L))) * 1_000_000_000L;
             areaRadius = Math.max(0, Math.min(3, root.getInt("per-area.radius-chunks", 0)));
             readMaterials(root.getConfigurationSection("per-chunk"), chunkLimits);
             readMaterials(root.getConfigurationSection("per-area.limits"), areaLimits);
@@ -194,7 +194,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
     private Counts countsFor(World world, long chunkKey, boolean[] scanned) {
         Key key = new Key(world.getUID(), chunkKey);
         Counts counts = cache.get(key);
-        if (counts != null && System.currentTimeMillis() - counts.scannedAt <= rescanMillis) {
+        if (counts != null && System.nanoTime() - counts.scannedAtNanos <= rescanNanos) {
             return counts;
         }
         int cx = Chunks.x(chunkKey);
