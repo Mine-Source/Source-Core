@@ -181,8 +181,8 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         for (String name : section.getKeys(false)) {
             Material material = Material.matchMaterial(name.toUpperCase(Locale.ROOT));
             int value = section.getInt(name, 0);
-            if (material == null || !material.isBlock()) {
-                plugin.getLogger().warning("limits.yml block-limiter: material inválido '" + name + "'");
+            if (material == null || !material.isBlock() || material.isAir()) {
+                plugin.getLogger().warning("limits.yml block-limiter: material inválido o no limitable '" + name + "'");
             } else if (value > 0) {
                 out.put(material, value);
             }
