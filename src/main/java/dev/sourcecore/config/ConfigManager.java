@@ -193,6 +193,10 @@ public final class ConfigManager {
                     throw new IOException("Ruta de configuración fuera de SourceCore: " + file);
                 }
                 Files.createDirectories(target.getParent());
+                if (Files.isSymbolicLink(target)
+                        || !target.getParent().toRealPath().startsWith(root.toRealPath())) {
+                    throw new IOException("La ruta de configuración resuelve fuera de SourceCore o es un enlace simbólico: " + file);
+                }
                 Path backup = backup(file);
                 if (backup != null) {
                     backups.put(file, backup);
@@ -328,7 +332,15 @@ public final class ConfigManager {
         Path selectedBackup = backups.get(0);
         Path directory = safeBackupDir();
         Path restoreSource = Files.createTempFile(directory, "rollback-" + file + "-", ".source.tmp");
-        Path target = plugin.getDataFolder().toPath().resolve(file);
+        Path dataRoot = plugin.getDataFolder().toPath().toAbsolutePath().normalize();
+        Path target = dataRoot.resolve(file).normalize();
+        if (!target.startsWith(dataRoot) || Files.isSymbolicLink(target)) {
+            throw new IOException("La ruta de restauración no es segura: " + file);
+        }
+        Files.createDirectories(target.getParent());
+        if (!target.getParent().toRealPath().startsWith(dataRoot.toRealPath())) {
+            throw new IOException("La ruta de restauración resuelve fuera de SourceCore: " + file);
+        }
         Path temporary = null;
         try {
             // Preserva el backup elegido antes de crear una copia de seguridad del archivo actual:
