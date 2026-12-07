@@ -9,6 +9,7 @@ import dev.sourcecore.util.Platform;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
@@ -42,6 +43,7 @@ public final class PerformanceModule extends AbstractModule {
     private long lastSampleNanos;
     /** El ranking de hotspots recorre el índice de chunks; se limita a una consulta por minuto. */
     private long lastHotspotScanNanos;
+    private BukkitTask sampleTask;
     private volatile List<WorldStats> worlds = List.of();
 
     public PerformanceModule(SourceCorePlugin plugin) {
@@ -55,12 +57,13 @@ public final class PerformanceModule extends AbstractModule {
         lastSampleMillis = System.currentTimeMillis();
         lastSampleNanos = System.nanoTime();
         lastHotspotScanNanos = 0L;
-        long interval = Math.max(20, plugin.configs().get("performance.yml").getInt("monitor.sample-interval-ticks", 100));
-        repeat(this::sample, interval, interval);
+        scheduleSampling();
     }
 
     @Override
     protected void stop() {
+        cancelTask(sampleTask);
+        sampleTask = null;
         plugin.tracker().release();
         synchronized (history) {
             history.clear();
@@ -71,8 +74,15 @@ public final class PerformanceModule extends AbstractModule {
 
     @Override
     public void reload() {
-        plugin.modules().disable(id());
-        plugin.modules().enable(id());
+        // Cambiar el intervalo no debe desactivar el módulo ni borrar el historial de muestras.
+        cancelTask(sampleTask);
+        scheduleSampling();
+    }
+
+    private void scheduleSampling() {
+        long interval = Math.max(20, plugin.configs().get("performance.yml")
+                .getInt("monitor.sample-interval-ticks", 100));
+        sampleTask = repeat(this::sample, interval, interval);
     }
 
     // ---- Datos ----
