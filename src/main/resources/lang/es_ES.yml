@@ -61,6 +61,9 @@ commands:
   enderchest:
     description: "Abre tu cofre de ender (o el de otro jugador)."
     usage: "/enderchest [jugador]"
+  enchanting:
+    description: "Abre una mesa de encantamientos virtual."
+    usage: "/enchanting"
   ext:
     description: "Apaga el fuego de un jugador."
     usage: "/ext [jugador]"
