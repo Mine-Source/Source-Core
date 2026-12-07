@@ -155,18 +155,23 @@ public final class Database implements AutoCloseable {
                     conn.rollback();
                 } catch (SQLException rollbackFailure) {
                     ex.addSuppressed(rollbackFailure);
+                    // No se debe restaurar autoCommit tras un rollback fallido: JDBC podría confirmar cambios.
+                    markConnectionBroken(conn, rollbackFailure);
                 }
                 throw ex;
             } finally {
-                try {
-                    conn.setAutoCommit(previous);
-                } catch (SQLException restoreFailure) {
+                // La conexión rota ya fue cerrada y no debe volver a utilizarse.
+                if (connectionFailure == null) {
+                    try {
+                        conn.setAutoCommit(previous);
+                    } catch (SQLException restoreFailure) {
                     // Una conexión que no puede restaurar su modo transaccional no debe reutilizarse.
                     markConnectionBroken(conn, restoreFailure);
                     if (failure != null) {
                         failure.addSuppressed(restoreFailure);
                     } else {
                         throw restoreFailure;
+                    }
                     }
                 }
             }
