@@ -77,6 +77,17 @@ public final class AfkModule extends AbstractModule implements Listener {
         // Reprogramar sin desactivar el módulo: recargar no debe borrar estados AFK ni su tiempo acumulado.
         cancelTask(checkTask);
         scheduleCheck();
+        boolean showPrefix = cfgBool("afk.visual.tab-prefix", true);
+        for (UUID id : afkSince.keySet()) {
+            Player player = Bukkit.getPlayer(id);
+            if (player == null) {
+                continue;
+            }
+            clearVisual(player);
+            if (showPrefix) {
+                applyVisual(player);
+            }
+        }
     }
 
     private void scheduleCheck() {
