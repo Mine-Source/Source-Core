@@ -155,7 +155,7 @@ Tools exposes category and exact-type limits, per-world and radius scopes, plus 
 
 ### Per-world exact type limits
 
-In addition to category limits, `entity-limiter.per-world.types.<world>` lets you set a cap for a specific entity type (for example `VILLAGER: 30`). An exact type limit takes priority over that world's category limit. Configure it in Tools → World and type limits. Per-type counters are maintained incrementally and each limit lookup is O(1); no entity scans are triggered.
+In addition to category limits, `entity-limiter.per-world.types.<world>` lets you set a cap for a specific entity type (for example `VILLAGER: 30`). World names containing `.` use `%2E` in YAML keys; literal `%` uses `%25`. An exact type limit takes priority over that world's category limit. Configure it in Tools → World and type limits. Per-type counters are maintained incrementally and each limit lookup is O(1); no entity scans are triggered.
 
 - **Player utilities:** `/fly` and `/speed` values are stored in vanilla player data, so SourceCore **restores them on
   quit** and when the module is disabled (flight is only removed in Survival/Adventure; Creative and Spectator keep
