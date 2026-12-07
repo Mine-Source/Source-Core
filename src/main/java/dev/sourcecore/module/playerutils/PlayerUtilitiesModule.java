@@ -46,10 +46,18 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
             PotionEffectType.POISON, PotionEffectType.WITHER, PotionEffectType.LEVITATION,
             PotionEffectType.DARKNESS, PotionEffectType.UNLUCK);
 
+    private record FlightState(boolean allowFlight, boolean flying) {
+    }
+
+    private record SpeedState(float walkSpeed, float flySpeed) {
+    }
+
     private final Set<UUID> god = new HashSet<>();
     private final Set<UUID> fly = new HashSet<>();
     private final Set<UUID> speedChanged = new HashSet<>();
-    private final Map<UUID, Long> noFallUntil = new HashMap<>();
+    private final Map<UUID, FlightState> originalFlight = new HashMap<>();
+    private final Map<UUID, SpeedState> originalSpeeds = new HashMap<>();
+    private final Map<UUID, Long> noFallUntilNanos = new HashMap<>();
 
     public PlayerUtilitiesModule(SourceCorePlugin plugin) {
         super(plugin, "player-utilities");
@@ -81,7 +89,7 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
         for (UUID id : new HashSet<>(fly)) {
             Player player = Bukkit.getPlayer(id);
             if (player != null) {
-                disableFlight(player);
+                restoreFlight(player);
             }
         }
         for (UUID id : new HashSet<>(speedChanged)) {
@@ -93,7 +101,9 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
         god.clear();
         fly.clear();
         speedChanged.clear();
-        noFallUntil.clear();
+        originalFlight.clear();
+        originalSpeeds.clear();
+        noFallUntilNanos.clear();
     }
 
     public boolean isGod(UUID id) {
@@ -111,12 +121,12 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
                 return;
             }
             if (event.getCause() == EntityDamageEvent.DamageCause.FALL) {
-                Long until = noFallUntil.get(player.getUniqueId());
+                Long until = noFallUntilNanos.get(player.getUniqueId());
                 if (until != null) {
-                    if (System.currentTimeMillis() <= until) {
+                    if (System.nanoTime() - until <= 0L) {
                         event.setCancelled(true);
                     } else {
-                        noFallUntil.remove(player.getUniqueId());
+                        noFallUntilNanos.remove(player.getUniqueId());
                     }
                 }
             }
@@ -149,11 +159,10 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
         Player player = event.getPlayer();
         UUID id = player.getUniqueId();
         god.remove(id);
-        noFallUntil.remove(id);
-        // El permiso de vuelo y las velocidades se guardan con los datos del jugador: se restauran antes de salir
-        // para que no los conserve accidentalmente al volver a entrar.
+        noFallUntilNanos.remove(id);
+        // Restaura el estado que tenía antes de que SourceCore lo modificara.
         if (fly.remove(id)) {
-            disableFlight(player);
+            restoreFlight(player);
         }
         if (speedChanged.remove(id)) {
             resetSpeeds(player);
@@ -421,16 +430,18 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
             if (target == null) {
                 return;
             }
-            boolean enable = !fly.contains(target.getUniqueId());
+            UUID id = target.getUniqueId();
+            boolean enable = !fly.contains(id);
             if (enable) {
-                fly.add(target.getUniqueId());
+                originalFlight.putIfAbsent(id, new FlightState(target.getAllowFlight(), target.isFlying()));
+                fly.add(id);
                 target.setAllowFlight(true);
                 if (!target.isOnGround()) {
                     target.setFlying(true);
                 }
             } else {
-                fly.remove(target.getUniqueId());
-                disableFlight(target);
+                fly.remove(id);
+                restoreFlight(target);
             }
             feedback(sender, target, enable ? "player.fly.on" : "player.fly.off",
                     enable ? "player.fly.other-on" : "player.fly.other-off");
@@ -438,20 +449,34 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
     }
 
     private void resetSpeeds(Player player) {
-        player.setWalkSpeed(0.2f);
-        player.setFlySpeed(0.1f);
+        SpeedState original = originalSpeeds.remove(player.getUniqueId());
+        if (original == null) {
+            return;
+        }
+        player.setWalkSpeed(original.walkSpeed());
+        player.setFlySpeed(original.flySpeed());
     }
 
-    private void disableFlight(Player player) {
+    private void restoreFlight(Player player) {
+        FlightState original = originalFlight.remove(player.getUniqueId());
+        if (original == null) {
+            return;
+        }
         GameMode mode = player.getGameMode();
+        // El modo de juego actual es la autoridad sobre el vuelo creativo/espectador.
         if (mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR) {
             return;
         }
-        if (player.isFlying()) {
-            noFallUntil.put(player.getUniqueId(), System.currentTimeMillis() + 15_000L);
+        if (player.isFlying() && !original.flying()) {
+            noFallUntilNanos.put(player.getUniqueId(), System.nanoTime() + 15_000_000_000L);
+            player.setFlying(false);
+        } else if (player.isFlying() && !original.allowFlight()) {
+            player.setFlying(false);
         }
-        player.setFlying(false);
-        player.setAllowFlight(false);
+        player.setAllowFlight(original.allowFlight());
+        if (original.allowFlight() && original.flying()) {
+            player.setFlying(true);
+        }
     }
 
     private final class SpeedCommand extends SimpleCommand {
@@ -501,6 +526,7 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
                 plugin.messenger().error(sender, "player.speed.range", Messenger.p("max", max));
                 return;
             }
+            originalSpeeds.putIfAbsent(target.getUniqueId(), new SpeedState(target.getWalkSpeed(), target.getFlySpeed()));
             if (fly) {
                 target.setFlySpeed(0.1f + (level - 1) * 0.1f);
             } else {
