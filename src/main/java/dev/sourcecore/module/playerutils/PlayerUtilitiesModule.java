@@ -579,20 +579,39 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
             }
             int repaired = 0;
             PlayerInventory inv = player.getInventory();
-            if (repair(inv.getItemInMainHand())) {
-                repaired++;
-            }
             if (all) {
-                if (repair(inv.getItemInOffHand())) {
+                // getStorageContents cubre inventario principal y hotbar; offhand y armadura son ranuras separadas.
+                ItemStack[] storage = inv.getStorageContents();
+                boolean storageChanged = false;
+                for (ItemStack stack : storage) {
+                    if (repair(stack)) {
+                        repaired++;
+                        storageChanged = true;
+                    }
+                }
+                if (storageChanged) {
+                    inv.setStorageContents(storage);
+                }
+                ItemStack offHand = inv.getItemInOffHand();
+                if (repair(offHand)) {
+                    inv.setItemInOffHand(offHand);
                     repaired++;
                 }
                 if (cfgBool("player-utilities.repair.include-armor", true)) {
-                    for (ItemStack armor : inv.getArmorContents()) {
-                        if (armor != null && repair(armor)) {
+                    ItemStack[] armor = inv.getArmorContents();
+                    boolean armorChanged = false;
+                    for (ItemStack stack : armor) {
+                        if (repair(stack)) {
                             repaired++;
+                            armorChanged = true;
                         }
                     }
+                    if (armorChanged) {
+                        inv.setArmorContents(armor);
+                    }
                 }
+            } else if (repair(inv.getItemInMainHand())) {
+                repaired++;
             }
             if (repaired == 0) {
                 plugin.messenger().error(player, "player.repair.nothing");
