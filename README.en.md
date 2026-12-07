@@ -53,7 +53,7 @@ module releases its commands, listeners, tasks and services.
 | `afk` | on | `/afk`; timestamp-based detection (no per-player tasks); enter/exit events |
 | `interactions` | on | Sit on stairs, slabs and extra solid blocks; bounded safe-release search uses loaded chunks only and never teleports to a distant surface |
 | `server-utilities` | on | `/serverinfo /world /rules /help` |
-| `guide` | on | `/guide` GUI; pages configured in `menus.yml` |
+| `guide` | on | `/guide` GUI; page commands are configured in `menus.yml` and should use `sourcecore:<command>` to avoid command conflicts |
 | `performance` | on | Monitor (TPS, MSPT, memory, GC, CPU when the JVM provides it), dashboard, entity and chunk analyzers, diagnostics, alerts, optimization advisor |
 | `entity-limiter` | on | Per-chunk / per-radius / per-world limits on creature spawns |
 | `item-stacking` | on | Merges nearby dropped items without losing units |
