@@ -1478,10 +1478,6 @@ optimize:
     gameplay: "Sin efecto en el juego."
     impact: "Guardados más suaves."
     reason: "Limitar los chunks guardados por tick evita picos de lag al guardar."
-  paper-hopper-move-event:
-    gameplay: "Algunos plugins de filtros de tolvas dejan de funcionar: comprueba antes."
-    impact: "Tolvas más baratas."
-    reason: "Desactiva el evento de movimiento de tolvas cuando ningún plugin lo necesita."
   paper-max-collisions:
     gameplay: "Las entidades se empujan menos en espacios pequeños."
     impact: "Mucho ahorro en granjas con muchas entidades."
