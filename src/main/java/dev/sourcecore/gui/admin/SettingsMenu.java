@@ -287,7 +287,7 @@ public final class SettingsMenu extends PagedMenu<Setting> {
         try {
             plugin.configs().saveAll(files);
         } catch (IOException ex) {
-            if (!plugin.configs().reload().isEmpty()) {
+            if (!plugin.configs().reloadFiles(files).isEmpty()) {
                 plugin.getLogger().severe("No se pudo restaurar la configuración en memoria después de un guardado fallido.");
             }
             msg().error(viewer, "errors.save-failed", Messenger.p("file", String.join(", ", files)));
