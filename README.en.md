@@ -221,7 +221,7 @@ In addition to category limits, `entity-limiter.per-world.types.<world>` lets yo
 `es_ES` → `en_US`. Text is MiniMessage; `<placeholders>` between angle brackets are replaced at runtime, do not remove
 them. Language Manager: set default, enable/disable, edit, missing keys, compare, preview, duplicate, export, restore
 (bundled) or delete (custom). The Translation Editor has 13 categories: general, commands, errors, player, afk,
-performance, entities, protection, alerts, gui, confirm, notify, system. If a language file contains invalid YAML, SourceCore preserves it with a `.broken-*` suffix; bundled `es_ES`/`en_US` files are restored from the JAR so the locale remains available.
+performance, entities, protection, alerts, gui, confirm, notify, system. If a language file contains invalid YAML, SourceCore preserves it with a `.broken-*` suffix; bundled `es_ES`/`en_US` files are restored from the JAR so the locale remains available. The `lang` directory and import/export operations reject symlinks that could escape the plugin data directory.
 
 ## Permissions
 
