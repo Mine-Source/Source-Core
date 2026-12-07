@@ -143,8 +143,8 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         if (mechanisms != null) {
             for (String name : mechanisms.getKeys(false)) {
                 Material material = Material.matchMaterial(name.toUpperCase(Locale.ROOT));
-                if (material == null) {
-                    plugin.getLogger().warning("limits.yml redstone-limiter: material desconocido '" + name + "'");
+                if (material == null || !material.isBlock() || material.isAir()) {
+                    plugin.getLogger().warning("limits.yml redstone-limiter: material inválido o no limitable '" + name + "'");
                     continue;
                 }
                 int perBlock = Math.max(0, Math.min(100_000, mechanisms.getInt(name + ".per-block", 0)));
