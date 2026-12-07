@@ -1661,3 +1661,4 @@ system:
   first-start-hover: "<gray>Runs <white>/sourcecore setup</white>"
   reload-failed: "<red>Nothing was reloaded because of errors: <white><errors></white>"
   reloaded: "<green>Configuration and languages reloaded successfully."
+  storage-restart-required: "<yellow>Storage settings changed. Restart the server to apply the new SQLite configuration.</yellow>"
