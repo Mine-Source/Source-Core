@@ -35,7 +35,7 @@ public final class LanguageDetailMenu extends Menu {
             plugin.localization().setDefaultLanguage(plugin.configs().get("config.yml").getString("language.default", Localization.SPANISH));
             msg().ok(viewer, message, Messenger.p("language", code));
         } catch (IOException ex) {
-            if (!plugin.configs().reload().isEmpty()) {
+            if (!plugin.configs().reloadFiles(List.of("config.yml")).isEmpty()) {
                 plugin.getLogger().severe("No se pudo restaurar config.yml en memoria después de guardar el idioma.");
             }
             msg().error(viewer, "errors.save-failed", Messenger.p("file", "config.yml"));
@@ -124,7 +124,7 @@ public final class LanguageDetailMenu extends Menu {
                     try {
                         plugin.configs().save("config.yml");
                     } catch (IOException saveFailure) {
-                        if (!plugin.configs().reload().isEmpty()) {
+                        if (!plugin.configs().reloadFiles(List.of("config.yml")).isEmpty()) {
                             plugin.getLogger().severe("No se pudo restaurar config.yml en memoria tras fallar la desactivación del idioma.");
                         }
                         throw saveFailure;
@@ -140,7 +140,7 @@ public final class LanguageDetailMenu extends Menu {
                             plugin.configs().save("config.yml");
                         } catch (IOException rollbackFailure) {
                             deleteFailure.addSuppressed(rollbackFailure);
-                            if (!plugin.configs().reload().isEmpty()) {
+                            if (!plugin.configs().reloadFiles(List.of("config.yml")).isEmpty()) {
                                 plugin.getLogger().severe("Falló también la restauración de language.enabled tras no poder borrar el idioma.");
                             }
                         }
