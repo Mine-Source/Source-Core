@@ -535,6 +535,7 @@ Consultar historial: `/sourcecore alerts` (o menú *Alertas*). Otros plugins pue
 - Trabaja de forma **incremental** (poco a poco) y **nunca fuerza la carga de chunks**: solo mira lo que ya está
   cargado.
 - Un chunk se marca como acumulación cuando supera `hotspot-min-entities`.
+- Las alertas del monitor recalculan el ranking global de hotspots como máximo una vez por minuto; abrir `/sourcecore chunks` permite consultar el estado en ese momento.
 
 ```yaml
 analyzer:
