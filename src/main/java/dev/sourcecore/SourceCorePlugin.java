@@ -63,6 +63,8 @@ public final class SourceCorePlugin extends JavaPlugin {
     private ModuleManager modules;
     private SourceCoreApiImpl api;
     private PapiHook papiHook;
+    private String activeStorageSettings;
+    private volatile boolean storageRestartPending;
 
     @Override
     public void onEnable() {
@@ -114,6 +116,8 @@ public final class SourceCorePlugin extends JavaPlugin {
             Bukkit.getPluginManager().disablePlugin(this);
             return;
         }
+        activeStorageSettings = storageSettingsSnapshot();
+        storageRestartPending = false;
 
         localization = new Localization(this);
         localization.load();
@@ -222,6 +226,11 @@ public final class SourceCorePlugin extends JavaPlugin {
             return errors;
         }
         validateSettings();
+        storageRestartPending = activeStorageSettings != null
+                && !activeStorageSettings.equals(storageSettingsSnapshot());
+        if (storageRestartPending) {
+            getLogger().warning("storage.yml cambió; la configuración SQLite nueva se aplicará al reiniciar el servidor.");
+        }
         localization.load();
         localization.setDefaultLanguage(configs.get("config.yml").getString("language.default", Localization.SPANISH));
         modules.reconcile();
@@ -258,6 +267,24 @@ public final class SourceCorePlugin extends JavaPlugin {
             set.add(defaultLanguage);
         }
         return set;
+    }
+
+    private String storageSettingsSnapshot() {
+        YamlConfiguration storage = configs.get("storage.yml");
+        String file = storage.getString("sqlite.file", "data.db");
+        String normalizedFile;
+        try {
+            normalizedFile = Path.of(file == null ? "" : file).normalize().toString();
+        } catch (InvalidPathException ex) {
+            normalizedFile = String.valueOf(file);
+        }
+        return normalizedFile + "\u0000"
+                + storage.getBoolean("sqlite.wal", true) + "\u0000"
+                + storage.getInt("sqlite.busy-timeout-ms", 5000);
+    }
+
+    public boolean storageRestartPending() {
+        return storageRestartPending;
     }
 
     public ConfigManager configs() { return configs; }
