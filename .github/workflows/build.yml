@@ -105,7 +105,8 @@ jobs:
           unzip -l "$JAR" | grep -q "plugin.yml"
           unzip -l "$JAR" | grep -q "org/sqlite/JDBC.class"
           unzip -l "$JAR" | grep -q "META-INF/services/java.sql.Driver"
-          unzip -p "$JAR" META-INF/MANIFEST.MF | tr -d '\r' | grep -Eiq '^Multi-Release: true
+          unzip -p "$JAR" META-INF/MANIFEST.MF | grep -Eiq '^Multi-Release:[[:space:]]*true'
+          if unzip -l "$JAR" | grep -q "io/papermc/paper/"; then echo "Paper API empaquetada"; exit 1; fi
 
       - name: Preparar artefactos
         run: |
