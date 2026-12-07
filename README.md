@@ -688,7 +688,7 @@ Además de los límites por categoría, `entity-limiter.per-world.types.<mundo>`
 
 ### 13.2 Unión de ítems (`item-stacking`)
 
-Agrupa ítems iguales del suelo cercanos en pilas más grandes, reduciendo entidades. Solo fusiona entidades asentadas y no incendiadas, con una diferencia de edad máxima de 200 ticks; también exige que coincidan invulnerabilidad, brillo, silencio, dueño, lanzador, pickup delay y duración. La pila resultante conserva la edad más joven dentro de ese margen, evitando que objetos recién soltados desaparezcan antes de tiempo. La búsqueda espacial revisa como máximo 128 candidatos por comprobación; en chunks extremadamente densos puede dejar alguna fusión pendiente para comprobaciones posteriores, pero nunca modifica ni elimina objetos por superar ese presupuesto.
+Agrupa ítems iguales del suelo cercanos en pilas más grandes, reduciendo entidades. Solo fusiona entidades asentadas, con gravedad, no incendiadas y sin estados especiales administrados por otros plugins. Exige que coincidan invulnerabilidad, brillo, silencio, persistencia, envejecimiento, permisos de recogida, salud, dueño, lanzador, pickup delay, duración y contenido del ItemStack; además, no fusiona objetos persistentes, sin envejecimiento, de vida ilimitada, con owner o con recogida deshabilitada. La diferencia de edad máxima es 200 ticks y la pila resultante conserva la edad más joven dentro de ese margen. La búsqueda espacial revisa como máximo 128 candidatos por comprobación; en chunks extremadamente densos puede dejar alguna fusión pendiente para comprobaciones posteriores, pero nunca modifica ni elimina objetos por superar ese presupuesto.
 
 ```yaml
 item-stacking:
@@ -778,30 +778,19 @@ Módulo `cleanup`. Elimina ítems del suelo y mobs sobrantes **siempre con vista
 
 (También hay menú: `/sourcecore` → Herramientas → Limpieza.)
 
-Salvaguardas: nunca elimina ítems de `exclude-items`, ni objetos/mobs **cerca de jugadores**, ni ítems más jóvenes que `item-min-age-seconds`. También protege ítems con cualquier ItemMeta (encantamientos, lore o datos de modelo incluidos), nombre, PDC, duración ilimitada o pickup delay especial (32767), y mobs bebé, bosses, domesticados, persistentes, equipados, con nombre, leash, pasajeros, vehículo o PDC. La confirmación conserva exactamente los candidatos de la vista previa y
-vuelve a validar cada entidad antes de eliminarla. El límite seguro es 20.000 candidatos por operación; si se supera,
-reduce el alcance o divide la limpieza. El escaneo de vista previa es síncrono y solo inspecciona entidades cargadas:
-úsalo en momentos de baja actividad. La confirmación caduca si tardas demasiado.
+Salvaguardas: nunca elimina ítems de `exclude-items`, recursos valiosos apilables si `protect-valuable-items` está activo (por defecto sí), objetos/mobs **cerca de jugadores** ni ítems más jóvenes que `item-min-age-seconds`. También protege pilas anómalas por encima del máximo, objetos no apilables, cualquier ItemMeta, nombre, PDC, owner asignado, estado persistente, vida ilimitada, sin envejecimiento, recogida deshabilitada o cualquier pickup delay positivo. Los mobs bebé, bosses, domesticados, persistentes, equipados, con nombre, leash, pasajeros, vehículo o PDC también quedan protegidos. La confirmación conserva exactamente los candidatos de la vista previa y vuelve a validar cada entidad antes de eliminarla. El límite seguro es 20.000 candidatos por operación; si se supera, reduce el alcance o divide la limpieza. El escaneo de vista previa es síncrono y solo inspecciona entidades cargadas: úsalo en momentos de baja actividad. La confirmación caduca si tardas demasiado.
 
 ```yaml
 cleanup:
+  protect-valuable-items: true      # protege recursos valiosos apilables incluso en configs antiguas
   item-min-age-seconds: 60          # edad mínima para poder limpiarse
   confirm-timeout-seconds: 60       # tiempo para confirmar
   protect-near-players-radius: 32.0 # radio protegido alrededor de jugadores
   batch-size: 200                   # entidades por tick (evita tirones)
-  exclude-items:                    # nunca se eliminan
-    - DIAMOND
-    - NETHERITE_INGOT
-    - NETHERITE_SCRAP
-    - ELYTRA
-    - TOTEM_OF_UNDYING
-    - NETHER_STAR
-    - ENCHANTED_GOLDEN_APPLE
-    - SHULKER_BOX
+  exclude-items: []                 # materiales adicionales que nunca se eliminan
 ```
 
-> Añade a `exclude-items` cualquier material valioso de tu servidor (nombres de `Material` de Bukkit, en
-> mayúsculas).
+> `protect-valuable-items: true` protege una lista interna de recursos habituales y también se aplica a configuraciones antiguas. Añade en `exclude-items` otros materiales propios de tu servidor (nombres de `Material` de Bukkit en mayúsculas).
 
 ---
 
