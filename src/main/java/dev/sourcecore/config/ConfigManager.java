@@ -415,6 +415,11 @@ public final class ConfigManager {
         }
         Path selectedBackup = backups.get(0);
         Path directory = safeBackupDir();
+        if (Files.isSymbolicLink(selectedBackup)
+                || !Files.isRegularFile(selectedBackup, LinkOption.NOFOLLOW_LINKS)
+                || !selectedBackup.toRealPath().startsWith(directory.toRealPath())) {
+            throw new IOException("El backup seleccionado no es un archivo local seguro: " + selectedBackup.getFileName());
+        }
         Path restoreSource = Files.createTempFile(directory, "rollback-" + file + "-", ".source.tmp");
         Path dataRoot = plugin.getDataFolder().toPath().toAbsolutePath().normalize();
         Path target = safeConfigPath(file);
