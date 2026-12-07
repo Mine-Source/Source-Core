@@ -123,6 +123,11 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         exemptWorlds.clear();
         exemptBlocks.clear();
         exemptChunks.clear();
+        // Restablece también los escalares: si se elimina la sección completa en YAML no debe
+        // sobrevivir un modo LIMIT ni un límite de pistones de la configuración anterior.
+        limitMode = false;
+        windowTicks = 20L;
+        pistonMaxMovedBlocks = 0;
         ConfigurationSection root = plugin.configs().get("limits.yml").getConfigurationSection("redstone-limiter");
         if (root == null) {
             return;
