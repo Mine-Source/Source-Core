@@ -182,10 +182,11 @@ public final class PerformanceModule extends AbstractModule {
         if (!cfg.getBoolean("alerts.enabled", true)) {
             return;
         }
-        int window = Math.max(1, cfg.getInt("alerts.window-samples", 3));
-        if (history().size() < window) {
+        int availableSamples = history().size();
+        if (availableSamples == 0) {
             return;
         }
+        int window = Math.max(1, Math.min(availableSamples, cfg.getInt("alerts.window-samples", 3)));
         AlertService alerts = plugin.alerts();
         double tps = average(window, PerformanceSnapshot::tps);
         double mspt = average(window, PerformanceSnapshot::mspt);
