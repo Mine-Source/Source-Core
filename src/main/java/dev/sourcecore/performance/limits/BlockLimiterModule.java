@@ -339,6 +339,10 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
     public void onPlaceMonitor(BlockPlaceEvent event) {
         Boolean scanned = placementScans.remove(event);
         if (event.isCancelled()) {
+            // El snapshot de violation() se tomó después de la colocación; al cancelarse, deja de ser válido.
+            if (Boolean.TRUE.equals(scanned)) {
+                invalidate(event.getBlockPlaced());
+            }
             return;
         }
         Block block = event.getBlockPlaced();
