@@ -349,7 +349,7 @@ public final class CleanupModule extends AbstractModule {
                 Math.max(0L, (long) cfg().getInt("cleanup.item-min-age-seconds", 60)) * 20L);
         double configuredNear = cfg().getDouble("cleanup.protect-near-players-radius", 32.0);
         double near = Double.isFinite(configuredNear) ? Math.max(0.0, Math.min(256.0, configuredNear)) : 32.0;
-        int batch = Math.max(10, Math.min(5_000, cfg().getInt("cleanup.batch-size", 200)));
+        int batch = Math.max(10, Math.min(2_000, cfg().getInt("cleanup.batch-size", 200)));
 
         List<Entity> candidates = new ArrayList<>(candidateIds.size());
         for (UUID id : candidateIds) {
