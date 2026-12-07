@@ -24,6 +24,8 @@ import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
@@ -176,11 +178,32 @@ public final class ProtectionModule extends AbstractModule implements Listener {
             return;
         }
         ItemStack item = event.getItem();
+        if (oversizeEnabled() && !player.hasPermission(BYPASS) && isOversized(item)) {
+            scheduleSanitize(player);
+        }
         if (item != null && item.getType() == Material.ENDER_PEARL && (event.getAction() == Action.RIGHT_CLICK_AIR
                 || event.getAction() == Action.RIGHT_CLICK_BLOCK) && pearlWorldDisabled(player.getWorld().getName())
                 && !player.hasPermission(BYPASS)) {
             event.setUseItemInHand(Event.Result.DENY);
             plugin.messenger().error(player, "protection.pearl-world");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onSwapHands(PlayerSwapHandItemsEvent event) {
+        Player player = event.getPlayer();
+        if (oversizeEnabled() && !player.hasPermission(BYPASS)
+                && (isOversized(event.getMainHandItem()) || isOversized(event.getOffHandItem()))) {
+            scheduleSanitize(player);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onHeld(PlayerItemHeldEvent event) {
+        Player player = event.getPlayer();
+        if (oversizeEnabled() && !player.hasPermission(BYPASS)
+                && isOversized(player.getInventory().getItem(event.getNewSlot()))) {
+            scheduleSanitize(player);
         }
     }
 
