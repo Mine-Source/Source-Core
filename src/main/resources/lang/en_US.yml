@@ -1646,6 +1646,7 @@ server:
     clear: "<white>clear</white>"
     environment: "<gray>Environment: <white><environment> <dark_gray>| <gray>Difficulty: <white><difficulty>"
     header: "<gradient:#4facfe:#00f2fe><bold>World <world></bold></gradient>"
+    none: "<red>No worlds are currently loaded."
     players: "<gray>Players: <white><count>"
     rain: "<white>rain</white>"
     seed: "<gray>Seed: <white><seed>"
