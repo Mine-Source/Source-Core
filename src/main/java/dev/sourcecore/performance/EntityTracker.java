@@ -29,6 +29,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.UUID;
 
@@ -579,7 +580,12 @@ public final class EntityTracker implements Listener {
 
     /** Chunks con más entidades que {@code minEntities}, ordenados de mayor a menor. */
     public synchronized List<Hotspot> hotspots(int minEntities, int limit) {
-        List<Hotspot> list = new ArrayList<>();
+        if (limit <= 0) {
+            return List.of();
+        }
+        // Mantiene solo los mejores K resultados: el análisis se ejecuta periódicamente y no debe
+        // ordenar una lista completa de miles de chunks para mostrar uno o unos pocos hotspots.
+        PriorityQueue<Hotspot> top = new PriorityQueue<>(limit, Comparator.comparingInt(Hotspot::total));
         for (Map.Entry<UUID, Map<Long, ChunkStats>> w : stats.entrySet()) {
             World world = Bukkit.getWorld(w.getKey());
             if (world == null) {
@@ -599,12 +605,19 @@ public final class EntityTracker implements Listener {
                         dominant = category;
                     }
                 }
-                list.add(new Hotspot(w.getKey(), world.getName(), Chunks.x(c.getKey()), Chunks.z(c.getKey()),
-                        cs.total, dominant, best));
+                Hotspot candidate = new Hotspot(w.getKey(), world.getName(), Chunks.x(c.getKey()), Chunks.z(c.getKey()),
+                        cs.total, dominant, best);
+                if (top.size() < limit) {
+                    top.add(candidate);
+                } else if (candidate.total() > top.peek().total()) {
+                    top.poll();
+                    top.add(candidate);
+                }
             }
         }
-        list.sort(Comparator.comparingInt(Hotspot::total).reversed());
-        return list.size() > limit ? new ArrayList<>(list.subList(0, limit)) : list;
+        List<Hotspot> result = new ArrayList<>(top);
+        result.sort(Comparator.comparingInt(Hotspot::total).reversed());
+        return result;
     }
 
     /** Entidades Item vivas dentro de {@code radius} bloques, buscadas solo en los chunks cercanos. */
