@@ -208,11 +208,11 @@ public final class OptimizationAdvisor {
             throw new IOException("La carpeta de copias resuelve fuera de SourceCore.");
         }
         String name = rec.rule().file().replace('/', '_');
-        pruneBackups(backups, name);
         Path backup = backups.resolve(name + "." + LocalDateTime.now().format(STAMP)
                 + "-" + UUID.randomUUID().toString().substring(0, 8) + ".bak");
-        Files.copy(target, backup);
+        // Primero conserva la copia actual; la retención se aplica solo después de completar el cambio.
 
+        Files.copy(target, backup);
         Path temporary = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".sourcecore.tmp");
         try {
             // Conserva los atributos/permisos del archivo original antes de escribir el temporal.
@@ -276,6 +276,11 @@ public final class OptimizationAdvisor {
             } catch (IOException cleanupFailure) {
                 plugin.getLogger().warning("No se pudo eliminar el temporal de optimización: " + cleanupFailure.getMessage());
             }
+        }
+        try {
+            Files.copy(target, backup);
+        } catch (IOException ex) {
+            throw new IOException("No se pudo crear la copia de seguridad previa; no se aplicó ningún cambio.", ex);
         }
         return backup;
     }
