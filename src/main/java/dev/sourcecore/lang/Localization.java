@@ -341,8 +341,9 @@ public final class Localization {
         if (isBundled(code) || !languages.containsKey(code)) {
             return false;
         }
-        Path file = langDir().resolve(code + ".yml").normalize();
-        if (!file.getParent().equals(langDir().toAbsolutePath().normalize())) {
+        Path root = langDir().toAbsolutePath().normalize();
+        Path file = root.resolve(code + ".yml").normalize();
+        if (!file.startsWith(root) || !root.equals(file.getParent())) {
             throw new IOException("Ruta de idioma no válida: " + code);
         }
         Files.deleteIfExists(file);
