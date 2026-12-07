@@ -44,7 +44,7 @@ public final class MenuListener implements Listener {
     @EventHandler
     public void onClose(InventoryCloseEvent event) {
         Menu menu = menuOf(event.getInventory());
-        if (menu != null) {
+        if (menu != null && event.getPlayer().getUniqueId().equals(menu.viewer().getUniqueId())) {
             menu.handleClose();
         }
     }
