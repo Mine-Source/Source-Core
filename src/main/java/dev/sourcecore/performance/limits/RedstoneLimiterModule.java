@@ -50,7 +50,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
     }
 
     private static final class Counter {
-        long windowStart;
+        int windowStartTick;
         int count;
     }
 
@@ -236,7 +236,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         }
     }
 
-    private static long nowTicks() {
+    private static int nowTicks() {
         return org.bukkit.Bukkit.getCurrentTick();
     }
 
@@ -319,21 +319,25 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                 Messenger.p("mode", limitMode ? "LIMIT" : "ALERT"));
     }
 
-    private <K> int bump(Map<K, Counter> map, K key, long now) {
+    private <K> int bump(Map<K, Counter> map, K key, int now) {
         Counter counter = map.computeIfAbsent(key, k -> new Counter());
-        if (now - counter.windowStart >= windowTicks) {
-            counter.windowStart = now;
+        // La resta int es intencional: conserva el tiempo transcurrido aunque el contador de ticks
+        // de Paper desborde de Integer.MAX_VALUE y vuelva a Integer.MIN_VALUE.
+        int elapsed = now - counter.windowStartTick;
+        if (elapsed < 0 || (long) elapsed >= windowTicks) {
+            counter.windowStartTick = now;
             counter.count = 0;
         }
         return ++counter.count;
     }
 
     private void cleanup() {
-        long now = nowTicks();
+        int now = nowTicks();
         for (Map<?, Counter> map : java.util.List.of(blocks, chunks, regionBlocks, regionChunks)) {
             Iterator<Counter> it = map.values().iterator();
             while (it.hasNext()) {
-                if (now - it.next().windowStart > windowTicks * 2) it.remove();
+                int elapsed = now - it.next().windowStartTick;
+                if (elapsed < 0 || (long) elapsed > windowTicks * 2) it.remove();
             }
         }
     }
