@@ -69,7 +69,7 @@ public final class RedstoneSettingsMenu extends Menu {
             plugin.modules().reloadActive();
             msg().ok(viewer, "gui.redstone-settings.saved");
         } catch (IOException ex) {
-            if (!plugin.configs().reload().isEmpty()) {
+            if (!plugin.configs().reloadFiles(List.of(FILE)).isEmpty()) {
                 plugin.getLogger().severe("No se pudo restaurar " + FILE + " en memoria después de un guardado fallido.");
             }
             msg().error(viewer, "errors.save-failed", Messenger.p("file", FILE));
