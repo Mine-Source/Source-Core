@@ -57,6 +57,8 @@
 - [ ] Ejecutar comandos de objetivo con el nombre del jugador en mayúsculas/minúsculas distintas; debe resolver al jugador online, no mostrar datos offline obsoletos.
 - [ ] Cambiar idioma, hora/clima personal, visibilidad, sonidos y notificaciones; salir y entrar para verificar persistencia.
 - [ ] AFK: esperar el umbral y comprobar entrada/salida.
+- [ ] Probar movimiento sub-bloque, rotación, chat, comandos, inventario, interacción con entidades, animaciones y pesca como actividad.
+- [ ] Cancelar un `PlayerMoveEvent` desde otro plugin; ese intento no debe reiniciar el temporizador AFK, ya que el jugador no se desplazó.
 - [ ] Movimiento sub-bloque, giro, chat, comandos, inventarios, drag, cambio de mano, consumo, pesca, pickup/drop, animaciones e interacciones deben contar como actividad.
 - [ ] Repetir clicks en GUI de otros plugins que cancelen eventos; deben contar como actividad.
 - [ ] Intentar moverse, interactuar, romper y colocar en una región que cancele eventos; el intento también debe contar como actividad.
