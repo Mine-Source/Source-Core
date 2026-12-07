@@ -716,7 +716,7 @@ gui:
     apply-hint: "<yellow>Clic para aplicar (con confirmación y copia)"
     confirm:
       info:
-        lore: "<gray>Valor actual: <red><current>\n<gray>Valor nuevo: <green><recommended>\n<gray>Se hace copia de seguridad del archivo."
+        lore: "<gray>Valor actual: <red><current>\n<gray>Valor nuevo: <green><recommended>\n<gray>Impacto: <impact>\n<gray>Gameplay: <gameplay>\n<gray>Se hace copia de seguridad del archivo."
         name: "<yellow><file>: <path>"
       title: "<dark_red>¿Aplicar optimización?"
     entry:
