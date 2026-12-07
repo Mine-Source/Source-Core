@@ -17,8 +17,10 @@ import org.bukkit.entity.Player;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Asistente de primera configuración en siete pasos: idioma, tipo de servidor, módulos, perfil de
@@ -262,14 +264,17 @@ public final class SetupWizard extends Menu {
             config.set("commands.override-builtin", overrideBuiltin);
             plugin.configs().get("menus.yml").set("guide.show-on-first-join", guideOnJoin);
             config.set("setup-complete", true);
-            Settings.validateAll(plugin.configs(), plugin.getLogger());
-            plugin.configs().saveAll(List.of("config.yml", "modules.yml", "menus.yml", "performance.yml", "limits.yml"));
+            Set<String> files = new LinkedHashSet<>(List.of("config.yml", "modules.yml", "menus.yml", "performance.yml", "limits.yml"));
+            Set<String> correctedFiles = new LinkedHashSet<>();
+            Settings.validateAll(plugin.configs(), plugin.getLogger(), correctedFiles);
+            files.addAll(correctedFiles);
+            plugin.configs().saveAll(files);
             plugin.localization().setDefaultLanguage(language);
             plugin.modules().reconcile();
             plugin.modules().reloadActive();
             msg().ok(viewer, "gui.wizard.done");
         } catch (IOException ex) {
-            if (!plugin.configs().reload().isEmpty()) {
+            if (!plugin.configs().reloadFiles(files).isEmpty()) {
                 plugin.getLogger().severe("No se pudo restaurar la configuración en memoria después de aplicar el asistente.");
             }
             msg().error(viewer, "errors.save-failed", Messenger.p("file", "config.yml"));
