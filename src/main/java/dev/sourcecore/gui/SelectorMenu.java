@@ -87,7 +87,7 @@ public final class SelectorMenu<T> extends PagedMenu<T> {
         for (Material material : Material.values()) {
             // REDSTONE_WIRE no tiene item propio, pero sí es un bloque configurable del RedstoneLimiter.
             if (material.isLegacy() || material.isAir()
-                    || (!material.isItem() && material != Material.REDSTONE_WIRE)) {
+                    || (!material.isItem() && !(blocksOnly && material == Material.REDSTONE_WIRE))) {
                 continue;
             }
             if (blocksOnly && !material.isBlock()) {
