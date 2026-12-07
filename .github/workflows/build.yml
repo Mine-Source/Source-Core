@@ -118,6 +118,9 @@ jobs:
           test -f "$JAR"
           unzip -l "$JAR" | grep -q "plugin.yml"
           unzip -l "$JAR" | grep -q "org/sqlite/JDBC.class"
+          # El servidor objetivo también puede ejecutarse en ARM64 (Oracle Ampere).
+          unzip -l "$JAR" | grep -q "org/sqlite/native/Linux/aarch64/libsqlitejdbc.so"
+          unzip -l "$JAR" | grep -q "org/sqlite/native/Linux/x86_64/libsqlitejdbc.so"
           unzip -l "$JAR" | grep -q "META-INF/services/java.sql.Driver"
           unzip -p "$JAR" META-INF/services/java.sql.Driver | grep -q org.sqlite.JDBC
           unzip -p "$JAR" META-INF/MANIFEST.MF | grep -Eiq '^Multi-Release:[[:space:]]*true'
