@@ -289,7 +289,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
             if (regionalOver) {
                 over = true;
                 if (limitMode) blockedByRegion.computeIfAbsent(region.id(), key -> new LongAdder()).increment();
-                boolean first = blockCount == Integer.MAX_VALUE || chunkCount == Integer.MAX_VALUE
+                boolean first = blockCount == Long.MAX_VALUE || chunkCount == Long.MAX_VALUE
                         || (regional.perBlock() > 0 && blockCount == (long) regional.perBlock() + 1L)
                         || (regional.perChunk() > 0 && chunkCount == (long) regional.perChunk() + 1L);
                 if (first && alertScope == null) alertScope = region.id();
