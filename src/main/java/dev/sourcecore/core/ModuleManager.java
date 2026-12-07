@@ -31,7 +31,14 @@ public final class ModuleManager {
     }
 
     public void register(Module module) {
-        modules.put(module.id(), module);
+        java.util.Objects.requireNonNull(module, "module");
+        String id = module.id();
+        if (id == null || !id.matches("[a-z0-9][a-z0-9_-]{0,63}")) {
+            throw new IllegalArgumentException("Identificador de módulo no válido: " + id);
+        }
+        if (modules.putIfAbsent(id, module) != null) {
+            throw new IllegalArgumentException("Ya existe un módulo registrado con el identificador: " + id);
+        }
     }
 
     public boolean isActive(String id) {

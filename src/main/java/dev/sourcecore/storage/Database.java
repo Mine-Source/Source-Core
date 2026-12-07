@@ -35,6 +35,7 @@ public final class Database implements AutoCloseable {
     private final ExecutorService executor;
     private Connection connection;
     private volatile Thread workerThread;
+    private volatile boolean opened;
     private volatile SQLException connectionFailure;
     private final Object submissionLock = new Object();
     private boolean openRequested;
@@ -56,6 +57,9 @@ public final class Database implements AutoCloseable {
 
     /** Abre la conexión y aplica las migraciones. Bloquea; llamar solo durante el arranque. */
     public void open() throws SQLException {
+        if (Thread.currentThread() == workerThread) {
+            throw new SQLException("No se puede abrir SQLite desde el hilo propietario de la conexión.");
+        }
         final java.util.concurrent.Future<?> opening;
         synchronized (submissionLock) {
             if (closed) {
@@ -88,6 +92,7 @@ public final class Database implements AutoCloseable {
                     }
                 }
                 Migrations.apply(connection);
+                opened = true;
                 return null;
                 });
             } catch (RejectedExecutionException ex) {
@@ -118,6 +123,10 @@ public final class Database implements AutoCloseable {
         synchronized (submissionLock) {
             if (closed) {
                 future.completeExceptionally(new SQLException("La base de datos está cerrada"));
+                return future;
+            }
+            if (!opened) {
+                future.completeExceptionally(new SQLException("La base de datos todavía no se ha abierto correctamente."));
                 return future;
             }
             try {

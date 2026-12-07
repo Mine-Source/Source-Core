@@ -22,6 +22,37 @@ class DatabaseTest {
     }
 
     @Test
+    void rejectsOperationsBeforeSuccessfulOpen() throws Exception {
+        Database database = database();
+        try {
+            assertThrows(Exception.class,
+                    () -> database.supply(Migrations::currentVersion).get(1, TimeUnit.SECONDS));
+            database.open();
+            assertEquals(Migrations.latestVersion(), database.supply(Migrations::currentVersion)
+                    .get(2, TimeUnit.SECONDS));
+        } finally {
+            database.close();
+        }
+    }
+
+    @Test
+    void rejectsSynchronousOpenFromItsOwnWorkerWithoutDeadlocking() throws Exception {
+        Database database = database();
+        try {
+            database.open();
+            CompletableFuture<Void> nestedOpen = database.run(connection -> {
+                database.open();
+                return null;
+            });
+            assertThrows(Exception.class, () -> nestedOpen.get(2, TimeUnit.SECONDS));
+            assertEquals(Migrations.latestVersion(), database.supply(Migrations::currentVersion)
+                    .get(2, TimeUnit.SECONDS));
+        } finally {
+            database.close();
+        }
+    }
+
+    @Test
     void opensOnlyOnceAndRejectsSecondOpenWithoutLeakingConnection() throws Exception {
         Database database = database();
         try {
