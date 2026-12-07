@@ -176,8 +176,13 @@ public final class PlayerService {
     /** Guarda y espera las escrituras de salida antes de cerrar SQLite (apagado). */
     public void flushAll() {
         List<CompletableFuture<Void>> saves = new ArrayList<>();
+        List<PlayerData> finalSnapshots = new ArrayList<>();
         for (Player player : plugin.getServer().getOnlinePlayers()) {
             saves.add(handleQuit(player));
+            PlayerData data = cache.get(player.getUniqueId());
+            if (data != null) {
+                finalSnapshots.add(data.copy());
+            }
         }
         pendingLoads.clear();
         synchronized (this) {
@@ -193,7 +198,16 @@ public final class PlayerService {
                 Thread.currentThread().interrupt();
                 plugin.getLogger().log(Level.SEVERE, "Se interrumpió el guardado final de jugadores", ex);
             } catch (ExecutionException | TimeoutException ex) {
-                plugin.getLogger().log(Level.SEVERE, "No todas las escrituras de jugadores terminaron antes del cierre", ex);
+                plugin.getLogger().log(Level.SEVERE, "No todas las escrituras de jugadores terminaron antes del cierre; se reintentará una vez", ex);
+                List<CompletableFuture<Void>> retry = finalSnapshots.stream().map(this::save).toList();
+                try {
+                    CompletableFuture.allOf(retry.toArray(CompletableFuture[]::new)).get(2, TimeUnit.SECONDS);
+                } catch (InterruptedException retryInterrupted) {
+                    Thread.currentThread().interrupt();
+                    plugin.getLogger().log(Level.SEVERE, "Se interrumpió el reintento final de jugadores", retryInterrupted);
+                } catch (ExecutionException | TimeoutException retryFailure) {
+                    plugin.getLogger().log(Level.SEVERE, "El reintento final de jugadores también falló", retryFailure);
+                }
             }
         }
         cache.clear();
