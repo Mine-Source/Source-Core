@@ -20,8 +20,8 @@ public final class PlayerService {
     private final SourceCorePlugin plugin;
     private final PlayerRepository repository;
     private static final int MAX_PENDING_LOADS = 2048;
-    private static final long PENDING_LOAD_TTL_MILLIS = 5 * 60 * 1000L;
-    private record PendingLoad(PlayerData data, long loadedAtMillis) {
+    private static final long PENDING_LOAD_TTL_NANOS = java.util.concurrent.TimeUnit.MINUTES.toNanos(5);
+    private record PendingLoad(PlayerData data, long loadedAtNanos) {
     }
 
     private final Map<UUID, PlayerData> cache = new ConcurrentHashMap<>();
@@ -57,8 +57,8 @@ public final class PlayerService {
             data = new PlayerData(uuid, name);
         }
         data.name(name);
-        long now = System.currentTimeMillis();
-        pendingLoads.entrySet().removeIf(entry -> now - entry.getValue().loadedAtMillis() > PENDING_LOAD_TTL_MILLIS);
+        long now = System.nanoTime();
+        pendingLoads.entrySet().removeIf(entry -> now - entry.getValue().loadedAtNanos() > PENDING_LOAD_TTL_NANOS);
         if (pendingLoads.size() >= MAX_PENDING_LOADS && !pendingLoads.containsKey(uuid)) {
             plugin.getLogger().warning("Cola de cargas de pre-login llena; se rechaza temporalmente la conexión de "
                     + name + " para proteger la memoria y los datos persistentes.");
@@ -76,8 +76,8 @@ public final class PlayerService {
         }
         try {
             pendingCleanup = Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                long now = System.currentTimeMillis();
-                pendingLoads.entrySet().removeIf(entry -> now - entry.getValue().loadedAtMillis() > PENDING_LOAD_TTL_MILLIS);
+                long now = System.nanoTime();
+                pendingLoads.entrySet().removeIf(entry -> now - entry.getValue().loadedAtNanos() > PENDING_LOAD_TTL_NANOS);
                 synchronized (PlayerService.this) {
                     pendingCleanup = null;
                     if (!pendingLoads.isEmpty()) {
@@ -96,7 +96,7 @@ public final class PlayerService {
         PlayerData data = cache.get(uuid);
         if (data == null) {
             PendingLoad pending = pendingLoads.remove(uuid);
-            if (pending == null || System.currentTimeMillis() - pending.loadedAtMillis() > PENDING_LOAD_TTL_MILLIS) {
+            if (pending == null || System.nanoTime() - pending.loadedAtNanos() > PENDING_LOAD_TTL_NANOS) {
                 return null;
             }
             PlayerData previous = cache.putIfAbsent(uuid, pending.data());
