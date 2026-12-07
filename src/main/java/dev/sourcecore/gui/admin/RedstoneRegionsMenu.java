@@ -142,8 +142,13 @@ public final class RedstoneRegionsMenu extends PagedMenu<String> {
             }
             String path = ROOT + "." + id;
             cfg().set(path + ".world", world.getName());
+            // Normaliza límites invertidos para que lo mostrado en YAML/GUI coincida con la región aplicada.
+            int[] normalized = {
+                    Math.min(values[0], values[3]), Math.min(values[1], values[4]), Math.min(values[2], values[5]),
+                    Math.max(values[0], values[3]), Math.max(values[1], values[4]), Math.max(values[2], values[5])
+            };
             for (int i = 0; i < COORDINATES.length; i++) {
-                cfg().set(path + ".bounds." + COORDINATES[i], values[i]);
+                cfg().set(path + ".bounds." + COORDINATES[i], normalized[i]);
             }
             if (cfg().getConfigurationSection(path + ".mechanisms") == null) {
                 cfg().createSection(path + ".mechanisms");
