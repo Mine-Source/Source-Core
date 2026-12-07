@@ -35,6 +35,7 @@ cleanup:
   preview-mobs: "<dark_gray> - <gray>Mobs (<category>): <white><count></white> a eliminar, <green><protected></green> protegidos"
   preview-total: "<gray>Total a eliminar: <white><count>"
   running: "<yellow>Limpiando <white><count></white> entidades en lotes..."
+  too-many: "<red>La vista previa supera el máximo seguro de <white><limit></white> entidades. Reduce el alcance o divide la limpieza."
 commands:
   afk:
     description: "Activa o desactiva tu estado AFK."
