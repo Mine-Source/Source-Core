@@ -193,7 +193,7 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
             plugin.modules().reloadActive();
             msg().ok(viewer, messageKey, Messenger.p("key", key));
         } catch (IOException ex) {
-            if (!plugin.configs().reload().isEmpty()) {
+            if (!plugin.configs().reloadFiles(List.of(FILE)).isEmpty()) {
                 plugin.getLogger().severe("No se pudo restaurar " + FILE + " en memoria después de un guardado fallido.");
             }
             msg().error(viewer, "errors.save-failed", Messenger.p("file", FILE));
