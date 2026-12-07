@@ -76,6 +76,10 @@ public final class Localization {
             for (Path path : files) {
                 String filename = path.getFileName().toString();
                 String code = filename.substring(0, filename.length() - 4);
+                if (!code.matches("[a-z]{2}_[A-Z]{2}")) {
+                    plugin.getLogger().warning("Se ignora un archivo de idioma con código inválido: " + filename);
+                    continue;
+                }
                 if (Files.isSymbolicLink(path) || !Files.isRegularFile(path)) {
                     plugin.getLogger().warning("Archivo de idioma no regular/simbólico; se conservará como .broken si es posible: " + filename);
                     quarantineInvalidLanguage(path, code);
