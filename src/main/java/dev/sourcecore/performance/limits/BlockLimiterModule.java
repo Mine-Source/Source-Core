@@ -186,7 +186,10 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
                     Map<Material, Integer> map = new EnumMap<>(Material.class);
                     readMaterials(worlds.getConfigurationSection(world), map, true);
                     worldLimits.put(WorldKeys.decode(world), map);
-                    tracked.addAll(map.keySet());
+                    // An explicit zero disables this material in the world; do not scan it solely for that override.
+                    map.forEach((material, limit) -> {
+                        if (limit > 0) tracked.add(material);
+                    });
                 }
             }
             disabledWorlds.addAll(root.getStringList("disabled-worlds"));
