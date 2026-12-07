@@ -198,10 +198,26 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         }
         for (String name : section.getKeys(false)) {
             Material material = Material.matchMaterial(name.toUpperCase(Locale.ROOT));
-            int value = section.getInt(name, 0);
+            Object raw = section.get(name);
             if (material == null || !material.isBlock() || material.isAir()) {
                 plugin.getLogger().warning("limits.yml block-limiter: material inválido o no limitable '" + name + "'");
-            } else if (value > 0) {
+                continue;
+            }
+            if (raw == null) {
+                continue;
+            }
+            if (!(raw instanceof Number number)) {
+                plugin.getLogger().warning("limits.yml block-limiter: el límite de " + name + " debe ser un número entero; se ignora.");
+                continue;
+            }
+            double numeric = number.doubleValue();
+            if (!Double.isFinite(numeric) || numeric < 0 || numeric > Integer.MAX_VALUE
+                    || numeric != Math.rint(numeric)) {
+                plugin.getLogger().warning("limits.yml block-limiter: límite inválido para " + name + "; se ignora.");
+                continue;
+            }
+            int value = (int) numeric;
+            if (value > 0) {
                 out.put(material, value);
             }
         }
