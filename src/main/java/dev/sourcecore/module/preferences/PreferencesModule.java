@@ -184,18 +184,21 @@ public final class PreferencesModule extends AbstractModule implements Listener 
 
     public void setSounds(Player player, boolean value) {
         PlayerData data = data(player);
+        if (data == null) return;
         data.sounds(value);
         changed(player, data, "sounds", String.valueOf(value));
     }
 
     public void setNotifications(Player player, boolean value) {
         PlayerData data = data(player);
+        if (data == null) return;
         data.notifications(value);
         changed(player, data, "notifications", String.valueOf(value));
     }
 
     public void setActionBar(Player player, boolean value) {
         PlayerData data = data(player);
+        if (data == null) return;
         data.actionbar(value);
         changed(player, data, "actionbar", String.valueOf(value));
     }
@@ -205,6 +208,7 @@ public final class PreferencesModule extends AbstractModule implements Listener 
             return;
         }
         PlayerData data = data(player);
+        if (data == null) return;
         data.hidePlayers(value);
         for (Player other : Bukkit.getOnlinePlayers()) {
             if (other.equals(player)) {
@@ -225,6 +229,7 @@ public final class PreferencesModule extends AbstractModule implements Listener 
             return;
         }
         PlayerData data = data(player);
+        if (data == null) return;
         if (ticks < 0) {
             data.ptime(-1L);
             player.resetPlayerTime();
@@ -242,6 +247,7 @@ public final class PreferencesModule extends AbstractModule implements Listener 
             return;
         }
         PlayerData data = data(player);
+        if (data == null) return;
         if (weather == null) {
             data.pweather(null);
             player.resetPlayerWeather();
@@ -260,6 +266,7 @@ public final class PreferencesModule extends AbstractModule implements Listener 
             return false;
         }
         PlayerData data = data(player);
+        if (data == null) return false;
         String old = plugin.messenger().language(player);
         data.language(normalized);
         plugin.players().changed(data);
@@ -268,7 +275,9 @@ public final class PreferencesModule extends AbstractModule implements Listener 
     }
 
     public void resetLanguage(Player player) {
+        if (!allows("language")) return;
         PlayerData data = data(player);
+        if (data == null) return;
         String old = plugin.messenger().language(player);
         data.language(null);
         plugin.players().changed(data);
