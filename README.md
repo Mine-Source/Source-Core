@@ -428,7 +428,7 @@ interactions:
     slabs: true                # permite sentarse en losas
     max-distance: 3.0          # distancia máxima al bloque
     y-offset: -0.35            # altura del asiento (-1.0 a 1.0)
-    extra-materials: []        # otros bloques donde sentarse, p. ej. [OAK_FENCE]
+    extra-materials: []        # otros bloques sólidos donde sentarse, p. ej. [STONE]
     disabled-worlds: []        # mundos donde no se puede sentar
 ```
 
