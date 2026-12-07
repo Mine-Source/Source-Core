@@ -87,10 +87,17 @@ public final class CleanupMenu extends Menu {
                 msg().error(viewer, "cleanup.nothing");
                 return;
             }
+            if (preview.exceedsSafeCandidateLimit()) {
+                msg().error(viewer, "cleanup.too-many", Messenger.p("limit", 20_000));
+                return;
+            }
+            // La confirmación conserva exactamente la selección y los UUID que se mostraron en esta vista previa.
+            CleanupModule.Selection confirmedSelection = selection.copy();
+            java.util.List<java.util.UUID> confirmedCandidates = preview.candidateIds();
             new ConfirmMenu(plugin, viewer, "gui.cleanup.confirm", () -> {
                 CleanupModule active = plugin.modules().active(CleanupModule.class);
                 if (active != null) {
-                    active.execute(viewer, selection);
+                    active.execute(viewer, confirmedSelection, confirmedCandidates);
                 }
             }, () -> new CleanupMenu(plugin, viewer, module, selection).open(),
                     Messenger.p("count", preview.totalToRemove())).open();
