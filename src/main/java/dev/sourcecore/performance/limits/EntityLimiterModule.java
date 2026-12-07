@@ -139,10 +139,10 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
         for (String key : section.getKeys(false)) {
             try {
                 EntityCategory category = EntityCategory.valueOf(key.toUpperCase(Locale.ROOT));
-                int value = section.getInt(key, 0);
+                Integer value = readLimit(section, key);
                 if (!category.limitable()) {
                     plugin.getLogger().warning("limits.yml: la categoría " + category + " no se puede limitar (se ignora)");
-                } else if (value > 0) {
+                } else if (value != null) {
                     out.put(category, value);
                 }
             } catch (IllegalArgumentException ignored) {
@@ -157,13 +157,32 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
         }
         for (String key : section.getKeys(false)) {
             EntityType type = type(key);
-            int value = section.getInt(key, 0);
-            if (type != null && value > 0) {
+            Integer value = readLimit(section, key);
+            if (type != null && value != null) {
                 out.put(type, value);
             } else if (type == null) {
                 plugin.getLogger().warning("limits.yml: tipo de entidad desconocido '" + key + "'");
             }
         }
+    }
+
+    private Integer readLimit(ConfigurationSection section, String key) {
+        Object raw = section.get(key);
+        if (raw == null) {
+            return null;
+        }
+        if (!(raw instanceof Number number)) {
+            plugin.getLogger().warning("limits.yml: el límite '" + key + "' debe ser un número entero; se ignora.");
+            return null;
+        }
+        double numeric = number.doubleValue();
+        if (!Double.isFinite(numeric) || numeric < 0 || numeric > Integer.MAX_VALUE
+                || numeric != Math.rint(numeric)) {
+            plugin.getLogger().warning("limits.yml: el límite '" + key + "' está fuera de rango o no es entero; se ignora.");
+            return null;
+        }
+        int value = (int) numeric;
+        return value > 0 ? value : null;
     }
 
     private static EntityType type(String name) {
