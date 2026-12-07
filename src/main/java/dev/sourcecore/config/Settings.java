@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.logging.Logger;
 
 /** Registro central de ajustes editables desde la GUI. */
@@ -89,11 +90,12 @@ public final class Settings {
         // Límites de entidades
         add(Setting.editor("entity-categories", "entities", LIM, "ENTITY_CATEGORIES"));
         add(Setting.editor("entity-types", "entities", LIM, "ENTITY_TYPES"));
-        add(Setting.integer("entity-radius", "entities", LIM, "entity-limiter.per-radius.radius", 0, 256, 16));
+        add(Setting.integer("entity-radius", "entities", LIM, "entity-limiter.per-radius.radius", 0, 512, 16));
         add(Setting.editor("entity-radius-categories", "entities", LIM, "ENTITY_RADIUS_CATEGORIES"));
         add(Setting.editor("entity-radius-types", "entities", LIM, "ENTITY_RADIUS_TYPES"));
         add(Setting.editor("entity-world-default", "entities", LIM, "ENTITY_WORLD_DEFAULT"));
         add(Setting.editor("entity-world-override", "entities", LIM, "ENTITY_WORLD"));
+        add(Setting.editor("entity-world-types", "entities", LIM, "ENTITY_WORLD_TYPES"));
         add(Setting.list("entity-reasons", "entities", LIM, "entity-limiter.limited-spawn-reasons", "SPAWN_REASON"));
         add(Setting.list("entity-exempt", "entities", LIM, "entity-limiter.exempt-types", "ENTITY_TYPE"));
         add(Setting.list("entity-worlds", "entities", LIM, "entity-limiter.disabled-worlds", "WORLD"));
@@ -115,11 +117,15 @@ public final class Settings {
 
         // Bloques
         add(Setting.editor("block-limits", "blocks", LIM, "BLOCKS"));
+        add(Setting.integer("block-area-radius", "blocks", LIM, "block-limiter.per-area.radius-chunks", 0, 3, 1));
+        add(Setting.editor("block-area-limits", "blocks", LIM, "BLOCK_AREA"));
+        add(Setting.editor("block-world-limits", "blocks", LIM, "BLOCK_WORLD"));
         add(Setting.integer("block-cache", "blocks", LIM, "block-limiter.cache-max-chunks", 128, 16384, 128));
         add(Setting.integer("block-rescan", "blocks", LIM, "block-limiter.rescan-interval-seconds", 60, 86400, 60));
         add(Setting.list("block-worlds", "blocks", LIM, "block-limiter.disabled-worlds", "WORLD"));
 
         // Limpieza
+        add(Setting.bool("cleanup-protect-valuables", "cleanup", PERF, "cleanup.protect-valuable-items"));
         add(Setting.integer("cleanup-min-age", "cleanup", PERF, "cleanup.item-min-age-seconds", 0, 3600, 10));
         add(Setting.integer("cleanup-timeout", "cleanup", PERF, "cleanup.confirm-timeout-seconds", 10, 600, 10));
         add(Setting.decimal("cleanup-protect", "cleanup", PERF, "cleanup.protect-near-players-radius", 0.0, 128.0, 4.0));
@@ -188,6 +194,11 @@ public final class Settings {
      * por su valor predeterminado. Devuelve el número de correcciones.
      */
     public static int validateAll(ConfigManager configs, Logger logger) {
+        return validateAll(configs, logger, null);
+    }
+
+    /** Variante que informa qué archivos requieren persistir las correcciones automáticas. */
+    public static int validateAll(ConfigManager configs, Logger logger, Set<String> correctedFiles) {
         int fixed = 0;
         for (Setting setting : ALL.values()) {
             if (!setting.simple()) {
@@ -200,6 +211,9 @@ public final class Settings {
                 logger.warning("Valor inválido en " + setting.file() + " -> " + setting.path()
                         + " (" + value + "). Se usa el predeterminado: " + def);
                 cfg.set(setting.path(), def);
+                if (correctedFiles != null) {
+                    correctedFiles.add(setting.file());
+                }
                 fixed++;
             }
         }
@@ -208,8 +222,22 @@ public final class Settings {
         double tpsCritical = performance.getDouble("alerts.tps-critical", 12.0);
         if (tpsCritical > tpsWarn) {
             performance.set("alerts.tps-critical", tpsWarn);
+            if (correctedFiles != null) {
+                correctedFiles.add(PERF);
+            }
             logger.warning("performance.yml: alerts.tps-critical no puede ser mayor que alerts.tps-warn; se ajustó a "
                     + tpsWarn + ".");
+            fixed++;
+        }
+        int historySamples = performance.getInt("monitor.history-samples", 120);
+        int alertWindow = Math.max(1, performance.getInt("alerts.window-samples", 3));
+        if (historySamples < alertWindow) {
+            performance.set("monitor.history-samples", alertWindow);
+            if (correctedFiles != null) {
+                correctedFiles.add(PERF);
+            }
+            logger.warning("performance.yml: monitor.history-samples no puede ser menor que alerts.window-samples; se ajustó a "
+                    + alertWindow + ".");
             fixed++;
         }
 
@@ -218,6 +246,9 @@ public final class Settings {
         int nearMax = config.getInt("player-info.near.max-radius", 500);
         if (nearMax < nearDefault) {
             config.set("player-info.near.max-radius", nearDefault);
+            if (correctedFiles != null) {
+                correctedFiles.add(CFG);
+            }
             logger.warning("config.yml: player-info.near.max-radius no puede ser menor que default-radius; se ajustó a "
                     + nearDefault + ".");
             fixed++;

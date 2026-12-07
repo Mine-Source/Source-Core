@@ -39,8 +39,10 @@ import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.sql.SQLException;
+import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.io.IOException;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -61,12 +63,14 @@ public final class SourceCorePlugin extends JavaPlugin {
     private ModuleManager modules;
     private SourceCoreApiImpl api;
     private PapiHook papiHook;
+    private StorageSettings activeStorageSettings;
+    private volatile boolean storageRestartPending;
 
     @Override
     public void onEnable() {
         configs = new ConfigManager(this);
         List<String> errors = configs.loadAll();
-        Settings.validateAll(configs, getLogger());
+        validateSettings();
 
         YamlConfiguration storage = configs.get("storage.yml");
         Path dataDirectory = getDataFolder().toPath().toAbsolutePath().normalize();
@@ -85,6 +89,28 @@ public final class SourceCorePlugin extends JavaPlugin {
             getLogger().severe("Ruta SQLite inválida en storage.yml; se utilizará data.db dentro de SourceCore: " + ex.getMessage());
             databaseFile = dataDirectory.resolve("data.db");
         }
+        try {
+            Path parent = databaseFile.getParent();
+            // Rechaza enlaces en directorios intermedios antes de crear carpetas.
+            for (Path current = parent; current != null && current.startsWith(dataDirectory)
+                    && !current.equals(dataDirectory); current = current.getParent()) {
+                if (Files.isSymbolicLink(current)) {
+                    throw new IOException("La ruta SQLite no puede atravesar directorios simbólicos.");
+                }
+            }
+            Files.createDirectories(parent);
+            Path realDataDirectory = dataDirectory.toRealPath();
+            if (Files.isSymbolicLink(databaseFile)
+                    || !parent.toRealPath().startsWith(realDataDirectory)
+                    || (Files.exists(databaseFile) && !databaseFile.toRealPath().startsWith(realDataDirectory))) {
+                throw new IOException("La ruta SQLite atraviesa un enlace simbólico o resuelve fuera de la carpeta del plugin");
+            }
+        } catch (IOException ex) {
+            getLogger().log(Level.SEVERE, "Ruta SQLite no segura en storage.yml. SourceCore se desactiva para evitar escribir fuera de su carpeta.", ex);
+            Bukkit.getPluginManager().disablePlugin(this);
+            return;
+        }
+
         database = new Database(
                 databaseFile,
                 storage.getBoolean("sqlite.wal", true),
@@ -98,6 +124,8 @@ public final class SourceCorePlugin extends JavaPlugin {
             Bukkit.getPluginManager().disablePlugin(this);
             return;
         }
+        activeStorageSettings = storageSettingsSnapshot();
+        storageRestartPending = false;
 
         localization = new Localization(this);
         localization.load();
@@ -138,7 +166,11 @@ public final class SourceCorePlugin extends JavaPlugin {
 
         if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
             papiHook = new PapiHook(this);
-            papiHook.register();
+            if (papiHook.register()) {
+                papiHook.startSnapshots();
+            } else {
+                papiHook = null;
+            }
         }
 
         for (String error : errors) {
@@ -152,7 +184,7 @@ public final class SourceCorePlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (papiHook != null) {
-            papiHook.unregister();
+            papiHook.shutdown();
             papiHook = null;
         }
         getServer().getServicesManager().unregisterAll(this);
@@ -178,12 +210,39 @@ public final class SourceCorePlugin extends JavaPlugin {
      * Recarga segura de configuración e idiomas. Si algún archivo es inválido no se aplica nada
      * y se devuelven los errores.
      */
+    /** Valida todos los ajustes y persiste las correcciones con backup antes de activar módulos. */
+    private void validateSettings() {
+        Set<String> correctedFiles = new LinkedHashSet<>();
+        int corrected = Settings.validateAll(configs, getLogger(), correctedFiles);
+        if (correctedFiles.isEmpty()) {
+            return;
+        }
+        try {
+            configs.saveAll(correctedFiles);
+            getLogger().info("Se corrigieron y guardaron " + corrected + " valores de configuración en: "
+                    + String.join(", ", correctedFiles));
+        } catch (IOException ex) {
+            // Mantiene en memoria los valores seguros; el siguiente arranque volverá a intentar persistirlos.
+            getLogger().log(Level.SEVERE, "Se corrigieron valores en memoria, pero no se pudieron guardar los archivos: "
+                    + String.join(", ", correctedFiles), ex);
+        }
+    }
+
     public List<String> reloadAll() {
         List<String> errors = configs.reload();
         if (!errors.isEmpty()) {
+            if (errors.stream().anyMatch(error -> error.startsWith("storage.yml:"))) {
+                storageRestartPending = true;
+                getLogger().warning("storage.yml tuvo un error y fue restaurado; reinicia el servidor para aplicar de forma segura la configuración de almacenamiento.");
+            }
             return errors;
         }
-        Settings.validateAll(configs, getLogger());
+        validateSettings();
+        storageRestartPending = activeStorageSettings != null
+                && !activeStorageSettings.equals(storageSettingsSnapshot());
+        if (storageRestartPending) {
+            getLogger().warning("storage.yml cambió; la configuración SQLite nueva se aplicará al reiniciar el servidor.");
+        }
         localization.load();
         localization.setDefaultLanguage(configs.get("config.yml").getString("language.default", Localization.SPANISH));
         modules.reconcile();
@@ -208,9 +267,38 @@ public final class SourceCorePlugin extends JavaPlugin {
     }
 
     public Set<String> enabledLanguages() {
-        Set<String> set = new LinkedHashSet<>(configs.get("config.yml").getStringList("language.enabled"));
-        set.add(localization.defaultLanguage());
+        Set<String> set = new LinkedHashSet<>();
+        for (String configured : configs.get("config.yml").getStringList("language.enabled")) {
+            String code = Localization.normalize(configured);
+            if (code != null && localization.exists(code)) {
+                set.add(code);
+            }
+        }
+        String defaultLanguage = localization.defaultLanguage();
+        if (localization.exists(defaultLanguage)) {
+            set.add(defaultLanguage);
+        }
         return set;
+    }
+
+    private StorageSettings storageSettingsSnapshot() {
+        YamlConfiguration storage = configs.get("storage.yml");
+        String file = storage.getString("sqlite.file", "data.db");
+        String normalizedFile;
+        try {
+            normalizedFile = Path.of(file == null ? "" : file).normalize().toString();
+        } catch (InvalidPathException ex) {
+            normalizedFile = String.valueOf(file);
+        }
+        return new StorageSettings(normalizedFile,
+                storage.getBoolean("sqlite.wal", true),
+                storage.getInt("sqlite.busy-timeout-ms", 5000));
+    }
+
+    private record StorageSettings(String file, boolean wal, int busyTimeoutMs) {}
+
+    public boolean storageRestartPending() {
+        return storageRestartPending;
     }
 
     public ConfigManager configs() { return configs; }

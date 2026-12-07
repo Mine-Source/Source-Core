@@ -31,7 +31,14 @@ public final class ModuleManager {
     }
 
     public void register(Module module) {
-        modules.put(module.id(), module);
+        java.util.Objects.requireNonNull(module, "module");
+        String id = module.id();
+        if (id == null || !id.matches("[a-z0-9][a-z0-9_-]{0,63}")) {
+            throw new IllegalArgumentException("Identificador de módulo no válido: " + id);
+        }
+        if (modules.putIfAbsent(id, module) != null) {
+            throw new IllegalArgumentException("Ya existe un módulo registrado con el identificador: " + id);
+        }
     }
 
     public boolean isActive(String id) {
@@ -69,7 +76,9 @@ public final class ModuleManager {
         for (Module module : modules.values()) {
             boolean wanted = isConfiguredEnabled(module.id());
             if (wanted && !isActive(module.id())) {
-                enable(module.id());
+                if (!enable(module.id())) {
+                    persistDisabledState(module.id(), "falló al iniciar");
+                }
             } else if (!wanted && isActive(module.id())) {
                 disable(module.id());
             }
@@ -79,14 +88,33 @@ public final class ModuleManager {
 
     /** Notifica a los módulos activos que la configuración cambió. */
     public void reloadActive() {
+        boolean commandsChanged = false;
         for (Module module : new ArrayList<>(modules.values())) {
             if (isActive(module.id())) {
                 try {
                     module.reload();
                 } catch (RuntimeException ex) {
-                    plugin.getLogger().log(Level.SEVERE, "Error recargando el módulo " + module.id(), ex);
+                    plugin.getLogger().log(Level.SEVERE, "Error recargando el módulo " + module.id()
+                            + "; se desactivará para evitar dejarlo parcialmente configurado.", ex);
+                    // Fail-closed: un módulo que no pudo aplicar su nueva configuración no debe seguir activo.
+                    commandsChanged = true;
+                    disable(module.id());
+                    persistDisabledState(module.id(), "falló al recargar");
                 }
             }
+        }
+        if (commandsChanged) {
+            plugin.commands().syncPlayers();
+        }
+    }
+
+    private void persistDisabledState(String id, String reason) {
+        plugin.configs().get("modules.yml").set("modules." + id, false);
+        try {
+            plugin.configs().save("modules.yml");
+        } catch (java.io.IOException ex) {
+            plugin.getLogger().log(Level.SEVERE, "El módulo " + id + " " + reason
+                    + " y no se pudo persistir su desactivación; revisa modules.yml.", ex);
         }
     }
 
@@ -102,6 +130,7 @@ public final class ModuleManager {
             return true;
         } catch (RuntimeException ex) {
             plugin.getLogger().log(Level.SEVERE, "No se pudo activar el módulo " + id, ex);
+            active.remove(id);
             safeDisable(module);
             plugin.commands().unregisterAll(id);
             return false;

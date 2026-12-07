@@ -1,0 +1,473 @@
+# Configuración explicada
+
+SourceCore se puede configurar desde el juego o editando YAML. Para la mayoría de administradores, la GUI es la opción recomendada.
+
+## 1. Configurar desde el juego
+
+Abre:
+
+```
+/sourcecore
+/sourcecore settings
+```
+
+Desde los menús puedes cambiar módulos, categorías, perfiles, límites, listas, idiomas y copias de seguridad.
+
+### Cómo se editan los valores
+
+- Interruptor: clic para activar o desactivar.
+- Número: clic izquierdo para subir y clic derecho para bajar.
+- Número escrito: Mayús + clic izquierdo, escribe el valor en el chat.
+- Restablecer: Mayús + clic derecho.
+- Opción: clic para pasar a la siguiente alternativa.
+
+Los cambios de la GUI quedan pendientes hasta guardarlos. SourceCore valida los valores y crea una copia de seguridad antes de guardar. Los ajustes marcados como **requieren reinicio** no se aplican completamente en caliente.
+
+## 2. Dónde están los archivos
+
+| Archivo | Para qué sirve | ¿Reinicio? |
+|---|---|---|
+| `config.yml` | Idioma, mensajes, comandos, utilidades, preferencias, AFK, sentarse y protección | Depende del ajuste; sigue el aviso del editor |
+| `modules.yml` | Activar o desactivar módulos | Se administra preferentemente desde el panel de módulos |
+| `menus.yml` | Distribución visual de los menús | Recarga para volver a leerlo |
+| `performance.yml` | Monitor, alertas, análisis, limpieza y recomendaciones | Algunos cambios pueden requerir reinicio; consulta el editor |
+| `limits.yml` | Límites de entidades, objetos, redstone y bloques | Depende del ajuste; prueba después de recargar |
+| `storage.yml` | Archivo y opciones SQLite | **Sí, reinicio obligatorio** |
+| `lang/es_ES.yml` | Mensajes en español | Recarga |
+| `lang/en_US.yml` | Mensajes en inglés | Recarga |
+
+Después de editar un YAML manualmente, ejecuta `/sourcecore reload` si el ajuste admite recarga. Si el panel indica que requiere reinicio, reinicia el servidor. No edites los archivos mientras el servidor está guardando cambios.
+
+## 3. Reglas YAML básicas
+
+YAML depende de los espacios. Usa espacios, no tabuladores, y conserva la indentación.
+
+Correcto:
+
+```yaml
+afk:
+  timeout-seconds: 300
+  broadcast: true
+```
+
+Incorrecto:
+
+```yaml
+afk:
+timeout-seconds: 300
+broadcast: yes
+```
+
+Valores frecuentes:
+- `true` / `false`: activar o desactivar.
+- `300`: número entero.
+- `3.0`: número decimal.
+- `[]`: lista vacía.
+- `{}`: mapa vacío.
+- `#`: comentario; no forma parte del valor.
+
+Haz una copia del archivo antes de editarlo. Un YAML mal formado puede impedir cargar esa configuración.
+
+## 4. config.yml
+
+### Idioma
+
+```yaml
+language:
+  default: es_ES
+  enabled:
+    - es_ES
+    - en_US
+```
+
+- `default`: idioma usado cuando un jugador no tiene una preferencia propia.
+- `enabled`: idiomas que pueden seleccionar los jugadores.
+
+### Mensajes y copias
+
+```yaml
+messages:
+  sounds: true
+  actionbar: true
+
+backups:
+  keep: 10
+```
+
+Los sonidos y la barra de acción son preferencias globales del plugin. `backups.keep` controla cuántas copias se conservan por archivo de configuración.
+
+### Comandos integrados
+
+```yaml
+commands:
+  override-builtin: false
+```
+
+Déjalo en `false` salvo que quieras deliberadamente que SourceCore sustituya comandos integrados del servidor con el mismo nombre, como `/help` o `/list`. Si otro comando ocupa el nombre, SourceCore dispone de su namespace, por ejemplo `/sourcecore:help`. Esta opción no está pensada para reemplazar comandos de otros plugins.
+
+### Utilidades de jugador
+
+```yaml
+player-utilities:
+  speed-max: 10
+  heal:
+    restore-food: true
+    extinguish: true
+    clear-negative-effects: true
+  feed:
+    saturation: 5
+  repair:
+    include-armor: true
+```
+
+- `speed-max`: máximo permitido para el comando de velocidad.
+- `heal`: controla si curar también restaura comida, apaga fuego y elimina efectos negativos.
+- `feed.saturation`: saturación añadida al alimentar.
+- `repair.include-armor`: incluye armadura al usar reparación total.
+
+No subas los valores máximos sin probar el impacto en el equilibrio del servidor.
+
+### Información de jugadores
+
+```yaml
+player-info:
+  near:
+    default-radius: 100
+    max-radius: 500
+```
+
+Radio predeterminado y máximo para buscar jugadores cercanos.
+
+### Preferencias personales
+
+```yaml
+preferences:
+  allow-time: true
+  allow-weather: true
+  allow-hide-players: true
+  allow-language: true
+```
+
+Cada opción permite o impide que los jugadores utilicen esa preferencia personal.
+
+### AFK
+
+```yaml
+afk:
+  timeout-seconds: 300
+  check-interval-seconds: 5
+  broadcast: true
+  exempt-creative: false
+  exempt-spectator: true
+  exempt-vehicle: false
+  detect-rotation: true
+  visual:
+    tab-prefix: true
+```
+
+Ejemplo: con `timeout-seconds: 300`, el jugador pasa a AFK tras cinco minutos sin actividad detectada. `check-interval-seconds` determina cada cuánto se revisa. Evita intervalos extremadamente bajos sin motivo.
+
+### Sentarse
+
+```yaml
+interactions:
+  sit:
+    require-sneak: false
+    require-empty-hand: true
+    slabs: true
+    max-distance: 3.0
+    y-offset: -0.35
+    extra-materials: []
+    disabled-worlds: []
+```
+
+- `require-sneak`: exige agacharse.
+- `require-empty-hand`: exige mano vacía.
+- `slabs`: permite sentarse en losas.
+- `max-distance`: distancia máxima de interacción.
+- `y-offset`: ajuste vertical visual; conserva un valor cercano al predeterminado.
+- `extra-materials`: materiales adicionales por nombre Bukkit/Paper.
+- `disabled-worlds`: mundos donde se desactiva.
+
+No añadas materiales arbitrarios sin comprobar que son superficies adecuadas.
+
+### Protección de acciones
+
+```yaml
+protection:
+  log-to-console: true
+  notify-staff: true
+  rate-limits:
+    enabled: true
+    interact: 40
+    inventory-click: 60
+    drop: 30
+    command: 10
+    block-place: 40
+  ender-pearls:
+    cooldown-seconds: 0
+    block-endermites: false
+    disabled-worlds: []
+  items:
+    detect-oversized: true
+    split-oversized: true
+```
+
+Los valores de rate limit representan tasas sostenidas por segundo y jugador; la capacidad inicial de ráfaga equivale al límite. Si reduces demasiado los números, puedes bloquear acciones legítimas de jugadores rápidos. Ajusta gradualmente y observa los avisos. El cooldown de perlas está expresado en segundos. La protección de ítems detecta pilas de tamaño anómalo y puede dividirlas para evitar perder unidades.
+
+## 5. modules.yml
+
+Cada módulo se activa de forma independiente. Los valores iniciales son:
+
+```yaml
+modules:
+  player-utilities: true
+  player-info: true
+  preferences: true
+  afk: true
+  interactions: true
+  server-utilities: true
+  guide: true
+  performance: true
+  entity-limiter: true
+  item-stacking: true
+  redstone-limiter: true
+  block-limiter: false
+  cleanup: true
+  protection: true
+```
+
+Ejemplo: para desactivar el sistema AFK, cambia `afk: true` por `afk: false` o usa el panel. Al desactivar un módulo, SourceCore debe liberar sus comandos, listeners y tareas. No desactives módulos editando el archivo mientras el servidor está activo.
+
+## 6. performance.yml
+
+Configuración inicial de referencia:
+
+```yaml
+profile: general-purpose
+monitor:
+  sample-interval-ticks: 100
+  history-samples: 120
+alerts:
+  enabled: true
+  window-samples: 3
+  tps-warn: 17.0
+  tps-critical: 12.0
+  mspt-warn: 45.0
+  gc-warn-percent: 10.0
+  heap-warn-percent: 90.0
+  cooldown-seconds: 300
+  notify-staff: true
+  log-to-database: true
+analyzer:
+  hotspot-min-entities: 100
+  chunks-per-player-warn: 900
+  item-warn-count: 1000
+  tracker-cycle-ticks: 40
+  tracker-budget-micros: 750
+  tracker-populate-budget-micros: 1000
+cleanup:
+  protect-valuable-items: true
+  item-min-age-seconds: 60
+  confirm-timeout-seconds: 60
+  protect-near-players-radius: 32.0
+  batch-size: 200
+  exclude-items: []
+```
+
+- El monitor conserva muestras en memoria; 100 ticks equivalen a unos cinco segundos.
+- Las alertas evalúan la media de una ventana de muestras, no un único instante.
+- Los presupuestos del tracker limitan el trabajo de reconciliación por tick; no son una garantía de TPS.
+- La limpieza no se ejecuta automáticamente. El administrador solicita una vista previa y confirma.
+- Las recomendaciones de optimización son sugerencias, no una prueba de que una opción sea la causa del lag.
+
+### Ejemplo: reducir la frecuencia de muestreo
+
+```yaml
+monitor:
+  sample-interval-ticks: 200
+  history-samples: 120
+```
+
+200 ticks son aproximadamente diez segundos. Tendrás menos muestras por unidad de tiempo. No cambies esto para intentar arreglar un lag que aún no has diagnosticado.
+
+## 7. limits.yml
+
+### EntityLimiter
+
+```yaml
+entity-limiter:
+  per-chunk:
+    categories:
+      HOSTILE: 80
+      ANIMAL: 80
+      WATER: 40
+      AMBIENT: 20
+      OTHER_LIVING: 80
+    types: {}
+  per-radius:
+    radius: 32
+    categories: {}
+    types: {}
+  per-world:
+    default: {}
+    worlds: {}
+    types: {}
+  disabled-worlds: []
+  limited-spawn-reasons:
+    - NATURAL
+  exempt-types: []
+```
+
+- Los límites por tipo exacto tienen prioridad sobre los de categoría.
+- Los límites por mundo permiten excepciones por mundo.
+- Un valor `0` explícito desactiva ese límite concreto y puede anular una herencia.
+- Por defecto solo se consideran apariciones naturales. Spawners, crianza, huevos, comandos y otros motivos no se limitan salvo que los añadas.
+- El recuento por radio es conservador por chunks: puede incluir chunks que solo intersectan el círculo.
+
+Ejemplo de excepción por mundo (ajusta el nombre al mundo real):
+
+```yaml
+per-world:
+  default:
+    HOSTILE: 80
+  worlds:
+    recursos:
+      HOSTILE: 0
+```
+
+Esto desactiva el límite heredado de hostiles en el mundo `recursos`. No significa que se desactiven todos los límites de entidades de ese mundo.
+
+### ItemStacking
+
+```yaml
+item-stacking:
+  radius: 3.0
+  max-amount: 0
+  min-age-ticks: 0
+  recheck-delay-ticks: 20
+  whitelist: []
+  blacklist: []
+  disabled-worlds: []
+```
+
+Los objetos deben ser compatibles para fusionarse; no se fusionan objetos especiales o con metadatos/estados incompatibles. `max-amount: 0` utiliza el máximo propio del objeto. Una whitelist no vacía restringe la fusión a esos materiales.
+
+### RedstoneLimiter
+
+```yaml
+redstone-limiter:
+  mode: ALERT
+  window-ticks: 20
+  piston-max-moved-blocks: 0
+```
+
+- `ALERT`: registra/avisa, no cancela activaciones por superar el umbral.
+- `LIMIT`: puede cancelar activaciones que superen el umbral.
+- `window-ticks`: duración de la ventana de medición.
+- `piston-max-moved-blocks: 0`: no añade un límite adicional de bloques movidos.
+
+Empieza siempre con `ALERT`. Comprueba si los avisos corresponden a mecanismos legítimos antes de activar `LIMIT`.
+
+Las regiones 3D se definen con coordenadas inclusivas y límites por mecanismo. Ejemplo de estructura:
+
+```yaml
+regions:
+  spawn:
+    world: world
+    bounds:
+      min-x: -100
+      min-y: 0
+      min-z: -100
+      max-x: 100
+      max-y: 320
+      max-z: 100
+    mechanisms:
+      PISTON:
+        per-block: 20
+        per-chunk: 200
+```
+
+Las regiones tienen un máximo configurado de 128. Sus límites se suman a los límites globales; no asumas que una región reemplaza los globales.
+
+### BlockLimiter — precaución especial
+
+Está **desactivado por defecto**. Sus comprobaciones pueden tomar snapshots síncronos de chunks cargados cuando la caché no tiene el dato. Un radio de área 1, 2 o 3 puede inspeccionar hasta 9, 25 o 49 chunks cargados respectivamente.
+
+Ejemplo de límite por chunk:
+
+```yaml
+block-limiter:
+  per-chunk:
+    HOPPER: 100
+    CHEST: 200
+  per-area:
+    radius-chunks: 0
+    limits: {}
+  worlds: {}
+  disabled-worlds: []
+```
+
+Mantén `radius-chunks: 0` si no necesitas límites por área. Prueba en un mundo controlado, mide MSPT y no habilites esta función de golpe en todos los mundos.
+
+Un override de mundo con valor `0` desactiva el límite global por chunk de ese material en ese mundo. El límite por área, si está activo, sigue siendo independiente.
+
+## 8. storage.yml
+
+```yaml
+sqlite:
+  file: data.db
+  wal: true
+  busy-timeout-ms: 5000
+```
+
+La base de datos vive dentro de `plugins/SourceCore/`. No pongas rutas fuera de esa carpeta ni conviertas el archivo o sus directorios en enlaces simbólicos a otra ubicación. Cambiar este archivo requiere reiniciar el servidor.
+
+No elimines `data.db` para restablecer configuraciones: contiene datos persistentes de jugadores y preferencias.
+
+## 9. menus.yml
+
+Este archivo cambia la presentación de los menús, no la lógica del plugin ni crea funciones nuevas.
+
+Ejemplo:
+
+```yaml
+menus:
+  tools:
+    rows: 4
+    filler: false
+    decorations:
+      - slot: 0
+        material: BLACK_STAINED_GLASS_PANE
+    items:
+      tools-cleanup:
+        slot: 10
+        material: SPONGE
+        visible: true
+        glow: false
+        lang: gui.tools.cleanup
+```
+
+- `rows`: filas del inventario, normalmente de 1 a 6.
+- `filler`: relleno automático; puede ser `false`, `true` o un material.
+- `decorations`: elementos decorativos en huecos libres.
+- `slot`: posición del elemento.
+- `material`: material de Minecraft.
+- `visible`: muestra u oculta el elemento.
+- `glow`: brillo visual.
+- `lang`: clave de texto en el archivo de idioma.
+
+Los textos están en `lang/`, no en `menus.yml`. No puedes crear acciones nuevas ni cambiar qué hace un botón desde este archivo. Los menús paginados conservan su tamaño de seis filas.
+
+## 10. Cambios recomendados para una primera instalación
+
+Para un servidor general:
+1. Completa el asistente con **General-purpose**.
+2. Mantén `block-limiter` apagado.
+3. Mantén RedstoneLimiter en `ALERT`.
+4. Conserva los umbrales iniciales de protección.
+5. No cambies SQLite hasta tener una razón operativa.
+6. Haz una copia de seguridad antes de cada lote de cambios.
+7. Cambia una sola familia de ajustes y verifica el resultado.
+
+No existe una configuración universal óptima: población, granjas, plugins, hardware y estilo de juego cambian el resultado.

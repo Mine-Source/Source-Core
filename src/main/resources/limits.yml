@@ -19,8 +19,8 @@ entity-limiter:
     types: {}
   per-world:
     default: {}
-    worlds: {}
-    # Límites por tipo exacto y mundo; tienen prioridad sobre la categoría de ese mundo.
+    worlds: {} # Un 0 explícito desactiva el límite heredado de esa categoría en ese mundo.
+    # Los tipos exactos tienen prioridad; un 0 explícito desactiva el límite de categoría para ese tipo.
     types: {}
   disabled-worlds: []
   # Solo se limitan las apariciones con estos motivos (CreatureSpawnEvent.SpawnReason). Por defecto solo NATURAL:
@@ -91,6 +91,9 @@ block-limiter:
   # Chunks recientes recordados para evitar re-escaneos.
   cache-max-chunks: 2048
   rescan-interval-seconds: 600
+  # ATENCIÓN: los cache misses cuentan chunks con snapshots síncronos en el hilo principal.
+  # Radio 1/2/3 puede requerir hasta 9/25/49 snapshots de chunks ya cargados por comprobación.
+  # Usa 0 si priorizas rendimiento; activa límites por área solo tras medirlos en tu servidor.
   # Máximo de bloques por material y chunk.
   per-chunk:
     HOPPER: 100
@@ -101,5 +104,5 @@ block-limiter:
   per-area:
     radius-chunks: 0
     limits: {}
-  worlds: {}
+  worlds: {} # Override por mundo; un 0 explícito desactiva el límite global por chunk de ese material.
   disabled-worlds: []

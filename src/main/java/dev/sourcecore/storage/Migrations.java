@@ -67,6 +67,11 @@ public final class Migrations {
                     + "). Se cancela el inicio para evitar degradar o dañar los datos.");
         }
         boolean previousAutoCommit = connection.getAutoCommit();
+        if (!previousAutoCommit) {
+            throw new SQLException("Las migraciones no pueden ejecutarse dentro de una transacción existente.");
+        }
+        Throwable failure = null;
+        boolean connectionUsable = true;
         try {
             connection.setAutoCommit(false);
             for (Migration migration : ALL) {
@@ -85,12 +90,40 @@ public final class Migrations {
                     }
                     connection.commit();
                 } catch (SQLException ex) {
-                    connection.rollback();
+                    try {
+                        connection.rollback();
+                    } catch (SQLException rollbackFailure) {
+                        if (rollbackFailure != ex) {
+                            ex.addSuppressed(rollbackFailure);
+                        }
+                        // No restauramos autoCommit: JDBC podría confirmar cambios que no se pudieron revertir.
+                        connectionUsable = false;
+                        try {
+                            connection.close();
+                        } catch (SQLException closeFailure) {
+                            ex.addSuppressed(closeFailure);
+                        }
+                    }
                     throw ex;
                 }
             }
+        } catch (SQLException | RuntimeException | Error ex) {
+            failure = ex;
+            throw ex;
         } finally {
-            connection.setAutoCommit(previousAutoCommit);
+            if (connectionUsable) {
+                try {
+                    connection.setAutoCommit(previousAutoCommit);
+                } catch (SQLException restoreFailure) {
+                    if (failure != null) {
+                        if (failure != restoreFailure) {
+                            failure.addSuppressed(restoreFailure);
+                        }
+                    } else {
+                        throw restoreFailure;
+                    }
+                }
+            }
         }
     }
 }

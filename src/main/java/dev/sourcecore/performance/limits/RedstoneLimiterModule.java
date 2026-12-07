@@ -35,7 +35,9 @@ import java.util.concurrent.atomic.LongAdder;
 public final class RedstoneLimiterModule extends AbstractModule implements Listener {
 
     private record Key(UUID world, long pos) { }
-    private record RegionKey(String region, UUID world, long pos) { }
+    /** Cada mecanismo mantiene su propia ventana: materiales distintos no deben compartir umbrales. */
+    private record CounterKey(Key location, Material material) { }
+    private record RegionKey(String region, UUID world, long pos, Material material) { }
 
     private record Region(String id, String world, int minX, int minY, int minZ,
                           int maxX, int maxY, int maxZ, Map<Material, Limit> limits) {
@@ -48,15 +50,17 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
     }
 
     private static final class Counter {
-        long windowStart;
-        int count;
+        int windowStartTick;
+        long count;
     }
+
+    private static final int MAX_COUNTERS_PER_SCOPE = 65_536;
 
     private record Limit(int perBlock, int perChunk) {
     }
 
-    private final Map<Key, Counter> blocks = new HashMap<>();
-    private final Map<Key, Counter> chunks = new HashMap<>();
+    private final Map<CounterKey, Counter> blocks = new HashMap<>();
+    private final Map<CounterKey, Counter> chunks = new HashMap<>();
     private final Map<RegionKey, Counter> regionBlocks = new HashMap<>();
     private final Map<RegionKey, Counter> regionChunks = new HashMap<>();
     private final Map<Material, Limit> limits = new HashMap<>();
@@ -70,6 +74,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
     private boolean limitMode;
     private long windowTicks = 20;
     private int pistonMaxMovedBlocks;
+    private boolean counterCapacityWarned;
 
     public RedstoneLimiterModule(SourceCorePlugin plugin) {
         super(plugin, "redstone-limiter");
@@ -121,23 +126,33 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         exemptWorlds.clear();
         exemptBlocks.clear();
         exemptChunks.clear();
+        // Restablece también los escalares: si se elimina la sección completa en YAML no debe
+        // sobrevivir un modo LIMIT ni un límite de pistones de la configuración anterior.
+        limitMode = false;
+        windowTicks = 20L;
+        pistonMaxMovedBlocks = 0;
+        counterCapacityWarned = false;
         ConfigurationSection root = plugin.configs().get("limits.yml").getConfigurationSection("redstone-limiter");
         if (root == null) {
             return;
         }
-        limitMode = "LIMIT".equalsIgnoreCase(root.getString("mode", "ALERT"));
-        windowTicks = Math.max(5, Math.min(72_000, root.getInt("window-ticks", 20)));
-        pistonMaxMovedBlocks = Math.max(0, Math.min(12, root.getInt("piston-max-moved-blocks", 0)));
+        String configuredMode = root.getString("mode", "ALERT");
+        if (!"ALERT".equalsIgnoreCase(configuredMode) && !"LIMIT".equalsIgnoreCase(configuredMode)) {
+            plugin.getLogger().warning("limits.yml redstone-limiter: modo inválido '" + configuredMode + "'; se usa ALERT.");
+        }
+        limitMode = "LIMIT".equalsIgnoreCase(configuredMode);
+        windowTicks = boundedInt(root, "window-ticks", 20, 5, 72_000);
+        pistonMaxMovedBlocks = boundedInt(root, "piston-max-moved-blocks", 0, 0, 12);
         ConfigurationSection mechanisms = root.getConfigurationSection("mechanisms");
         if (mechanisms != null) {
             for (String name : mechanisms.getKeys(false)) {
                 Material material = Material.matchMaterial(name.toUpperCase(Locale.ROOT));
-                if (material == null) {
-                    plugin.getLogger().warning("limits.yml redstone-limiter: material desconocido '" + name + "'");
+                if (material == null || !material.isBlock() || material.isAir()) {
+                    plugin.getLogger().warning("limits.yml redstone-limiter: material inválido o no limitable '" + name + "'");
                     continue;
                 }
-                int perBlock = Math.max(0, Math.min(100_000, mechanisms.getInt(name + ".per-block", 0)));
-                int perChunk = Math.max(0, Math.min(1_000_000, mechanisms.getInt(name + ".per-chunk", 0)));
+                int perBlock = boundedInt(mechanisms, name + ".per-block", 0, 0, 100_000);
+                int perChunk = boundedInt(mechanisms, name + ".per-chunk", 0, 0, 1_000_000);
                 if (perBlock == 0 && perChunk == 0) continue;
                 limits.put(material, new Limit(perBlock, perChunk));
                 if (material != Material.PISTON && material != Material.STICKY_PISTON
@@ -167,6 +182,9 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                     plugin.getLogger().warning("limits.yml redstone-limiter: región '" + id + "' incompleta o inválida (id/world/bounds/mechanisms).");
                     continue;
                 }
+                if (!validRegionBounds(bounds, id)) {
+                    continue;
+                }
                 int minX = bounds.getInt("min-x");
                 int minY = bounds.getInt("min-y");
                 int minZ = bounds.getInt("min-z");
@@ -180,8 +198,8 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                         plugin.getLogger().warning("limits.yml redstone-limiter: mecanismo inválido '" + name + "' en región " + id);
                         continue;
                     }
-                    int perBlock = Math.max(0, Math.min(100_000, regionMechanisms.getInt(name + ".per-block", 0)));
-                    int perChunk = Math.max(0, Math.min(1_000_000, regionMechanisms.getInt(name + ".per-chunk", 0)));
+                    int perBlock = boundedInt(regionMechanisms, name + ".per-block", 0, 0, 100_000);
+                    int perChunk = boundedInt(regionMechanisms, name + ".per-chunk", 0, 0, 1_000_000);
                     if (perBlock > 0 || perChunk > 0) regionLimits.put(material, new Limit(perBlock, perChunk));
                 }
                 // Una región recién creada puede no tener mecanismos aún; se conserva en YAML
@@ -229,7 +247,34 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         }
     }
 
-    private static long nowTicks() {
+    private boolean validRegionBounds(ConfigurationSection bounds, String id) {
+        String[] keys = {"min-x", "min-y", "min-z", "max-x", "max-y", "max-z"};
+        for (String key : keys) {
+            Object raw = bounds.get(key);
+            if (!(raw instanceof Number number)) {
+                plugin.getLogger().warning("limits.yml redstone-limiter: región '" + id
+                        + "' tiene bounds." + key + " no numérico; se ignora la región.");
+                return false;
+            }
+            double value = number.doubleValue();
+            if (!Double.isFinite(value) || value != Math.rint(value)
+                    || value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
+                plugin.getLogger().warning("limits.yml redstone-limiter: región '" + id
+                        + "' tiene bounds." + key + " fuera del rango entero; se ignora la región.");
+                return false;
+            }
+        }
+        if (bounds.getInt("min-x") > bounds.getInt("max-x")
+                || bounds.getInt("min-y") > bounds.getInt("max-y")
+                || bounds.getInt("min-z") > bounds.getInt("max-z")) {
+            plugin.getLogger().warning("limits.yml redstone-limiter: región '" + id
+                    + "' tiene bounds invertidos (min debe ser <= max); se ignora la región.");
+            return false;
+        }
+        return true;
+    }
+
+    private static int nowTicks() {
         return org.bukkit.Bukkit.getCurrentTick();
     }
 
@@ -241,20 +286,23 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         long chunkKey = Chunks.keyOfBlock(block.getX(), block.getZ());
         Key blockKey = new Key(world, Chunks.blockKey(block.getX(), block.getY(), block.getZ()));
         Key chunk = new Key(world, chunkKey);
+        CounterKey blockCounter = new CounterKey(blockKey, material);
+        CounterKey chunkCounter = new CounterKey(chunk, material);
 
-        long now = nowTicks();
+        int now = nowTicks();
         Limit global = limits.get(material);
         boolean over = false;
         String alertScope = null;
         if (global != null) {
-            int blockCount = bump(blocks, blockKey, now);
-            int chunkCount = bump(chunks, chunk, now);
+            long blockCount = bump(blocks, blockCounter, now);
+            long chunkCount = bump(chunks, chunkCounter, now);
             boolean globalOver = (global.perBlock() > 0 && blockCount > global.perBlock())
                     || (global.perChunk() > 0 && chunkCount > global.perChunk());
             if (globalOver) {
                 over = true;
-                boolean first = (global.perBlock() > 0 && blockCount == global.perBlock() + 1)
-                        || (global.perChunk() > 0 && chunkCount == global.perChunk() + 1);
+                boolean first = blockCount == Long.MAX_VALUE || chunkCount == Long.MAX_VALUE
+                        || (global.perBlock() > 0 && blockCount == (long) global.perBlock() + 1L)
+                        || (global.perChunk() > 0 && chunkCount == (long) global.perChunk() + 1L);
                 if (first && alertScope == null) alertScope = "global";
             }
         }
@@ -262,17 +310,18 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
             if (!region.contains(block)) continue;
             Limit regional = region.limits().get(material);
             if (regional == null) continue;
-            RegionKey regionBlock = new RegionKey(region.id(), world, blockKey.pos());
-            RegionKey regionChunk = new RegionKey(region.id(), world, chunkKey);
-            int blockCount = bump(regionBlocks, regionBlock, now);
-            int chunkCount = bump(regionChunks, regionChunk, now);
+            RegionKey regionBlock = new RegionKey(region.id(), world, blockKey.pos(), material);
+            RegionKey regionChunk = new RegionKey(region.id(), world, chunkKey, material);
+            long blockCount = bump(regionBlocks, regionBlock, now);
+            long chunkCount = bump(regionChunks, regionChunk, now);
             boolean regionalOver = (regional.perBlock() > 0 && blockCount > regional.perBlock())
                     || (regional.perChunk() > 0 && chunkCount > regional.perChunk());
             if (regionalOver) {
                 over = true;
                 if (limitMode) blockedByRegion.computeIfAbsent(region.id(), key -> new LongAdder()).increment();
-                boolean first = (regional.perBlock() > 0 && blockCount == regional.perBlock() + 1)
-                        || (regional.perChunk() > 0 && chunkCount == regional.perChunk() + 1);
+                boolean first = blockCount == Long.MAX_VALUE || chunkCount == Long.MAX_VALUE
+                        || (regional.perBlock() > 0 && blockCount == (long) regional.perBlock() + 1L)
+                        || (regional.perChunk() > 0 && chunkCount == (long) regional.perChunk() + 1L);
                 if (first && alertScope == null) alertScope = region.id();
             }
         }
@@ -310,21 +359,59 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                 Messenger.p("mode", limitMode ? "LIMIT" : "ALERT"));
     }
 
-    private <K> int bump(Map<K, Counter> map, K key, long now) {
-        Counter counter = map.computeIfAbsent(key, k -> new Counter());
-        if (now - counter.windowStart >= windowTicks) {
-            counter.windowStart = now;
+    private <K> long bump(Map<K, Counter> map, K key, int now) {
+        Counter counter = map.get(key);
+        if (counter == null) {
+            if (map.size() >= MAX_COUNTERS_PER_SCOPE) {
+                if (!counterCapacityWarned) {
+                    counterCapacityWarned = true;
+                    plugin.getLogger().warning("RedstoneLimiter alcanzó " + MAX_COUNTERS_PER_SCOPE
+                            + " contadores en un ámbito; las nuevas activaciones se tratarán como excedidas hasta liberar contadores antiguos.");
+                }
+                // Fallo seguro: en modo LIMIT bloquea nuevos mecanismos; en ALERT genera la alerta habitual.
+                return Long.MAX_VALUE;
+            }
+            counter = new Counter();
+            map.put(key, counter);
+        }
+        // La resta int es intencional: conserva el tiempo transcurrido aunque el contador de ticks
+        // de Paper desborde de Integer.MAX_VALUE y vuelva a Integer.MIN_VALUE.
+        int elapsed = now - counter.windowStartTick;
+        if (elapsed < 0 || (long) elapsed >= windowTicks) {
+            counter.windowStartTick = now;
             counter.count = 0;
         }
         return ++counter.count;
     }
 
+    private int boundedInt(ConfigurationSection section, String path, int fallback, int min, int max) {
+        Object raw = section.get(path);
+        if (raw == null) {
+            return fallback;
+        }
+        if (!(raw instanceof Number number)) {
+            plugin.getLogger().warning("limits.yml redstone-limiter: '" + path + "' debe ser numérico; se usa " + fallback + ".");
+            return fallback;
+        }
+        double numeric = number.doubleValue();
+        if (!Double.isFinite(numeric) || numeric != Math.rint(numeric)) {
+            plugin.getLogger().warning("limits.yml redstone-limiter: '" + path + "' debe ser un entero; se usa " + fallback + ".");
+            return fallback;
+        }
+        if (numeric < min || numeric > max) {
+            plugin.getLogger().warning("limits.yml redstone-limiter: '" + path + "' fuera de rango; se limita a [" + min + ", " + max + "].");
+            numeric = Math.max(min, Math.min(max, numeric));
+        }
+        return (int) numeric;
+    }
+
     private void cleanup() {
-        long now = nowTicks();
+        int now = nowTicks();
         for (Map<?, Counter> map : java.util.List.of(blocks, chunks, regionBlocks, regionChunks)) {
             Iterator<Counter> it = map.values().iterator();
             while (it.hasNext()) {
-                if (now - it.next().windowStart > windowTicks * 2) it.remove();
+                int elapsed = now - it.next().windowStartTick;
+                if (elapsed < 0 || (long) elapsed > windowTicks * 2) it.remove();
             }
         }
     }

@@ -16,6 +16,7 @@ import org.bukkit.inventory.ItemStack;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -30,12 +31,14 @@ public final class TranslationKeysMenu extends PagedMenu<String> {
     private final String code;
     private final String category;
     private final boolean onlyMissing;
+    private final Map<String, String> bundledDefaults;
 
     public TranslationKeysMenu(SourceCorePlugin plugin, Player viewer, String code, String category, boolean onlyMissing) {
         super(plugin, viewer);
         this.code = code;
         this.category = category;
         this.onlyMissing = onlyMissing;
+        this.bundledDefaults = plugin.localization().bundledDefaults(code);
     }
 
     @Override
@@ -93,7 +96,7 @@ public final class TranslationKeysMenu extends PagedMenu<String> {
         if (own == null) {
             return "missing";
         }
-        String original = loc.bundledDefaults(code).get(key);
+        String original = bundledDefaults.get(key);
         return original != null && !original.equals(own) ? "modified" : "ok";
     }
 

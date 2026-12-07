@@ -80,7 +80,7 @@ protection:
   notify-staff: true
   rate-limits:
     enabled: true
-    # Acciones máximas por segundo y jugador.
+    # Tasa sostenida por segundo y jugador; la ráfaga inicial máxima equivale al límite.
     interact: 40
     inventory-click: 60
     drop: 30

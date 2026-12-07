@@ -36,6 +36,8 @@ analyzer:
   tracker-populate-budget-micros: 1000
 
 cleanup:
+  # Protección adicional de recursos valiosos apilables (aplica también a configuraciones antiguas).
+  protect-valuable-items: true
   # Edad mínima de un objeto para poder ser limpiado.
   item-min-age-seconds: 60
   # Tiempo para confirmar una limpieza pendiente.
@@ -45,15 +47,8 @@ cleanup:
   # Entidades eliminadas por tick durante la limpieza.
   batch-size: 200
   # Materiales que la limpieza nunca elimina.
-  exclude-items:
-    - DIAMOND
-    - NETHERITE_INGOT
-    - NETHERITE_SCRAP
-    - ELYTRA
-    - TOTEM_OF_UNDYING
-    - NETHER_STAR
-    - ENCHANTED_GOLDEN_APPLE
-    - SHULKER_BOX
+  # Materiales adicionales configurables; los recursos valiosos habituales se protegen con protect-valuable-items.
+  exclude-items: []
 
 optimization:
   # Distancias recomendadas por perfil para el Asesor de Optimización.

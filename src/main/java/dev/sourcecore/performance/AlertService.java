@@ -44,13 +44,15 @@ public final class AlertService {
         if (!perf.getBoolean("alerts.enabled", true)) {
             return false;
         }
-        long now = System.currentTimeMillis();
-        long cooldownMs = Math.max(1, perf.getInt("alerts.cooldown-seconds", 300)) * 1000L;
+        long nowNanos = System.nanoTime();
+        long nowMillis = System.currentTimeMillis();
+        long cooldownNanos = java.util.concurrent.TimeUnit.SECONDS.toNanos(
+                Math.max(1, perf.getInt("alerts.cooldown-seconds", 300)));
         Long last = lastSent.get(id);
-        if (last != null && now - last < cooldownMs) {
+        if (last != null && nowNanos - last < cooldownNanos) {
             return false;
         }
-        lastSent.put(id, now);
+        lastSent.put(id, nowNanos);
         // Los IDs pueden incluir mundos/chunks. El LRU impide crecimiento ilimitado durante uptime largo.
         while (lastSent.size() > MAX_COOLDOWN_ENTRIES) {
             var iterator = lastSent.entrySet().iterator();
@@ -65,7 +67,7 @@ public final class AlertService {
         String plain = PlainTextComponentSerializer.plainText().serialize(defaultText);
 
         if (perf.getBoolean("alerts.log-to-database", true) && !plugin.database().isClosed()) {
-            plugin.alertRepository().insert(now, category, severity.name(), plain)
+            plugin.alertRepository().insert(nowMillis, category, severity.name(), plain)
                     .exceptionally(ex -> null);
         }
         Bukkit.getPluginManager().callEvent(new PerformanceAlertEvent(id, category, severity.name(), plain));
