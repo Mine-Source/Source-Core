@@ -40,6 +40,8 @@ public final class PerformanceModule extends AbstractModule {
     private long lastGcMillis;
     private long lastSampleMillis;
     private long lastSampleNanos;
+    /** El ranking de hotspots recorre el índice de chunks; se limita a una consulta por minuto. */
+    private long lastHotspotScanNanos;
     private volatile List<WorldStats> worlds = List.of();
 
     public PerformanceModule(SourceCorePlugin plugin) {
@@ -52,6 +54,7 @@ public final class PerformanceModule extends AbstractModule {
         lastGcMillis = totalGcMillis();
         lastSampleMillis = System.currentTimeMillis();
         lastSampleNanos = System.nanoTime();
+        lastHotspotScanNanos = 0L;
         long interval = Math.max(20, plugin.configs().get("performance.yml").getInt("monitor.sample-interval-ticks", 100));
         repeat(this::sample, interval, interval);
     }
@@ -63,6 +66,7 @@ public final class PerformanceModule extends AbstractModule {
             history.clear();
         }
         worlds = List.of();
+        lastHotspotScanNanos = 0L;
     }
 
     @Override
@@ -208,9 +212,14 @@ public final class PerformanceModule extends AbstractModule {
                     pressure ? "alerts.memory-pressure" : "alerts.gc-heavy",
                     Messenger.p("heap", fmt(heapPct)), Messenger.p("gc", fmt(gc)));
         }
-        if (plugin.tracker().isPopulated()) {
-            int min = Math.max(1, cfg.getInt("analyzer.hotspot-min-entities", 100));
-            List<EntityTracker.Hotspot> hotspots = plugin.tracker().hotspots(min, 1);
+        long nowNanos = System.nanoTime();
+        // No se recorre el índice completo de chunks en cada muestra del monitor.
+        // El ranking es diagnóstico de baja frecuencia; el detalle inmediato sigue disponible en la GUI.
+        if (plugin.tracker().isPopulated()
+                && (lastHotspotScanNanos == 0L || nowNanos - lastHotspotScanNanos >= 60_000_000_000L)) {
+            List<EntityTracker.Hotspot> hotspots = plugin.tracker().hotspots(
+                    Math.max(1, cfg.getInt("analyzer.hotspot-min-entities", 100)), 1);
+            lastHotspotScanNanos = nowNanos;
             if (!hotspots.isEmpty()) {
                 EntityTracker.Hotspot h = hotspots.get(0);
                 alerts.raise("hotspot:" + h.worldId() + ":" + h.chunkX() + ":" + h.chunkZ(), "entities", Severity.WARNING,
