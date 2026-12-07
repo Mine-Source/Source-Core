@@ -55,6 +55,14 @@ public final class PlayerInfoModule extends AbstractModule {
         return module != null && module.isAfk(player);
     }
 
+    private boolean canView(CommandSender sender, Player target) {
+        return !(sender instanceof Player viewer) || viewer.equals(target) || viewer.canSee(target);
+    }
+
+    private void hiddenPlayer(CommandSender sender, String name) {
+        plugin.messenger().error(sender, "errors.player-not-found", Messenger.p("player", name));
+    }
+
     private static String date(long millis) {
         return millis <= 0 ? "-" : DATE.format(Instant.ofEpochMilli(millis));
     }
@@ -114,7 +122,11 @@ public final class PlayerInfoModule extends AbstractModule {
             }
             String name = args[0];
             Player online = Bukkit.getPlayerExact(name);
-            if (online != null && (!(sender instanceof Player viewer) || viewer.canSee(online))) {
+            if (online != null) {
+                if (!canView(sender, online)) {
+                    hiddenPlayer(sender, name);
+                    return;
+                }
                 PlayerData data = plugin.players().get(online.getUniqueId());
                 long first = data == null ? 0L : data.firstJoin();
                 plugin.messenger().send(sender, "player.seen.online", Messenger.p("player", online.getName()),
@@ -154,6 +166,10 @@ public final class PlayerInfoModule extends AbstractModule {
                 }
                 Player online = Bukkit.getPlayerExact(args[0]);
                 if (online != null) {
+                    if (!canView(sender, online)) {
+                        hiddenPlayer(sender, args[0]);
+                        return;
+                    }
                     plugin.messenger().send(sender, "player.playtime.other", Messenger.p("player", online.getName()),
                             Messenger.p("time", Durations.ticks(PlayerService.playtimeTicks(online))));
                     return;
@@ -314,7 +330,11 @@ public final class PlayerInfoModule extends AbstractModule {
                 return;
             }
             Player target = Bukkit.getPlayerExact(args[0]);
-            if (target != null && (!(sender instanceof Player viewer) || viewer.equals(target) || viewer.canSee(target))) {
+            if (target != null) {
+                if (!canView(sender, target)) {
+                    hiddenPlayer(sender, args[0]);
+                    return;
+                }
                 showOnline(sender, target);
                 return;
             }
