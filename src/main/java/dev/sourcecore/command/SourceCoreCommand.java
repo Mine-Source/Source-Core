@@ -286,7 +286,7 @@ public final class SourceCoreCommand extends SimpleCommand {
                     iterator.next();
                     iterator.remove();
                 }
-                msg().sendRaw(sender, "commands.sourcecore.optimize-pending", Messenger.p("count", chosen.size()),
+                msg().sendRaw(sender, "commands.sourcecore.optimize-pending", Messenger.p("rule", chosen.get(0).id()),
                         Messenger.p("backup", OptimizationAdvisor.backupDir(plugin).toString()));
             }
             case "confirm" -> {
