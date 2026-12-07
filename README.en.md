@@ -212,9 +212,10 @@ In addition to category limits, `entity-limiter.per-world.types.<world>` lets yo
   Bypass: `sourcecore.protection.bypass`.
 - **Performance metrics:** TPS, MSPT, heap, GC time share and process CPU load. If the JVM does not provide CPU load the
   panel shows "-". Use **Spark** for deep profiling.
-- **Optimization advisor:** 17 rules (view/simulation distance, spawn ranges, tracking/activation ranges, hopper
-  settings, Paper options…). Each explains the reason, impact and gameplay change. Nothing is applied without
-  confirmation, and files are backed up first. Some changes need a restart.
+- **Optimization advisor:** 16 rules (view/simulation distance, spawn ranges, tracking/activation ranges, hopper check and Paper options…). Each
+  explains the reason, impact and gameplay change. Nothing is applied without individual confirmation, and files are
+  backed up first. Some changes need a restart. It deliberately never recommends disabling Paper's hopper move event,
+  because Paper warns that doing so breaks protection plugins and other listeners of InventoryMoveItemEvent.
 
 ## Languages
 
