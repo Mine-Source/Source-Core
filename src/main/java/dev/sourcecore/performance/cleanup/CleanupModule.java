@@ -165,6 +165,7 @@ public final class CleanupModule extends AbstractModule {
     private boolean protectedItem(Item item, Set<Material> excluded, int minAgeTicks) {
         return item.getTicksLived() < minAgeTicks
                 || item.customName() != null
+                || item.getItemStack().hasItemMeta()
                 || !item.getPersistentDataContainer().getKeys().isEmpty()
                 || item.isUnlimitedLifetime()
                 || item.getPickupDelay() == SPECIAL_PICKUP_DELAY
