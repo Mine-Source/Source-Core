@@ -173,7 +173,7 @@
 - [ ] Verificar que el JAR contiene las bibliotecas SQLite nativas de Linux `aarch64` y `x86_64`; el smoke test CI arranca en x86_64, por lo que debe confirmarse también el arranque real en ARM64 antes de producción en ese host.
 - [ ] En una copia del servidor, aplicar una recomendación de optimización; comprobar que se crea primero una copia previa exacta y que el archivo cambia solo después.
 - [ ] Forzar un fallo de escritura/aplicación; el archivo original debe restaurarse desde la copia previa y esa copia no debe sobrescribirse con el valor nuevo.
-- [ ] Solicitar una recomendación válida y luego una recomendación inválida; `/sourcecore optimize confirm` no debe aplicar la solicitud anterior.
+- [ ] Abrir la confirmación de una recomendación y cambiar manualmente el valor del archivo antes de confirmar; SourceCore debe detectar que la recomendación quedó obsoleta, rechazarla y no sobrescribir el cambio manual.
 - [ ] Con 20 copias previas existentes, aplicar con éxito una recomendación; debe conservarse la nueva copia y depurarse solo el exceso antiguo. Si falla la depuración, el cambio aplicado y la copia nueva deben mantenerse.
 
 - [ ] Medir 10 minutos sin jugadores y 10 minutos con carga habitual.
