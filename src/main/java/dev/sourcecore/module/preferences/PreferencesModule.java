@@ -46,13 +46,17 @@ public final class PreferencesModule extends AbstractModule implements Listener 
 
     @Override
     protected void stop() {
-        for (Player player : Bukkit.getOnlinePlayers()) {
+        List<Player> online = new ArrayList<>(Bukkit.getOnlinePlayers());
+        for (Player player : online) {
             player.resetPlayerTime();
             player.resetPlayerWeather();
-            for (Player other : Bukkit.getOnlinePlayers()) {
-                if (!other.equals(player)) {
-                    player.showPlayer(plugin, other);
-                }
+        }
+        for (int i = 0; i < online.size(); i++) {
+            Player first = online.get(i);
+            for (int j = i + 1; j < online.size(); j++) {
+                Player second = online.get(j);
+                first.showPlayer(plugin, second);
+                second.showPlayer(plugin, first);
             }
         }
     }
