@@ -650,6 +650,15 @@ gui:
         lore: "<gray>Activations allowed per time window.\n<gray>The mode (LIMIT/ALERT) is in Settings."
         name: "<aqua>Help"
       title: "<dark_aqua>Redstone limits"
+    remove-confirm:
+      title: "<dark_red>Confirm removal"
+      info:
+        name: "<red>Remove limit <white><key></white>"
+        lore: "<gray>This configured rule will be removed. Defaults from other scopes may still apply."
+      confirm:
+        name: "<red>Remove limit"
+      cancel:
+        name: "<gray>Keep limit"
     removed: "<yellow>Limit <white><key></white> removed."
     updated: "<green>Limit <white><key></white> updated."
   list:
