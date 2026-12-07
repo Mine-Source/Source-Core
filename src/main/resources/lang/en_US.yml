@@ -716,7 +716,7 @@ gui:
     apply-hint: "<yellow>Click to apply (with confirmation and backup)"
     confirm:
       info:
-        lore: "<gray>Current value: <red><current>\n<gray>New value: <green><recommended>\n<gray>The file is backed up first."
+        lore: "<gray>Current value: <red><current>\n<gray>New value: <green><recommended>\n<gray>Impact: <impact>\n<gray>Gameplay: <gameplay>\n<gray>The file is backed up first."
         name: "<yellow><file>: <path>"
       title: "<dark_red>Apply optimization?"
     entry:
