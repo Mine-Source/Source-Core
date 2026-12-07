@@ -639,8 +639,8 @@ entity-limiter:
   exempt-types: []       # tipos de entidad que nunca se limitan
 ```
 
-Todo esto se edita desde la GUI: `/sourcecore` → **Herramientas** (por categoría, por tipo, por radio, por mundo) y
-categoría **Entidades** de los ajustes (motivos, tipos exentos, mundos). Cada vez que se bloquea una aparición se
+Todo esto se edita desde la GUI: `/sourcecore` → **Herramientas** (por categoría, por tipo, por radio y por mundo,
+incluidos límites por tipo exacto en un mundo) y categoría **Entidades** de los ajustes (motivos, tipos exentos, mundos). Cada vez que se bloquea una aparición se
 genera una alerta (con tiempo de espera para no saturar al staff). Este limitador no tiene permiso de bypass porque
 las apariciones no están ligadas a un jugador: usa `exempt-types` y `disabled-worlds`.
 
