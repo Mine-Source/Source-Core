@@ -7,7 +7,7 @@ import java.util.function.ToIntFunction;
 
 /**
  * Consulta eficiente del índice de chunks dentro de un radio horizontal.
- * Solo cuenta chunks vecinos que caben completamente dentro del círculo; el chunk central siempre cuenta.
+ * Cuenta conservadoramente cualquier chunk que intersecte el círculo; puede sobrecontar en los bordes, pero nunca omite un chunk cercano.
  */
 final class ChunkRadiusQuery {
 
@@ -34,7 +34,7 @@ final class ChunkRadiusQuery {
             for (int chunkX = centerX - span; chunkX <= centerX + span; chunkX++) {
                 for (int chunkZ = centerZ - span; chunkZ <= centerZ + span; chunkZ++) {
                     if ((chunkX != centerX || chunkZ != centerZ)
-                            && farthestSquared(x, z, chunkX, chunkZ) > radiusSquared) {
+                            && nearestSquared(x, z, chunkX, chunkZ) > radiusSquared) {
                         continue;
                     }
                     T chunk = chunks.get(Chunks.key(chunkX, chunkZ));
@@ -53,7 +53,7 @@ final class ChunkRadiusQuery {
                     continue;
                 }
                 if ((chunkX != centerX || chunkZ != centerZ)
-                        && farthestSquared(x, z, chunkX, chunkZ) > radiusSquared) {
+                        && nearestSquared(x, z, chunkX, chunkZ) > radiusSquared) {
                     continue;
                 }
                 total += value.applyAsInt(entry.getValue());
@@ -62,11 +62,12 @@ final class ChunkRadiusQuery {
         return total;
     }
 
-    private static double farthestSquared(double x, double z, int chunkX, int chunkZ) {
+    /** Distancia mínima al rectángulo del chunk; incluye chunks parcialmente intersectados. */
+    private static double nearestSquared(double x, double z, int chunkX, int chunkZ) {
         double minX = chunkX * 16.0;
         double minZ = chunkZ * 16.0;
-        double dx = Math.max(Math.abs(x - minX), Math.abs(x - (minX + 16.0)));
-        double dz = Math.max(Math.abs(z - minZ), Math.abs(z - (minZ + 16.0)));
+        double dx = x < minX ? minX - x : Math.max(0.0, x - (minX + 16.0));
+        double dz = z < minZ ? minZ - z : Math.max(0.0, z - (minZ + 16.0));
         return dx * dx + dz * dz;
     }
 }

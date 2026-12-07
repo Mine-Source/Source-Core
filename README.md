@@ -653,11 +653,10 @@ genera una alerta (con tiempo de espera para no saturar al staff). Este limitado
 las apariciones no están ligadas a un jugador: usa `exempt-types` y `disabled-worlds`.
 
 **Cómo se cuenta el radio:** el rastreador cuenta entidades **por chunk**, no por bloque. El chunk donde ocurre la
-aparición siempre se incluye para que un radio pequeño nunca deje el límite inactivo. Los chunks vecinos solo se
-suman si caben **completos** dentro del círculo; los que solo lo intersectan se omiten. Es una aproximación: el chunk
-de aparición puede incluir entidades que estén fuera del radio real, mientras que los vecinos cercanos al borde pueden
-quedar fuera del recuento. No equivale a una distancia exacta por entidad; aumenta el radio si necesitas abarcar más
-chunks y ten presente este margen conservador.
+aparición siempre se incluye y también cualquier chunk vecino que **intersecte** el círculo. Es una aproximación
+conservadora: puede contar entidades que estén fuera del radio exacto dentro de esos chunks y limitar alguna aparición
+de más en los bordes, pero evita subestimar chunks cercanos y dejar pasar apariciones por una frontera. No es una
+distancia exacta por entidad.
 
 **Cómo se mantiene el recuento (y su retraso real):**
 

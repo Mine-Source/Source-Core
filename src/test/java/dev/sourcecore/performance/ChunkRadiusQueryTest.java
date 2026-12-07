@@ -19,12 +19,20 @@ class ChunkRadiusQueryTest {
     }
 
     @Test
-    void excludesNeighborChunksThatDoNotFitEntirelyInsideRadius() {
+    void includesNeighborChunksThatPartiallyIntersectRadiusToAvoidUndercounting() {
         Map<Long, Integer> chunks = Map.of(
                 Chunks.key(0, 0), 2,
                 Chunks.key(1, 0), 5,
                 Chunks.key(0, 1), 7);
-        assertEquals(2, ChunkRadiusQuery.count(chunks, 0, 0, 8.0, 8.0, 16, value -> value));
+        assertEquals(14, ChunkRadiusQuery.count(chunks, 0, 0, 8.0, 8.0, 16, value -> value));
+    }
+
+    @Test
+    void includesAdjacentChunkWhenRadiusCrossesChunkBoundary() {
+        Map<Long, Integer> chunks = Map.of(
+                Chunks.key(0, 0), 3,
+                Chunks.key(1, 0), 7);
+        assertEquals(10, ChunkRadiusQuery.count(chunks, 0, 0, 15.5, 8.0, 1, value -> value));
     }
 
     @Test
@@ -87,7 +95,7 @@ class ChunkRadiusQueryTest {
         for (int chunkX = centerX - span; chunkX <= centerX + span; chunkX++) {
             for (int chunkZ = centerZ - span; chunkZ <= centerZ + span; chunkZ++) {
                 if ((chunkX != centerX || chunkZ != centerZ)
-                        && farthestSquared(x, z, chunkX, chunkZ) > radiusSquared) {
+                        && nearestSquared(x, z, chunkX, chunkZ) > radiusSquared) {
                     continue;
                 }
                 total += chunks.getOrDefault(Chunks.key(chunkX, chunkZ), 0);
@@ -96,11 +104,11 @@ class ChunkRadiusQueryTest {
         return total;
     }
 
-    private static double farthestSquared(double x, double z, int chunkX, int chunkZ) {
+    private static double nearestSquared(double x, double z, int chunkX, int chunkZ) {
         double minX = chunkX * 16.0;
         double minZ = chunkZ * 16.0;
-        double dx = Math.max(Math.abs(x - minX), Math.abs(x - (minX + 16.0)));
-        double dz = Math.max(Math.abs(z - minZ), Math.abs(z - (minZ + 16.0)));
+        double dx = x < minX ? minX - x : Math.max(0.0, x - (minX + 16.0));
+        double dz = z < minZ ? minZ - z : Math.max(0.0, z - (minZ + 16.0));
         return dx * dx + dz * dz;
     }
 }

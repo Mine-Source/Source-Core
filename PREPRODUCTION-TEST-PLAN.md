@@ -88,7 +88,7 @@
 - [ ] Probar mundos deshabilitados, tipos exentos, razones de spawn y teleports entre mundos.
 - [ ] Descargar/recargar chunks y comparar contadores.
 - [ ] Confirmar que no se cargan chunks descargados para contar.
-- [ ] Recordar: el radio es aproximación por chunks, no distancia exacta por entidad.
+- [ ] Recordar: el radio es conservador por chunks: incluye cualquier chunk que interseque el círculo. Puede sobrecontar entidades en los bordes, pero evita subestimar chunks cercanos; no es una distancia exacta por entidad.
 
 ## 7. ItemStacking
 

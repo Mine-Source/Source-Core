@@ -1046,7 +1046,7 @@ gui:
       desc: "<gray>What it does: Maximum of an exact type within the radius.\n<gray>Consequences: Counts nearby chunks: costlier than the per-chunk limit."
       name: "<aqua>Radius limits by type"
     entity-radius:
-      desc: "<gray>What it does: Radius around the spawn point. Only chunks fully inside the circle are counted; chunks that partially intersect it are omitted.\n<gray>Consequences: Conservative chunk approximation: it may undercount near edges and is not an exact per-entity distance check. 0 disables radius limits."
+      desc: "<gray>What it does: Radius around the spawn point. The spawn chunk and every chunk intersecting the circle are counted.\n<gray>Consequences: Conservative chunk approximation; edge chunks may overcount, but nearby chunks are not omitted. 0 disables radius limits."
       name: "<aqua>Radius for radius limits (blocks)"
     entity-reasons:
       desc: "<gray>What it does: Only spawns with these reasons can be blocked. NATURAL by default.\n<gray>Consequences: Adding SPAWNER, BREEDING, etc. affects farms and normal mechanics."

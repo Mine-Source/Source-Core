@@ -1046,7 +1046,7 @@ gui:
       desc: "<gray>Qué hace: Máximo de un tipo exacto dentro del radio.\n<gray>Consecuencias: Cuenta los chunks cercanos: más caro que el límite por chunk."
       name: "<aqua>Límites por radio y tipo"
     entity-radius:
-      desc: "<gray>Qué hace: Radio alrededor del punto de aparición. Solo se cuentan chunks completos dentro del círculo; los chunks que lo intersectan parcialmente se omiten.\n<gray>Consecuencias: Aproximación conservadora por chunks: puede subestimar cerca de los bordes y no es distancia exacta por entidad. 0 desactiva los límites por radio."
+      desc: "<gray>Qué hace: Radio alrededor del punto de aparición. Se cuenta el chunk de aparición y cada chunk que intersecta el círculo.\n<gray>Consecuencias: Aproximación conservadora por chunks; puede sobrecontar en los bordes, pero no omite chunks cercanos. 0 desactiva los límites por radio."
       name: "<aqua>Radio de los límites por radio (bloques)"
     entity-reasons:
       desc: "<gray>Qué hace: Solo las apariciones con estos motivos se pueden bloquear. Por defecto, NATURAL.\n<gray>Consecuencias: Añadir SPAWNER, BREEDING, etc. afecta a granjas y mecánicas normales."

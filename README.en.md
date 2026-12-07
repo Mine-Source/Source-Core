@@ -186,11 +186,10 @@ In addition to category limits, `entity-limiter.per-world.types.<world>` lets yo
   limits until initial population is complete**; creature spawns are allowed during that interval. This avoids
   synchronous chunk scans inside `CreatureSpawnEvent` and prevents decisions based on incomplete counters. Other
   plugins can check `entities().isTrackingComplete()` in the API.
-- **Per-radius limits:** counting is per chunk, not by exact entity distance. The spawn chunk is always included so a
-  small radius never silently disables the limit. Neighboring chunks are counted only when they fit entirely inside
-  the circle; chunks that merely intersect it are omitted. This approximation may include entities outside the exact
-  radius in the spawn chunk while undercounting neighboring chunks near the boundary. It is not an exact per-entity
-  distance check; increase the radius when you need to cover more chunks.
+- **Per-radius limits:** counting is conservative and chunk-based, not an exact per-entity distance check. The spawn
+  chunk and every neighboring chunk that intersects the circle are included. This can overcount entities outside the
+  exact radius within edge chunks and deny a few extra spawns near boundaries, but it avoids undercounting nearby
+  chunks and letting spawns through at the edge.
 - **Item stacking:** merges nearby identical items only after both stacks reach the configured minimum age; both entities must be settled, gravity-enabled and not burning. Their invulnerability, glow, silence, persistence, aging, pickup permissions, health, owner, thrower, pickup delay, lifetime and ItemStack contents must match. Persistent, non-aging, unlimited-lifetime, owner-bound, non-pickup or scoreboard-tagged items are never merged. SourceCore fires and respects Bukkit `ItemMergeEvent`, so plugins can cancel a merge. Age difference must be at most 200 ticks; the merged stack keeps the younger age within that tolerance. Every unit is preserved. Each spatial lookup examines at most 128 candidates and rotates its starting chunk to avoid starving neighboring chunks; extremely dense areas may defer some merges to later checks, but the budget never deletes or alters items.
 - **Redstone limiter:** `ALERT` by default; `LIMIT` cancels activations over the window threshold. No destructive actions. Counter memory is capped at 65,536 keys per scope; once full, new keys are treated as exceeded (`LIMIT` blocks them, `ALERT` raises the normal alert) until old counters expire.
 
