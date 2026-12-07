@@ -714,11 +714,6 @@ gui:
   optimize:
     applied: "<green>Se aplicaron <white><count></white> cambios. Copias en <white><backup></white>."
     apply-hint: "<yellow>Clic para aplicar (con confirmación y copia)"
-    confirm-all:
-      info:
-        lore: "<gray>Se modifican archivos del servidor.\n<gray>Cada archivo se copia antes de escribir.\n<gray>Después hay que reiniciar."
-        name: "<yellow>Aplicar <white><count></white> cambios"
-      title: "<dark_red>¿Aplicar todas?"
     confirm:
       info:
         lore: "<gray>Valor actual: <red><current>\n<gray>Valor nuevo: <green><recommended>\n<gray>Se hace copia de seguridad del archivo."
