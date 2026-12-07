@@ -41,6 +41,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.sql.SQLException;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.io.IOException;
+import java.util.LinkedHashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -66,7 +68,7 @@ public final class SourceCorePlugin extends JavaPlugin {
     public void onEnable() {
         configs = new ConfigManager(this);
         List<String> errors = configs.loadAll();
-        Settings.validateAll(configs, getLogger());
+        validateSettings();
 
         YamlConfiguration storage = configs.get("storage.yml");
         Path dataDirectory = getDataFolder().toPath().toAbsolutePath().normalize();
@@ -182,12 +184,30 @@ public final class SourceCorePlugin extends JavaPlugin {
      * Recarga segura de configuración e idiomas. Si algún archivo es inválido no se aplica nada
      * y se devuelven los errores.
      */
+    /** Valida todos los ajustes y persiste las correcciones con backup antes de activar módulos. */
+    private void validateSettings() {
+        Set<String> correctedFiles = new LinkedHashSet<>();
+        int corrected = Settings.validateAll(configs, getLogger(), correctedFiles);
+        if (correctedFiles.isEmpty()) {
+            return;
+        }
+        try {
+            configs.saveAll(correctedFiles);
+            getLogger().info("Se corrigieron y guardaron " + corrected + " valores de configuración en: "
+                    + String.join(", ", correctedFiles));
+        } catch (IOException ex) {
+            // Mantiene en memoria los valores seguros; el siguiente arranque volverá a intentar persistirlos.
+            getLogger().log(Level.SEVERE, "Se corrigieron valores en memoria, pero no se pudieron guardar los archivos: "
+                    + String.join(", ", correctedFiles), ex);
+        }
+    }
+
     public List<String> reloadAll() {
         List<String> errors = configs.reload();
         if (!errors.isEmpty()) {
             return errors;
         }
-        Settings.validateAll(configs, getLogger());
+        validateSettings();
         localization.load();
         localization.setDefaultLanguage(configs.get("config.yml").getString("language.default", Localization.SPANISH));
         modules.reconcile();
