@@ -65,7 +65,7 @@ public final class BackupsMenu extends PagedMenu<String> {
                         plugin.getLogger().warning("Backup restored for " + file
                                 + " but the full configuration reload failed: " + String.join("; ", errors));
                         msg().error(viewer, "gui.backups.reload-failed", Messenger.p("file", file));
-                        if (plugin.storageRestartPending()) {
+                        if (plugin.storageRestartPending() || "storage.yml".equals(file)) {
                             msg().sendRaw(viewer, "gui.backups.restart-required", Messenger.p("file", file));
                         }
                         return;
