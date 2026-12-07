@@ -274,6 +274,7 @@ gui:
     prompt-name: "the region name (A-Z, 0-9, hyphen or underscore)"
     confirm-delete: "type DELETE to remove this region"
     invalid-name: "<red>Invalid name. Use 1-32 characters: A-Z, 0-9, hyphen or underscore."
+    limit-reached: "<red>The maximum of <white><limit></white> regions has been reached."
     exists: "<red>Region <white><region></white> already exists."
     invalid-y: "<red>Height must be between <white><min></white> and <white><max></white>."
     saved: "<green>Redstone region saved."
