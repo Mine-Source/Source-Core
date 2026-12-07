@@ -1491,7 +1491,7 @@ optimize:
     impact: "Reparto más justo de spawns."
     reason: "Calcula los límites de mobs por jugador y no globalmente."
   paper-redstone:
-    gameplay: "El orden de actualización cambia: algunos diseños raros pueden fallar."
+    gameplay: "Cambia el comportamiento del polvo de redstone. Valida relojes, granjas y circuitos antes de aplicarlo."
     impact: "Redstone mucho más rápido."
     reason: "La implementación alternate_current reduce mucho el coste del redstone."
   simulation-distance:
