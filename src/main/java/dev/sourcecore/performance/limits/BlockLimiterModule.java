@@ -466,6 +466,10 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBucketDispense(BlockDispenseEvent event) {
+        // Los droppers expulsan el cubo como objeto; solo un dispenser coloca el fluido.
+        if (event.getBlock().getType() != Material.DISPENSER) {
+            return;
+        }
         Material material = bucketBlock(event.getItem().getType());
         if (!tracked.contains(material)) {
             return;
@@ -483,6 +487,9 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBucketDispenseMonitor(BlockDispenseEvent event) {
+        if (event.getBlock().getType() != Material.DISPENSER) {
+            return;
+        }
         Material material = bucketBlock(event.getItem().getType());
         if (!tracked.contains(material)) {
             return;
