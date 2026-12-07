@@ -80,7 +80,21 @@ jobs:
             next if es_tokens.sort == en_tokens.sort
             abort "Placeholders distintos para #{key}: es_ES=#{es_tokens.sort}, en_US=#{en_tokens.sort}"
           end
-          puts "YAML válido; #{es.length} claves de traducción coinciden y sus placeholders están sincronizados."
+          plugin = YAML.load_file('src/main/resources/plugin.yml', aliases: true)
+          player_permissions = plugin.dig('permissions', 'sourcecore.player', 'children') || {}
+          player_utils = File.read('src/main/java/dev/sourcecore/module/playerutils/PlayerUtilitiesModule.java')
+          stations = player_utils.scan(/station\("([^"]+)",\s*"([^"]+)"/)
+          stations.each do |command, permission|
+            abort "Falta el permiso #{permission} en plugin.yml" unless plugin.dig('permissions', permission)
+            abort "sourcecore.player no concede #{permission}" unless player_permissions[permission] == true
+            %w[es_ES en_US].each do |locale|
+              messages = YAML.load_file("src/main/resources/lang/#{locale}.yml", aliases: true)
+              abort "Faltan description/usage de /#{command} en #{locale}.yml" unless
+                messages.dig('commands', command, 'description') && messages.dig('commands', command, 'usage')
+            end
+          end
+
+          puts "YAML válido; #{es.length} claves ES/EN sincronizadas y #{stations.length} estaciones virtuales con permisos y mensajes completos."
           RUBY
 
       - name: Leer versión del pom
