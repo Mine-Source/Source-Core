@@ -18,6 +18,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityTeleportEvent;
 
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -199,6 +200,37 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
             return;
         }
         event.setCancelled(true);
+        recordBlocked(world, location, category, scope);
+    }
+
+    /** Evita que criaturas entren en otro mundo saltándose los límites de destino mediante portales o plugins. */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onCrossWorldTeleport(EntityTeleportEvent event) {
+        Entity entity = event.getEntity();
+        if (!(entity instanceof org.bukkit.entity.LivingEntity) || entity instanceof Player || entity instanceof Boss) {
+            return;
+        }
+        Location from = event.getFrom();
+        Location to = event.getTo();
+        World destination = to.getWorld();
+        if (destination == null || from.getWorld() == destination
+                || disabledWorlds.contains(destination.getName())
+                || exemptTypes.contains(entity.getType())) {
+            return;
+        }
+        EntityCategory category = EntityCategory.of(entity);
+        if (!category.limitable()) {
+            return;
+        }
+        String scope = exceeded(destination, to, category, entity.getType());
+        if (scope == null) {
+            return;
+        }
+        event.setCancelled(true);
+        recordBlocked(destination, to, category, scope);
+    }
+
+    private void recordBlocked(World world, Location location, EntityCategory category, String scope) {
         blockedTotal.increment();
         blockedByCategory.computeIfAbsent(category.name(), key -> new LongAdder()).increment();
         int cx = location.getBlockX() >> 4;
