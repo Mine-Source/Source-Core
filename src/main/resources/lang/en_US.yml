@@ -557,6 +557,18 @@ gui:
       lore: "<gray>Pick what to limit, then the value."
       name: "<green>Add limit"
     added: "<green>Limit for <white><key></white> added."
+    block-area:
+      entry: "<gray>Maximum in area: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
+      help:
+        lore: "<gray>Maximum blocks of this material in the configured square of chunks.\n<gray>Set the radius in Settings → Blocks."
+        name: "<aqua>Help"
+      title: "<dark_aqua>Block limits per area"
+    block-world:
+      entry: "<gray>Maximum per chunk in this world: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
+      help:
+        lore: "<gray>Overrides the general per-chunk limit for this material in the selected world."
+        name: "<aqua>Help"
+      title: "<dark_aqua>Block limits in <world>"
     blocks:
       entry: "<gray>Maximum per chunk: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
       help:
@@ -922,6 +934,15 @@ gui:
     block-cache:
       desc: "<gray>What it does: Recent chunks remembered to avoid rescanning.\n<gray>Consequences: A larger cache uses more memory."
       name: "<aqua>Block limiter cache"
+    block-area-radius:
+      desc: "<gray>What it does: Radius in chunks of the square area (0 disables area limits).\n<gray>Consequences: A larger radius expands the counted area and may increase placement cost."
+      name: "<aqua>Area limit radius (chunks)"
+    block-area-limits:
+      desc: "<gray>What it does: Maximum of each material inside the configured area.\n<gray>Consequences: Requires block-limiter and a radius greater than 0."
+      name: "<aqua>Blocks per area"
+    block-world-limits:
+      desc: "<gray>What it does: Overrides per-chunk material limits in a selected world.\n<gray>Consequences: Only affects the selected world."
+      name: "<aqua>Block limits per world"
     block-limits:
       desc: "<gray>What it does: Maximum blocks of each material per chunk.\n<gray>Consequences: Requires enabling the block-limiter module."
       name: "<aqua>Blocks per chunk"
@@ -1023,6 +1044,9 @@ gui:
     entity-world-default:
       desc: "<gray>What it does: Maximum creatures of a category in the whole world.\n<gray>Consequences: Applies to worlds without their own limits."
       name: "<aqua>World limits (all)"
+    entity-world-types:
+      desc: "<gray>What it does: Sets exact entity-type limits in a world.\n<gray>Consequences: Takes priority over that world's category limit."
+      name: "<aqua>Entity limits by type and world"
     entity-world-override:
       desc: "<gray>What it does: Pick a world and set its category limits.\n<gray>Consequences: They replace the general per-world limits."
       name: "<aqua>Limits for a specific world"
