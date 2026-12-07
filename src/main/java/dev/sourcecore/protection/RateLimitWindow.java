@@ -34,7 +34,6 @@ final class RateLimitWindow {
         lastTouchedNanos = nowNanos;
         if (tokens >= 1.0) {
             tokens -= 1.0;
-            violationReported = false;
             return true;
         }
         return false;
