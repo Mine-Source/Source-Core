@@ -88,6 +88,19 @@ public final class InteractionsModule extends AbstractModule implements Listener
         loadExtra();
     }
 
+    private double boundedDouble(String path, double fallback, double min, double max) {
+        double value = cfgDouble(path, fallback);
+        if (!Double.isFinite(value)) {
+            plugin.getLogger().warning("config.yml: '" + path + "' no es finito; se usa " + fallback + ".");
+            return fallback;
+        }
+        double bounded = Math.max(min, Math.min(max, value));
+        if (bounded != value) {
+            plugin.getLogger().warning("config.yml: '" + path + "' fuera de rango; se limita a [" + min + ", " + max + "].");
+        }
+        return bounded;
+    }
+
     private void loadExtra() {
         extra.clear();
         for (String name : plugin.configs().get("config.yml").getStringList("interactions.sit.extra-materials")) {
@@ -154,7 +167,7 @@ public final class InteractionsModule extends AbstractModule implements Listener
                 .contains(block.getWorld().getName())) {
             return;
         }
-        double maxDistance = cfgDouble("interactions.sit.max-distance", 3.0);
+        double maxDistance = boundedDouble("interactions.sit.max-distance", 3.0, 0.5, 8.0);
         Location center = block.getLocation().add(0.5, 0.0, 0.5);
         if (!player.getWorld().equals(block.getWorld()) || player.getLocation().distanceSquared(center) > maxDistance * maxDistance) {
             return;
@@ -171,7 +184,7 @@ public final class InteractionsModule extends AbstractModule implements Listener
     }
 
     private void sit(Player player, Block block, SeatPos key) {
-        double offset = cfgDouble("interactions.sit.y-offset", -0.35);
+        double offset = boundedDouble("interactions.sit.y-offset", -0.35, -0.5, 0.5);
         Location location = block.getLocation().add(0.5, 0.5 + offset, 0.5);
         if (block.getBlockData() instanceof Stairs stairs) {
             location.setDirection(stairs.getFacing().getOppositeFace().getDirection());
