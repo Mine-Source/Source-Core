@@ -75,11 +75,15 @@ public final class OptimizationAdvisor {
 
     /** Lee un valor del archivo; null si el archivo o la clave no existen. */
     static Object read(Path root, String file, String path) {
-        Path target = root.resolve(file);
-        if (!Files.isRegularFile(target)) {
+        Path normalizedRoot = root.toAbsolutePath().normalize();
+        Path target = normalizedRoot.resolve(file).normalize();
+        if (!target.startsWith(normalizedRoot) || Files.isSymbolicLink(target) || !Files.isRegularFile(target)) {
             return null;
         }
         try {
+            if (!target.toRealPath().startsWith(normalizedRoot.toRealPath())) {
+                return null;
+            }
             if (file.endsWith(".properties")) {
                 for (String line : Files.readAllLines(target, StandardCharsets.UTF_8)) {
                     String trimmed = line.trim();
@@ -156,10 +160,15 @@ public final class OptimizationAdvisor {
 
     /** Aplica una recomendación creando antes una copia de seguridad del archivo. Devuelve la copia. */
     public static Path apply(SourceCorePlugin plugin, Recommendation rec) throws IOException {
-        Path root = serverRoot(plugin);
+        Path root = serverRoot(plugin).toAbsolutePath().normalize();
         Path target = root.resolve(rec.rule().file()).normalize();
-        if (!target.startsWith(root.normalize()) || !Files.isRegularFile(target)) {
-            throw new IOException("La ruta de configuración no es válida o el archivo no existe: " + rec.rule().file());
+        if (!target.startsWith(root) || Files.isSymbolicLink(target) || !Files.isRegularFile(target)) {
+            throw new IOException("La ruta de configuración no es válida, es un enlace simbólico o el archivo no existe: "
+                    + rec.rule().file());
+        }
+        Path realRoot = root.toRealPath();
+        if (!target.toRealPath().startsWith(realRoot)) {
+            throw new IOException("La configuración resuelve fuera de la carpeta del servidor.");
         }
 
         // La configuración puede haber cambiado mientras el administrador revisaba la vista previa.
@@ -172,9 +181,17 @@ public final class OptimizationAdvisor {
             throw new IOException("La recomendación " + rec.id() + " ya no requiere cambios.");
         }
 
-        Files.createDirectories(backupDir(plugin));
+        Path pluginRoot = plugin.getDataFolder().toPath().toAbsolutePath().normalize();
+        Path backups = backupDir(plugin).toAbsolutePath().normalize();
+        if (!backups.startsWith(pluginRoot)) {
+            throw new IOException("La carpeta de copias no está dentro de SourceCore.");
+        }
+        Files.createDirectories(backups);
+        if (!backups.toRealPath().startsWith(pluginRoot.toRealPath())) {
+            throw new IOException("La carpeta de copias resuelve fuera de SourceCore.");
+        }
         String name = rec.rule().file().replace('/', '_');
-        Path backup = backupDir(plugin).resolve(name + "." + LocalDateTime.now().format(STAMP)
+        Path backup = backups.resolve(name + "." + LocalDateTime.now().format(STAMP)
                 + "-" + UUID.randomUUID().toString().substring(0, 8) + ".bak");
         Files.copy(target, backup);
 
