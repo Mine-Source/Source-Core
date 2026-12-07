@@ -220,7 +220,7 @@ public final class ItemStackingModule extends AbstractModule implements Listener
             int moved = Math.min(space, sourceStack.getAmount());
             targetStack.setAmount(targetStack.getAmount() + moved);
             target.setItemStack(targetStack);
-            target.setTicksLived(Math.max(1, Math.max(target.getTicksLived(), source.getTicksLived())));
+            target.setTicksLived(Math.max(1, Math.min(target.getTicksLived(), source.getTicksLived())));
             if (moved >= sourceStack.getAmount()) {
                 source.remove();
             } else {
