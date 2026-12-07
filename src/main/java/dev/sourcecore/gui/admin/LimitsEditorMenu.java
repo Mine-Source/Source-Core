@@ -145,7 +145,8 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
             }
             case BLOCKS, BLOCK_AREA, BLOCK_WORLD, REDSTONE, REDSTONE_REGION -> {
                 Material block = Material.matchMaterial(key.toUpperCase(Locale.ROOT));
-                yield block == null || !block.isItem() ? Material.BARRIER : block;
+                yield block == Material.REDSTONE_WIRE ? Material.REDSTONE
+                        : block == null || !block.isItem() ? Material.BARRIER : block;
             }
         };
         return styled(null, "entry", ItemBuilder.of(material)
