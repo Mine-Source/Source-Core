@@ -27,6 +27,7 @@ import org.bukkit.inventory.EquipmentSlot;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -45,6 +46,13 @@ public final class InteractionsModule extends AbstractModule implements Listener
 
     private record Seat(UUID stand, Location blockCenter, SeatPos pos) {
     }
+
+    private static final Set<Material> UNSAFE_FLOORS = EnumSet.of(
+            Material.MAGMA_BLOCK, Material.CACTUS, Material.CAMPFIRE, Material.SOUL_CAMPFIRE,
+            Material.POINTED_DRIPSTONE, Material.POWDER_SNOW);
+    private static final Set<Material> UNSAFE_SPACE = EnumSet.of(
+            Material.FIRE, Material.SOUL_FIRE, Material.WITHER_ROSE, Material.SWEET_BERRY_BUSH,
+            Material.POWDER_SNOW, Material.NETHER_PORTAL, Material.END_PORTAL, Material.END_GATEWAY);
 
     private final Map<UUID, Seat> seats = new HashMap<>();
     private final Set<SeatPos> occupied = new HashSet<>();
@@ -97,10 +105,18 @@ public final class InteractionsModule extends AbstractModule implements Listener
     }
 
     /** Hay espacio libre (no sólido ni líquido) para un jugador sentado: los dos bloques sobre el asiento. */
+    private static boolean safeSpace(Block block) {
+        return block.isPassable() && !block.isLiquid() && !UNSAFE_SPACE.contains(block.getType());
+    }
+
+    private static boolean safeFloor(Block block) {
+        return block.isSolid() && !block.isLiquid() && !UNSAFE_FLOORS.contains(block.getType());
+    }
+
     private static boolean hasRoom(Block seat) {
         Block first = seat.getRelative(BlockFace.UP);
         Block second = first.getRelative(BlockFace.UP);
-        return first.isPassable() && !first.isLiquid() && second.isPassable() && !second.isLiquid();
+        return safeSpace(first) && safeSpace(second);
     }
 
     private boolean seatable(Block block) {
@@ -235,9 +251,7 @@ public final class InteractionsModule extends AbstractModule implements Listener
                         Block floor = world.getBlockAt(blockX, floorY, blockZ);
                         Block feet = floor.getRelative(BlockFace.UP);
                         Block head = feet.getRelative(BlockFace.UP);
-                        if (!floor.isSolid() || floor.isLiquid()
-                                || !feet.isPassable() || feet.isLiquid()
-                                || !head.isPassable() || head.isLiquid()) {
+                        if (!safeFloor(floor) || !safeSpace(feet) || !safeSpace(head)) {
                             continue;
                         }
                         Location result = feet.getLocation().add(0.5, 0.0, 0.5);
