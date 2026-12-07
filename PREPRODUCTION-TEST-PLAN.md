@@ -71,7 +71,7 @@
 
 - [ ] Sentarse en escaleras, losas y materiales extra sólidos.
 - [ ] Verificar permisos, mundos deshabilitados, distancia, mano vacía y espacio libre sobre el asiento.
-- [ ] Al desmontar o romper el asiento, la búsqueda de salida no debe colocar al jugador sobre magma, cactus, fogatas, dripstone ni dentro de fuego, polvo de nieve o portales; no debe cargar chunks.
+- [ ] Al desmontar o romper el asiento, la búsqueda de salida no debe colocar al jugador sobre magma, cactus, fogatas, dripstone ni dentro de fuego, polvo de nieve o portales; no debe cargar chunks ni sacar al jugador del world border.
 - [ ] Dos jugadores no deben ocupar el mismo asiento.
 - [ ] Configurar distancia/offset fuera de rango o NaN; se deben limitar a valores seguros y registrar advertencia, sin teletransportes anómalos.
 - [ ] Bajarse, romper el bloque, morir, desconectarse, teletransportarse y deshabilitar el módulo.
