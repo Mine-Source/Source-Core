@@ -557,6 +557,18 @@ gui:
       lore: "<gray>Elige qué limitar y luego el valor."
       name: "<green>Añadir límite"
     added: "<green>Límite para <white><key></white> añadido."
+    block-area:
+      entry: "<gray>Máximo en el área: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      help:
+        lore: "<gray>Máximo de bloques de este material en el cuadrado de chunks configurado.\n<gray>El radio se ajusta en Configuración → Bloques."
+        name: "<aqua>Ayuda"
+      title: "<dark_aqua>Límites de bloques por área"
+    block-world:
+      entry: "<gray>Máximo por chunk en este mundo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      help:
+        lore: "<gray>Sustituye el límite general por chunk para este material en el mundo elegido."
+        name: "<aqua>Ayuda"
+      title: "<dark_aqua>Límites de bloques en <world>"
     blocks:
       entry: "<gray>Máximo por chunk: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
       help:
@@ -922,6 +934,15 @@ gui:
     block-cache:
       desc: "<gray>Qué hace: Chunks recientes que se recuerdan para evitar re-escanear.\n<gray>Consecuencias: Más caché usa más memoria."
       name: "<aqua>Caché del limitador de bloques"
+    block-area-radius:
+      desc: "<gray>Qué hace: Radio en chunks del área cuadrada (0 desactiva límites por área).\n<gray>Consecuencias: Un radio mayor amplía el área que se cuenta y puede aumentar el coste al colocar."
+      name: "<aqua>Radio de límites por área (chunks)"
+    block-area-limits:
+      desc: "<gray>Qué hace: Máximo de cada material dentro del área configurada.\n<gray>Consecuencias: Requiere activar block-limiter y definir un radio mayor que 0."
+      name: "<aqua>Bloques por área"
+    block-world-limits:
+      desc: "<gray>Qué hace: Sustituye el límite por chunk de materiales en un mundo concreto.\n<gray>Consecuencias: Solo afecta al mundo elegido."
+      name: "<aqua>Límites de bloques por mundo"
     block-limits:
       desc: "<gray>Qué hace: Máximo de bloques de cada material por chunk.\n<gray>Consecuencias: Requiere activar el módulo block-limiter."
       name: "<aqua>Bloques por chunk"
@@ -1023,6 +1044,9 @@ gui:
     entity-world-default:
       desc: "<gray>Qué hace: Máximo de criaturas de una categoría en todo el mundo.\n<gray>Consecuencias: Se aplica a los mundos sin límites propios."
       name: "<aqua>Límites por mundo (todos)"
+    entity-world-types:
+      desc: "<gray>Qué hace: Define límites por tipo exacto de entidad en un mundo.\n<gray>Consecuencias: Tiene prioridad sobre el límite de categoría de ese mundo."
+      name: "<aqua>Límites por tipo y mundo"
     entity-world-override:
       desc: "<gray>Qué hace: Elige un mundo y define sus límites por categoría.\n<gray>Consecuencias: Sustituyen a los límites generales por mundo."
       name: "<aqua>Límites de un mundo concreto"
