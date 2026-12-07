@@ -30,6 +30,7 @@ import java.util.concurrent.atomic.LongAdder;
 public final class ItemStackingModule extends AbstractModule implements Listener {
 
     private static final int SPECIAL_PICKUP_DELAY = 32767;
+    private static final long MAX_AGE_DIFFERENCE_TICKS = 200L;
     private static final int MAX_PENDING_CHECKS = 8192;
     private static final int CHECKS_PER_TASK = 64;
     private record PendingCheck(UUID id, int dueTick) {
