@@ -176,17 +176,18 @@ public final class ItemStackingModule extends AbstractModule implements Listener
         return a.getWorld().equals(b.getWorld())
                 && Objects.equals(a.getOwner(), b.getOwner())
                 && Objects.equals(a.getThrower(), b.getThrower())
+                && a.getPickupDelay() == b.getPickupDelay()
                 && a.isUnlimitedLifetime() == b.isUnlimitedLifetime()
                 && a.getItemStack().isSimilar(b.getItemStack());
     }
 
     private void tryMerge(Item item) {
-        if (!item.isValid() || item.isDead() || !eligible(item)) {
+        if (!item.isValid() || item.isDead() || item.getTicksLived() < minAgeTicks || !eligible(item)) {
             return;
         }
         for (Item other : plugin.tracker().itemsNear(item.getLocation(), radius)) {
             if (other.getUniqueId().equals(item.getUniqueId()) || !other.isValid() || other.isDead()
-                    || !eligible(other) || !compatible(item, other)) {
+                    || other.getTicksLived() < minAgeTicks || !eligible(other) || !compatible(item, other)) {
                 continue;
             }
             ItemStack a = item.getItemStack();
