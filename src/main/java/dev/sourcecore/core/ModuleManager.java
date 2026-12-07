@@ -84,7 +84,10 @@ public final class ModuleManager {
                 try {
                     module.reload();
                 } catch (RuntimeException ex) {
-                    plugin.getLogger().log(Level.SEVERE, "Error recargando el módulo " + module.id(), ex);
+                    plugin.getLogger().log(Level.SEVERE, "Error recargando el módulo " + module.id()
+                            + "; se desactivará para evitar dejarlo parcialmente configurado.", ex);
+                    // Fail-closed: un módulo que no pudo aplicar su nueva configuración no debe seguir activo.
+                    disable(module.id());
                 }
             }
         }
