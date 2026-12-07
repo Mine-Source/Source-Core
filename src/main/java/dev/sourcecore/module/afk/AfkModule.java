@@ -49,6 +49,7 @@ public final class AfkModule extends AbstractModule implements Listener {
 
     private final Map<UUID, Long> lastActivity = new ConcurrentHashMap<>();
     private final Map<UUID, Long> afkSince = new ConcurrentHashMap<>();
+    private final java.util.Set<UUID> transitioning = ConcurrentHashMap.newKeySet();
     /** Nombre de lista que había antes de aplicar el prefijo y el que se aplicó (para no pisar a otros plugins). */
     private final Map<UUID, Component> previousListName = new ConcurrentHashMap<>();
     private final Map<UUID, Component> appliedListName = new ConcurrentHashMap<>();
@@ -73,13 +74,22 @@ public final class AfkModule extends AbstractModule implements Listener {
     protected void stop() {
         cancelTask(checkTask);
         for (Map.Entry<UUID, Long> entry : new java.util.HashMap<>(afkSince).entrySet()) {
-            Player player = Bukkit.getPlayer(entry.getKey());
-            if (player != null) {
-                clearVisual(player);
-                Bukkit.getPluginManager().callEvent(new AfkExitEvent(player,
-                        Math.max(0L, (System.nanoTime() - entry.getValue()) / 1_000_000L)));
+            UUID id = entry.getKey();
+            if (!transitioning.add(id)) {
+                afkSince.remove(id);
+                continue;
             }
-            afkSince.remove(entry.getKey());
+            try {
+                Player player = Bukkit.getPlayer(id);
+                if (player != null) {
+                    clearVisual(player);
+                    Bukkit.getPluginManager().callEvent(new AfkExitEvent(player,
+                            Math.max(0L, (System.nanoTime() - entry.getValue()) / 1_000_000L)));
+                }
+                afkSince.remove(id);
+            } finally {
+                transitioning.remove(id);
+            }
         }
         lastActivity.clear();
         previousListName.clear();
@@ -122,29 +132,44 @@ public final class AfkModule extends AbstractModule implements Listener {
     }
 
     public boolean setAfk(Player player, boolean afk, boolean automatic) {
-        if (afk == isAfk(player)) {
-            return true;
+        if (!isActive()) {
+            return false;
         }
-        if (afk) {
-            AfkEnterEvent event = new AfkEnterEvent(player, automatic);
-            Bukkit.getPluginManager().callEvent(event);
-            if (event.isCancelled()) {
-                // Evita volver a disparar el evento cancelado en cada ciclo de comprobación.
-                lastActivity.put(player.getUniqueId(), System.nanoTime());
-                return false;
+        UUID id = player.getUniqueId();
+        if (!transitioning.add(id)) {
+            return false;
+        }
+        try {
+            if (afk == isAfk(player)) {
+                return true;
             }
-            afkSince.put(player.getUniqueId(), System.nanoTime());
-            applyVisual(player);
-            announce(player, "afk.now-afk");
-        } else {
-            Long since = afkSince.remove(player.getUniqueId());
-            lastActivity.put(player.getUniqueId(), System.nanoTime());
-            clearVisual(player);
-            Bukkit.getPluginManager().callEvent(new AfkExitEvent(player,
-                    since == null ? 0L : Math.max(0L, (System.nanoTime() - since) / 1_000_000L)));
-            announce(player, "afk.no-longer-afk");
+            if (afk) {
+                AfkEnterEvent event = new AfkEnterEvent(player, automatic);
+                Bukkit.getPluginManager().callEvent(event);
+                if (event.isCancelled()) {
+                    // Evita volver a disparar el evento cancelado en cada ciclo de comprobación.
+                    lastActivity.put(id, System.nanoTime());
+                    return false;
+                }
+                // Un listener puede desactivar el módulo o el jugador puede desconectarse durante el evento.
+                if (!isActive() || !player.isOnline()) {
+                    return false;
+                }
+                afkSince.put(id, System.nanoTime());
+                applyVisual(player);
+                announce(player, "afk.now-afk");
+            } else {
+                Long since = afkSince.remove(id);
+                lastActivity.put(id, System.nanoTime());
+                clearVisual(player);
+                Bukkit.getPluginManager().callEvent(new AfkExitEvent(player,
+                        since == null ? 0L : Math.max(0L, (System.nanoTime() - since) / 1_000_000L)));
+                announce(player, "afk.no-longer-afk");
+            }
+            return true;
+        } finally {
+            transitioning.remove(id);
         }
-        return true;
     }
 
     private void announce(Player player, String key) {
@@ -387,15 +412,22 @@ public final class AfkModule extends AbstractModule implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
         UUID id = player.getUniqueId();
-        Long since = afkSince.get(id);
-        if (since != null) {
-            Bukkit.getPluginManager().callEvent(new AfkExitEvent(player,
-                    Math.max(0L, (System.nanoTime() - since) / 1_000_000L)));
+        boolean ownsTransition = transitioning.add(id);
+        try {
+            Long since = afkSince.get(id);
+            if (ownsTransition && since != null) {
+                Bukkit.getPluginManager().callEvent(new AfkExitEvent(player,
+                        Math.max(0L, (System.nanoTime() - since) / 1_000_000L)));
+            }
+            lastActivity.remove(id);
+            afkSince.remove(id);
+            previousListName.remove(id);
+            appliedListName.remove(id);
+        } finally {
+            if (ownsTransition) {
+                transitioning.remove(id);
+            }
         }
-        lastActivity.remove(id);
-        afkSince.remove(id);
-        previousListName.remove(id);
-        appliedListName.remove(id);
     }
 
     // ---- /afk ----
