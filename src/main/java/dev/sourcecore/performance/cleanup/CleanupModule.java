@@ -163,13 +163,19 @@ public final class CleanupModule extends AbstractModule {
     }
 
     private boolean protectedItem(Item item, Set<Material> excluded, int minAgeTicks) {
+        ItemStack stack = item.getItemStack();
         return item.getTicksLived() < minAgeTicks
                 || item.customName() != null
-                || item.getItemStack().hasItemMeta()
+                || stack.hasItemMeta()
+                // Una pila fuera del máximo puede contener unidades valiosas; jamás debe borrarse automáticamente.
+                || stack.getAmount() > stack.getMaxStackSize()
                 || !item.getPersistentDataContainer().getKeys().isEmpty()
                 || item.isUnlimitedLifetime()
-                || item.getPickupDelay() == SPECIAL_PICKUP_DELAY
-                || excluded.contains(item.getItemStack().getType());
+                // Owner/thrower y cualquier pickup delay indican un estado especial gestionado por el juego/plugin.
+                || item.getOwner() != null
+                || item.getThrower() != null
+                || item.getPickupDelay() > 0
+                || excluded.contains(stack.getType());
     }
 
     private boolean protectedMob(LivingEntity mob, double nearRadius, Map<UUID, List<Location>> playerLocations) {
