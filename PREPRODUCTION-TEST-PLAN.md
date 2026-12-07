@@ -111,7 +111,7 @@
 - [ ] Probar ítems con cualquier ItemMeta: encantamientos, lore, custom model data, nombre, PDC y duración ilimitada; ninguno debe borrarse.
 - [ ] Probar pilas por encima del máximo, ítems con owner y pickup delay positivo y objetos no apilables (herramientas, armas, armadura, pociones y libros); Safe Cleanup debe protegerlos incluso tras confirmar.
 - [ ] Confirmar que un objeto normal soltado por un jugador (con thrower, pero sin owner ni estado especial) sí puede limpiarse al superar la edad mínima.
-- [ ] Verificar que recursos valiosos apilables de la lista `cleanup.exclude-items` (diamantes, esmeraldas, lingotes, minerales, fragmentos raros, etc.) sobreviven a una limpieza confirmada.
+- [ ] Verificar que `cleanup.protect-valuable-items` conserva recursos valiosos apilables (diamantes, esmeraldas, lingotes, minerales y fragmentos raros) incluso si la lista personalizada `cleanup.exclude-items` está vacía.
 - [ ] En una copia de una configuración antigua sin `cleanup.protect-valuable-items`, confirmar que el valor predeterminado heredado protege esos recursos; desactivar el ajuste solo debe permitirlos si el administrador lo decide expresamente.
 - [ ] Cambiar mundo/categoría/estado tras la vista previa; debe revalidarse y omitirse.
 - [ ] Más de 20.000 candidatos debe rechazarse.
