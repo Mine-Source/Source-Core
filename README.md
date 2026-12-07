@@ -577,7 +577,7 @@ hace una **copia de seguridad** de los archivos afectados. Reglas disponibles:
 | `paper-max-collisions` | Colisiones entre entidades |
 | `paper-optimize-explosions` | Cálculo de explosiones |
 | `paper-per-player-spawns` | Spawns por jugador |
-| `paper-redstone` | Implementación de redstone `alternate_current` |
+| `paper-redstone` | Implementación de redstone `ALTERNATE_CURRENT` |
 
 SourceCore no recomienda desactivar `hopper.disable-move-event`: Paper advierte que rompe plugins de protección y otros que dependen de `InventoryMoveItemEvent`.
 
