@@ -303,6 +303,7 @@ Abren la interfaz sin necesidad del bloque.
 | `/stonecutter` | Cortapiedras |
 | `/cartography` | Mesa de cartografía |
 | `/smithing` | Mesa de herrería |
+| `/enchanting` | Mesa de encantamientos |
 | `/enderchest [jugador]` | Cofre de ender (el tuyo o el de otro, con permiso) |
 | `/dispose` | Cubo de basura: **lo que dejes dentro se destruye** al cerrar |
 
