@@ -194,10 +194,10 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
     private <V extends InventoryView> InventoryView openVirtualStation(
             Player player, MenuType.Typed<V, LocationInventoryViewBuilder<V>> type) {
         V view = type.builder()
-                .location(player.getLocation())
+                // Sin location: es una estación virtual portátil, no está vinculada a un bloque del mundo.
                 .checkReachable(false)
                 .build(player);
-        player.openInventory(view);
+        view.open();
         return view;
     }
 
