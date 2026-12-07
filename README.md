@@ -1140,7 +1140,7 @@ commands:
 - Las métricas dependen de la plataforma: si la JVM no ofrece la carga de CPU, el panel muestra «-» en lugar de
   inventar un valor. Para perfilar a fondo, usa **Spark** (SourceCore lo recomienda, no lo sustituye).
 - La protección no es un anticheat.
-- Aún no se ha compilado ni probado en un servidor real: la compilación real es la de GitHub Actions.
+- La rama candidata se compila con Java 21 y se verifica mediante GitHub Actions. Todavía no se ha validado esta versión en un servidor Paper real con jugadores; no se debe considerar producción hasta completar esa prueba.
 
 **Compilar y publicar (GitHub Actions)**
 
