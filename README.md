@@ -3,7 +3,7 @@
 Esta guía explica **qué hace cada parte de SourceCore, cómo se usa y cómo se configura**, paso a paso y sin dar
 nada por sabido. Si nunca has configurado un plugin, empieza por el capítulo 1 y sigue en orden.
 
-> **Aviso honesto:** La release base publicada es **v1.0.7**; la rama de preproducción prepara **v1.0.8**. GitHub Actions está configurado para compilar con Java 21, validar YAML y traducciones ES/EN, verificar el JAR y preparar los artefactos de fuentes. Consulta la ejecución más reciente del PR antes de instalar: una compilación correcta confirma empaquetado, pero **no sustituye las pruebas funcionales en un servidor Paper real**. No hay pruebas automatizadas: instala primero en un servidor de pruebas y sigue la lista de verificación. Plan detallado: [PREPRODUCTION-TEST-PLAN.md](PREPRODUCTION-TEST-PLAN.md). English version: [README.en.md](README.en.md).
+> **Aviso honesto:** La release base publicada es **v1.0.7**; la rama de preproducción prepara **v1.0.8**. GitHub Actions compila con Java 21, valida YAML y traducciones ES/EN, verifica los artefactos y arranca un servidor Paper 1.21.11 temporal para ejecutar smoke checks de consola. No hay suite JUnit/Surefire ni pruebas automatizadas con jugadores o benchmarks: el smoke test confirma que el plugin arranca y responde a comandos de consola, pero **no sustituye la aceptación funcional en un servidor real con jugadores**. Instala primero en un servidor de pruebas y sigue la lista de verificación. Plan detallado: [PREPRODUCTION-TEST-PLAN.md](PREPRODUCTION-TEST-PLAN.md). English version: [README.en.md](README.en.md).
 
 ---
 
