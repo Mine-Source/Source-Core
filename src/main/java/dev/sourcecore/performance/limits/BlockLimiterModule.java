@@ -89,6 +89,8 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
     private int cacheMax = 2048;
     private long rescanNanos = 600_000_000_000L;
     private int areaRadius;
+    /** Evita repetir la advertencia de coste al recargar una configuración de radio amplio. */
+    private int lastWarnedAreaRadius = -1;
 
     public BlockLimiterModule(SourceCorePlugin plugin) {
         super(plugin, "block-limiter");
@@ -170,6 +172,13 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
             areaRadius = Math.max(0, Math.min(3, root.getInt("per-area.radius-chunks", 0)));
             readMaterials(root.getConfigurationSection("per-chunk"), chunkLimits);
             readMaterials(root.getConfigurationSection("per-area.limits"), areaLimits);
+            if (areaRadius > 1 && !areaLimits.isEmpty() && lastWarnedAreaRadius != areaRadius) {
+                long chunksOnCacheMiss = (2L * areaRadius + 1L) * (2L * areaRadius + 1L);
+                plugin.getLogger().warning("BlockLimiter: per-area.radius-chunks=" + areaRadius
+                        + " puede requerir snapshots síncronos de hasta " + chunksOnCacheMiss
+                        + " chunks cargados durante un cache miss. En servidores con carga alta, usa 0 o 1.");
+                lastWarnedAreaRadius = areaRadius;
+            }
             ConfigurationSection worlds = root.getConfigurationSection("worlds");
             if (worlds != null) {
                 for (String world : worlds.getKeys(false)) {
