@@ -204,4 +204,4 @@ Registra fecha, build/JAR, Paper, Java, plugins, jugadores, pasos, resultado esp
 - [ ] La ráfaga inicial no supera el límite configurado.
 - [ ] La recarga es continua y no permite duplicar la ráfaga en el borde de un segundo.
 - [ ] Reducir el límite aplica inmediatamente la nueva capacidad.
-- [ ] La alerta de infracción se emite una vez por episodio de bloqueo y se rearma tras una acción permitida.
+- [ ] La alerta de infracción se limita a una por jugador/acción cada 5 segundos, incluso si el jugador alterna acciones permitidas y bloqueadas.

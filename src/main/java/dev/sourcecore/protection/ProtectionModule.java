@@ -171,7 +171,7 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         if (window.tryAcquire(limit, now)) {
             return false;
         }
-        if (window.markViolation()) {
+        if (window.markViolation(now)) {
             violations.merge(action, 1L, Long::sum);
             report(player, action, limit);
         }

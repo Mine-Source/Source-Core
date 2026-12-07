@@ -10,7 +10,8 @@ final class RateLimitWindow {
     private long lastRefillNanos;
     private long lastTouchedNanos;
     private boolean initialized;
-    private boolean violationReported;
+    private long lastViolationNanos;
+    private boolean hasReportedViolation;
 
     boolean tryAcquire(int perSecond, long nowNanos) {
         if (perSecond <= 0) {
@@ -39,11 +40,12 @@ final class RateLimitWindow {
         return false;
     }
 
-    boolean markViolation() {
-        if (violationReported) {
+    boolean markViolation(long nowNanos) {
+        if (hasReportedViolation && nowNanos - lastViolationNanos < 5_000_000_000L) {
             return false;
         }
-        violationReported = true;
+        hasReportedViolation = true;
+        lastViolationNanos = nowNanos;
         return true;
     }
 

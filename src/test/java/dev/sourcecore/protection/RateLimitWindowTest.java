@@ -51,14 +51,13 @@ class RateLimitWindowTest {
     }
 
     @Test
-    void reportsOnlyOnceUntilARequestIsAllowedAgain() {
+    void throttlesRepeatedViolationReportsToOneEveryFiveSeconds() {
         RateLimitWindow window = new RateLimitWindow();
         assertTrue(window.tryAcquire(1, 0L));
         assertFalse(window.tryAcquire(1, 0L));
-        assertTrue(window.markViolation());
-        assertFalse(window.markViolation());
-        assertTrue(window.tryAcquire(1, 1_000_000_000L));
-        assertFalse(window.tryAcquire(1, 1_000_000_000L));
-        assertTrue(window.markViolation());
+        assertTrue(window.markViolation(0L));
+        assertFalse(window.markViolation(1_000_000_000L));
+        assertFalse(window.markViolation(4_999_999_999L));
+        assertTrue(window.markViolation(5_000_000_000L));
     }
 }
