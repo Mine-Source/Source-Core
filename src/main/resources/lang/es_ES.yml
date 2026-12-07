@@ -214,6 +214,7 @@ diag:
   no-samples: "<gray>Aún no hay muestras. Espera unos segundos y repite el diagnóstico."
   not-a-cause: "<gray>Estos datos son indicios, no una causa demostrada: confirma con un perfil real antes de actuar."
   performance-off: "<gray>El módulo de rendimiento está desactivado: actívalo para diagnosticar."
+  entities-initializing: "<gray>El rastreador de entidades aún está recopilando datos; los avisos de objetos y chunks aparecerán cuando termine."
   spark-available: "<gray>spark está disponible: úsalo para localizar la causa exacta. <aqua>Clic para iniciar un perfil."
   spark-missing: "<gray>Para un análisis profundo se recomienda instalar el plugin spark (SourceCore no lo duplica)."
   tps-critical: "<gray>TPS muy bajos (<red><tps></red>). El servidor va con retraso."
