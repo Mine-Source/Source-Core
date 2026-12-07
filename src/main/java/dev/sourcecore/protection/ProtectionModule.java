@@ -27,6 +27,7 @@ import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.ItemStack;
@@ -186,6 +187,20 @@ public final class ProtectionModule extends AbstractModule implements Listener {
                 && !player.hasPermission(BYPASS)) {
             event.setUseItemInHand(Event.Result.DENY);
             plugin.messenger().error(player, "protection.pearl-world");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onEntityInteract(PlayerInteractEntityEvent event) {
+        Player player = event.getPlayer();
+        if (limited(player, RateAction.INTERACT)) {
+            event.setCancelled(true);
+            return;
+        }
+        if (oversizeEnabled() && !player.hasPermission(BYPASS)
+                && (isOversized(player.getInventory().getItemInMainHand())
+                || isOversized(player.getInventory().getItemInOffHand()))) {
+            scheduleSanitize(player);
         }
     }
 
