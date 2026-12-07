@@ -266,7 +266,8 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                     || (global.perChunk() > 0 && chunkCount > global.perChunk());
             if (globalOver) {
                 over = true;
-                boolean first = (global.perBlock() > 0 && blockCount == global.perBlock() + 1)
+                boolean first = blockCount == Integer.MAX_VALUE || chunkCount == Integer.MAX_VALUE
+                        || (global.perBlock() > 0 && blockCount == global.perBlock() + 1)
                         || (global.perChunk() > 0 && chunkCount == global.perChunk() + 1);
                 if (first && alertScope == null) alertScope = "global";
             }
@@ -284,7 +285,8 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
             if (regionalOver) {
                 over = true;
                 if (limitMode) blockedByRegion.computeIfAbsent(region.id(), key -> new LongAdder()).increment();
-                boolean first = (regional.perBlock() > 0 && blockCount == regional.perBlock() + 1)
+                boolean first = blockCount == Integer.MAX_VALUE || chunkCount == Integer.MAX_VALUE
+                        || (regional.perBlock() > 0 && blockCount == regional.perBlock() + 1)
                         || (regional.perChunk() > 0 && chunkCount == regional.perChunk() + 1);
                 if (first && alertScope == null) alertScope = region.id();
             }
