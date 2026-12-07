@@ -45,7 +45,8 @@ public final class Messenger {
 
     public String language(Player player) {
         PlayerData data = plugin.players().get(player.getUniqueId());
-        if (data != null && data.language() != null
+        if (plugin.configs().get("config.yml").getBoolean("preferences.allow-language", true)
+                && data != null && data.language() != null
                 && localization().exists(data.language())
                 && plugin.enabledLanguages().contains(data.language())) {
             return data.language();
