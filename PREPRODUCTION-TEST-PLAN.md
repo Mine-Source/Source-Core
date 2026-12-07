@@ -26,6 +26,7 @@
 - [ ] Corromper un archivo durante `/sourcecore reload`; debe conservarse/restaurarse, pero la recarga no debe aplicar parcialmente otros archivos.
 - [ ] En Linux, reemplazar un YAML o `backups/` por un symlink externo; no debe leerse ni escribirse fuera de `plugins/SourceCore`.
 - [ ] Crear y restaurar una copia de configuración desde GUI.
+- [ ] En los editores de límites, clic derecho debe pedir confirmación; cancelar conserva el límite y confirmar lo elimina. Si el guardado falla, la configuración en memoria debe volver al valor del disco.
 - [ ] Restaurar `config.yml` y verificar que idioma predeterminado/habilitados se recargan; restaurar `modules.yml` y verificar el estado real de módulos. Si el reload falla, el menú debe advertir que el archivo está restaurado en disco pero la configuración activa no cambió.
 - [ ] Restaurar `storage.yml`; el menú y `/sourcecore reload` deben advertir que SQLite no cambia en caliente y que se requiere reiniciar. Tras reiniciar, comprobar la ruta/ajustes seleccionados.
 - [ ] Ejecutar `/sourcecore reload` repetidamente: sin listeners, tareas, comandos ni placeholders duplicados.
