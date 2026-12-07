@@ -214,6 +214,7 @@ diag:
   no-samples: "<gray>No samples yet. Wait a few seconds and run the diagnosis again."
   not-a-cause: "<gray>These are hints, not a proven cause: confirm with a real profile before acting."
   performance-off: "<gray>The performance module is disabled: enable it to diagnose."
+  entities-initializing: "<gray>The entity tracker is still collecting data; item and chunk findings will appear when it finishes."
   spark-available: "<gray>spark is available: use it to find the exact cause. <aqua>Click to start a profile."
   spark-missing: "<gray>For deep analysis we recommend installing the spark plugin (SourceCore does not duplicate it)."
   tps-critical: "<gray>Very low TPS (<red><tps></red>). The server is lagging."
