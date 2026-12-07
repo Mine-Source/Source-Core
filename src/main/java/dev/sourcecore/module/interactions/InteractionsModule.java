@@ -145,7 +145,7 @@ public final class InteractionsModule extends AbstractModule implements Listener
         if (data instanceof Slab slab && cfgBool("interactions.sit.slabs", true)) {
             return slab.getType() == Slab.Type.BOTTOM;
         }
-        return extra.contains(block.getType()) && block.isSolid();
+        return extra.contains(block.getType()) && block.isSolid() && !UNSAFE_FLOORS.contains(block.getType());
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
