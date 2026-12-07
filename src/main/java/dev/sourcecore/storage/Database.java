@@ -129,6 +129,9 @@ public final class Database implements AutoCloseable {
     public <T> CompletableFuture<T> transaction(SqlFunction<Connection, T> function) {
         return supply(conn -> {
             boolean previous = conn.getAutoCommit();
+            if (!previous) {
+                throw new SQLException("No se permiten transacciones SQLite anidadas en la conexión compartida.");
+            }
             conn.setAutoCommit(false);
             Throwable failure = null;
             try {
