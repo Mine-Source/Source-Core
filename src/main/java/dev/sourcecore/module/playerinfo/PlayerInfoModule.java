@@ -44,7 +44,7 @@ public final class PlayerInfoModule extends AbstractModule {
     private Component playerComponent(CommandSender viewer, String name) {
         Component comp = Component.text(name);
         if (viewer.hasPermission("sourcecore.whois")) {
-            comp = comp.clickEvent(ClickEvent.runCommand("/whois " + name))
+            comp = comp.clickEvent(ClickEvent.runCommand("/sourcecore:whois " + name))
                     .hoverEvent(HoverEvent.showText(plugin.messenger().component(viewer, "player.click-whois")));
         }
         return comp;
