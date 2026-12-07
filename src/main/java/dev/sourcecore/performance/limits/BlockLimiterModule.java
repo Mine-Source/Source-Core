@@ -4,6 +4,7 @@ import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.core.AbstractModule;
 import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.performance.AlertService.Severity;
+import dev.sourcecore.util.WorldKeys;
 import dev.sourcecore.util.Chunks;
 import org.bukkit.Chunk;
 import org.bukkit.ChunkSnapshot;
@@ -163,7 +164,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
                 for (String world : worlds.getKeys(false)) {
                     Map<Material, Integer> map = new EnumMap<>(Material.class);
                     readMaterials(worlds.getConfigurationSection(world), map);
-                    worldLimits.put(world, map);
+                    worldLimits.put(WorldKeys.decode(world), map);
                     tracked.addAll(map.keySet());
                 }
             }
