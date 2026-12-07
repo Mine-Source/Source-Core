@@ -688,7 +688,7 @@ Además de los límites por categoría, `entity-limiter.per-world.types.<mundo>`
 
 ### 13.2 Unión de ítems (`item-stacking`)
 
-Agrupa ítems iguales del suelo cercanos en pilas más grandes, reduciendo entidades. Solo fusiona entidades asentadas, con gravedad, no incendiadas y sin estados especiales administrados por otros plugins. Exige que coincidan invulnerabilidad, brillo, silencio, persistencia, envejecimiento, permisos de recogida, salud, dueño, lanzador, pickup delay, duración y contenido del ItemStack; además, no fusiona objetos persistentes, sin envejecimiento, de vida ilimitada, con owner o con recogida deshabilitada. La diferencia de edad máxima es 200 ticks y la pila resultante conserva la edad más joven dentro de ese margen. La búsqueda espacial revisa como máximo 128 candidatos por comprobación; en chunks extremadamente densos puede dejar alguna fusión pendiente para comprobaciones posteriores, pero nunca modifica ni elimina objetos por superar ese presupuesto.
+Agrupa ítems iguales del suelo cercanos en pilas más grandes, reduciendo entidades. Solo fusiona entidades asentadas, con gravedad, no incendiadas y sin estados especiales administrados por otros plugins. Exige que coincidan invulnerabilidad, brillo, silencio, persistencia, envejecimiento, permisos de recogida, salud, dueño, lanzador, pickup delay, duración y contenido del ItemStack; además, no fusiona objetos persistentes, sin envejecimiento, de vida ilimitada, con owner o con recogida deshabilitada. La diferencia de edad máxima es 200 ticks y la pila resultante conserva la edad más joven dentro de ese margen. Dispara `ItemMergeEvent` y respeta los plugins que cancelen la fusión; tampoco fusiona entidades marcadas con scoreboard tags. La búsqueda espacial revisa como máximo 128 candidatos por comprobación; en chunks extremadamente densos puede dejar alguna fusión pendiente para comprobaciones posteriores, pero nunca modifica ni elimina objetos por superar ese presupuesto.
 
 ```yaml
 item-stacking:
@@ -755,7 +755,7 @@ block-limiter:
 ```
 
 Cuando un jugador intenta superar el límite, **no puede colocar** más de ese bloque en ese chunk (no se elimina
-ningún bloque existente). Los jugadores con `sourcecore.limits.bypass` están exentos. `per-area` suma los chunks del cuadrado configurado (hasta 3 de radio) y `worlds` permite límites por chunk
+ningún bloque existente). También comprueba la colocación de agua, lava y polvo de nieve mediante cubos y dispensers; llenar cubos invalida el conteo de la fuente. Los droppers que solo expulsan cubos no se confunden con dispensers. Los jugadores con `sourcecore.limits.bypass` están exentos. `per-area` suma los chunks del cuadrado configurado (hasta 3 de radio) y `worlds` permite límites por chunk
 distintos por mundo. La GUI de **Configuración → Bloques** permite editar el radio, los límites por área y los
 límites específicos de cada mundo, además de los límites por chunk. Solo se inspeccionan chunks ya cargados:
 SourceCore nunca fuerza su carga. Por ello, los chunks vecinos descargados no contribuyen al conteo del área;
@@ -778,7 +778,7 @@ Módulo `cleanup`. Elimina ítems del suelo y mobs sobrantes **siempre con vista
 
 (También hay menú: `/sourcecore` → Herramientas → Limpieza.)
 
-Salvaguardas: nunca elimina ítems de `exclude-items`, recursos valiosos apilables si `protect-valuable-items` está activo (por defecto sí), objetos/mobs **cerca de jugadores** ni ítems más jóvenes que `item-min-age-seconds`. También protege pilas anómalas por encima del máximo, objetos no apilables, cualquier ItemMeta, nombre, PDC, owner asignado, estado persistente, vida ilimitada, sin envejecimiento, recogida deshabilitada o cualquier pickup delay positivo. Los mobs bebé, bosses, domesticados, persistentes, equipados, con nombre, leash, pasajeros, vehículo o PDC también quedan protegidos. La confirmación conserva exactamente los candidatos de la vista previa y vuelve a validar cada entidad antes de eliminarla. El límite seguro es 20.000 candidatos por operación; si se supera, reduce el alcance o divide la limpieza. El escaneo de vista previa es síncrono y solo inspecciona entidades cargadas: úsalo en momentos de baja actividad. La confirmación caduca si tardas demasiado.
+Salvaguardas: nunca elimina ítems de `exclude-items`, recursos valiosos apilables si `protect-valuable-items` está activo (por defecto sí), objetos/mobs **cerca de jugadores** ni ítems más jóvenes que `item-min-age-seconds`. También protege pilas anómalas por encima del máximo, objetos no apilables, cualquier ItemMeta, nombre, PDC, owner asignado, estado persistente, vida ilimitada, sin envejecimiento, recogida deshabilitada o cualquier pickup delay positivo. Los mobs bebé, bosses, domesticados, persistentes, equipados, con nombre, leash, pasajeros, vehículo, PDC o scoreboard tags también quedan protegidos; los zorros con jugadores de confianza se consideran mascotas y no se eliminan. La confirmación conserva exactamente los candidatos de la vista previa y vuelve a validar cada entidad antes de eliminarla. El límite seguro es 20.000 candidatos por operación; si se supera, reduce el alcance o divide la limpieza. El escaneo de vista previa es síncrono y solo inspecciona entidades cargadas: úsalo en momentos de baja actividad. La confirmación caduca si tardas demasiado.
 
 ```yaml
 cleanup:
@@ -806,6 +806,7 @@ protection:
   rate-limits:
     enabled: true
     # acciones máximas por segundo y jugador (0 = sin límite):
+    # interact incluye interacción con bloques y entidades; inventory-click incluye clicks y drags.
     interact: 40
     inventory-click: 60
     drop: 30
