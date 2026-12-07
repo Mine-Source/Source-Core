@@ -91,9 +91,9 @@ block-limiter:
   # Chunks recientes recordados para evitar re-escaneos.
   cache-max-chunks: 2048
   rescan-interval-seconds: 600
-  # ATENCIÓN: un cache miss cuenta el chunk con un snapshot síncrono.
-  # Mantén per-area.radius-chunks en 0 o 1 en servidores con carga alta;
-  # radio 2/3 puede requerir hasta 25/49 snapshots cargados en una sola comprobación.
+  # ATENCIÓN: los cache misses cuentan chunks con snapshots síncronos en el hilo principal.
+  # Radio 1/2/3 puede requerir hasta 9/25/49 snapshots de chunks ya cargados por comprobación.
+  # Usa 0 si priorizas rendimiento; activa límites por área solo tras medirlos en tu servidor.
   # Máximo de bloques por material y chunk.
   per-chunk:
     HOPPER: 100
