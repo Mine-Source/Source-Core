@@ -1646,6 +1646,7 @@ server:
     clear: "<white>despejado</white>"
     environment: "<gray>Entorno: <white><environment> <dark_gray>| <gray>Dificultad: <white><difficulty>"
     header: "<gradient:#4facfe:#00f2fe><bold>Mundo <world></bold></gradient>"
+    none: "<red>No hay mundos cargados en el servidor."
     players: "<gray>Jugadores: <white><count>"
     rain: "<white>lluvia</white>"
     seed: "<gray>Semilla: <white><seed>"
