@@ -257,6 +257,13 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onDragLimit(InventoryDragEvent event) {
+        if (event.getWhoClicked() instanceof Player player && limited(player, RateAction.INVENTORY_CLICK)) {
+            event.setCancelled(true);
+        }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDrag(InventoryDragEvent event) {
         if (!(event.getWhoClicked() instanceof Player player) || !oversizeEnabled()
