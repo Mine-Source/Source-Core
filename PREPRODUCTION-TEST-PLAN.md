@@ -34,7 +34,7 @@
 
 ## 3. Utilidades de jugador
 
-- [ ] Probar `/craft`, `/enderchest`, `/anvil`, `/grindstone`, `/loom`, `/stonecutter`, `/cartography` y `/smithing`.
+- [ ] Probar `/craft`, `/enderchest`, `/anvil`, `/grindstone`, `/loom`, `/stonecutter`, `/cartography`, `/smithing` y `/enchanting`.
 - [ ] Probar `/hat` con mano vacía, pila, casco equipado y Binding Curse; no perder objetos.
 - [ ] Probar `/dispose`; solo debe destruir lo depositado voluntariamente.
 - [ ] Probar `/heal`, `/feed`, `/ext`, `/god`, `/fly` y `/speed`; comprobar restauración de valores previos al desactivar.
