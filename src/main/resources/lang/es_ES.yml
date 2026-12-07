@@ -650,6 +650,15 @@ gui:
         lore: "<gray>Activaciones permitidas por ventana de tiempo.\n<gray>El modo (LIMIT/ALERT) está en Configuración."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Límites de redstone"
+    remove-confirm:
+      title: "<dark_red>Confirmar eliminación"
+      info:
+        name: "<red>Eliminar límite <white><key></white>"
+        lore: "<gray>Se quitará esta regla configurada. Los valores predeterminados de otros niveles pueden seguir aplicándose."
+      confirm:
+        name: "<red>Eliminar límite"
+      cancel:
+        name: "<gray>Conservar límite"
     removed: "<yellow>Límite <white><key></white> eliminado."
     updated: "<green>Límite <white><key></white> actualizado."
   list:
