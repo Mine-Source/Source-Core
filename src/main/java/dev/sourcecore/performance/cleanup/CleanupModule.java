@@ -168,6 +168,8 @@ public final class CleanupModule extends AbstractModule {
                 || stack.hasItemMeta()
                 // Una pila fuera del máximo puede contener unidades valiosas; jamás debe borrarse automáticamente.
                 || stack.getAmount() > stack.getMaxStackSize()
+                // Los objetos no apilables (armas, herramientas, armaduras, pociones, libros, etc.) se conservan.
+                || stack.getMaxStackSize() == 1
                 || !item.getPersistentDataContainer().getKeys().isEmpty()
                 || item.isUnlimitedLifetime()
                 // Owner/thrower y cualquier pickup delay indican un estado especial gestionado por el juego/plugin.
