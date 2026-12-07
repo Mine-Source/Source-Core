@@ -719,6 +719,10 @@ redstone-limiter:
   exempt-chunks: []    # formato "mundo,chunkX,chunkZ"
 ```
 
+La memoria de contadores está acotada a 65.536 claves por ámbito. Si se alcanza el máximo, las claves nuevas se
+tratan como excedidas: el modo **LIMIT** las bloquea y **ALERT** genera la alerta habitual hasta que expiren
+contadores antiguos. Es un comportamiento de fallo seguro para evitar crecimiento de memoria sin límite.
+
 > **Recomendación:** empieza en **`ALERT`** unos días, mira qué se avisa y solo entonces pasa a **`LIMIT`** (que
 > puede romper máquinas legítimas muy rápidas).
 
