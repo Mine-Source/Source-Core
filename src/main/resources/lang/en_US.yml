@@ -1478,10 +1478,6 @@ optimize:
     gameplay: "No gameplay effect."
     impact: "Smoother saves."
     reason: "Limiting chunks saved per tick avoids save lag spikes."
-  paper-hopper-move-event:
-    gameplay: "Some hopper-filter plugins stop working: check first."
-    impact: "Cheaper hoppers."
-    reason: "Disables the hopper move event when no plugin needs it."
   paper-max-collisions:
     gameplay: "Entities push each other less in small spaces."
     impact: "Big savings in farms with many entities."
