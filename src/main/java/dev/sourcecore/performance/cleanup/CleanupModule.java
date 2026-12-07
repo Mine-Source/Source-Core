@@ -208,6 +208,7 @@ public final class CleanupModule extends AbstractModule {
                 || (mob instanceof Ageable ageable && !ageable.isAdult())
                 || mob.isLeashed() || !mob.getPassengers().isEmpty() || mob.isInsideVehicle()
                 || !mob.getPersistentDataContainer().getKeys().isEmpty()
+                || !mob.getScoreboardTags().isEmpty()
                 || mob.isPersistent() || !mob.getRemoveWhenFarAway()) {
             return true;
         }
