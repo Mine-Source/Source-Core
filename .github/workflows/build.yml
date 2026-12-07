@@ -277,7 +277,7 @@ jobs:
           grep -q "Enabling SourceCore v${VERSION}" server.log
           grep -q 'Done (' server.log
           grep -q 'Stopping server' server.log
-          if grep -Eiq "Could not load.*SourceCore|Error occurred while enabling SourceCore|Exception in server tick loop|NoClassDefFoundError|Unknown or incomplete command|Unknown command" server.log; then
+          if grep -Eiq "Could not load.*SourceCore|Error occurred while enabling SourceCore|Exception in server tick loop|NoClassDefFoundError|Unknown or incomplete command|Unknown command|Unhandled exception executing command|Exception executing command|ERROR.*SourceCore|SourceCore.*ERROR" server.log; then
             echo "Se detectó un error durante el smoke test de SourceCore." >&2
             tail -n 160 server.log
             exit 1
