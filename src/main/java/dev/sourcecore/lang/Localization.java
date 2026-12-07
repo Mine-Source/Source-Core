@@ -153,8 +153,9 @@ public final class Localization {
         return languages.containsKey(code);
     }
 
-    public void setDefaultLanguage(String code) {
-        this.defaultLanguage = languages.containsKey(code) ? code : SPANISH;
+    public synchronized void setDefaultLanguage(String code) {
+        String normalized = normalize(code);
+        this.defaultLanguage = normalized != null && languages.containsKey(normalized) ? normalized : SPANISH;
         cache.clear();
     }
 
