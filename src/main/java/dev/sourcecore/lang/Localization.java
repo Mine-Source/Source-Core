@@ -62,21 +62,25 @@ public final class Localization {
     public synchronized void load() {
         cache.clear();
         languages.clear();
+        Path root;
         try {
-            Files.createDirectories(langDir());
+            root = safeLangRoot();
         } catch (IOException ex) {
-            plugin.getLogger().log(Level.SEVERE, "No se pudo crear la carpeta lang", ex);
+            plugin.getLogger().log(Level.SEVERE, "La carpeta lang no es segura o no está disponible; se usarán los idiomas incluidos en memoria.", ex);
+            languages.put(SPANISH, flatten(bundled(SPANISH)));
+            languages.put(ENGLISH, flatten(bundled(ENGLISH)));
+            return;
         }
-        for (String code : BUNDLED) {
-            File file = langDir().resolve(code + ".yml").toFile();
-            if (!file.exists()) {
-                plugin.saveResource("lang/" + code + ".yml", false);
-            }
-        }
-        try (Stream<Path> stream = Files.list(langDir())) {
+        try (Stream<Path> stream = Files.list(root)) {
             List<Path> files = stream.filter(p -> p.getFileName().toString().endsWith(".yml")).sorted().toList();
             for (Path path : files) {
-                String code = path.getFileName().toString().replace(".yml", "");
+                String filename = path.getFileName().toString();
+                String code = filename.substring(0, filename.length() - 4);
+                if (Files.isSymbolicLink(path) || !Files.isRegularFile(path)) {
+                    plugin.getLogger().warning("Archivo de idioma no regular/simbólico; se conservará como .broken si es posible: " + filename);
+                    quarantineInvalidLanguage(path, code);
+                    continue;
+                }
                 try {
                     YamlConfiguration yaml = new YamlConfiguration();
                     yaml.load(path.toFile());
@@ -89,12 +93,36 @@ public final class Localization {
         } catch (IOException ex) {
             plugin.getLogger().log(Level.SEVERE, "No se pudieron leer los idiomas", ex);
         }
+        for (String code : BUNDLED) {
+            Path file = root.resolve(code + ".yml");
+            if (!Files.exists(file) && !Files.isSymbolicLink(file)) {
+                plugin.saveResource("lang/" + code + ".yml", false);
+            }
+        }
         if (!languages.containsKey(SPANISH)) {
             languages.put(SPANISH, flatten(bundled(SPANISH)));
         }
         if (!languages.containsKey(ENGLISH)) {
             languages.put(ENGLISH, flatten(bundled(ENGLISH)));
         }
+    }
+
+    private Path safeLangRoot() throws IOException {
+        Path dataDirectory = plugin.getDataFolder().toPath().toAbsolutePath().normalize();
+        Path root = dataDirectory.resolve("lang").normalize();
+        if (!root.startsWith(dataDirectory)) {
+            throw new IOException("La carpeta lang sale del directorio de datos del plugin.");
+        }
+        Files.createDirectories(root);
+        if (Files.isSymbolicLink(root)) {
+            throw new IOException("La carpeta lang no puede ser un enlace simbólico.");
+        }
+        Path realDataDirectory = dataDirectory.toRealPath();
+        Path realRoot = root.toRealPath();
+        if (!realRoot.startsWith(realDataDirectory)) {
+            throw new IOException("La carpeta lang resuelve fuera del directorio de datos del plugin.");
+        }
+        return root;
     }
 
     private void quarantineInvalidLanguage(Path path, String code) {
@@ -307,9 +335,12 @@ public final class Localization {
         if (!isBundled(code)) {
             return false;
         }
-        Path root = langDir().toAbsolutePath().normalize();
+        Path root = safeLangRoot();
         Path file = root.resolve(code + ".yml").normalize();
         Path backup = root.resolve(code + ".yml.bak");
+        if (Files.isSymbolicLink(file) || Files.isSymbolicLink(backup)) {
+            throw new IOException("El archivo o backup del idioma no puede ser un enlace simbólico: " + code);
+        }
         Path temporary = Files.createTempFile(root, code + ".", ".restore.tmp");
         try {
             try (InputStream resource = plugin.getResource("lang/" + code + ".yml")) {
@@ -358,8 +389,8 @@ public final class Localization {
         }
         Path root = langDir().toAbsolutePath().normalize();
         Path file = root.resolve(code + ".yml").normalize();
-        if (!file.startsWith(root) || !root.equals(file.getParent())) {
-            throw new IOException("Ruta de idioma no válida: " + code);
+        if (!file.startsWith(root) || !root.equals(file.getParent()) || Files.isSymbolicLink(file)) {
+            throw new IOException("Ruta de idioma no válida o enlace simbólico: " + code);
         }
         Files.deleteIfExists(file);
         languages.remove(code);
@@ -393,7 +424,7 @@ public final class Localization {
         if (!code.matches("[a-z]{2}_[A-Z]{2}") || languages.containsKey(code)) {
             return false; // Importar nunca sobrescribe un idioma existente.
         }
-        Path langRoot = langDir().toAbsolutePath().normalize();
+        Path langRoot = safeLangRoot();
         Path importDir = langRoot.resolve("import").normalize();
         Path source = importDir.resolve(code + ".yml").normalize();
         if (!source.startsWith(importDir) || Files.isSymbolicLink(importDir) || Files.isSymbolicLink(source)
@@ -425,9 +456,9 @@ public final class Localization {
 
     /** Códigos de archivos disponibles en lang/import/. */
     public List<String> importable() {
-        Path root = langDir().toAbsolutePath().normalize();
-        Path dir = root.resolve("import").normalize();
         try {
+            Path root = safeLangRoot();
+            Path dir = root.resolve("import").normalize();
             if (Files.isSymbolicLink(dir) || !Files.isDirectory(dir)
                     || !dir.toRealPath().startsWith(root.toRealPath())) {
                 return List.of();
@@ -455,8 +486,8 @@ public final class Localization {
         }
         Path root = langDir().toAbsolutePath().normalize();
         Path target = root.resolve(code + ".yml").normalize();
-        if (!target.startsWith(root)) {
-            throw new IOException("Ruta de idioma fuera de la carpeta lang: " + code);
+        if (!target.startsWith(root) || Files.isSymbolicLink(target)) {
+            throw new IOException("Ruta de idioma fuera de la carpeta lang o enlace simbólico: " + code);
         }
         Files.createDirectories(root);
         Path temporary = Files.createTempFile(root, code + ".", ".sourcecore.tmp");
