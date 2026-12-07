@@ -240,8 +240,8 @@ jobs:
               READY=true
               break
             fi
-            SERVER_STATE="$(ps -p "${SERVER_PID}" -o stat= 2>/dev/null || true)"
-            if [ -z "${SERVER_STATE}" ] || [[ "${SERVER_STATE}" == Z* ]]; then
+            SERVER_STATE="$(ps -p "${SERVER_PID}" -o stat= 2>/dev/null | tr -d '[:space:]' || true)"
+            if [ -z "${SERVER_STATE}" ] || [ "${SERVER_STATE#Z}" != "${SERVER_STATE}" ]; then
               echo "Paper terminó antes de completar el arranque." >&2
               wait "${SERVER_PID}" 2>/dev/null || true
               tail -n 120 server.log
