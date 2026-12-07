@@ -45,7 +45,7 @@ public final class SourceCoreCommand extends SimpleCommand {
     private static final List<String> SUBCOMMANDS = List.of("help", "setup", "reload", "modules", "performance", "optimize",
             "diagnose", "entities", "chunks", "cleanup", "alerts", "language", "settings", "info");
 
-    private record PendingOptimization(List<OptimizationAdvisor.Recommendation> items, long expiresAt) {
+    private record PendingOptimization(List<OptimizationAdvisor.Recommendation> items, long expiresAtNanos) {
     }
 
     private static final int MAX_PENDING_OPTIMIZATIONS = 128;
@@ -276,9 +276,9 @@ public final class SourceCoreCommand extends SimpleCommand {
                     msg().error(sender, "gui.optimize.nothing");
                     return;
                 }
-                long now = System.currentTimeMillis();
-                pendingOptimizations.entrySet().removeIf(entry -> entry.getValue().expiresAt() <= now);
-                pendingOptimizations.put(senderKey(sender), new PendingOptimization(chosen, now + 60_000L));
+                long now = System.nanoTime();
+                pendingOptimizations.entrySet().removeIf(entry -> entry.getValue().expiresAtNanos() - now <= 0L);
+                pendingOptimizations.put(senderKey(sender), new PendingOptimization(chosen, now + 60_000_000_000L));
                 while (pendingOptimizations.size() > MAX_PENDING_OPTIMIZATIONS) {
                     var iterator = pendingOptimizations.entrySet().iterator();
                     if (!iterator.hasNext()) {
@@ -292,7 +292,7 @@ public final class SourceCoreCommand extends SimpleCommand {
             }
             case "confirm" -> {
                 PendingOptimization pending = pendingOptimizations.remove(senderKey(sender));
-                if (pending == null || pending.expiresAt() < System.currentTimeMillis()) {
+                if (pending == null || pending.expiresAtNanos() - System.nanoTime() <= 0L) {
                     msg().error(sender, "commands.sourcecore.optimize-none");
                     return;
                 }
