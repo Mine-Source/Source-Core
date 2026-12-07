@@ -310,6 +310,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.build.outputs.version }}
+          REPOSITORY: ${{ github.repository }}
         run: |
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             TAG="${GITHUB_REF_NAME}"
@@ -318,9 +319,9 @@ jobs:
             TAG="v${VERSION}"
             TARGET_ARGS="--target ${GITHUB_SHA}"
           fi
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
             echo "La release $TAG ya existe; no se duplica."
             exit 0
           fi
-          gh release create "$TAG" $TARGET_ARGS --title "SourceCore ${VERSION}" --generate-notes \
+          gh release create "$TAG" $TARGET_ARGS --repo "$REPOSITORY" --title "SourceCore ${VERSION}" --generate-notes \
             "dist/SourceCore-${VERSION}.jar" "dist/SourceCore-${VERSION}-source.zip"
