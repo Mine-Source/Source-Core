@@ -67,6 +67,7 @@ public final class Migrations {
                     + "). Se cancela el inicio para evitar degradar o dañar los datos.");
         }
         boolean previousAutoCommit = connection.getAutoCommit();
+        Throwable failure = null;
         try {
             connection.setAutoCommit(false);
             for (Migration migration : ALL) {
@@ -85,12 +86,31 @@ public final class Migrations {
                     }
                     connection.commit();
                 } catch (SQLException ex) {
-                    connection.rollback();
+                    try {
+                        connection.rollback();
+                    } catch (SQLException rollbackFailure) {
+                        if (rollbackFailure != ex) {
+                            ex.addSuppressed(rollbackFailure);
+                        }
+                    }
                     throw ex;
                 }
             }
+        } catch (SQLException | RuntimeException | Error ex) {
+            failure = ex;
+            throw ex;
         } finally {
-            connection.setAutoCommit(previousAutoCommit);
+            try {
+                connection.setAutoCommit(previousAutoCommit);
+            } catch (SQLException restoreFailure) {
+                if (failure != null) {
+                    if (failure != restoreFailure) {
+                        failure.addSuppressed(restoreFailure);
+                    }
+                } else {
+                    throw restoreFailure;
+                }
+            }
         }
     }
 }
