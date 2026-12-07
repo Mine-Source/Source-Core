@@ -186,7 +186,6 @@ public final class CleanupModule extends AbstractModule {
                 || item.isUnlimitedLifetime()
                 // Owner/thrower y cualquier pickup delay indican un estado especial gestionado por el juego/plugin.
                 || item.getOwner() != null
-                || item.getThrower() != null
                 || item.getPickupDelay() > 0
                 || excluded.contains(stack.getType());
     }
