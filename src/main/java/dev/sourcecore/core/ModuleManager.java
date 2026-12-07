@@ -79,6 +79,7 @@ public final class ModuleManager {
 
     /** Notifica a los módulos activos que la configuración cambió. */
     public void reloadActive() {
+        boolean commandsChanged = false;
         for (Module module : new ArrayList<>(modules.values())) {
             if (isActive(module.id())) {
                 try {
@@ -87,9 +88,13 @@ public final class ModuleManager {
                     plugin.getLogger().log(Level.SEVERE, "Error recargando el módulo " + module.id()
                             + "; se desactivará para evitar dejarlo parcialmente configurado.", ex);
                     // Fail-closed: un módulo que no pudo aplicar su nueva configuración no debe seguir activo.
+                    commandsChanged |= isActive(module.id());
                     disable(module.id());
                 }
             }
+        }
+        if (commandsChanged) {
+            plugin.commands().syncPlayers();
         }
     }
 
