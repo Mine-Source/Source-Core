@@ -75,14 +75,36 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  verify-artifact:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Descargar artefactos del build
+        uses: actions/download-artifact@v6
+        with:
+          name: SourceCore-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Verificar integridad de artefactos
+        run: |
+          VERSION="${{ needs.build.outputs.version }}"
+          test -s "dist/SourceCore-${VERSION}.jar"
+          test -s "dist/SourceCore-${VERSION}-source.zip"
+          unzip -t "dist/SourceCore-${VERSION}.jar" >/dev/null
+          unzip -t "dist/SourceCore-${VERSION}-source.zip" >/dev/null
+
   release:
     if: github.event_name != 'pull_request'
-    needs: build
+    needs: [build, verify-artifact]
     concurrency:
       group: sourcecore-release-${{ needs.build.outputs.version }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
     steps:
       - name: Descargar artefactos verificados
