@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -262,8 +263,17 @@ public final class Localization {
         if (map == null) {
             throw new IOException("Idioma desconocido: " + code);
         }
-        map.put(key, value);
-        write(code);
+        String previous = map.put(key, value);
+        try {
+            write(code);
+        } catch (IOException ex) {
+            if (previous == null) {
+                map.remove(key);
+            } else {
+                map.put(key, previous);
+            }
+            throw ex;
+        }
         cache.clear();
     }
 
@@ -282,14 +292,33 @@ public final class Localization {
         if (!isBundled(code)) {
             return false;
         }
-        Path file = langDir().resolve(code + ".yml");
-        if (Files.exists(file)) {
-            Files.copy(file, langDir().resolve(code + ".yml.bak"), StandardCopyOption.REPLACE_EXISTING);
+        Path root = langDir().toAbsolutePath().normalize();
+        Path file = root.resolve(code + ".yml").normalize();
+        Path backup = root.resolve(code + ".yml.bak");
+        Path temporary = Files.createTempFile(root, code + ".", ".restore.tmp");
+        try {
+            try (InputStream resource = plugin.getResource("lang/" + code + ".yml")) {
+                if (resource == null) {
+                    throw new IOException("No existe el idioma incluido en el JAR: " + code);
+                }
+                Files.copy(resource, temporary, StandardCopyOption.REPLACE_EXISTING);
+            }
+            YamlConfiguration restored = new YamlConfiguration();
+            try {
+                restored.load(temporary.toFile());
+            } catch (org.bukkit.configuration.InvalidConfigurationException ex) {
+                throw new IOException("El idioma incluido en el JAR no es YAML válido: " + code, ex);
+            }
+            if (Files.exists(file)) {
+                Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
+            }
+            moveAtomically(temporary, file);
+            languages.put(code, flatten(restored));
+            cache.clear();
+            return true;
+        } finally {
+            Files.deleteIfExists(temporary);
         }
-        plugin.saveResource("lang/" + code + ".yml", true);
-        languages.put(code, flatten(bundled(code)));
-        cache.clear();
-        return true;
     }
 
     /** Duplica un idioma con un nuevo código. */
@@ -298,7 +327,12 @@ public final class Localization {
             return false;
         }
         languages.put(newCode, new LinkedHashMap<>(languages.get(from)));
-        write(newCode);
+        try {
+            write(newCode);
+        } catch (IOException ex) {
+            languages.remove(newCode);
+            throw ex;
+        }
         return true;
     }
 
@@ -307,8 +341,12 @@ public final class Localization {
         if (isBundled(code) || !languages.containsKey(code)) {
             return false;
         }
+        Path file = langDir().resolve(code + ".yml").normalize();
+        if (!file.getParent().equals(langDir().toAbsolutePath().normalize())) {
+            throw new IOException("Ruta de idioma no válida: " + code);
+        }
+        Files.deleteIfExists(file);
         languages.remove(code);
-        Files.deleteIfExists(langDir().resolve(code + ".yml"));
         cache.clear();
         return true;
     }
@@ -327,8 +365,12 @@ public final class Localization {
 
     /** Importa lang/import/&lt;code&gt;.yml como idioma, tras validar que es YAML correcto. */
     public synchronized boolean importLanguage(String code) throws IOException {
-        Path source = langDir().resolve("import").resolve(code + ".yml");
-        if (!Files.exists(source) || !code.matches("[a-z]{2}_[A-Z]{2}")) {
+        if (!code.matches("[a-z]{2}_[A-Z]{2}")) {
+            return false;
+        }
+        Path importDir = langDir().resolve("import").toAbsolutePath().normalize();
+        Path source = importDir.resolve(code + ".yml").normalize();
+        if (!source.startsWith(importDir) || !Files.isRegularFile(source)) {
             return false;
         }
         YamlConfiguration yaml = new YamlConfiguration();
@@ -337,8 +379,17 @@ public final class Localization {
         } catch (org.bukkit.configuration.InvalidConfigurationException ex) {
             throw new IOException("YAML inválido: " + ex.getMessage(), ex);
         }
-        languages.put(code, flatten(yaml));
-        write(code);
+        Map<String, String> previous = languages.put(code, flatten(yaml));
+        try {
+            write(code);
+        } catch (IOException ex) {
+            if (previous == null) {
+                languages.remove(code);
+            } else {
+                languages.put(code, previous);
+            }
+            throw ex;
+        }
         cache.clear();
         return true;
     }
@@ -361,11 +412,38 @@ public final class Localization {
     }
 
     private void write(String code) throws IOException {
-        YamlConfiguration yaml = new YamlConfiguration();
-        for (Map.Entry<String, String> entry : languages.get(code).entrySet()) {
-            yaml.set(entry.getKey(), entry.getValue());
+        if (!code.matches("[a-z]{2}_[A-Z]{2}")) {
+            throw new IOException("Código de idioma no válido: " + code);
         }
-        yaml.save(langDir().resolve(code + ".yml").toFile());
+        Map<String, String> values = languages.get(code);
+        if (values == null) {
+            throw new IOException("Idioma desconocido: " + code);
+        }
+        Path root = langDir().toAbsolutePath().normalize();
+        Path target = root.resolve(code + ".yml").normalize();
+        if (!target.startsWith(root)) {
+            throw new IOException("Ruta de idioma fuera de la carpeta lang: " + code);
+        }
+        Files.createDirectories(root);
+        Path temporary = Files.createTempFile(root, code + ".", ".sourcecore.tmp");
+        try {
+            YamlConfiguration yaml = new YamlConfiguration();
+            for (Map.Entry<String, String> entry : values.entrySet()) {
+                yaml.set(entry.getKey(), entry.getValue());
+            }
+            yaml.save(temporary.toFile());
+            moveAtomically(temporary, target);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
+
+    private static void moveAtomically(Path source, Path target) throws IOException {
+        try {
+            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException ex) {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     public static String normalize(String code) {
