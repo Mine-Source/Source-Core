@@ -228,6 +228,17 @@ public final class Settings {
                     + tpsWarn + ".");
             fixed++;
         }
+        int historySamples = performance.getInt("monitor.history-samples", 120);
+        int alertWindow = Math.max(1, performance.getInt("alerts.window-samples", 3));
+        if (historySamples < alertWindow) {
+            performance.set("monitor.history-samples", alertWindow);
+            if (correctedFiles != null) {
+                correctedFiles.add(PERF);
+            }
+            logger.warning("performance.yml: monitor.history-samples no puede ser menor que alerts.window-samples; se ajustó a "
+                    + alertWindow + ".");
+            fixed++;
+        }
 
         YamlConfiguration config = configs.get(CFG);
         int nearDefault = config.getInt("player-info.near.default-radius", 50);
