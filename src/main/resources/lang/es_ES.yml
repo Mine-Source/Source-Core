@@ -162,7 +162,7 @@ commands:
     optimize-header: "<aqua>Recomendaciones: <white><count></white> de <white><rules></white> reglas evaluadas"
     optimize-line: "<dark_gray> - <white><rule> <gray>(<file> <path>): <red><current></red> -> <green><recommended></green>\n<gray>   <reason>\n<gray>   Impacto: <impact>\n<gray>   Gameplay: <gameplay>"
     optimize-none: "<red>No hay ninguna optimización pendiente de confirmar (o expiró)."
-    optimize-pending: "<yellow>Se aplicará <white><rule></white> a los archivos del servidor. Se hará copia de seguridad en <white><backup></white>.\n<yellow>Escribe <white>/sourcecore optimize confirm</white> en 60 segundos para confirmar."
+    optimize-pending: "<yellow>Se aplicará <white><rule></white>. Impacto: <impact>\n<yellow>Gameplay: <gameplay>\n<yellow>Copia de seguridad: <white><backup></white>. Escribe <white>/sourcecore optimize confirm</white> en 60 segundos para confirmar."
     optimize-usage: "<red>Uso: /sourcecore optimize [list|apply regla|confirm]"
     performance-body: "<gradient:#4facfe:#00f2fe><bold>Rendimiento</bold></gradient>\n<gray>TPS: <white><tps> <dark_gray>| <gray>MSPT: <white><mspt>\n<gray>Memoria: <white><used>/<max> MB <gray>(<percent>%) <dark_gray>| <gray>GC: <white><gc>%\n<gray>CPU: <white><cpu>% <dark_gray>| <gray>Chunks: <white><chunks> <dark_gray>| <gray>Entidades: <white><entities> <dark_gray>| <gray>Jugadores: <white><players>"
     performance-world: "<dark_gray> - <white><world> <gray>jugadores <white><players> <gray>chunks <white><chunks> <gray>entidades <white><entities> <gray>tiles <white><tiles>"
