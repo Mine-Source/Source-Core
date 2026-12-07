@@ -125,6 +125,7 @@ public final class Settings {
         add(Setting.list("block-worlds", "blocks", LIM, "block-limiter.disabled-worlds", "WORLD"));
 
         // Limpieza
+        add(Setting.bool("cleanup-protect-valuables", "cleanup", PERF, "cleanup.protect-valuable-items"));
         add(Setting.integer("cleanup-min-age", "cleanup", PERF, "cleanup.item-min-age-seconds", 0, 3600, 10));
         add(Setting.integer("cleanup-timeout", "cleanup", PERF, "cleanup.confirm-timeout-seconds", 10, 600, 10));
         add(Setting.decimal("cleanup-protect", "cleanup", PERF, "cleanup.protect-near-players-radius", 0.0, 128.0, 4.0));
