@@ -231,8 +231,8 @@ public final class AfkModule extends AbstractModule implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onMove(PlayerMoveEvent event) {
         Player player = event.getPlayer();
+        // Un intento de movimiento cancelado no desplazó al jugador y no debe reiniciar el AFK.
         if (event.isCancelled()) {
-            activity(player);
             return;
         }
         var from = event.getFrom();
