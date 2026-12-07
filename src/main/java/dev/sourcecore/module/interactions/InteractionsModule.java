@@ -212,8 +212,12 @@ public final class InteractionsModule extends AbstractModule implements Listener
                 // Safe Cleanup debe reconocer este ArmorStand como entidad auxiliar del propio plugin.
                 as.getPersistentDataContainer().set(seatKey, PersistentDataType.BYTE, (byte) 1);
             });
-            if (!stand.isValid() || !stand.addPassenger(player)) {
-                stand.remove();
+            if (stand == null || !stand.isValid() || !player.isOnline()
+                    || !player.getWorld().equals(block.getWorld()) || !seatable(block) || !hasRoom(block)
+                    || !stand.addPassenger(player)) {
+                if (stand != null) {
+                    stand.remove();
+                }
                 occupied.remove(key);
                 return;
             }
