@@ -481,7 +481,9 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         Material material = source.getType();
         if (target.getType() == material) return;
         if (tracked.contains(material) || tracked.contains(target.getType())) {
+            Material replaced = target.getType();
             invalidate(target);
+            if (tracked.contains(replaced)) recordChange("remove", target, replaced, null);
             if (tracked.contains(material)) recordChange("place", target, material, null);
         }
     }
