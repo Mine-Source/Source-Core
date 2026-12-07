@@ -1451,7 +1451,7 @@ guide:
       name: "<aqua>Primeros pasos"
       summary: "<gray>Cómo funciona este servidor y dónde pedir ayuda."
     stations:
-      lore: "<gray>Comandos como <white>/craft</white>, <white>/anvil</white>, <white>/enderchest</white> o <white>/dispose</white> abren estaciones sin necesidad de bloques.\n<gray>Dependen de tus permisos."
+      lore: "<gray>Comandos como <white>/craft</white>, <white>/anvil</white>, <white>/grindstone</white>, <white>/loom</white>, <white>/stonecutter</white>, <white>/cartography</white>, <white>/smithing</white> y <white>/enchanting</white> abren estaciones sin bloques.\n<gray>También puedes usar <white>/enderchest</white> y <white>/dispose</white>. Dependen de tus permisos."
       name: "<aqua>Estaciones"
       summary: "<gray>Mesas de trabajo virtuales."
   run-command:
