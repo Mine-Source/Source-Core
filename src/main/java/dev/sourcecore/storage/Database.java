@@ -12,6 +12,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -33,6 +34,7 @@ public final class Database implements AutoCloseable {
     private final Logger logger;
     private final ExecutorService executor;
     private Connection connection;
+    private final Object submissionLock = new Object();
     private volatile boolean closed;
 
     public Database(Path file, boolean wal, int busyTimeoutMs, Logger logger) {
@@ -86,21 +88,23 @@ public final class Database implements AutoCloseable {
 
     public <T> CompletableFuture<T> supply(SqlFunction<Connection, T> function) {
         CompletableFuture<T> future = new CompletableFuture<>();
-        if (closed) {
-            future.completeExceptionally(new SQLException("La base de datos está cerrada"));
-            return future;
-        }
-        try {
-            executor.execute(() -> {
-                try {
-                    future.complete(function.apply(connection));
-                } catch (Throwable ex) {
-                    logger.log(Level.WARNING, "Error SQL: " + ex.getMessage(), ex);
-                    future.completeExceptionally(ex);
-                }
-            });
-        } catch (RuntimeException ex) {
-            future.completeExceptionally(ex);
+        synchronized (submissionLock) {
+            if (closed) {
+                future.completeExceptionally(new SQLException("La base de datos está cerrada"));
+                return future;
+            }
+            try {
+                executor.execute(() -> {
+                    try {
+                        future.complete(function.apply(connection));
+                    } catch (Throwable ex) {
+                        logger.log(Level.WARNING, "Error SQL: " + ex.getMessage(), ex);
+                        future.completeExceptionally(ex);
+                    }
+                });
+            } catch (RuntimeException ex) {
+                future.completeExceptionally(ex);
+            }
         }
         return future;
     }
@@ -135,22 +139,62 @@ public final class Database implements AutoCloseable {
         return closed;
     }
 
-    /** Espera a que terminen las operaciones pendientes y cierra la conexión. */
+    /** Espera a las operaciones pendientes y cierra SQLite desde el hilo propietario de la conexión. */
     @Override
     public void close() {
-        if (closed) {
-            return;
+        boolean closeQueued = false;
+        synchronized (submissionLock) {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            try {
+                // Se encola después de todas las operaciones aceptadas. Ninguna operación nueva puede
+                // adelantarse porque supply() y close() comparten submissionLock.
+                executor.execute(this::closeConnection);
+                closeQueued = true;
+            } catch (RejectedExecutionException ignored) {
+                // Cola saturada: se cerrará tras terminar el executor, nunca en paralelo con una consulta.
+            }
+            executor.shutdown();
         }
-        closed = true;
-        executor.shutdown();
+
         try {
             if (!executor.awaitTermination(10, TimeUnit.SECONDS)) {
-                executor.shutdownNow();
+                logger.warning("SQLite sigue drenando operaciones al apagar SourceCore; el cierre se completará en segundo plano.");
+                if (!closeQueued) {
+                    closeAfterTermination();
+                }
             }
         } catch (InterruptedException ex) {
-            executor.shutdownNow();
             Thread.currentThread().interrupt();
+            if (!closeQueued) {
+                closeAfterTermination();
+            }
         }
+
+        // Si no se pudo encolar el cierre y el worker ya terminó, ahora es seguro cerrar desde aquí.
+        if (!closeQueued && executor.isTerminated()) {
+            closeConnection();
+        }
+    }
+
+    private void closeAfterTermination() {
+        Thread cleanup = new Thread(() -> {
+            try {
+                executor.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+            if (executor.isTerminated()) {
+                closeConnection();
+            }
+        }, "SourceCore-SQLite-Cleanup");
+        cleanup.setDaemon(true);
+        cleanup.start();
+    }
+
+    private void closeConnection() {
         try {
             if (connection != null && !connection.isClosed()) {
                 connection.close();
