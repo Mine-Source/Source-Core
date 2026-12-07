@@ -23,8 +23,8 @@ import java.util.UUID;
 
 /**
  * Expansión opcional de PlaceholderAPI. PlaceholderAPI puede resolver placeholders desde tareas asíncronas;
- * por eso las consultas solo leen snapshots inmutables publicados desde el hilo principal y nunca consultan
- * módulos, jugadores, inventarios ni estadísticas Bukkit desde el hilo que solicita el placeholder.
+ * por eso las consultas solo leen snapshots inmutables publicados desde el hilo principal. En la petición se usa
+ * únicamente el UUID inmutable del jugador recibido; nunca se consulta su estado Bukkit en el hilo solicitante.
  */
 public final class PapiHook extends PlaceholderExpansion {
 
@@ -123,6 +123,7 @@ public final class PapiHook extends PlaceholderExpansion {
         if (player == null) {
             return null;
         }
+        // getUniqueId() solo identifica la clave del snapshot; no se leen estado ni propiedades mutables del jugador.
         PlayerSnapshot snapshot = playerSnapshots.get(player.getUniqueId());
         if (snapshot == null) {
             return null;
