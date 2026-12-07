@@ -6,7 +6,6 @@ import dev.sourcecore.util.Chunks;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.Bisected;
@@ -25,7 +24,6 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.EquipmentSlot;
-import org.bukkit.persistence.PersistentDataType;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -48,14 +46,12 @@ public final class InteractionsModule extends AbstractModule implements Listener
     private record Seat(UUID stand, Location blockCenter, SeatPos pos) {
     }
 
-    private final NamespacedKey seatKey;
     private final Map<UUID, Seat> seats = new HashMap<>();
     private final Set<SeatPos> occupied = new HashSet<>();
     private final Set<Material> extra = new HashSet<>();
 
     public InteractionsModule(SourceCorePlugin plugin) {
         super(plugin, "interactions");
-        this.seatKey = new NamespacedKey(plugin, "seat");
     }
 
     @Override
@@ -170,7 +166,6 @@ public final class InteractionsModule extends AbstractModule implements Listener
             as.setInvulnerable(true);
             as.setPersistent(false);
             as.setSmall(true);
-            as.getPersistentDataContainer().set(seatKey, PersistentDataType.BYTE, (byte) 1);
         });
         if (!stand.addPassenger(player)) {
             stand.remove();
