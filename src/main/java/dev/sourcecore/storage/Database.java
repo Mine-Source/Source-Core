@@ -128,11 +128,22 @@ public final class Database implements AutoCloseable {
     /** Ejecuta una operación dentro de una transacción (commit o rollback). */
     public <T> CompletableFuture<T> transaction(SqlFunction<Connection, T> function) {
         return supply(conn -> {
-            boolean previous = conn.getAutoCommit();
+            boolean previous;
+            try {
+                previous = conn.getAutoCommit();
+            } catch (SQLException ex) {
+                markConnectionBroken(conn, ex);
+                throw ex;
+            }
             if (!previous) {
                 throw new SQLException("No se permiten transacciones SQLite anidadas en la conexión compartida.");
             }
-            conn.setAutoCommit(false);
+            try {
+                conn.setAutoCommit(false);
+            } catch (SQLException ex) {
+                markConnectionBroken(conn, ex);
+                throw ex;
+            }
             Throwable failure = null;
             try {
                 T result = function.apply(conn);
@@ -151,12 +162,7 @@ public final class Database implements AutoCloseable {
                     conn.setAutoCommit(previous);
                 } catch (SQLException restoreFailure) {
                     // Una conexión que no puede restaurar su modo transaccional no debe reutilizarse.
-                    connectionFailure = restoreFailure;
-                    try {
-                        conn.close();
-                    } catch (SQLException closeFailure) {
-                        restoreFailure.addSuppressed(closeFailure);
-                    }
+                    markConnectionBroken(conn, restoreFailure);
                     if (failure != null) {
                         failure.addSuppressed(restoreFailure);
                     } else {
@@ -165,6 +171,17 @@ public final class Database implements AutoCloseable {
                 }
             }
         });
+    }
+
+    private void markConnectionBroken(Connection conn, SQLException failure) {
+        connectionFailure = failure;
+        try {
+            conn.close();
+        } catch (SQLException closeFailure) {
+            if (closeFailure != failure) {
+                failure.addSuppressed(closeFailure);
+            }
+        }
     }
 
     public Path file() {
