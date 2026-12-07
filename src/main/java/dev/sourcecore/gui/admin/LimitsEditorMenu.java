@@ -2,6 +2,7 @@ package dev.sourcecore.gui.admin;
 
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.gui.ItemBuilder;
+import dev.sourcecore.gui.ConfirmMenu;
 import dev.sourcecore.gui.Menu;
 import dev.sourcecore.gui.MenuItem;
 import dev.sourcecore.gui.PagedMenu;
