@@ -246,8 +246,17 @@ public final class SourceCorePlugin extends JavaPlugin {
     }
 
     public Set<String> enabledLanguages() {
-        Set<String> set = new LinkedHashSet<>(configs.get("config.yml").getStringList("language.enabled"));
-        set.add(localization.defaultLanguage());
+        Set<String> set = new LinkedHashSet<>();
+        for (String configured : configs.get("config.yml").getStringList("language.enabled")) {
+            String code = Localization.normalize(configured);
+            if (code != null && localization.exists(code)) {
+                set.add(code);
+            }
+        }
+        String defaultLanguage = localization.defaultLanguage();
+        if (localization.exists(defaultLanguage)) {
+            set.add(defaultLanguage);
+        }
         return set;
     }
 
