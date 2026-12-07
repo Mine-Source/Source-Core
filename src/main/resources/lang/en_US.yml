@@ -258,6 +258,7 @@ gui:
     none: "<red>There are no backups of <white><file></white>."
     restored: "<green><white><file></white> restored from its backup."
     reload-failed: "<red>Backup for <white><file></white> was restored to disk, but reload failed. Check the console; active settings were not changed.</red>"
+    restart-required: "<yellow><white><file></white> was restored, but SQLite settings only take effect after a server restart.</yellow>"
     title: "<dark_aqua>Backups"
   redstone-settings:
     title: "<dark_aqua>Redstone settings"
