@@ -65,6 +65,7 @@ public final class ItemStackingModule extends AbstractModule implements Listener
         plugin.tracker().release();
         pendingChecks.clear();
         queueScheduled = false;
+        queueFailureLogged = false;
         merged.reset();
     }
 
@@ -165,7 +166,6 @@ public final class ItemStackingModule extends AbstractModule implements Listener
                 UUID id = pendingChecks.poll().id();
                 try {
                     mergeById(id);
-                    queueFailureLogged = false;
                 } catch (RuntimeException ex) {
                     if (!queueFailureLogged) {
                         plugin.getLogger().log(Level.SEVERE,
