@@ -357,10 +357,19 @@ public final class Localization {
         if (!languages.containsKey(code)) {
             throw new IOException("Idioma desconocido: " + code);
         }
-        Path dir = langDir().resolve("export");
+        Path root = langDir().toAbsolutePath().normalize();
+        Path dir = root.resolve("export").normalize();
         Files.createDirectories(dir);
-        Path target = dir.resolve(code + ".yml");
-        Files.copy(langDir().resolve(code + ".yml"), target, StandardCopyOption.REPLACE_EXISTING);
+        if (Files.isSymbolicLink(dir) || !dir.toRealPath().startsWith(root.toRealPath())) {
+            throw new IOException("La carpeta de exportación resuelve fuera de la carpeta lang.");
+        }
+        Path source = root.resolve(code + ".yml").normalize();
+        Path target = dir.resolve(code + ".yml").normalize();
+        if (!source.startsWith(root) || !target.startsWith(dir) || Files.isSymbolicLink(source)
+                || Files.isSymbolicLink(target) || !source.toRealPath().startsWith(root.toRealPath())) {
+            throw new IOException("La ruta del idioma o de exportación no es segura.");
+        }
+        Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
         return target;
     }
 
@@ -401,16 +410,21 @@ public final class Localization {
 
     /** Códigos de archivos disponibles en lang/import/. */
     public List<String> importable() {
-        Path dir = langDir().resolve("import");
-        if (!Files.isDirectory(dir)) {
-            return List.of();
-        }
-        try (Stream<Path> stream = Files.list(dir)) {
-            return stream.map(p -> p.getFileName().toString())
-                    .filter(n -> n.endsWith(".yml"))
-                    .map(n -> n.substring(0, n.length() - 4))
-                    .sorted()
-                    .toList();
+        Path root = langDir().toAbsolutePath().normalize();
+        Path dir = root.resolve("import").normalize();
+        try {
+            if (Files.isSymbolicLink(dir) || !Files.isDirectory(dir)
+                    || !dir.toRealPath().startsWith(root.toRealPath())) {
+                return List.of();
+            }
+            try (Stream<Path> stream = Files.list(dir)) {
+                return stream.filter(path -> !Files.isSymbolicLink(path) && Files.isRegularFile(path))
+                        .map(path -> path.getFileName().toString())
+                        .filter(name -> name.endsWith(".yml"))
+                        .map(name -> name.substring(0, name.length() - 4))
+                        .sorted()
+                        .toList();
+            }
         } catch (IOException ex) {
             return List.of();
         }
