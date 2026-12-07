@@ -111,7 +111,7 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
             for (String name : worldTypes.getKeys(false)) {
                 Map<EntityType, Integer> types = new HashMap<>();
                 readTypes(worldTypes.getConfigurationSection(name), types);
-                worldTypeOverrides.put(name, types);
+                worldTypeOverrides.put(WorldKeys.decode(name), types);
             }
         }
         disabledWorlds.addAll(root.getStringList("disabled-worlds"));
