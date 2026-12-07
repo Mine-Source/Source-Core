@@ -152,6 +152,19 @@ public final class ConfigManager {
         return plugin.getDataFolder().toPath().resolve("backups");
     }
 
+    private Path safeBackupDir() throws IOException {
+        Path data = plugin.getDataFolder().toPath().toAbsolutePath().normalize();
+        Path directory = data.resolve("backups").normalize();
+        if (!directory.startsWith(data)) {
+            throw new IOException("La carpeta de backups está fuera de SourceCore.");
+        }
+        Files.createDirectories(directory);
+        if (!directory.toRealPath().startsWith(data.toRealPath())) {
+            throw new IOException("La carpeta de backups resuelve fuera de SourceCore.");
+        }
+        return directory;
+    }
+
     /** Guarda un archivo creando antes una copia de seguridad. */
     public void save(String file) throws IOException {
         saveAll(List.of(file));
@@ -254,12 +267,19 @@ public final class ConfigManager {
     /** Copia el archivo actual a backups/. Devuelve la copia o null si no existía. */
     public Path backup(String file) throws IOException {
         requireAllowedFile(file);
-        Path source = plugin.getDataFolder().toPath().resolve(file);
+        Path data = plugin.getDataFolder().toPath().toAbsolutePath().normalize();
+        Path source = data.resolve(file).normalize();
+        if (!source.startsWith(data) || Files.isSymbolicLink(source)) {
+            throw new IOException("El archivo de configuración no es una ruta local segura: " + file);
+        }
         if (!Files.exists(source)) {
             return null;
         }
-        Files.createDirectories(backupDir());
-        Path copy = backupDir().resolve(file + "." + LocalDateTime.now().format(STAMP)
+        if (!source.toRealPath().startsWith(data.toRealPath())) {
+            throw new IOException("El archivo de configuración resuelve fuera de SourceCore: " + file);
+        }
+        Path directory = safeBackupDir();
+        Path copy = directory.resolve(file + "." + LocalDateTime.now().format(STAMP)
                 + "-" + UUID.randomUUID().toString().substring(0, 8) + ".bak");
         Files.copy(source, copy);
         prune(file);
@@ -277,13 +297,22 @@ public final class ConfigManager {
     /** Copias de un archivo, de la más reciente a la más antigua. */
     public List<Path> listBackups(String file) throws IOException {
         requireAllowedFile(file);
-        Path dir = backupDir();
-        if (!Files.isDirectory(dir)) {
+        Path data = plugin.getDataFolder().toPath().toAbsolutePath().normalize();
+        Path dir = data.resolve("backups").normalize();
+        if (!dir.startsWith(data)) {
+            throw new IOException("La carpeta de backups está fuera de SourceCore.");
+        }
+        if (!Files.exists(dir)) {
             return List.of();
+        }
+        if (Files.isSymbolicLink(dir) || !dir.toRealPath().startsWith(data.toRealPath())) {
+            throw new IOException("La carpeta de backups resuelve fuera de SourceCore.");
         }
         try (Stream<Path> stream = Files.list(dir)) {
             return stream
-                    .filter(p -> p.getFileName().toString().startsWith(file + "."))
+                    .filter(p -> !Files.isSymbolicLink(p) && Files.isRegularFile(p)
+                            && p.getFileName().toString().startsWith(file + ".")
+                            && p.getFileName().toString().endsWith(".bak"))
                     .sorted((a, b) -> b.getFileName().toString().compareTo(a.getFileName().toString()))
                     .toList();
         }
@@ -297,8 +326,8 @@ public final class ConfigManager {
             return false;
         }
         Path selectedBackup = backups.get(0);
-        Files.createDirectories(backupDir());
-        Path restoreSource = Files.createTempFile(backupDir(), "rollback-" + file + "-", ".source.tmp");
+        Path directory = safeBackupDir();
+        Path restoreSource = Files.createTempFile(directory, "rollback-" + file + "-", ".source.tmp");
         Path target = plugin.getDataFolder().toPath().resolve(file);
         Path temporary = null;
         try {
