@@ -248,7 +248,9 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
                 }
                 case ENTITY_TYPES, ENTITY_RADIUS_TYPES, ENTITY_WORLD_TYPES -> SelectorMenu.entityTypes(plugin, viewer, "gui.limits.pick-entity", back,
                         (EntityType type) -> add(type.name())).open();
-                case BLOCKS, BLOCK_AREA, BLOCK_WORLD, REDSTONE, REDSTONE_REGION -> SelectorMenu.materials(plugin, viewer, "gui.limits.pick-block", true, back,
+                case BLOCKS, BLOCK_AREA, BLOCK_WORLD -> SelectorMenu.materials(plugin, viewer, "gui.limits.pick-block", true, back,
+                        (Material material) -> add(material.name())).open();
+                case REDSTONE, REDSTONE_REGION -> SelectorMenu.redstoneMaterials(plugin, viewer, "gui.limits.pick-block", back,
                         (Material material) -> add(material.name())).open();
             }
         });
