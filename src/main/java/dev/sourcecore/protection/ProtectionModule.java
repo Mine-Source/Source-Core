@@ -74,6 +74,7 @@ public final class ProtectionModule extends AbstractModule implements Listener {
     }
 
     private final Map<UUID, Map<RateAction, Window>> windows = new HashMap<>();
+    private final Map<String, String> warnedConfigValues = new HashMap<>();
     private final Map<RateAction, Long> violations = new EnumMap<>(RateAction.class);
     private final Set<UUID> sanitizing = new HashSet<>();
     private final Set<UUID> deferredSplitWarnings = new HashSet<>();
@@ -122,22 +123,32 @@ public final class ProtectionModule extends AbstractModule implements Listener {
     private int boundedConfigInt(String path, int fallback, int min, int max) {
         Object raw = cfg().get(path);
         if (raw == null) {
+            warnedConfigValues.remove(path);
             return fallback;
         }
         if (!(raw instanceof Number number)) {
-            plugin.getLogger().warning("config.yml: '" + path + "' debe ser un número entero; se usa " + fallback + ".");
+            warnConfig(path, raw, "debe ser un número entero; se usa " + fallback + ".");
             return fallback;
         }
         double numeric = number.doubleValue();
         if (!Double.isFinite(numeric) || numeric != Math.rint(numeric)) {
-            plugin.getLogger().warning("config.yml: '" + path + "' debe ser un entero finito; se usa " + fallback + ".");
+            warnConfig(path, raw, "debe ser un entero finito; se usa " + fallback + ".");
             return fallback;
         }
         if (numeric < min || numeric > max) {
-            plugin.getLogger().warning("config.yml: '" + path + "' fuera de rango; se limita a [" + min + ", " + max + "].");
+            warnConfig(path, raw, "fuera de rango; se limita a [" + min + ", " + max + "].");
             numeric = Math.max(min, Math.min(max, numeric));
+        } else {
+            warnedConfigValues.remove(path);
         }
         return (int) numeric;
+    }
+
+    private void warnConfig(String path, Object raw, String reason) {
+        String signature = String.valueOf(raw) + "|" + reason;
+        if (!signature.equals(warnedConfigValues.put(path, signature))) {
+            plugin.getLogger().warning("config.yml: '" + path + "' " + reason);
+        }
     }
 
     private void cleanup() {
