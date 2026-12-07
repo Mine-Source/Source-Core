@@ -184,23 +184,27 @@ public final class EntityTracker implements Listener {
      * seguimiento no está activo.
      */
     public synchronized boolean ensureChunk(World world, int chunkX, int chunkZ) {
-        if (users == 0) {
+        if (users == 0 || world == null) {
             return false;
         }
         if (populated) {
             return true;
         }
+        // No marcar como resuelto un chunk descargado o cuyas entidades aún no están disponibles:
+        // la población inicial debe poder incorporarlo cuando realmente esté listo.
+        if (!world.isChunkLoaded(chunkX, chunkZ)) {
+            return false;
+        }
+        Chunk chunk = world.getChunkAt(chunkX, chunkZ);
+        if (!chunk.isEntitiesLoaded()) {
+            return false;
+        }
         Set<Long> done = ensured.computeIfAbsent(world.getUID(), k -> new HashSet<>());
         if (!done.add(Chunks.key(chunkX, chunkZ))) {
             return true;
         }
-        if (world.isChunkLoaded(chunkX, chunkZ)) {
-            Chunk chunk = world.getChunkAt(chunkX, chunkZ);
-            if (chunk.isEntitiesLoaded()) {
-                for (Entity entity : chunk.getEntities()) {
-                    track(entity);
-                }
-            }
+        for (Entity entity : chunk.getEntities()) {
+            track(entity);
         }
         return true;
     }
