@@ -39,6 +39,7 @@ public final class PerformanceModule extends AbstractModule {
     private final List<GarbageCollectorMXBean> collectors = ManagementFactory.getGarbageCollectorMXBeans();
     private long lastGcMillis;
     private long lastSampleMillis;
+    private long lastSampleNanos;
     private volatile List<WorldStats> worlds = List.of();
 
     public PerformanceModule(SourceCorePlugin plugin) {
@@ -50,6 +51,7 @@ public final class PerformanceModule extends AbstractModule {
         plugin.tracker().acquire();
         lastGcMillis = totalGcMillis();
         lastSampleMillis = System.currentTimeMillis();
+        lastSampleNanos = System.nanoTime();
         long interval = Math.max(20, plugin.configs().get("performance.yml").getInt("monitor.sample-interval-ticks", 100));
         repeat(this::sample, interval, interval);
     }
@@ -134,11 +136,14 @@ public final class PerformanceModule extends AbstractModule {
 
     private void sample() {
         long now = System.currentTimeMillis();
+        long nowNanos = System.nanoTime();
         long gc = totalGcMillis();
-        long elapsed = Math.max(1L, now - lastSampleMillis);
-        double gcPercent = Math.min(100.0, Math.max(0.0, (gc - lastGcMillis) * 100.0 / elapsed));
+        double elapsedMillis = Math.max(0.001, (nowNanos - lastSampleNanos) / 1_000_000.0);
+        double gcPercent = Math.min(100.0, Math.max(0.0,
+                Math.max(0L, gc - lastGcMillis) * 100.0 / elapsedMillis));
         lastGcMillis = gc;
         lastSampleMillis = now;
+        lastSampleNanos = nowNanos;
 
         MemoryUsage heap = memory.getHeapMemoryUsage();
         List<WorldStats> stats = new ArrayList<>();
