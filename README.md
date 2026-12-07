@@ -778,8 +778,7 @@ Módulo `cleanup`. Elimina ítems del suelo y mobs sobrantes **siempre con vista
 
 (También hay menú: `/sourcecore` → Herramientas → Limpieza.)
 
-Salvaguardas: nunca elimina ítems de la lista `exclude-items`, ni objetos/mobs **cerca de jugadores**, ni ítems
-más jóvenes que `item-min-age-seconds`. La confirmación conserva exactamente los candidatos de la vista previa y
+Salvaguardas: nunca elimina ítems de `exclude-items`, ni objetos/mobs **cerca de jugadores**, ni ítems más jóvenes que `item-min-age-seconds`. También protege ítems con nombre, PDC, duración ilimitada o pickup delay especial (32767), y mobs bebé, bosses, domesticados, persistentes, equipados, con nombre, leash, pasajeros, vehículo o PDC. La confirmación conserva exactamente los candidatos de la vista previa y
 vuelve a validar cada entidad antes de eliminarla. El límite seguro es 20.000 candidatos por operación; si se supera,
 reduce el alcance o divide la limpieza. El escaneo de vista previa es síncrono y solo inspecciona entidades cargadas:
 úsalo en momentos de baja actividad. La confirmación caduca si tardas demasiado.
