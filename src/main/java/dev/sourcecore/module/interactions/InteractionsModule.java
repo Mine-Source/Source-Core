@@ -218,12 +218,17 @@ public final class InteractionsModule extends AbstractModule implements Listener
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) {
                         continue;
                     }
+                    int blockX = baseX + dx;
+                    int blockZ = baseZ + dz;
+                    if (!world.isChunkLoaded(blockX >> 4, blockZ >> 4)) {
+                        continue;
+                    }
                     for (int dy : verticalOffsets) {
                         int floorY = baseY + dy;
                         if (floorY < world.getMinHeight() || floorY + 2 >= world.getMaxHeight()) {
                             continue;
                         }
-                        Block floor = world.getBlockAt(baseX + dx, floorY, baseZ + dz);
+                        Block floor = world.getBlockAt(blockX, floorY, blockZ);
                         Block feet = floor.getRelative(BlockFace.UP);
                         Block head = feet.getRelative(BlockFace.UP);
                         if (!floor.isSolid() || floor.isLiquid()
