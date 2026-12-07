@@ -35,6 +35,7 @@ public final class PlayerService {
     /** Datos leídos durante pre-login que solo se promueven a la caché al entrar realmente. */
     private final Map<UUID, PendingLoad> pendingLoads = new ConcurrentHashMap<>();
     private BukkitTask pendingCleanup;
+    private volatile boolean shuttingDown;
 
     public PlayerService(SourceCorePlugin plugin, PlayerRepository repository) {
         this.plugin = plugin;
@@ -52,6 +53,9 @@ public final class PlayerService {
 
     /** Carga bloqueante: usar solo desde hilos asíncronos (AsyncPlayerPreLoginEvent). */
     public boolean loadBlocking(UUID uuid, String name) {
+        if (shuttingDown || !plugin.isEnabled()) {
+            return false;
+        }
         PlayerData data;
         try {
             data = repository.load(uuid).join().orElse(null);
@@ -65,14 +69,22 @@ public final class PlayerService {
         }
         data.name(name);
         long now = System.nanoTime();
-        pendingLoads.entrySet().removeIf(entry -> now - entry.getValue().loadedAtNanos() > PENDING_LOAD_TTL_NANOS);
-        if (pendingLoads.size() >= MAX_PENDING_LOADS && !pendingLoads.containsKey(uuid)) {
-            plugin.getLogger().warning("Cola de cargas de pre-login llena; se rechaza temporalmente la conexión de "
-                    + name + " para proteger la memoria y los datos persistentes.");
-            return false;
+        synchronized (this) {
+            if (shuttingDown || !plugin.isEnabled()) {
+                return false;
+            }
+            // La admisión y el límite comparten el mismo lock: varios pre-login simultáneos no pueden
+            // superar MAX_PENDING_LOADS por una carrera entre size() y put().
+            pendingLoads.entrySet().removeIf(entry ->
+                    now - entry.getValue().loadedAtNanos() > PENDING_LOAD_TTL_NANOS);
+            if (pendingLoads.size() >= MAX_PENDING_LOADS && !pendingLoads.containsKey(uuid)) {
+                plugin.getLogger().warning("Cola de cargas de pre-login llena; se rechaza temporalmente la conexión de "
+                        + name + " para proteger la memoria y los datos persistentes.");
+                return false;
+            }
+            pendingLoads.put(uuid, new PendingLoad(data, now));
+            schedulePendingCleanup();
         }
-        pendingLoads.put(uuid, new PendingLoad(data, now));
-        schedulePendingCleanup();
         return true;
     }
 
@@ -181,6 +193,7 @@ public final class PlayerService {
 
     /** Guarda y espera las escrituras de salida antes de cerrar SQLite (apagado). */
     public void flushAll() {
+        shuttingDown = true;
         List<CompletableFuture<Void>> saves = new ArrayList<>();
         List<PlayerData> finalSnapshots = new ArrayList<>();
         Set<UUID> captured = new HashSet<>();
