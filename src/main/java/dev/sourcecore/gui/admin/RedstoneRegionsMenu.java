@@ -133,8 +133,13 @@ public final class RedstoneRegionsMenu extends PagedMenu<String> {
 
     private void askBounds(String id, World world, int[] values, int index) {
         if (index >= COORDINATES.length) {
-            if (values[1] < world.getMinHeight() || values[1] >= world.getMaxHeight()
-                    || values[4] < world.getMinHeight() || values[4] >= world.getMaxHeight()) {
+            // Normaliza antes de validar Y: el usuario puede introducir los extremos en cualquier orden.
+            int[] normalized = {
+                    Math.min(values[0], values[3]), Math.min(values[1], values[4]), Math.min(values[2], values[5]),
+                    Math.max(values[0], values[3]), Math.max(values[1], values[4]), Math.max(values[2], values[5])
+            };
+            if (normalized[1] < world.getMinHeight() || normalized[1] >= world.getMaxHeight()
+                    || normalized[4] < world.getMinHeight() || normalized[4] >= world.getMaxHeight()) {
                 msg().error(viewer, "gui.redstone-regions.invalid-y",
                         Messenger.p("min", world.getMinHeight()), Messenger.p("max", world.getMaxHeight() - 1));
                 open();
@@ -142,11 +147,6 @@ public final class RedstoneRegionsMenu extends PagedMenu<String> {
             }
             String path = ROOT + "." + id;
             cfg().set(path + ".world", world.getName());
-            // Normaliza límites invertidos para que lo mostrado en YAML/GUI coincida con la región aplicada.
-            int[] normalized = {
-                    Math.min(values[0], values[3]), Math.min(values[1], values[4]), Math.min(values[2], values[5]),
-                    Math.max(values[0], values[3]), Math.max(values[1], values[4]), Math.max(values[2], values[5])
-            };
             for (int i = 0; i < COORDINATES.length; i++) {
                 cfg().set(path + ".bounds." + COORDINATES[i], normalized[i]);
             }
