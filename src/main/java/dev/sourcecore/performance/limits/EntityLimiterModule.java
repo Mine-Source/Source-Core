@@ -5,6 +5,7 @@ import dev.sourcecore.core.AbstractModule;
 import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.performance.AlertService.Severity;
 import dev.sourcecore.performance.EntityTracker;
+import dev.sourcecore.util.WorldKeys;
 import dev.sourcecore.util.Chunks;
 import dev.sourcecore.util.EntityCategory;
 import org.bukkit.Location;
@@ -101,7 +102,7 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
             for (String name : worlds.getKeys(false)) {
                 Map<EntityCategory, Integer> map = new EnumMap<>(EntityCategory.class);
                 readCategories(worlds.getConfigurationSection(name), map);
-                worldOverrides.put(name, map);
+                worldOverrides.put(WorldKeys.decode(name), map);
             }
         }
         if (worldTypes != null) {
