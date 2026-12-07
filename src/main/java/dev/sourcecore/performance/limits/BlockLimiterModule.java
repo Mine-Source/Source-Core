@@ -162,6 +162,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         disabledWorlds.clear();
         ConfigurationSection root = plugin.configs().get("limits.yml").getConfigurationSection("block-limiter");
         cacheMax = 2048;
+        rescanNanos = 600_000_000_000L;
         areaRadius = 0;
         if (root != null) {
             cacheMax = Math.max(16, Math.min(16_384, root.getInt("cache-max-chunks", 2048)));
