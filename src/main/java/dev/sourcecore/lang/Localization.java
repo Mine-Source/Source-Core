@@ -408,6 +408,9 @@ public final class Localization {
         }
         Path root = safeLangRoot();
         Path dir = root.resolve("export").normalize();
+        if (Files.isSymbolicLink(dir)) {
+            throw new IOException("La carpeta de exportación no puede ser un enlace simbólico.");
+        }
         Files.createDirectories(dir);
         if (Files.isSymbolicLink(dir) || !dir.toRealPath().startsWith(root.toRealPath())) {
             throw new IOException("La carpeta de exportación resuelve fuera de la carpeta lang.");
