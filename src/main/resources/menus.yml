@@ -46,27 +46,27 @@ guide:
     start:
       icon: COMPASS
       slot: 10
-      command: help
+      command: sourcecore:help
     stations:
       icon: CRAFTING_TABLE
       slot: 12
-      command: craft
+      command: sourcecore:craft
     info:
       icon: SPYGLASS
       slot: 14
-      command: list
+      command: sourcecore:list
     afk:
       icon: CLOCK
       slot: 16
-      command: afk
+      command: sourcecore:afk
     personal:
       icon: DAYLIGHT_DETECTOR
       slot: 20
-      command: preferences
+      command: sourcecore:preferences
     language:
       icon: BOOK
       slot: 22
-      command: language
+      command: sourcecore:language
 
 menus:
   alerts:  # AlertsMenu
