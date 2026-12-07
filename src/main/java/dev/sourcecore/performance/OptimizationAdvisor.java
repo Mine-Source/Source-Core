@@ -198,6 +198,8 @@ public final class OptimizationAdvisor {
                 Files.write(temporary, lines, StandardCharsets.UTF_8);
             } else {
                 YamlConfiguration yaml = new YamlConfiguration();
+                // Preserva comentarios de Paper/Bukkit al reescribir una sola opción.
+                yaml.options().parseComments(true);
                 try {
                     yaml.load(target.toFile());
                 } catch (org.bukkit.configuration.InvalidConfigurationException ex) {
