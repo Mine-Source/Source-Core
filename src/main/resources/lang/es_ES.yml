@@ -160,7 +160,7 @@ commands:
     optimize-clean: "<green>Tu configuración ya coincide con las recomendaciones. No hay nada que optimizar."
     optimize-footer: "<gray>Aplica con <white>/sourcecore optimize apply [regla|all]</white>. Es necesario reiniciar el servidor después."
     optimize-header: "<aqua>Recomendaciones: <white><count></white> de <white><rules></white> reglas evaluadas"
-    optimize-line: "<dark_gray> - <white><rule> <gray>(<file> <path>): <red><current></red> -> <green><recommended></green>\n<gray>   <reason>"
+    optimize-line: "<dark_gray> - <white><rule> <gray>(<file> <path>): <red><current></red> -> <green><recommended></green>\n<gray>   <reason>\n<gray>   Impacto: <impact>\n<gray>   Gameplay: <gameplay>"
     optimize-none: "<red>No hay ninguna optimización pendiente de confirmar (o expiró)."
     optimize-pending: "<yellow>Se aplicarán <white><count></white> cambios en archivos del servidor. Se hará copia de seguridad en <white><backup></white>.\n<yellow>Escribe <white>/sourcecore optimize confirm</white> en 60 segundos para confirmar."
     optimize-usage: "<red>Uso: /sourcecore optimize [list|apply [regla|all]|confirm]"
