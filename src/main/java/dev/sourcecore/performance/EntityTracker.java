@@ -254,7 +254,7 @@ public final class EntityTracker implements Listener {
                         Entity entity = entities[0][indexes[1]++];
                         // El chunk puede descargarse entre dos ticks y el array conserva referencias antiguas.
                         // El evento de descarga ya pudo ejecutarse antes de que esas referencias se indexaran.
-                        if (entity.isValid()) {
+                        if (entity.isValid() && entity.isInWorld()) {
                             track(entity);
                         }
                         if ((++work & 15) == 0 && System.nanoTime() >= deadline) {
