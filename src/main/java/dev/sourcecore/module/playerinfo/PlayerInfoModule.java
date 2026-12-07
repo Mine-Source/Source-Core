@@ -55,6 +55,19 @@ public final class PlayerInfoModule extends AbstractModule {
         return module != null && module.isAfk(player);
     }
 
+    private Player onlinePlayer(String name) {
+        Player exact = onlinePlayer(name);
+        if (exact != null) {
+            return exact;
+        }
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (player.getName().equalsIgnoreCase(name)) {
+                return player;
+            }
+        }
+        return null;
+    }
+
     private boolean canView(CommandSender sender, Player target) {
         return !(sender instanceof Player viewer) || viewer.equals(target) || viewer.canSee(target);
     }
@@ -164,7 +177,7 @@ public final class PlayerInfoModule extends AbstractModule {
                     plugin.messenger().error(sender, "errors.no-permission");
                     return;
                 }
-                Player online = Bukkit.getPlayerExact(args[0]);
+                Player online = onlinePlayer(args[0]);
                 if (online != null) {
                     if (!canView(sender, online)) {
                         hiddenPlayer(sender, args[0]);
