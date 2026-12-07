@@ -117,6 +117,7 @@
 
 - [ ] Activar solo en mundo de pruebas y usar límites bajos.
 - [ ] Probar límites por chunk y área, además de overrides por mundo para el límite por chunk (no es un contador global de todos los bloques del mundo).
+- [ ] Configurar un límite global para HOPPER y un override `0` para un mundo: debe permitir colocaciones por encima del global en ese mundo; eliminar la clave debe restaurar la herencia global. El límite por área, si está activo, debe seguir aplicándose.
 - [ ] Un usuario con bypass puede construir, pero sus bloques siguen contabilizándose.
 - [ ] Una colocación cancelada por otro plugin no debe quedar contada.
 - [ ] Probar rotura, explosión, fuego, pistones, crecimiento, flujo y cambios ambientales.

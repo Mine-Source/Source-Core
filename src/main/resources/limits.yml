@@ -104,5 +104,5 @@ block-limiter:
   per-area:
     radius-chunks: 0
     limits: {}
-  worlds: {}
+  worlds: {} # Override por mundo; un 0 explícito desactiva el límite global por chunk de ese material.
   disabled-worlds: []

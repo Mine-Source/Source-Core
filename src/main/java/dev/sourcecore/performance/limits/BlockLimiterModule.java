@@ -184,7 +184,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
             if (worlds != null) {
                 for (String world : worlds.getKeys(false)) {
                     Map<Material, Integer> map = new EnumMap<>(Material.class);
-                    readMaterials(worlds.getConfigurationSection(world), map);
+                    readMaterials(worlds.getConfigurationSection(world), map, true);
                     worldLimits.put(WorldKeys.decode(world), map);
                     tracked.addAll(map.keySet());
                 }
@@ -203,6 +203,11 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
     }
 
     private void readMaterials(ConfigurationSection section, Map<Material, Integer> out) {
+        readMaterials(section, out, false);
+    }
+
+    /** World overrides preserve explicit zero so administrators can disable an inherited per-chunk limit. */
+    private void readMaterials(ConfigurationSection section, Map<Material, Integer> out, boolean preserveZero) {
         if (section == null) {
             return;
         }
@@ -227,7 +232,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
                 continue;
             }
             int value = (int) numeric;
-            if (value > 0) {
+            if (value > 0 || preserveZero) {
                 out.put(material, value);
             }
         }
@@ -288,11 +293,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
     }
 
     private int limitFor(World world, Material material) {
-        Map<Material, Integer> override = worldLimits.get(world.getName());
-        if (override != null && override.containsKey(material)) {
-            return override.get(material);
-        }
-        return chunkLimits.getOrDefault(material, 0);
+        return BlockLimitResolver.resolve(chunkLimits, worldLimits.get(world.getName()), material);
     }
 
     /**

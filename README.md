@@ -756,7 +756,7 @@ block-limiter:
 
 Cuando un jugador intenta superar el límite, **no puede colocar** más de ese bloque en ese chunk (no se elimina
 ningún bloque existente). También comprueba la colocación de agua, lava y polvo de nieve mediante cubos y dispensers; llenar cubos invalida el conteo de la fuente. Los droppers que solo expulsan cubos no se confunden con dispensers. Los jugadores con `sourcecore.limits.bypass` están exentos. `per-area` suma los chunks del cuadrado configurado (hasta 3 de radio) y `worlds` permite límites por chunk
-distintos por mundo. La GUI de **Configuración → Bloques** permite editar el radio, los límites por área y los
+distintos por mundo. En `block-limiter.worlds.<mundo>.<material>`, un valor positivo reemplaza el global y un `0` explícito desactiva el límite heredado por chunk para ese material en ese mundo; una clave ausente hereda el global. El límite por área sigue aplicándose de forma independiente. La GUI de **Configuración → Bloques** permite editar el radio, los límites por área y los
 límites específicos de cada mundo, además de los límites por chunk. Solo se inspeccionan chunks ya cargados:
 SourceCore nunca fuerza su carga. Por ello, los chunks vecinos descargados no contribuyen al conteo del área;
 este límite no debe tratarse como un total global exacto de bloques del mundo. El primer conteo de un chunk y los
