@@ -149,6 +149,8 @@ What `menus.yml` can and cannot change:
 
 `/sourcecore entities [world]` shows categories and the top 10 exact entity types per world. `/sourcecore chunks info [world] [x] [z]` displays category and exact type counts using tracker data only. In the hotspot menu, click opens diagnostics; Shift-click teleports only if the chunk is already loaded and never force-loads it.
 
+The monitor refreshes the global hotspot ranking at most once per minute; opening `/sourcecore chunks` requests a fresh view immediately.
+
 ### Limit and ItemStacking editors
 
 Tools exposes category and exact-type limits, per-world and radius scopes, plus BlockLimiter and RedstoneLimiter editors. The ItemStacking editor manages radius, maximum stack amount, minimum age, retry delay, whitelist, blacklist and disabled worlds. An empty whitelist allows all materials; once materials are added, only those are merged. BlockLimiter keeps up to 512 recent changes in memory, with material activity totals and safe navigation to coordinates only when their chunk is already loaded.
