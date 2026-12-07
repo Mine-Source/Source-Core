@@ -319,6 +319,9 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
     /** Entrega un objeto al jugador; si el mundo bloquea el drop, intenta guardarlo en su ender chest. */
     private void give(Player player, ItemStack stack) {
         Map<Integer, ItemStack> leftovers = player.getInventory().addItem(stack);
+        boolean storedInEnderChest = false;
+        long unrecoveredAmount = 0L;
+        String unrecoveredType = null;
         for (ItemStack left : leftovers.values()) {
             boolean dropped = false;
             try {
@@ -334,17 +337,27 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
             try {
                 Map<Integer, ItemStack> enderLeftovers = player.getEnderChest().addItem(left);
                 if (enderLeftovers.isEmpty()) {
-                    plugin.messenger().send(player, "player.items.returned-to-enderchest");
+                    storedInEnderChest = true;
                 } else {
-                    plugin.getLogger().severe("No se pudieron devolver " + left.getAmount() + " " + left.getType()
-                            + " a " + player.getName() + ": inventario y ender chest llenos o spawn cancelado.");
-                    plugin.messenger().error(player, "errors.internal");
+                    for (ItemStack remaining : enderLeftovers.values()) {
+                        unrecoveredAmount += remaining.getAmount();
+                        if (unrecoveredType == null) unrecoveredType = remaining.getType().name();
+                    }
                 }
             } catch (RuntimeException ex) {
+                unrecoveredAmount += left.getAmount();
+                if (unrecoveredType == null) unrecoveredType = left.getType().name();
                 plugin.getLogger().log(java.util.logging.Level.SEVERE,
-                        "Fallo al devolver objetos a " + player.getName() + "; posible pérdida de " + left.getType(), ex);
-                plugin.messenger().error(player, "errors.internal");
+                        "Fallo al devolver objetos a " + player.getName(), ex);
             }
+        }
+        if (storedInEnderChest) {
+            plugin.messenger().send(player, "player.items.returned-to-enderchest");
+        }
+        if (unrecoveredAmount > 0L) {
+            plugin.getLogger().severe("No se pudieron recuperar " + unrecoveredAmount + " objetos (" + unrecoveredType
+                    + ") de " + player.getName() + ": inventario y ender chest llenos o spawn cancelado.");
+            plugin.messenger().error(player, "errors.internal");
         }
     }
 
