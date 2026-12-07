@@ -759,7 +759,7 @@ límites específicos de cada mundo, además de los límites por chunk. Solo se 
 SourceCore nunca fuerza su carga. Por ello, los chunks vecinos descargados no contribuyen al conteo del área;
 este límite no debe tratarse como un total global exacto de bloques del mundo. El primer conteo de un chunk y los
 chunks sin caché de un área se escanean sincrónicamente en el hilo principal; radio 3 puede inspeccionar hasta 49
-chunks cargados en una colocación. En servidores activos, empieza con radio 0 o 1 y mide antes de ampliarlo.
+chunks cargados en una colocación. En servidores activos, empieza con radio 0 o 1 y mide antes de ampliarlo. Si WorldEdit u otro plugin cambia bloques sin emitir eventos Bukkit, ejecuta `/sourcecore reload` en baja actividad para invalidar los conteos almacenados; los chunks se volverán a contar de forma diferida al necesitarlos.
 
 ---
 
