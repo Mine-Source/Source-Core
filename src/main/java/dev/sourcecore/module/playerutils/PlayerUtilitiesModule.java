@@ -316,11 +316,33 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
         }
     }
 
-    /** Entrega un objeto al jugador; lo que no quepa cae a sus pies (nunca se pierde). */
-    private static void give(Player player, ItemStack stack) {
+    /** Entrega un objeto al jugador; si el mundo bloquea el drop, intenta guardarlo en su ender chest. */
+    private void give(Player player, ItemStack stack) {
         Map<Integer, ItemStack> leftovers = player.getInventory().addItem(stack);
         for (ItemStack left : leftovers.values()) {
-            player.getWorld().dropItem(player.getLocation(), left);
+            boolean dropped = false;
+            try {
+                var entity = player.getWorld().dropItem(player.getLocation(), left);
+                dropped = entity != null && entity.isValid();
+            } catch (RuntimeException ex) {
+                plugin.getLogger().log(java.util.logging.Level.WARNING,
+                        "No se pudo soltar el sobrante de " + left.getType() + " para " + player.getName(), ex);
+            }
+            if (dropped) {
+                continue;
+            }
+            try {
+                Map<Integer, ItemStack> enderLeftovers = player.getEnderChest().addItem(left);
+                if (!enderLeftovers.isEmpty()) {
+                    plugin.getLogger().severe("No se pudieron devolver " + left.getAmount() + " " + left.getType()
+                            + " a " + player.getName() + ": inventario y ender chest llenos o spawn cancelado.");
+                    plugin.messenger().error(player, "errors.internal");
+                }
+            } catch (RuntimeException ex) {
+                plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                        "Fallo al devolver objetos a " + player.getName() + "; posible pérdida de " + left.getType(), ex);
+                plugin.messenger().error(player, "errors.internal");
+            }
         }
     }
 
