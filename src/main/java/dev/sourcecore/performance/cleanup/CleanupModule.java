@@ -5,6 +5,7 @@ import dev.sourcecore.core.AbstractModule;
 import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.util.EntityCategory;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
@@ -121,13 +122,39 @@ public final class CleanupModule extends AbstractModule {
 
     // ---- Protección ----
 
-    private boolean nearPlayer(Entity entity, double radius) {
+    /** Captura posiciones una vez por vista previa/lote; no crea una lista de jugadores por entidad. */
+    private Map<UUID, List<Location>> playerLocations(List<World> worlds, double radius) {
+        if (radius <= 0) {
+            return Map.of();
+        }
+        Map<UUID, List<Location>> positions = new HashMap<>();
+        for (World world : worlds) {
+            List<Location> worldPositions = new ArrayList<>(world.getPlayers().size());
+            for (Player player : world.getPlayers()) {
+                worldPositions.add(player.getLocation());
+            }
+            positions.put(world.getUID(), List.copyOf(worldPositions));
+        }
+        return positions;
+    }
+
+    private boolean nearPlayer(Entity entity, double radius, Map<UUID, List<Location>> playerLocations) {
         if (radius <= 0) {
             return false;
         }
+        List<Location> positions = playerLocations.get(entity.getWorld().getUID());
+        if (positions == null || positions.isEmpty()) {
+            return false;
+        }
         double r2 = radius * radius;
-        for (Player player : entity.getWorld().getPlayers()) {
-            if (player.getLocation().distanceSquared(entity.getLocation()) <= r2) {
+        double x = entity.getX();
+        double y = entity.getY();
+        double z = entity.getZ();
+        for (Location position : positions) {
+            double dx = position.getX() - x;
+            double dy = position.getY() - y;
+            double dz = position.getZ() - z;
+            if (dx * dx + dy * dy + dz * dz <= r2) {
                 return true;
             }
         }
@@ -143,7 +170,7 @@ public final class CleanupModule extends AbstractModule {
                 || excluded.contains(item.getItemStack().getType());
     }
 
-    private boolean protectedMob(LivingEntity mob, double nearRadius) {
+    private boolean protectedMob(LivingEntity mob, double nearRadius, Map<UUID, List<Location>> playerLocations) {
         if (mob instanceof Player || mob instanceof Boss || mob.customName() != null
                 || (mob instanceof Ageable ageable && !ageable.isAdult())
                 || mob.isLeashed() || !mob.getPassengers().isEmpty() || mob.isInsideVehicle()
@@ -170,7 +197,7 @@ public final class CleanupModule extends AbstractModule {
                 }
             }
         }
-        return nearPlayer(mob, nearRadius);
+        return nearPlayer(mob, nearRadius, playerLocations);
     }
 
     private Set<Material> excludedItems() {
@@ -207,10 +234,12 @@ public final class CleanupModule extends AbstractModule {
         Map<EntityCategory, Integer> mobsProtected = new EnumMap<>(EntityCategory.class);
         List<UUID> candidateIds = new ArrayList<>();
         boolean exceedsSafeLimit = false;
-        for (World world : worlds(selection)) {
+        List<World> selectedWorlds = worlds(selection);
+        Map<UUID, List<Location>> playerPositions = playerLocations(selectedWorlds, near);
+        for (World world : selectedWorlds) {
             if (selection.items) {
                 for (Item item : world.getEntitiesByClass(Item.class)) {
-                    if (protectedItem(item, excluded, minAge)) {
+                    if (protectedItem(item, excluded, minAge) || nearPlayer(item, near, playerPositions)) {
                         itemsProtected++;
                     } else {
                         items++;
@@ -228,7 +257,7 @@ public final class CleanupModule extends AbstractModule {
                     if (!selection.mobs.contains(category)) {
                         continue;
                     }
-                    if (protectedMob(mob, near)) {
+                    if (protectedMob(mob, near, playerPositions)) {
                         mobsProtected.merge(category, 1, Integer::sum);
                     } else {
                         mobs.merge(category, 1, Integer::sum);
@@ -374,9 +403,10 @@ public final class CleanupModule extends AbstractModule {
                         continue;
                     }
                     // Se revalida justo antes de eliminar: el estado pudo cambiar desde la vista previa.
+                    Map<UUID, List<Location>> playerPositions = playerLocations(worlds(selection), near);
                     boolean safe = selectedNow(entity, selection) && (entity instanceof Item item
-                            ? !protectedItem(item, excluded, minAge)
-                            : entity instanceof LivingEntity mob && !protectedMob(mob, near));
+                            ? !protectedItem(item, excluded, minAge) && !nearPlayer(item, near, playerPositions)
+                            : entity instanceof LivingEntity mob && !protectedMob(mob, near, playerPositions));
                     if (safe) {
                         entity.remove();
                         removed[entity instanceof Item ? 0 : 1]++;
