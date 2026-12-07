@@ -127,6 +127,7 @@
 - [ ] Configurar slot fuera de rango y colisión; no debe sobrescribir controles silenciosamente y debe avisar.
 - [ ] Override de idioma con nombre pero sin lore: debe volver al texto base completo.
 - [ ] Cambiar entre `es_ES` y `en_US`; sin claves visibles ni mezcla de idiomas.
+- [ ] En una copia de prueba, dañar el YAML de un idioma incluido; debe conservarse como `.broken-*`, restaurarse el recurso del JAR y seguir disponible el idioma.
 - [ ] Probar editor de idioma, duplicar, exportar, importar, comparar y restaurar idioma incluido.
 - [ ] Con PlaceholderAPI, probar placeholders online/offline y lecturas asíncronas desde snapshots.
 - [ ] Sin PlaceholderAPI, SourceCore debe seguir arrancando y funcionando.
