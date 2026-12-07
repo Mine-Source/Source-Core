@@ -228,11 +228,17 @@ public final class AfkModule extends AbstractModule implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.MONITOR)
     public void onMove(PlayerMoveEvent event) {
+        Player player = event.getPlayer();
+        if (event.isCancelled()) {
+            activity(player);
+            return;
+        }
         var from = event.getFrom();
         var to = event.getTo();
         if (to == null) {
+            activity(player);
             return;
         }
         double dx = to.getX() - from.getX();
@@ -244,7 +250,7 @@ public final class AfkModule extends AbstractModule implements Listener {
         boolean rotated = cfgBool("afk.detect-rotation", true)
                 && (yawDelta > 1.0f || Math.abs(from.getPitch() - to.getPitch()) > 1.0f);
         if (moved || rotated) {
-            activity(event.getPlayer());
+            activity(player);
         }
     }
 
@@ -281,17 +287,17 @@ public final class AfkModule extends AbstractModule implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.MONITOR)
     public void onInteract(PlayerInteractEvent event) {
         activity(event.getPlayer());
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.MONITOR)
     public void onBreak(BlockBreakEvent event) {
         activity(event.getPlayer());
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.MONITOR)
     public void onPlace(BlockPlaceEvent event) {
         activity(event.getPlayer());
     }
