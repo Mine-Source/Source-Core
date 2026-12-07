@@ -85,16 +85,6 @@ public abstract class AbstractModule implements Module {
         return task;
     }
 
-    /** Cancela y desregistra una tarea periódica reemplazada, evitando acumular referencias en recargas repetidas. */
-    protected final void cancelTask(BukkitTask task) {
-        if (task == null) {
-            return;
-        }
-        task.cancel();
-        tasks.remove(task);
-        pending.remove(task);
-    }
-
     /** ¿Sigue el módulo activo? Las tareas y devoluciones de llamada lo comprueban antes de actuar. */
     protected final boolean isActive() {
         return active;

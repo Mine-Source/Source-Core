@@ -48,7 +48,6 @@ permissions:
       sourcecore.stonecutter: true
       sourcecore.cartography: true
       sourcecore.smithing: true
-      sourcecore.enchanting: true
       sourcecore.enderchest: true
       sourcecore.hat: true
       sourcecore.heal: true
@@ -102,12 +101,6 @@ permissions:
     children:
       sourcecore.craft: true
       sourcecore.anvil: true
-      sourcecore.grindstone: true
-      sourcecore.loom: true
-      sourcecore.stonecutter: true
-      sourcecore.cartography: true
-      sourcecore.smithing: true
-      sourcecore.enchanting: true
       sourcecore.dispose: true
       sourcecore.ping: true
       sourcecore.seen: true
@@ -134,7 +127,6 @@ permissions:
   sourcecore.stonecutter: {description: "/stonecutter", default: op}
   sourcecore.cartography: {description: "/cartography", default: op}
   sourcecore.smithing: {description: "/smithing", default: op}
-  sourcecore.enchanting: {description: "/enchanting", default: op}
   sourcecore.enderchest: {description: "/enderchest", default: op}
   sourcecore.enderchest.others: {description: "Ver el cofre de ender de otros", default: op}
   sourcecore.dispose: {description: "/dispose", default: true}

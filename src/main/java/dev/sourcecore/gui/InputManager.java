@@ -73,7 +73,7 @@ public final class InputManager implements Listener {
         pending.clear();
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onChat(AsyncChatEvent event) {
         Prompt prompt = pending.remove(event.getPlayer().getUniqueId());
         if (prompt == null) {

@@ -35,9 +35,6 @@ public final class LanguageDetailMenu extends Menu {
             plugin.localization().setDefaultLanguage(plugin.configs().get("config.yml").getString("language.default", Localization.SPANISH));
             msg().ok(viewer, message, Messenger.p("language", code));
         } catch (IOException ex) {
-            if (!plugin.configs().reloadFiles(List.of("config.yml")).isEmpty()) {
-                plugin.getLogger().severe("No se pudo restaurar config.yml en memoria después de guardar el idioma.");
-            }
             msg().error(viewer, "errors.save-failed", Messenger.p("file", "config.yml"));
         }
         refresh();
@@ -112,40 +109,15 @@ public final class LanguageDetailMenu extends Menu {
         } else {
             set(20, icon(Material.TNT, "gui.language.delete"), click -> new ConfirmMenu(plugin, viewer, "gui.language.confirm-delete", () -> {
                 try {
-                    if (isDefault || !loc.exists(code)) {
+                    if (isDefault || !loc.delete(code)) {
                         msg().error(viewer, "gui.language.cannot-delete");
                         return;
                     }
-                    var config = plugin.configs().get("config.yml");
-                    List<String> previousEnabled = new java.util.ArrayList<>(config.getStringList("language.enabled"));
-                    List<String> updatedEnabled = new java.util.ArrayList<>(previousEnabled);
-                    updatedEnabled.remove(code);
-                    config.set("language.enabled", updatedEnabled);
-                    try {
-                        plugin.configs().save("config.yml");
-                    } catch (IOException saveFailure) {
-                        if (!plugin.configs().reloadFiles(List.of("config.yml")).isEmpty()) {
-                            plugin.getLogger().severe("No se pudo restaurar config.yml en memoria tras fallar la desactivación del idioma.");
-                        }
-                        throw saveFailure;
-                    }
-                    try {
-                        if (!loc.delete(code)) {
-                            throw new IOException("No se pudo eliminar el idioma " + code);
-                        }
-                        msg().ok(viewer, "gui.language.deleted", Messenger.p("language", code));
-                    } catch (IOException deleteFailure) {
-                        config.set("language.enabled", previousEnabled);
-                        try {
-                            plugin.configs().save("config.yml");
-                        } catch (IOException rollbackFailure) {
-                            deleteFailure.addSuppressed(rollbackFailure);
-                            if (!plugin.configs().reloadFiles(List.of("config.yml")).isEmpty()) {
-                                plugin.getLogger().severe("Falló también la restauración de language.enabled tras no poder borrar el idioma.");
-                            }
-                        }
-                        throw deleteFailure;
-                    }
+                    List<String> list = new java.util.ArrayList<>(plugin.configs().get("config.yml").getStringList("language.enabled"));
+                    list.remove(code);
+                    plugin.configs().get("config.yml").set("language.enabled", list);
+                    plugin.configs().save("config.yml");
+                    msg().ok(viewer, "gui.language.deleted", Messenger.p("language", code));
                 } catch (IOException ex) {
                     msg().error(viewer, "errors.save-failed", Messenger.p("file", code + ".yml"));
                 }

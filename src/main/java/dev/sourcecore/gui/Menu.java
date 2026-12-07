@@ -16,16 +16,12 @@ import org.bukkit.inventory.ItemStack;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Locale;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 
 /** Base de todos los menús de SourceCore. */
 public abstract class Menu implements InventoryHolder {
-
-    private static final Set<String> WARNED_LAYOUT_SLOTS = ConcurrentHashMap.newKeySet();
 
     protected final SourceCorePlugin plugin;
     protected final Player viewer;
@@ -207,35 +203,10 @@ public abstract class Menu implements InventoryHolder {
                 target = own.getInt("slot", slot);
             }
         }
-        String elementId = ref == null ? "manual" : ref.id();
         if (target < 0 || target >= rows * 9) {
-            if (slot >= 0 && slot < rows * 9 && !items.containsKey(slot)) {
-                warnLayoutSlot(elementId, target, slot, "fuera del tamaño del menú");
-                target = slot;
-            } else {
-                warnLayoutSlot(elementId, target, -1, "fuera del tamaño y sin slot alternativo libre");
-                return;
-            }
-        }
-        if (items.containsKey(target)) {
-            if (slot >= 0 && slot < rows * 9 && slot != target && !items.containsKey(slot)) {
-                warnLayoutSlot(elementId, target, slot, "colisiona con otro botón");
-                target = slot;
-            } else {
-                warnLayoutSlot(elementId, target, -1, "colisiona y no hay slot alternativo libre");
-                return;
-            }
+            return;
         }
         items.put(target, new MenuItem(stack, handler));
-    }
-
-    private void warnLayoutSlot(String elementId, int configuredSlot, int fallbackSlot, String reason) {
-        String warningKey = menuId() + ":" + configuredSlot + ":" + fallbackSlot;
-        if (WARNED_LAYOUT_SLOTS.add(warningKey)) {
-            String fallback = fallbackSlot >= 0 ? " Se usará el slot original " + fallbackSlot + "." : " El botón se omitirá.";
-            plugin.getLogger().warning("menus.yml: slot inválido para " + menuId() + "/" + elementId
-                    + " (" + configuredSlot + "): " + reason + "." + fallback);
-        }
     }
 
     /** Elementos decorativos de menus.yml (menus.<id>.decorations): solo ocupan huecos libres. */
@@ -405,15 +376,8 @@ public abstract class Menu implements InventoryHolder {
                 finalMaterial = custom;
             }
             String lang = element.getString("lang", "");
-            if (!lang.isBlank()) {
-                String locale = msg().language(viewer);
-                boolean complete = plugin.localization().raw(locale, lang + ".name") != null;
-                if (complete && plugin.localization().raw(locale, finalKey + ".lore") != null) {
-                    complete = plugin.localization().raw(locale, lang + ".lore") != null;
-                }
-                if (complete) {
-                    finalKey = lang;
-                }
+            if (!lang.isBlank() && plugin.localization().raw(msg().language(viewer), lang + ".name") != null) {
+                finalKey = lang;
             }
             if (element.isBoolean("glow")) {
                 finalGlow = element.getBoolean("glow");

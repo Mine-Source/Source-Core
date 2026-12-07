@@ -7,7 +7,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.Bisected;
@@ -26,15 +25,14 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.persistence.PersistentDataType;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.logging.Level;
 
 /**
  * Sentarse con clic derecho en escaleras y losas. Cada asiento es un ArmorStand invisible, marcador,
@@ -50,16 +48,8 @@ public final class InteractionsModule extends AbstractModule implements Listener
     private record Seat(UUID stand, Location blockCenter, SeatPos pos) {
     }
 
-    private static final Set<Material> UNSAFE_FLOORS = EnumSet.of(
-            Material.MAGMA_BLOCK, Material.CACTUS, Material.CAMPFIRE, Material.SOUL_CAMPFIRE,
-            Material.POINTED_DRIPSTONE, Material.POWDER_SNOW);
-    private static final Set<Material> UNSAFE_SPACE = EnumSet.of(
-            Material.FIRE, Material.SOUL_FIRE, Material.WITHER_ROSE, Material.SWEET_BERRY_BUSH,
-            Material.POWDER_SNOW, Material.NETHER_PORTAL, Material.END_PORTAL, Material.END_GATEWAY);
-
     private final NamespacedKey seatKey;
     private final Map<UUID, Seat> seats = new HashMap<>();
-    private final Map<String, String> warnedConfigValues = new HashMap<>();
     private final Set<SeatPos> occupied = new HashSet<>();
     private final Set<Material> extra = new HashSet<>();
 
@@ -78,11 +68,7 @@ public final class InteractionsModule extends AbstractModule implements Listener
     @Override
     protected void stop() {
         for (UUID id : new ArrayList<>(seats.keySet())) {
-            try {
-                release(id, true);
-            } catch (RuntimeException ex) {
-                plugin.getLogger().warning("No se pudo liberar el asiento de " + id + " durante el apagado: " + ex.getMessage());
-            }
+            release(id, true);
         }
         seats.clear();
         occupied.clear();
@@ -94,42 +80,11 @@ public final class InteractionsModule extends AbstractModule implements Listener
         loadExtra();
     }
 
-    private double boundedDouble(String path, double fallback, double min, double max) {
-        Object raw = plugin.configs().get("config.yml").get(path);
-        if (raw == null) {
-            warnedConfigValues.remove(path);
-            return fallback;
-        }
-        if (!(raw instanceof Number number)) {
-            warnConfig(path, raw, "debe ser numérico; se usa " + fallback + ".");
-            return fallback;
-        }
-        double value = number.doubleValue();
-        if (!Double.isFinite(value)) {
-            warnConfig(path, raw, "no es finito; se usa " + fallback + ".");
-            return fallback;
-        }
-        double bounded = Math.max(min, Math.min(max, value));
-        if (bounded != value) {
-            warnConfig(path, raw, "fuera de rango; se limita a [" + min + ", " + max + "].");
-        } else {
-            warnedConfigValues.remove(path);
-        }
-        return bounded;
-    }
-
-    private void warnConfig(String path, Object raw, String reason) {
-        String signature = String.valueOf(raw) + "|" + reason;
-        if (!signature.equals(warnedConfigValues.put(path, signature))) {
-            plugin.getLogger().warning("config.yml: '" + path + "' " + reason);
-        }
-    }
-
     private void loadExtra() {
         extra.clear();
         for (String name : plugin.configs().get("config.yml").getStringList("interactions.sit.extra-materials")) {
             Material material = Material.matchMaterial(name);
-            if (material != null && material.isBlock() && material.isSolid() && !material.isAir()) {
+            if (material != null && material.isBlock()) {
                 extra.add(material);
             } else {
                 plugin.getLogger().warning("interactions.sit.extra-materials: material inválido '" + name + "'");
@@ -142,18 +97,10 @@ public final class InteractionsModule extends AbstractModule implements Listener
     }
 
     /** Hay espacio libre (no sólido ni líquido) para un jugador sentado: los dos bloques sobre el asiento. */
-    private static boolean safeSpace(Block block) {
-        return block.isPassable() && !block.isLiquid() && !UNSAFE_SPACE.contains(block.getType());
-    }
-
-    private static boolean safeFloor(Block block) {
-        return block.isSolid() && !block.isLiquid() && !UNSAFE_FLOORS.contains(block.getType());
-    }
-
     private static boolean hasRoom(Block seat) {
         Block first = seat.getRelative(BlockFace.UP);
         Block second = first.getRelative(BlockFace.UP);
-        return safeSpace(first) && safeSpace(second);
+        return first.isPassable() && !first.isLiquid() && second.isPassable() && !second.isLiquid();
     }
 
     private boolean seatable(Block block) {
@@ -164,7 +111,7 @@ public final class InteractionsModule extends AbstractModule implements Listener
         if (data instanceof Slab slab && cfgBool("interactions.sit.slabs", true)) {
             return slab.getType() == Slab.Type.BOTTOM;
         }
-        return extra.contains(block.getType()) && block.isSolid() && !UNSAFE_FLOORS.contains(block.getType());
+        return extra.contains(block.getType());
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -191,7 +138,7 @@ public final class InteractionsModule extends AbstractModule implements Listener
                 .contains(block.getWorld().getName())) {
             return;
         }
-        double maxDistance = boundedDouble("interactions.sit.max-distance", 3.0, 0.5, 8.0);
+        double maxDistance = cfgDouble("interactions.sit.max-distance", 3.0);
         Location center = block.getLocation().add(0.5, 0.0, 0.5);
         if (!player.getWorld().equals(block.getWorld()) || player.getLocation().distanceSquared(center) > maxDistance * maxDistance) {
             return;
@@ -208,52 +155,29 @@ public final class InteractionsModule extends AbstractModule implements Listener
     }
 
     private void sit(Player player, Block block, SeatPos key) {
-        if (!occupied.add(key)) {
+        double offset = cfgDouble("interactions.sit.y-offset", -0.35);
+        Location location = block.getLocation().add(0.5, 0.5 + offset, 0.5);
+        if (block.getBlockData() instanceof Stairs stairs) {
+            location.setDirection(stairs.getFacing().getOppositeFace().getDirection());
+        } else {
+            location.setYaw(player.getLocation().getYaw());
+        }
+        ArmorStand stand = block.getWorld().spawn(location, ArmorStand.class, as -> {
+            as.setInvisible(true);
+            as.setMarker(true);
+            as.setGravity(false);
+            as.setSilent(true);
+            as.setInvulnerable(true);
+            as.setPersistent(false);
+            as.setSmall(true);
+            as.getPersistentDataContainer().set(seatKey, PersistentDataType.BYTE, (byte) 1);
+        });
+        if (!stand.addPassenger(player)) {
+            stand.remove();
             return;
         }
-        ArmorStand stand = null;
-        try {
-            double offset = boundedDouble("interactions.sit.y-offset", -0.35, -0.5, 0.5);
-            Location location = block.getLocation().add(0.5, 0.5 + offset, 0.5);
-            if (block.getBlockData() instanceof Stairs stairs) {
-                location.setDirection(stairs.getFacing().getOppositeFace().getDirection());
-            } else {
-                location.setYaw(player.getLocation().getYaw());
-            }
-            stand = block.getWorld().spawn(location, ArmorStand.class, as -> {
-                as.setInvisible(true);
-                as.setMarker(true);
-                as.setGravity(false);
-                as.setSilent(true);
-                as.setInvulnerable(true);
-                as.setPersistent(false);
-                as.setSmall(true);
-                // Safe Cleanup debe reconocer este ArmorStand como entidad auxiliar del propio plugin.
-                as.getPersistentDataContainer().set(seatKey, PersistentDataType.BYTE, (byte) 1);
-            });
-            if (stand == null || !stand.isValid() || !player.isOnline()
-                    || !player.getWorld().equals(block.getWorld()) || !seatable(block) || !hasRoom(block)
-                    || !stand.addPassenger(player)) {
-                if (stand != null) {
-                    stand.remove();
-                }
-                occupied.remove(key);
-                return;
-            }
-            seats.put(player.getUniqueId(), new Seat(stand.getUniqueId(),
-                    block.getLocation().add(0.5, 0.0, 0.5), key));
-        } catch (RuntimeException ex) {
-            occupied.remove(key);
-            if (stand != null) {
-                try {
-                    stand.remove();
-                } catch (RuntimeException cleanupError) {
-                    ex.addSuppressed(cleanupError);
-                }
-            }
-            plugin.getLogger().log(Level.WARNING, "No se pudo crear un asiento en "
-                    + block.getWorld().getName() + " " + block.getX() + " " + block.getY() + " " + block.getZ(), ex);
-        }
+        seats.put(player.getUniqueId(), new Seat(stand.getUniqueId(), block.getLocation().add(0.5, 0.0, 0.5), key));
+        occupied.add(key);
     }
 
     /** Elimina el asiento y, si se pide, coloca al jugador en una posición segura sobre el bloque. */
@@ -271,62 +195,21 @@ public final class InteractionsModule extends AbstractModule implements Listener
         if (teleportSafe && player != null && player.isOnline() && !player.isDead()
                 && player.getWorld().equals(seat.blockCenter().getWorld())
                 && player.getLocation().distanceSquared(seat.blockCenter()) < 16.0) {
-            Location safe = findSafeReleaseLocation(seat.blockCenter(), player);
-            if (safe != null) {
+            Location safe = seat.blockCenter().clone().add(0.0, 1.0, 0.0);
+            safe.setYaw(player.getLocation().getYaw());
+            safe.setPitch(player.getLocation().getPitch());
+            if (safe.getBlock().isPassable() && !safe.getBlock().isLiquid() && safe.clone().add(0, 1, 0).getBlock().isPassable()) {
                 player.teleport(safe, PlayerTeleportEvent.TeleportCause.PLUGIN);
-            }
-        }
-    }
-
-    /**
-     * Busca un suelo seguro cerca del asiento. Nunca usa getHighestBlockAt: en cuevas podía
-     * teletransportar al jugador hasta la superficie si el bloque del asiento desaparecía.
-     */
-    private Location findSafeReleaseLocation(Location center, Player player) {
-        var world = center.getWorld();
-        if (world == null) {
-            return null;
-        }
-        int baseX = center.getBlockX();
-        int baseY = center.getBlockY();
-        int baseZ = center.getBlockZ();
-        int[] verticalOffsets = {0, -1, 1, 2};
-        float yaw = player.getLocation().getYaw();
-        float pitch = player.getLocation().getPitch();
-        for (int radius = 0; radius <= 2; radius++) {
-            for (int dx = -radius; dx <= radius; dx++) {
-                for (int dz = -radius; dz <= radius; dz++) {
-                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) {
-                        continue;
-                    }
-                    int blockX = baseX + dx;
-                    int blockZ = baseZ + dz;
-                    if (!world.isChunkLoaded(blockX >> 4, blockZ >> 4)) {
-                        continue;
-                    }
-                    for (int dy : verticalOffsets) {
-                        int floorY = baseY + dy;
-                        if (floorY < world.getMinHeight() || floorY + 2 >= world.getMaxHeight()) {
-                            continue;
-                        }
-                        Block floor = world.getBlockAt(blockX, floorY, blockZ);
-                        Block feet = floor.getRelative(BlockFace.UP);
-                        Block head = feet.getRelative(BlockFace.UP);
-                        if (!safeFloor(floor) || !safeSpace(feet) || !safeSpace(head)) {
-                            continue;
-                        }
-                        Location result = feet.getLocation().add(0.5, 0.0, 0.5);
-                        if (!world.getWorldBorder().isInside(result)) {
-                            continue;
-                        }
-                        result.setYaw(yaw);
-                        result.setPitch(pitch);
-                        return result;
-                    }
+            } else {
+                // Sin hueco libre sobre el asiento: se deja al jugador junto al bloque en la posición más cercana segura.
+                Location spot = player.getWorld().getHighestBlockAt(seat.blockCenter()).getLocation().add(0.5, 1.0, 0.5);
+                if (spot.getBlock().isPassable() && spot.clone().add(0, 1, 0).getBlock().isPassable()) {
+                    spot.setYaw(player.getLocation().getYaw());
+                    spot.setPitch(player.getLocation().getPitch());
+                    player.teleport(spot, PlayerTeleportEvent.TeleportCause.PLUGIN);
                 }
             }
         }
-        return null;
     }
 
     /** Detecta bajadas voluntarias, bloques rotos o asientos eliminados por otros plugins. */
@@ -345,19 +228,14 @@ public final class InteractionsModule extends AbstractModule implements Listener
                 boolean near = player != null && player.isOnline() && !player.isDead()
                         && player.getWorld().equals(seat.blockCenter().getWorld())
                         && player.getLocation().distanceSquared(seat.blockCenter()) < 4.0;
-                try {
-                    release(id, near);
-                } catch (RuntimeException ex) {
-                    plugin.getLogger().warning("No se pudo liberar el asiento de " + id + ": " + ex.getMessage());
-                }
+                release(id, near);
             }
         }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
-        // No mover al jugador durante la desconexión: el servidor debe guardar su última ubicación real.
-        release(event.getPlayer().getUniqueId(), false);
+        release(event.getPlayer().getUniqueId(), true);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

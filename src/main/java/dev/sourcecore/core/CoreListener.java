@@ -28,7 +28,7 @@ public final class CoreListener implements Listener {
         }
         if (!plugin.players().loadBlocking(event.getUniqueId(), event.getName())) {
             event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER,
-                    Component.text("SourceCore no pudo cargar tus datos. Inténtalo de nuevo en unos minutos."));
+                    "SourceCore no pudo cargar tus datos. Inténtalo de nuevo en unos minutos.");
         }
     }
 

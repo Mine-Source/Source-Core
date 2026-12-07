@@ -32,22 +32,8 @@ public final class ChunksMenu extends PagedMenu<EntityTracker.Hotspot> {
 
     @Override
     protected List<EntityTracker.Hotspot> entries() {
-        if (!plugin.tracker().isPopulated()) {
-            return List.of();
-        }
         int min = Math.max(1, plugin.configs().get("performance.yml").getInt("analyzer.hotspot-min-entities", 100) / 4);
         return plugin.tracker().hotspots(min, 200);
-    }
-
-    @Override
-    protected void extraButtons() {
-        EntityTracker tracker = plugin.tracker();
-        if (!tracker.isRunning()) {
-            set(22, icon(Material.BARRIER, "gui.chunks.tracker-off"));
-        } else if (!tracker.isPopulated()) {
-            set(22, icon(Material.CLOCK, "gui.chunks.initializing",
-                    Messenger.p("percent", tracker.populationPercent())));
-        }
     }
 
     @Override

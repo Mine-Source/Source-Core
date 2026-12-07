@@ -4,31 +4,21 @@ import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.core.AbstractModule;
 import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.performance.AlertService.Severity;
-import dev.sourcecore.util.WorldKeys;
 import dev.sourcecore.util.Chunks;
 import org.bukkit.Chunk;
 import org.bukkit.ChunkSnapshot;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
-import org.bukkit.block.data.Directional;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
-import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
-import org.bukkit.event.block.BlockFadeEvent;
-import org.bukkit.event.block.BlockFertilizeEvent;
-import org.bukkit.event.block.BlockFormEvent;
-import org.bukkit.event.block.BlockFromToEvent;
-import org.bukkit.event.block.BlockPhysicsEvent;
-import org.bukkit.event.block.BlockSpreadEvent;
 import org.bukkit.event.block.BlockGrowEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
@@ -36,8 +26,6 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.world.ChunkUnloadEvent;
-import org.bukkit.event.player.PlayerBucketEmptyEvent;
-import org.bukkit.event.player.PlayerBucketFillEvent;
 
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -66,7 +54,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
 
     private static final class Counts {
         final Map<Material, Integer> map = new EnumMap<>(Material.class);
-        final long scannedAtNanos = System.nanoTime();
+        final long scannedAt = System.currentTimeMillis();
     }
 
     private final Map<Material, Integer> chunkLimits = new EnumMap<>(Material.class);
@@ -87,7 +75,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
     /** Resultado del escaneo previo asociado al evento hasta que MONITOR confirme su resultado final. */
     private final Map<BlockPlaceEvent, Boolean> placementScans = new IdentityHashMap<>();
     private int cacheMax = 2048;
-    private long rescanNanos = 600_000_000_000L;
+    private long rescanMillis = 600_000L;
     private int areaRadius;
 
     public BlockLimiterModule(SourceCorePlugin plugin) {
@@ -113,11 +101,6 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
     @Override
     public void reload() {
         loadConfig();
-        // Los materiales vigilados pueden cambiar en limits.yml; ningún conteo anterior es fiable
-        // hasta volver a escanear los chunks bajo la nueva selección.
-        if (cache != null) {
-            cache.clear();
-        }
     }
 
     public Map<Material, Long> deniedByMaterial() {
@@ -162,11 +145,10 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         disabledWorlds.clear();
         ConfigurationSection root = plugin.configs().get("limits.yml").getConfigurationSection("block-limiter");
         cacheMax = 2048;
-        rescanNanos = 600_000_000_000L;
         areaRadius = 0;
         if (root != null) {
             cacheMax = Math.max(16, Math.min(16_384, root.getInt("cache-max-chunks", 2048)));
-            rescanNanos = Math.max(30L, Math.min(86_400L, root.getLong("rescan-interval-seconds", 600L))) * 1_000_000_000L;
+            rescanMillis = Math.max(30L, Math.min(86_400L, root.getLong("rescan-interval-seconds", 600L))) * 1000L;
             areaRadius = Math.max(0, Math.min(3, root.getInt("per-area.radius-chunks", 0)));
             readMaterials(root.getConfigurationSection("per-chunk"), chunkLimits);
             readMaterials(root.getConfigurationSection("per-area.limits"), areaLimits);
@@ -175,7 +157,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
                 for (String world : worlds.getKeys(false)) {
                     Map<Material, Integer> map = new EnumMap<>(Material.class);
                     readMaterials(worlds.getConfigurationSection(world), map);
-                    worldLimits.put(WorldKeys.decode(world), map);
+                    worldLimits.put(world, map);
                     tracked.addAll(map.keySet());
                 }
             }
@@ -198,26 +180,10 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         }
         for (String name : section.getKeys(false)) {
             Material material = Material.matchMaterial(name.toUpperCase(Locale.ROOT));
-            Object raw = section.get(name);
-            if (material == null || !material.isBlock() || material.isAir()) {
-                plugin.getLogger().warning("limits.yml block-limiter: material inválido o no limitable '" + name + "'");
-                continue;
-            }
-            if (raw == null) {
-                continue;
-            }
-            if (!(raw instanceof Number number)) {
-                plugin.getLogger().warning("limits.yml block-limiter: el límite de " + name + " debe ser un número entero; se ignora.");
-                continue;
-            }
-            double numeric = number.doubleValue();
-            if (!Double.isFinite(numeric) || numeric < 0 || numeric > Integer.MAX_VALUE
-                    || numeric != Math.rint(numeric)) {
-                plugin.getLogger().warning("limits.yml block-limiter: límite inválido para " + name + "; se ignora.");
-                continue;
-            }
-            int value = (int) numeric;
-            if (value > 0) {
+            int value = section.getInt(name, 0);
+            if (material == null || !material.isBlock()) {
+                plugin.getLogger().warning("limits.yml block-limiter: material inválido '" + name + "'");
+            } else if (value > 0) {
                 out.put(material, value);
             }
         }
@@ -228,7 +194,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
     private Counts countsFor(World world, long chunkKey, boolean[] scanned) {
         Key key = new Key(world.getUID(), chunkKey);
         Counts counts = cache.get(key);
-        if (counts != null && System.nanoTime() - counts.scannedAtNanos <= rescanNanos) {
+        if (counts != null && System.currentTimeMillis() - counts.scannedAt <= rescanMillis) {
             return counts;
         }
         int cx = Chunks.x(chunkKey);
@@ -367,10 +333,6 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
     public void onPlaceMonitor(BlockPlaceEvent event) {
         Boolean scanned = placementScans.remove(event);
         if (event.isCancelled()) {
-            // El snapshot de violation() se tomó después de la colocación; al cancelarse, deja de ser válido.
-            if (Boolean.TRUE.equals(scanned)) {
-                invalidate(event.getBlockPlaced());
-            }
             return;
         }
         Block block = event.getBlockPlaced();
@@ -398,129 +360,6 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         Material material = event.getBlock().getType();
         adjust(event.getBlock(), material, -1);
         recordChange("break", event.getBlock(), material, event.getPlayer());
-    }
-
-    private static Material bucketBlock(Material bucket) {
-        return switch (bucket) {
-            case WATER_BUCKET -> Material.WATER;
-            case LAVA_BUCKET -> Material.LAVA;
-            case POWDER_SNOW_BUCKET -> Material.POWDER_SNOW;
-            default -> null;
-        };
-    }
-
-    /** En Paper 1.21.11 getBlock() es el bloque que recibirá el fluido. */
-    private static Block bucketTarget(PlayerBucketEmptyEvent event) {
-        return event.getBlock();
-    }
-
-    private static boolean bucketCanPlace(Block target, Material material) {
-        if (material == null || !target.isPassable() || target.isLiquid()) {
-            return false;
-        }
-        // En el Nether el agua de un cubo se evapora: no crea un bloque que deba contabilizarse.
-        return material != Material.WATER || target.getWorld().getEnvironment() != World.Environment.NETHER;
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onBucketEmpty(PlayerBucketEmptyEvent event) {
-        Material material = bucketBlock(event.getBucket());
-        if (!tracked.contains(material)) {
-            return;
-        }
-        Block target = bucketTarget(event);
-        if (!bucketCanPlace(target, material)) {
-            return;
-        }
-        Player player = event.getPlayer();
-        Integer limit = player.hasPermission(BYPASS) ? null : violation(target, material, false, null);
-        if (limit != null) {
-            event.setCancelled(true);
-            deny(player, target, material, limit);
-        }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onBucketEmptyMonitor(PlayerBucketEmptyEvent event) {
-        Material material = bucketBlock(event.getBucket());
-        if (!tracked.contains(material)) {
-            return;
-        }
-        Block target = bucketTarget(event);
-        if (!bucketCanPlace(target, material)) {
-            return;
-        }
-        invalidate(target);
-        UUID playerId = event.getPlayer().getUniqueId();
-        later(() -> {
-            if (target.getType() == material) {
-                recordChange("place", target, material, Bukkit.getPlayer(playerId));
-            }
-        }, 1L);
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onBucketFillMonitor(PlayerBucketFillEvent event) {
-        // Paper 1.21.11 invierte estos campos para el evento de llenado: getBlockClicked() es la fuente retirada.
-        Block source = event.getBlockClicked();
-        Material material = source.getType();
-        if (!tracked.contains(material)) {
-            return;
-        }
-        invalidate(source);
-        UUID playerId = event.getPlayer().getUniqueId();
-        later(() -> {
-            if (source.getType() != material) {
-                recordChange("remove", source, material, Bukkit.getPlayer(playerId));
-            }
-        }, 1L);
-    }
-
-    private static Block dispenseTarget(Block dispenser) {
-        return dispenser.getBlockData() instanceof Directional directional
-                ? dispenser.getRelative(directional.getFacing()) : null;
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onBucketDispense(BlockDispenseEvent event) {
-        // Los droppers expulsan el cubo como objeto; solo un dispenser coloca el fluido.
-        if (event.getBlock().getType() != Material.DISPENSER) {
-            return;
-        }
-        Material material = bucketBlock(event.getItem().getType());
-        if (!tracked.contains(material)) {
-            return;
-        }
-        Block target = dispenseTarget(event.getBlock());
-        if (target == null || !bucketCanPlace(target, material)) {
-            return;
-        }
-        Integer limit = violation(target, material, false, null);
-        if (limit != null) {
-            event.setCancelled(true);
-            deny(null, target, material, limit);
-        }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onBucketDispenseMonitor(BlockDispenseEvent event) {
-        if (event.getBlock().getType() != Material.DISPENSER) {
-            return;
-        }
-        Material material = bucketBlock(event.getItem().getType());
-        if (!tracked.contains(material)) {
-            return;
-        }
-        Block target = dispenseTarget(event.getBlock());
-        if (target == null || !bucketCanPlace(target, material)) {
-            return;
-        }
-        invalidate(target);
-        later(() -> {
-            if (target.getType() == material) {
-                recordChange("place", target, material, null);
-            }
-        }, 1L);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -582,85 +421,6 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         }
     }
 
-    /**
-     * Cambios ambientales que no pasan por BlockPlace/Break. Se invalida la caché del chunk afectado
-     * para que el siguiente límite se calcule desde un snapshot actualizado, sin escaneos por evento.
-     */
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onForm(BlockFormEvent event) {
-        Block block = event.getBlock();
-        Material from = block.getType();
-        Material to = event.getNewState().getType();
-        if (from == to) return;
-        if (tracked.contains(from) || tracked.contains(to)) {
-            invalidate(block);
-            if (tracked.contains(from)) recordChange("remove", block, from, null);
-            if (tracked.contains(to)) recordChange("place", block, to, null);
-        }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onSpread(BlockSpreadEvent event) {
-        Block block = event.getBlock();
-        Material from = block.getType();
-        Material to = event.getNewState().getType();
-        if (from == to) return;
-        if (tracked.contains(from) || tracked.contains(to)) {
-            invalidate(block);
-            if (tracked.contains(from)) recordChange("remove", block, from, null);
-            if (tracked.contains(to)) recordChange("place", block, to, null);
-        }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onFade(BlockFadeEvent event) {
-        Block block = event.getBlock();
-        Material from = block.getType();
-        Material to = event.getNewState().getType();
-        if (from == to) return;
-        if (tracked.contains(from) || tracked.contains(to)) {
-            invalidate(block);
-            if (tracked.contains(from)) recordChange("remove", block, from, null);
-            if (tracked.contains(to)) recordChange("place", block, to, null);
-        }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onFlow(BlockFromToEvent event) {
-        Block source = event.getBlock();
-        Block target = event.getToBlock();
-        Material material = source.getType();
-        if (target.getType() == material) return;
-        if (tracked.contains(material) || tracked.contains(target.getType())) {
-            Material replaced = target.getType();
-            invalidate(target);
-            if (tracked.contains(replaced)) recordChange("remove", target, replaced, null);
-            if (tracked.contains(material)) recordChange("place", target, material, null);
-        }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onFertilize(BlockFertilizeEvent event) {
-        for (BlockState state : event.getBlocks()) {
-            Block block = state.getBlock();
-            Material from = block.getType();
-            Material to = state.getType();
-            if (from == to) continue;
-            if (tracked.contains(from) || tracked.contains(to)) {
-                invalidate(block);
-                if (tracked.contains(from)) recordChange("remove", block, from, null);
-                if (tracked.contains(to)) recordChange("place", block, to, null);
-            }
-        }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onPhysics(BlockPhysicsEvent event) {
-        if (tracked.contains(event.getBlock().getType())) {
-            invalidate(event.getBlock());
-        }
-    }
-
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEntityChange(EntityChangeBlockEvent event) {
         Block block = event.getBlock();
@@ -683,12 +443,6 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPistonRetract(BlockPistonRetractEvent event) {
         invalidate(event.getBlocks(), event.getDirection());
-    }
-
-    private void invalidate(Block block) {
-        if (cache != null) {
-            cache.remove(new Key(block.getWorld().getUID(), Chunks.keyOfBlock(block.getX(), block.getZ())));
-        }
     }
 
     /** Los bloques movidos por pistones pueden cambiar de chunk: se descarta la caché de los chunks implicados. */

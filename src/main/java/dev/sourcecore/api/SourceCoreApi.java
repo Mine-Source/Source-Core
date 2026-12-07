@@ -77,10 +77,6 @@ public interface SourceCoreApi {
         void setSounds(Player player, boolean value);
 
         void setNotifications(Player player, boolean value);
-
-        void setActionBar(Player player, boolean value);
-
-        void setHidePlayers(Player player, boolean value);
     }
 
     interface LanguageService {

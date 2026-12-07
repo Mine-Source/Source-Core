@@ -70,7 +70,7 @@ public final class ItemBuilder {
         if (!lore.isEmpty()) {
             meta.lore(new ArrayList<>(lore));
         }
-        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS, ItemFlag.HIDE_STORED_ENCHANTS);
+        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS, ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
         if (glow) {
             meta.setEnchantmentGlintOverride(true);
         }

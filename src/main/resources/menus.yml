@@ -9,7 +9,6 @@
 #   decorations:              elementos decorativos en huecos libres: [{slot: 0, material: BLACK_STAINED_GLASS_PANE}]
 #                             (opcional name: clave de idioma con .name y .lore)
 #   items.<elemento>:         slot, material, visible, glow, lang (otra clave de idioma base: <lang>.name / <lang>.lore)
-#   Un slot fuera de rango o en conflicto vuelve al slot original si está libre; si no, el botón se omite y se registra un aviso.
 #
 # El <elemento> es la clave de idioma del botón sin "gui." y con guiones: gui.tools.cleanup = tools-cleanup.
 # Un botón oculto (visible: false) no se muestra ni se puede pulsar. Los botones de navegación comunes
@@ -46,27 +45,27 @@ guide:
     start:
       icon: COMPASS
       slot: 10
-      command: sourcecore:help
+      command: help
     stations:
       icon: CRAFTING_TABLE
       slot: 12
-      command: sourcecore:craft
+      command: craft
     info:
       icon: SPYGLASS
       slot: 14
-      command: sourcecore:list
+      command: list
     afk:
       icon: CLOCK
       slot: 16
-      command: sourcecore:afk
+      command: afk
     personal:
       icon: DAYLIGHT_DETECTOR
       slot: 20
-      command: sourcecore:preferences
+      command: preferences
     language:
       icon: BOOK
       slot: 22
-      command: sourcecore:language
+      command: language
 
 menus:
   alerts:  # AlertsMenu

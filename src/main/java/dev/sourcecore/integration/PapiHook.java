@@ -6,36 +6,29 @@ import dev.sourcecore.module.afk.AfkModule;
 import dev.sourcecore.module.playerutils.PlayerUtilitiesModule;
 import dev.sourcecore.performance.PerformanceModule;
 import dev.sourcecore.storage.PlayerData;
-import dev.sourcecore.storage.PlayerService;
 import dev.sourcecore.util.Durations;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
-import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashMap;
 import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
 
 /**
- * Expansión opcional de PlaceholderAPI. PlaceholderAPI puede resolver placeholders desde tareas asíncronas;
- * por eso las consultas solo leen snapshots inmutables publicados desde el hilo principal. En la petición se usa
- * únicamente el UUID inmutable del jugador recibido; nunca se consulta su estado Bukkit en el hilo solicitante.
+ * Expansión opcional de PlaceholderAPI. Un placeholder solo se resuelve si el módulo que lo
+ * respalda está activo; si no, devuelve null y PlaceholderAPI deja el texto sin sustituir.
+ * <ul>
+ *   <li>%sourcecore_afk% / %sourcecore_idle_seconds% (módulo afk)</li>
+ *   <li>%sourcecore_ping% / %sourcecore_playtime% (módulo player-info)</li>
+ *   <li>%sourcecore_god% (módulo player-utilities)</li>
+ *   <li>%sourcecore_language% / %sourcecore_sounds% (módulo preferences)</li>
+ *   <li>%sourcecore_tps% / %sourcecore_mspt% / %sourcecore_memory_percent% (módulo performance)</li>
+ * </ul>
  */
 public final class PapiHook extends PlaceholderExpansion {
 
-    private record PlayerSnapshot(String afk, String idleSeconds, String ping, String playtime,
-                                  String god, String language, String sounds) {
-    }
-
     private final SourceCorePlugin plugin;
-    private volatile Map<UUID, PlayerSnapshot> playerSnapshots = Map.of();
-    private volatile PerformanceSnapshot performanceSnapshot;
-    private BukkitTask refreshTask;
 
     public PapiHook(SourceCorePlugin plugin) {
         this.plugin = plugin;
@@ -61,87 +54,70 @@ public final class PapiHook extends PlaceholderExpansion {
         return true;
     }
 
-    /** Inicia la captura síncrona que alimenta los placeholders seguros para consultas asíncronas. */
-    public void startSnapshots() {
-        refreshSnapshots();
-        refreshTask = Bukkit.getScheduler().runTaskTimer(plugin, this::refreshSnapshots, 20L, 20L);
-    }
-
-    /** Detiene la captura y desregistra la expansión. */
-    public void shutdown() {
-        if (refreshTask != null) {
-            refreshTask.cancel();
-            refreshTask = null;
-        }
-        playerSnapshots = Map.of();
-        performanceSnapshot = null;
-        super.unregister();
-    }
-
-    private void refreshSnapshots() {
-        if (!plugin.isEnabled()) {
-            return;
-        }
-        AfkModule afk = plugin.modules().active(AfkModule.class);
-        PlayerUtilitiesModule utilities = plugin.modules().active(PlayerUtilitiesModule.class);
-        boolean playerInfo = plugin.modules().isActive("player-info");
-        boolean preferences = plugin.modules().isActive("preferences");
-
-        Map<UUID, PlayerSnapshot> next = new HashMap<>();
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            UUID id = player.getUniqueId();
-            String afkValue = afk == null ? null : Boolean.toString(afk.isAfk(player));
-            String idle = afk == null ? null : Long.toString(afk.idleMillis(player) / 1000L);
-            String ping = playerInfo ? Integer.toString(player.getPing()) : null;
-            String playtime = playerInfo ? Durations.ticks(PlayerService.playtimeTicks(player)) : null;
-            String god = utilities == null ? null : Boolean.toString(utilities.isGod(id));
-            String language = preferences ? plugin.messenger().language(player) : null;
-            PlayerData data = preferences ? plugin.players().get(id) : null;
-            String sounds = preferences ? Boolean.toString(data == null || data.sounds()) : null;
-            next.put(id, new PlayerSnapshot(afkValue, idle, ping, playtime, god, language, sounds));
-        }
-        playerSnapshots = Map.copyOf(next);
-
-        PerformanceModule performance = plugin.modules().active(PerformanceModule.class);
-        performanceSnapshot = performance == null ? null : performance.latest().orElse(null);
-    }
-
     @Override
     public @Nullable String onPlaceholderRequest(Player player, @NotNull String params) {
         String key = params.toLowerCase(Locale.ROOT);
-        if (key.equals("tps") || key.equals("mspt") || key.equals("memory_percent")) {
-            PerformanceSnapshot snapshot = performanceSnapshot;
-            if (snapshot == null) {
-                return null;
+        switch (key) {
+            case "tps", "mspt", "memory_percent" -> {
+                return performance(key);
             }
-            return switch (key) {
-                case "tps" -> PerformanceModule.fmt(snapshot.tps());
-                case "mspt" -> PerformanceModule.fmt(snapshot.mspt());
-                default -> PerformanceModule.fmt(snapshot.heapUsedPercent());
-            };
+            default -> {
+            }
         }
         if (player == null) {
             return null;
         }
-        // getUniqueId() solo identifica la clave del snapshot; no se leen estado ni propiedades mutables del jugador.
-        PlayerSnapshot snapshot = playerSnapshots.get(player.getUniqueId());
+        switch (key) {
+            case "afk" -> {
+                AfkModule afk = plugin.modules().active(AfkModule.class);
+                return afk == null ? null : String.valueOf(afk.isAfk(player));
+            }
+            case "idle_seconds" -> {
+                AfkModule afk = plugin.modules().active(AfkModule.class);
+                return afk == null ? null : String.valueOf(afk.idleMillis(player) / 1000L);
+            }
+            case "ping" -> {
+                return plugin.modules().isActive("player-info") ? String.valueOf(player.getPing()) : null;
+            }
+            case "playtime" -> {
+                return plugin.modules().isActive("player-info")
+                        ? Durations.ticks(dev.sourcecore.storage.PlayerService.playtimeTicks(player)) : null;
+            }
+            case "god" -> {
+                PlayerUtilitiesModule utilities = plugin.modules().active(PlayerUtilitiesModule.class);
+                return utilities == null ? null : String.valueOf(utilities.isGod(player.getUniqueId()));
+            }
+            case "language" -> {
+                return plugin.modules().isActive("preferences") ? plugin.messenger().language(player) : null;
+            }
+            case "sounds" -> {
+                if (!plugin.modules().isActive("preferences")) {
+                    return null;
+                }
+                PlayerData data = plugin.players().get(player.getUniqueId());
+                return String.valueOf(data == null || data.sounds());
+            }
+            default -> {
+                return null;
+            }
+        }
+    }
+
+    @Override
+    public String onRequest(OfflinePlayer offline, @NotNull String params) {
+        return offline instanceof Player online ? onPlaceholderRequest(online, params) : onPlaceholderRequest(null, params);
+    }
+
+    private String performance(String key) {
+        PerformanceModule module = plugin.modules().active(PerformanceModule.class);
+        PerformanceSnapshot snapshot = module == null ? null : module.latest().orElse(null);
         if (snapshot == null) {
             return null;
         }
         return switch (key) {
-            case "afk" -> snapshot.afk();
-            case "idle_seconds" -> snapshot.idleSeconds();
-            case "ping" -> snapshot.ping();
-            case "playtime" -> snapshot.playtime();
-            case "god" -> snapshot.god();
-            case "language" -> snapshot.language();
-            case "sounds" -> snapshot.sounds();
-            default -> null;
+            case "tps" -> PerformanceModule.fmt(snapshot.tps());
+            case "mspt" -> PerformanceModule.fmt(snapshot.mspt());
+            default -> PerformanceModule.fmt(snapshot.heapUsedPercent());
         };
-    }
-
-    @Override
-    public @Nullable String onRequest(OfflinePlayer offline, @NotNull String params) {
-        return offline instanceof Player online ? onPlaceholderRequest(online, params) : onPlaceholderRequest(null, params);
     }
 }

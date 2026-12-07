@@ -77,12 +77,7 @@ public final class ServerUtilitiesModule extends AbstractModule {
             } else if (sender instanceof Player player) {
                 world = player.getWorld();
             } else {
-                List<World> loadedWorlds = Bukkit.getWorlds();
-                if (loadedWorlds.isEmpty()) {
-                    plugin.messenger().error(sender, "server.world.none");
-                    return;
-                }
-                world = loadedWorlds.get(0);
+                world = Bukkit.getWorlds().get(0);
             }
             Messenger m = plugin.messenger();
             m.sendRaw(sender, "server.world.header", Messenger.p("world", world.getName()));
@@ -136,8 +131,7 @@ public final class ServerUtilitiesModule extends AbstractModule {
         protected void run(CommandSender sender, String label, String[] args) {
             Messenger m = plugin.messenger();
             List<SimpleCommand> visible = visibleCommands(sender);
-            Integer requestedPage = args.length >= 1 ? parsePage(args[0]) : 1;
-            if (requestedPage == null) {
+            if (args.length >= 1 && parseInt(args[0]) < 1) {
                 String name = args[0].toLowerCase(Locale.ROOT);
                 for (SimpleCommand command : visible) {
                     if (command.getName().equals(name) || command.getAliases().contains(name)) {
@@ -154,7 +148,7 @@ public final class ServerUtilitiesModule extends AbstractModule {
                 m.error(sender, "server.help.unknown", Messenger.p("command", args[0]));
                 return;
             }
-            int page = Math.max(1, requestedPage);
+            int page = args.length >= 1 ? parseInt(args[0]) : 1;
             int pages = Math.max(1, (visible.size() + HELP_PAGE_SIZE - 1) / HELP_PAGE_SIZE);
             page = Math.max(1, Math.min(page, pages));
             m.sendRaw(sender, "server.help.header", Messenger.p("page", page), Messenger.p("pages", pages));
@@ -163,22 +157,14 @@ public final class ServerUtilitiesModule extends AbstractModule {
                 SimpleCommand command = visible.get(i);
                 Component line = m.component(sender, "server.help.entry", Messenger.p("command", command.getName()),
                         Messenger.c("description", m.component(sender, command.descriptionKey())))
-                        .clickEvent(ClickEvent.suggestCommand("/sourcecore:" + command.getName() + " "))
+                        .clickEvent(ClickEvent.suggestCommand("/" + command.getName() + " "))
                         .hoverEvent(HoverEvent.showText(m.component(sender, command.usageKey())));
                 sender.sendMessage(line);
             }
             if (pages > 1) {
-                Component prev = m.component(sender, "server.help.prev").clickEvent(ClickEvent.runCommand("/sourcecore:help " + (page - 1)));
-                Component next = m.component(sender, "server.help.next").clickEvent(ClickEvent.runCommand("/sourcecore:help " + (page + 1)));
+                Component prev = m.component(sender, "server.help.prev").clickEvent(ClickEvent.runCommand("/help " + (page - 1)));
+                Component next = m.component(sender, "server.help.next").clickEvent(ClickEvent.runCommand("/help " + (page + 1)));
                 sender.sendMessage(page > 1 ? prev.append(Component.text("  ")).append(next) : next);
-            }
-        }
-
-        private Integer parsePage(String value) {
-            try {
-                return Integer.valueOf(value);
-            } catch (NumberFormatException ignored) {
-                return null;
             }
         }
 

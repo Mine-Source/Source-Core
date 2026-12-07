@@ -29,10 +29,8 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.UUID;
-import java.util.logging.Level;
 
 /**
  * Seguimiento incremental de entidades basado en eventos de Paper (añadir/quitar del mundo y teletransporte).
@@ -104,10 +102,6 @@ public final class EntityTracker implements Listener {
     private double averagePerTick;
     /** Evita repetir el aviso de ciclo excedido mientras siga excedido. */
     private boolean lagWarned;
-    private boolean populationFailureLogged;
-    private boolean syncFailureLogged;
-    /** Rota el chunk inicial de las búsquedas limitadas para que un chunk denso no monopolice los 128 candidatos. */
-    private int itemSearchChunkCursor;
 
     public EntityTracker(SourceCorePlugin plugin) {
         this.plugin = plugin;
@@ -122,11 +116,9 @@ public final class EntityTracker implements Listener {
             averagePerTick = 0.0;
             ensured.clear();
             lagWarned = false;
-            populationFailureLogged = false;
-            syncFailureLogged = false;
             Bukkit.getPluginManager().registerEvents(this, plugin);
             startPopulation();
-            syncTask = Bukkit.getScheduler().runTaskTimer(plugin, this::syncBatchSafely, 2L, 1L);
+            syncTask = Bukkit.getScheduler().runTaskTimer(plugin, this::syncBatch, 2L, 1L);
         }
     }
 
@@ -152,7 +144,6 @@ public final class EntityTracker implements Listener {
             itemIndex.clear();
             worldCats.clear();
             worldTypes.clear();
-            itemSearchChunkCursor = 0;
         }
     }
 
@@ -190,40 +181,25 @@ public final class EntityTracker implements Listener {
      * seguimiento no está activo.
      */
     public synchronized boolean ensureChunk(World world, int chunkX, int chunkZ) {
-        if (users == 0 || world == null) {
+        if (users == 0) {
             return false;
         }
         if (populated) {
             return true;
         }
-        // No marcar como resuelto un chunk descargado o cuyas entidades aún no están disponibles:
-        // la población inicial debe poder incorporarlo cuando realmente esté listo.
-        if (!world.isChunkLoaded(chunkX, chunkZ)) {
-            return false;
-        }
-        Chunk chunk = world.getChunkAt(chunkX, chunkZ);
-        if (!chunk.isEntitiesLoaded()) {
-            return false;
-        }
         Set<Long> done = ensured.computeIfAbsent(world.getUID(), k -> new HashSet<>());
-        long key = Chunks.key(chunkX, chunkZ);
-        if (done.contains(key)) {
+        if (!done.add(Chunks.key(chunkX, chunkZ))) {
             return true;
         }
-        try {
-            for (Entity entity : chunk.getEntities()) {
-                track(entity);
+        if (world.isChunkLoaded(chunkX, chunkZ)) {
+            Chunk chunk = world.getChunkAt(chunkX, chunkZ);
+            if (chunk.isEntitiesLoaded()) {
+                for (Entity entity : chunk.getEntities()) {
+                    track(entity);
+                }
             }
-            done.add(key);
-            return true;
-        } catch (RuntimeException ex) {
-            if (!populationFailureLogged) {
-                populationFailureLogged = true;
-                plugin.getLogger().log(Level.WARNING,
-                        "No se pudo completar la indexación bajo demanda de un chunk; se podrá reintentar.", ex);
-            }
-            return false;
         }
+        return true;
     }
 
     private synchronized boolean isEnsured(World world, Chunk chunk) {
@@ -264,16 +240,10 @@ public final class EntityTracker implements Listener {
         populateTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             long deadline = System.nanoTime() + populateBudgetNanos();
             int work = 0;
-            try {
-                while (true) {
+            while (true) {
                 if (entities[0] != null) {
                     while (indexes[1] < entities[0].length) {
-                        Entity entity = entities[0][indexes[1]++];
-                        // El chunk puede descargarse entre dos ticks y el array conserva referencias antiguas.
-                        // El evento de descarga ya pudo ejecutarse antes de que esas referencias se indexaran.
-                        if (entity.isValid() && entity.isInWorld()) {
-                            track(entity);
-                        }
+                        track(entities[0][indexes[1]++]);
                         if ((++work & 15) == 0 && System.nanoTime() >= deadline) {
                             return;
                         }
@@ -312,20 +282,6 @@ public final class EntityTracker implements Listener {
                 progress = Math.min(0.999, (indexes[2] + indexes[0] / (double) Math.max(1, chunks[0].length)) / worldCount);
                 if ((++work & 15) == 0 && System.nanoTime() >= deadline) {
                     return;
-                }
-            }
-            } catch (RuntimeException ex) {
-                if (!populationFailureLogged) {
-                    populationFailureLogged = true;
-                    plugin.getLogger().log(Level.WARNING,
-                            "La población inicial del tracker encontró una entidad/chunk no disponible; continuará con el resto.",
-                            ex);
-                }
-                // Si falló al obtener los chunks de un mundo, lo omite para evitar bloquear el progreso para siempre.
-                if (world[0] != null && chunks[0] == null && entities[0] == null) {
-                    world[0] = null;
-                    indexes[2]++;
-                    progress = Math.min(0.999, indexes[2] / (double) worldCount);
                 }
             }
         }, 1L, 1L);
@@ -460,18 +416,6 @@ public final class EntityTracker implements Listener {
      * que cambiaron de chunk. El lote objetivo completa una vuelta en {@code tracker-cycle-ticks}, pero se corta al
      * agotar el presupuesto de tiempo del tick. Solo consulta entidades ya cargadas; nunca carga chunks.
      */
-    private synchronized void syncBatchSafely() {
-        try {
-            syncBatch();
-        } catch (RuntimeException ex) {
-            if (!syncFailureLogged) {
-                syncFailureLogged = true;
-                plugin.getLogger().log(Level.WARNING,
-                        "El tracker encontró un error inesperado durante la reconciliación; continuará en el siguiente tick.", ex);
-            }
-        }
-    }
-
     private synchronized void syncBatch() {
         int size = ring.size();
         if (size == 0) {
@@ -496,29 +440,18 @@ public final class EntityTracker implements Listener {
             if (t.dead) {
                 continue;
             }
-            try {
-                Entity entity = Bukkit.getEntity(t.id);
-                if (entity == null || !entity.isValid()) {
-                    unregister(t);
-                    continue;
-                }
-                UUID world = entity.getWorld().getUID();
-                long chunk = chunkOf(entity);
-                if (chunk != t.chunk || !world.equals(t.world)) {
-                    unregister(t);
-                    register(t.id, world, chunk, t.category, t.type, t.item);
-                } else {
-                    ring.addLast(t);
-                }
-            } catch (RuntimeException ex) {
-                if (!t.dead) {
-                    ring.addLast(t);
-                }
-                if (!syncFailureLogged) {
-                    syncFailureLogged = true;
-                    plugin.getLogger().log(Level.WARNING,
-                            "No se pudo reconciliar una entidad del tracker; se reintentará en otra vuelta.", ex);
-                }
+            Entity entity = Bukkit.getEntity(t.id);
+            if (entity == null || !entity.isValid()) {
+                unregister(t);
+                continue;
+            }
+            UUID world = entity.getWorld().getUID();
+            long chunk = chunkOf(entity);
+            if (chunk != t.chunk || !world.equals(t.world)) {
+                unregister(t);
+                register(t.id, world, chunk, t.category, t.type, t.item);
+            } else {
+                ring.addLast(t);
             }
         }
         averagePerTick = averagePerTick <= 0.0 ? processed : averagePerTick * 0.9 + processed * 0.1;
@@ -639,12 +572,7 @@ public final class EntityTracker implements Listener {
 
     /** Chunks con más entidades que {@code minEntities}, ordenados de mayor a menor. */
     public synchronized List<Hotspot> hotspots(int minEntities, int limit) {
-        if (limit <= 0) {
-            return List.of();
-        }
-        // Mantiene solo los mejores K resultados: el análisis se ejecuta periódicamente y no debe
-        // ordenar una lista completa de miles de chunks para mostrar uno o unos pocos hotspots.
-        PriorityQueue<Hotspot> top = new PriorityQueue<>(limit, Comparator.comparingInt(Hotspot::total));
+        List<Hotspot> list = new ArrayList<>();
         for (Map.Entry<UUID, Map<Long, ChunkStats>> w : stats.entrySet()) {
             World world = Bukkit.getWorld(w.getKey());
             if (world == null) {
@@ -664,19 +592,12 @@ public final class EntityTracker implements Listener {
                         dominant = category;
                     }
                 }
-                Hotspot candidate = new Hotspot(w.getKey(), world.getName(), Chunks.x(c.getKey()), Chunks.z(c.getKey()),
-                        cs.total, dominant, best);
-                if (top.size() < limit) {
-                    top.add(candidate);
-                } else if (candidate.total() > top.peek().total()) {
-                    top.poll();
-                    top.add(candidate);
-                }
+                list.add(new Hotspot(w.getKey(), world.getName(), Chunks.x(c.getKey()), Chunks.z(c.getKey()),
+                        cs.total, dominant, best));
             }
         }
-        List<Hotspot> result = new ArrayList<>(top);
-        result.sort(Comparator.comparingInt(Hotspot::total).reversed());
-        return result;
+        list.sort(Comparator.comparingInt(Hotspot::total).reversed());
+        return list.size() > limit ? new ArrayList<>(list.subList(0, limit)) : list;
     }
 
     /** Entidades Item vivas dentro de {@code radius} bloques, buscadas solo en los chunks cercanos. */
@@ -696,16 +617,9 @@ public final class EntityTracker implements Listener {
         int maxZ = (int) Math.floor((location.getZ() + radius)) >> 4;
         double r2 = radius * radius;
         int examined = 0;
-        int width = maxX - minX + 1;
-        int depth = maxZ - minZ + 1;
-        int chunkCount = width * depth;
-        int start = Math.floorMod(itemSearchChunkCursor++, chunkCount);
         search:
-        for (int offset = 0; offset < chunkCount; offset++) {
-            int index = (start + offset) % chunkCount;
-            int cx = minX + index / depth;
-            int cz = minZ + index % depth;
-            {
+        for (int cx = minX; cx <= maxX; cx++) {
+            for (int cz = minZ; cz <= maxZ; cz++) {
                 Set<UUID> ids = worldItems.get(Chunks.key(cx, cz));
                 if (ids == null || ids.isEmpty()) {
                     continue;

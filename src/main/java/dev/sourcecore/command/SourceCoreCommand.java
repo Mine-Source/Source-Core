@@ -45,7 +45,7 @@ public final class SourceCoreCommand extends SimpleCommand {
     private static final List<String> SUBCOMMANDS = List.of("help", "setup", "reload", "modules", "performance", "optimize",
             "diagnose", "entities", "chunks", "cleanup", "alerts", "language", "settings", "info");
 
-    private record PendingOptimization(List<OptimizationAdvisor.Recommendation> items, long expiresAtNanos) {
+    private record PendingOptimization(List<OptimizationAdvisor.Recommendation> items, long expiresAt) {
     }
 
     private static final int MAX_PENDING_OPTIMIZATIONS = 128;
@@ -161,14 +161,8 @@ public final class SourceCoreCommand extends SimpleCommand {
         List<String> errors = plugin.reloadAll();
         if (errors.isEmpty()) {
             msg().ok(sender, "system.reloaded");
-            if (plugin.storageRestartPending()) {
-                msg().sendRaw(sender, "system.storage-restart-required");
-            }
         } else {
             msg().error(sender, "system.reload-failed", Messenger.p("errors", String.join("; ", errors)));
-            if (plugin.storageRestartPending()) {
-                msg().sendRaw(sender, "system.storage-restart-required");
-            }
         }
     }
 
@@ -202,8 +196,8 @@ public final class SourceCoreCommand extends SimpleCommand {
                 try {
                     plugin.configs().save("modules.yml");
                 } catch (IOException ex) {
-                    if (!plugin.configs().reloadFiles(List.of("modules.yml")).isEmpty()) {
-                        plugin.getLogger().severe("No se pudo restaurar modules.yml en memoria después de un guardado fallido.");
+                    if (!plugin.configs().reload().isEmpty()) {
+                        plugin.getLogger().severe("No se pudo restaurar modules.yml después de un guardado fallido.");
                     }
                     msg().error(sender, "errors.save-failed", Messenger.p("file", "modules.yml"));
                     return;
@@ -270,22 +264,21 @@ public final class SourceCoreCommand extends SimpleCommand {
         switch (action) {
             case "list" -> listRecommendations(sender);
             case "apply" -> {
-                // Una solicitud nueva invalida cualquier confirmación anterior, incluso si el ID es inválido.
-                pendingOptimizations.remove(senderKey(sender));
-                if (args.length != 2 || args[1].equalsIgnoreCase("all")) {
-                    msg().error(sender, "commands.sourcecore.optimize-usage");
-                    return;
+                List<OptimizationAdvisor.Recommendation> all = OptimizationAdvisor.analyze(plugin);
+                List<OptimizationAdvisor.Recommendation> chosen = new ArrayList<>();
+                String target = args.length > 1 ? args[1] : "all";
+                for (OptimizationAdvisor.Recommendation rec : all) {
+                    if (target.equalsIgnoreCase("all") || rec.id().equalsIgnoreCase(target)) {
+                        chosen.add(rec);
+                    }
                 }
-                String target = args[1];
-                List<OptimizationAdvisor.Recommendation> chosen = OptimizationAdvisor.analyze(plugin).stream()
-                        .filter(rec -> rec.id().equalsIgnoreCase(target)).toList();
                 if (chosen.isEmpty()) {
                     msg().error(sender, "gui.optimize.nothing");
                     return;
                 }
-                long now = System.nanoTime();
-                pendingOptimizations.entrySet().removeIf(entry -> entry.getValue().expiresAtNanos() - now <= 0L);
-                pendingOptimizations.put(senderKey(sender), new PendingOptimization(chosen, now + 60_000_000_000L));
+                long now = System.currentTimeMillis();
+                pendingOptimizations.entrySet().removeIf(entry -> entry.getValue().expiresAt() <= now);
+                pendingOptimizations.put(senderKey(sender), new PendingOptimization(chosen, now + 60_000L));
                 while (pendingOptimizations.size() > MAX_PENDING_OPTIMIZATIONS) {
                     var iterator = pendingOptimizations.entrySet().iterator();
                     if (!iterator.hasNext()) {
@@ -294,16 +287,12 @@ public final class SourceCoreCommand extends SimpleCommand {
                     iterator.next();
                     iterator.remove();
                 }
-                OptimizationAdvisor.Recommendation recommendation = chosen.get(0);
-                msg().sendRaw(sender, "commands.sourcecore.optimize-pending",
-                        Messenger.p("rule", recommendation.id()),
-                        Messenger.p("backup", OptimizationAdvisor.backupDir(plugin).toString()),
-                        Messenger.c("impact", msg().component(sender, recommendation.textKey("impact"))),
-                        Messenger.c("gameplay", msg().component(sender, recommendation.textKey("gameplay"))));
+                msg().sendRaw(sender, "commands.sourcecore.optimize-pending", Messenger.p("count", chosen.size()),
+                        Messenger.p("backup", OptimizationAdvisor.backupDir(plugin).toString()));
             }
             case "confirm" -> {
                 PendingOptimization pending = pendingOptimizations.remove(senderKey(sender));
-                if (pending == null || pending.expiresAtNanos() - System.nanoTime() <= 0L) {
+                if (pending == null || pending.expiresAt() < System.currentTimeMillis()) {
                     msg().error(sender, "commands.sourcecore.optimize-none");
                     return;
                 }
@@ -339,9 +328,7 @@ public final class SourceCoreCommand extends SimpleCommand {
             msg().sendRaw(sender, "commands.sourcecore.optimize-line", Messenger.p("rule", rec.id()),
                     Messenger.p("file", rec.rule().file()), Messenger.p("path", rec.rule().path()),
                     Messenger.p("current", String.valueOf(rec.current())), Messenger.p("recommended", String.valueOf(rec.recommended())),
-                    Messenger.c("reason", msg().component(sender, rec.textKey("reason"))),
-                    Messenger.c("impact", msg().component(sender, rec.textKey("impact"))),
-                    Messenger.c("gameplay", msg().component(sender, rec.textKey("gameplay"))));
+                    Messenger.c("reason", msg().component(sender, rec.textKey("reason"))));
         }
         msg().sendRaw(sender, "commands.sourcecore.optimize-footer");
     }
@@ -522,7 +509,7 @@ public final class SourceCoreCommand extends SimpleCommand {
 
     private void alerts(CommandSender sender, String[] args) {
         if (args.length > 0 && args[0].equalsIgnoreCase("clear")) {
-            plugin.alerts().clearHistory().whenComplete((ignored, error) -> plugin.runSync(() -> {
+            plugin.alerts().clearHistory().whenComplete((ignored, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
                 if (error == null) {
                     msg().ok(sender, "gui.alerts.cleared");
                 } else {
@@ -535,7 +522,7 @@ public final class SourceCoreCommand extends SimpleCommand {
             AlertsMenu.openFor(plugin, player);
             return;
         }
-        plugin.alerts().recent(10).whenComplete((list, error) -> plugin.runSync(() -> {
+        plugin.alerts().recent(10).whenComplete((list, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
             if (error != null || list == null) {
                 msg().error(sender, "errors.database");
                 return;

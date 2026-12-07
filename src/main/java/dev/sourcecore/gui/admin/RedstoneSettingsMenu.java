@@ -9,7 +9,6 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
 import java.io.IOException;
-import java.util.List;
 
 /** Opciones globales de frecuencia y protección de pistones. */
 public final class RedstoneSettingsMenu extends Menu {
@@ -70,7 +69,7 @@ public final class RedstoneSettingsMenu extends Menu {
             plugin.modules().reloadActive();
             msg().ok(viewer, "gui.redstone-settings.saved");
         } catch (IOException ex) {
-            if (!plugin.configs().reloadFiles(List.of(FILE)).isEmpty()) {
+            if (!plugin.configs().reload().isEmpty()) {
                 plugin.getLogger().severe("No se pudo restaurar " + FILE + " en memoria después de un guardado fallido.");
             }
             msg().error(viewer, "errors.save-failed", Messenger.p("file", FILE));

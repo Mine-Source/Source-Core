@@ -41,9 +41,7 @@ public final class OptimizeMenu extends PagedMenu<OptimizationAdvisor.Recommenda
 
     private TagResolver[] resolvers(OptimizationAdvisor.Recommendation rec) {
         return new TagResolver[]{Messenger.p("file", rec.rule().file()), Messenger.p("path", rec.rule().path()),
-                Messenger.p("current", String.valueOf(rec.current())), Messenger.p("recommended", String.valueOf(rec.recommended())),
-                Messenger.c("impact", msg().component(viewer, rec.textKey("impact"))),
-                Messenger.c("gameplay", msg().component(viewer, rec.textKey("gameplay")))};
+                Messenger.p("current", String.valueOf(rec.current())), Messenger.p("recommended", String.valueOf(rec.recommended()))};
     }
 
     @Override
@@ -91,6 +89,14 @@ public final class OptimizeMenu extends PagedMenu<OptimizationAdvisor.Recommenda
 
     @Override
     protected void extraButtons() {
+        set(46, icon(Material.LIME_DYE, "gui.optimize.apply-all", Messenger.p("count", recommendations.size())), click -> {
+            if (recommendations.isEmpty()) {
+                msg().error(viewer, "gui.optimize.nothing");
+                return;
+            }
+            new ConfirmMenu(plugin, viewer, "gui.optimize.confirm-all", () -> apply(recommendations),
+                    () -> new OptimizeMenu(plugin, viewer).open(), Messenger.p("count", recommendations.size())).open();
+        });
         if (recommendations.isEmpty()) {
             set(22, icon(Material.LIME_STAINED_GLASS_PANE, "gui.optimize.none"));
         }

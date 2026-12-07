@@ -35,7 +35,6 @@ cleanup:
   preview-mobs: "<dark_gray> - <gray>Mobs (<category>): <white><count></white> to remove, <green><protected></green> protected"
   preview-total: "<gray>Total to remove: <white><count>"
   running: "<yellow>Cleaning <white><count></white> entities in batches..."
-  too-many: "<red>The preview exceeds the safe limit of <white><limit></white> entities. Narrow the selection or split the cleanup."
 commands:
   afk:
     description: "Toggles your AFK status."
@@ -60,10 +59,7 @@ commands:
     usage: "/dispose"
   enderchest:
     description: "Opens your ender chest (or another player's)."
-    usage: "/enderchest [player]"
-  enchanting:
-    description: "Opens a virtual enchanting table."
-    usage: "/enchanting"
+    usage: "/enderchest [jugador]"
   ext:
     description: "Extinguishes a player."
     usage: "/ext [jugador]"
@@ -163,10 +159,10 @@ commands:
     optimize-clean: "<green>Your configuration already matches the recommendations. Nothing to optimize."
     optimize-footer: "<gray>Apply with <white>/sourcecore optimize apply [rule|all]</white>. A server restart is needed afterwards."
     optimize-header: "<aqua>Recommendations: <white><count></white> of <white><rules></white> evaluated rules"
-    optimize-line: "<dark_gray> - <white><rule> <gray>(<file> <path>): <red><current></red> -> <green><recommended></green>\n<gray>   <reason>\n<gray>   Impact: <impact>\n<gray>   Gameplay: <gameplay>"
+    optimize-line: "<dark_gray> - <white><rule> <gray>(<file> <path>): <red><current></red> -> <green><recommended></green>\n<gray>   <reason>"
     optimize-none: "<red>There is no optimization waiting for confirmation (or it expired)."
-    optimize-pending: "<yellow>The <white><rule></white> rule will be applied. Impact: <impact>\n<yellow>Gameplay: <gameplay>\n<yellow>Backup: <white><backup></white>. Type <white>/sourcecore optimize confirm</white> within 60 seconds to confirm."
-    optimize-usage: "<red>Usage: /sourcecore optimize [list|apply rule|confirm]"
+    optimize-pending: "<yellow><white><count></white> changes will be applied to server files. Backups go to <white><backup></white>.\n<yellow>Type <white>/sourcecore optimize confirm</white> within 60 seconds to confirm."
+    optimize-usage: "<red>Usage: /sourcecore optimize [list|apply [rule|all]|confirm]"
     performance-body: "<gradient:#4facfe:#00f2fe><bold>Performance</bold></gradient>\n<gray>TPS: <white><tps> <dark_gray>| <gray>MSPT: <white><mspt>\n<gray>Memory: <white><used>/<max> MB <gray>(<percent>%) <dark_gray>| <gray>GC: <white><gc>%\n<gray>CPU: <white><cpu>% <dark_gray>| <gray>Chunks: <white><chunks> <dark_gray>| <gray>Entities: <white><entities> <dark_gray>| <gray>Players: <white><players>"
     performance-world: "<dark_gray> - <white><world> <gray>players <white><players> <gray>chunks <white><chunks> <gray>entities <white><entities> <gray>tiles <white><tiles>"
     spark-hint: "<gray>spark is installed: for deep profiling use <white>/spark profiler start</white>. SourceCore does not duplicate its work."
@@ -217,7 +213,6 @@ diag:
   no-samples: "<gray>No samples yet. Wait a few seconds and run the diagnosis again."
   not-a-cause: "<gray>These are hints, not a proven cause: confirm with a real profile before acting."
   performance-off: "<gray>The performance module is disabled: enable it to diagnose."
-  entities-initializing: "<gray>The entity tracker is still collecting data; item and chunk findings will appear when it finishes."
   spark-available: "<gray>spark is available: use it to find the exact cause. <aqua>Click to start a profile."
   spark-missing: "<gray>For deep analysis we recommend installing the spark plugin (SourceCore does not duplicate it)."
   tps-critical: "<gray>Very low TPS (<red><tps></red>). The server is lagging."
@@ -247,7 +242,6 @@ gui:
         lore: "<gray>This cannot be undone."
         name: "<yellow>Delete all alerts"
       title: "<dark_red>Clear history?"
-    initializing: "<yellow>The tracker is initializing (<percent>%). Hotspots will appear when it finishes."
     entry:
       name: "<yellow><time> <gray>[<category>]"
     title: "<dark_aqua>Alerts"
@@ -260,8 +254,6 @@ gui:
     entry: "<gray>Available backups: <white><count>\n<yellow>Click to restore the latest one"
     none: "<red>There are no backups of <white><file></white>."
     restored: "<green><white><file></white> restored from its backup."
-    reload-failed: "<red>Backup for <white><file></white> was restored to disk, but reload failed. Check the console; active settings were not changed.</red>"
-    restart-required: "<yellow><white><file></white> was restored, but SQLite settings only take effect after a server restart.</yellow>"
     title: "<dark_aqua>Backups"
   redstone-settings:
     title: "<dark_aqua>Redstone settings"
@@ -281,7 +273,6 @@ gui:
     prompt-name: "the region name (A-Z, 0-9, hyphen or underscore)"
     confirm-delete: "type DELETE to remove this region"
     invalid-name: "<red>Invalid name. Use 1-32 characters: A-Z, 0-9, hyphen or underscore."
-    limit-reached: "<red>The maximum of <white><limit></white> regions has been reached."
     exists: "<red>Region <white><region></white> already exists."
     invalid-y: "<red>Height must be between <white><min></white> and <white><max></white>."
     saved: "<green>Redstone region saved."
@@ -566,38 +557,26 @@ gui:
       lore: "<gray>Pick what to limit, then the value."
       name: "<green>Add limit"
     added: "<green>Limit for <white><key></white> added."
-    block-area:
-      entry: "<gray>Maximum in area: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove (confirm)"
-      help:
-        lore: "<gray>Maximum blocks of this material in the configured square of chunks.\n<gray>Set the radius in Settings → Blocks."
-        name: "<aqua>Help"
-      title: "<dark_aqua>Block limits per area"
-    block-world:
-      entry: "<gray>Maximum per chunk in this world: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove (confirm)"
-      help:
-        lore: "<gray>Overrides the general per-chunk limit for this material in the selected world."
-        name: "<aqua>Help"
-      title: "<dark_aqua>Block limits in <world>"
     blocks:
-      entry: "<gray>Maximum per chunk: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove (confirm)"
+      entry: "<gray>Maximum per chunk: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
       help:
         lore: "<gray>Maximum blocks of that material per chunk.\n<gray>Requires the block-limiter module."
         name: "<aqua>Help"
       title: "<dark_aqua>Block limits"
     entity-categories:
-      entry: "<gray>Maximum per chunk: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove (confirm)"
+      entry: "<gray>Maximum per chunk: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
       help:
         lore: "<gray>0 disables the limit for that category.\n<gray>Changes are saved immediately\n<gray>(with a backup)."
         name: "<aqua>Help"
       title: "<dark_aqua>Category limits"
     entity-radius-categories:
-      entry: "<gray>Maximum: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove (confirm)"
+      entry: "<gray>Maximum: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
       help:
         lore: "<gray>Maximum creatures of the category within the configured radius.\n<gray>0 disables the limit.\n<gray>Saved immediately."
         name: "<aqua>Help"
       title: "<dark_aqua>Radius limits by category"
     entity-radius-types:
-      entry: "<gray>Maximum: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove (confirm)"
+      entry: "<gray>Maximum: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
       help:
         lore: "<gray>Maximum of an exact type within the configured radius.\n<gray>0 disables the limit.\n<gray>Saved immediately."
         name: "<aqua>Help"
@@ -606,33 +585,33 @@ gui:
       lore: "<gray>ALERT/LIMIT mode, activation window\n<gray>and piston moved-block cap."
       name: "<gold>Global redstone options"
     redstone-region:
-      entry: "<gray>Per chunk: <white><value>\n<gray>Per block: <white><block>\n<yellow>Left click: change per chunk\n<yellow>Shift-left: change per block\n<yellow>Right click: remove (confirm)"
+      entry: "<gray>Per chunk: <white><value>\n<gray>Per block: <white><block>\n<yellow>Left click: change per chunk\n<yellow>Shift-left: change per block\n<yellow>Right click: remove"
       help:
         lore: "<gray>Activation thresholds for this mechanism\n<gray>inside the selected 3D region."
         name: "<aqua>Help"
       title: "<dark_aqua>Mechanisms: <world>"
     entity-world-types:
-      entry: "<gray>Maximum per world: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove (confirm)"
+      entry: "<gray>Maximum per world: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
       help:
         lore: "<gray>Limit an exact entity type in the selected world.\n<gray>Takes priority over the world category limit."
         name: "<aqua>Help"
       title: "<dark_aqua>Per-type limits in <world>"
     entity-types:
-      entry: "<gray>Maximum per chunk: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove (confirm)"
+      entry: "<gray>Maximum per chunk: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
       help:
         lore: "<gray>One limit per exact type (for example\n<gray>VILLAGER). It takes priority over its\n<gray>category limit."
         name: "<aqua>Help"
       title: "<dark_aqua>Entity type limits"
     entity-world-default:
-      entry: "<gray>Maximum: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove (confirm)"
+      entry: "<gray>Maximum: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
       help:
         lore: "<gray>Maximum creatures of the category in the whole world.\n<gray>0 disables the limit.\n<gray>Saved immediately."
         name: "<aqua>Help"
       title: "<dark_aqua>World limits"
     entity-world:
-      entry: "<gray>Maximum: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove (confirm)"
+      entry: "<gray>Maximum: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
       help:
-        lore: "<gray>Only categories configured here override their global values; other categories inherit the global limit.\n<gray>0 disables the limit.\n<gray>Saved immediately."
+        lore: "<gray>Limits for this world; they replace the general per-world limits.\n<gray>0 disables the limit.\n<gray>Saved immediately."
         name: "<aqua>Help"
       title: "<dark_aqua>Limits for <world>"
     exists: "<red><white><key></white> already has a limit. Edit it from the list."
@@ -645,20 +624,11 @@ gui:
     pick-entity: "<dark_aqua>Pick an entity type"
     pick-world: "<dark_aqua>Pick a world"
     redstone:
-      entry: "<gray>Per chunk: <white><value>\n<gray>Per block: <white><block>\n<yellow>Left click: change per chunk\n<yellow>Shift+left: change per block\n<yellow>Right click: remove (confirm)"
+      entry: "<gray>Per chunk: <white><value>\n<gray>Per block: <white><block>\n<yellow>Left click: change per chunk\n<yellow>Shift+left: change per block\n<yellow>Right click: remove"
       help:
         lore: "<gray>Activations allowed per time window.\n<gray>The mode (LIMIT/ALERT) is in Settings."
         name: "<aqua>Help"
       title: "<dark_aqua>Redstone limits"
-    remove-confirm:
-      title: "<dark_red>Confirm removal"
-      info:
-        name: "<red>Remove limit <white><key></white>"
-        lore: "<gray>This configured rule will be removed. Defaults from other scopes may still apply."
-      confirm:
-        name: "<red>Remove limit"
-      cancel:
-        name: "<gray>Keep limit"
     removed: "<yellow>Limit <white><key></white> removed."
     updated: "<green>Limit <white><key></white> updated."
   list:
@@ -729,10 +699,18 @@ gui:
     title: "<dark_aqua>Modules"
   optimize:
     applied: "<green><white><count></white> changes applied. Backups in <white><backup></white>."
+    apply-all:
+      lore: "<gray>Recommendations: <white><count>\n<gray>Asks for confirmation before writing."
+      name: "<green>Apply all"
     apply-hint: "<yellow>Click to apply (with confirmation and backup)"
+    confirm-all:
+      info:
+        lore: "<gray>Server files will be modified.\n<gray>Each file is copied before writing.\n<gray>A restart is needed afterwards."
+        name: "<yellow>Apply <white><count></white> changes"
+      title: "<dark_red>Apply all?"
     confirm:
       info:
-        lore: "<gray>Current value: <red><current>\n<gray>New value: <green><recommended>\n<gray>Impact: <impact>\n<gray>Gameplay: <gameplay>\n<gray>The file is backed up first."
+        lore: "<gray>Current value: <red><current>\n<gray>New value: <green><recommended>\n<gray>The file is backed up first."
         name: "<yellow><file>: <path>"
       title: "<dark_red>Apply optimization?"
     entry:
@@ -944,15 +922,6 @@ gui:
     block-cache:
       desc: "<gray>What it does: Recent chunks remembered to avoid rescanning.\n<gray>Consequences: A larger cache uses more memory."
       name: "<aqua>Block limiter cache"
-    block-area-radius:
-      desc: "<gray>What it does: Radius in chunks of the square area (0 disables area limits).\n<gray>Consequences: A larger radius expands the counted area and may increase placement cost."
-      name: "<aqua>Area limit radius (chunks)"
-    block-area-limits:
-      desc: "<gray>What it does: Maximum of each material inside the configured area.\n<gray>Consequences: Requires block-limiter and a radius greater than 0."
-      name: "<aqua>Blocks per area"
-    block-world-limits:
-      desc: "<gray>What it does: Overrides per-chunk material limits in a selected world.\n<gray>Consequences: Only affects the selected world."
-      name: "<aqua>Block limits per world"
     block-limits:
       desc: "<gray>What it does: Maximum blocks of each material per chunk.\n<gray>Consequences: Requires enabling the block-limiter module."
       name: "<aqua>Blocks per chunk"
@@ -1021,9 +990,6 @@ gui:
     cleanup-min-age:
       desc: "<gray>What it does: Items newer than this are never cleaned.\n<gray>Consequences: Protects what a player just dropped."
       name: "<aqua>Minimum item age to clean (s)"
-    cleanup-protect-valuables:
-      desc: "<gray>What it does: Protects valuable stackable resources even without metadata.\n<gray>Consequences: Disable only if you accept that cleanup may remove them."
-      name: "<aqua>Protect valuable resources"
     cleanup-protect:
       desc: "<gray>What it does: Items and mobs this close to a player are not cleaned.\n<gray>Consequences: 0 disables the protection."
       name: "<aqua>Radius protected near players"
@@ -1046,7 +1012,7 @@ gui:
       desc: "<gray>What it does: Maximum of an exact type within the radius.\n<gray>Consequences: Counts nearby chunks: costlier than the per-chunk limit."
       name: "<aqua>Radius limits by type"
     entity-radius:
-      desc: "<gray>What it does: Radius around the spawn point. Only chunks fully inside the circle are counted; chunks that partially intersect it are omitted.\n<gray>Consequences: Conservative chunk approximation: it may undercount near edges and is not an exact per-entity distance check. 0 disables radius limits."
+      desc: "<gray>What it does: Radius around the spawn point. Chunks that fall entirely inside that circle are counted, plus the spawn chunk.\n<gray>Consequences: Chunk-based approximation: radii under 16 only count the spawn chunk. 0 disables radius limits."
       name: "<aqua>Radius for radius limits (blocks)"
     entity-reasons:
       desc: "<gray>What it does: Only spawns with these reasons can be blocked. NATURAL by default.\n<gray>Consequences: Adding SPAWNER, BREEDING, etc. affects farms and normal mechanics."
@@ -1057,11 +1023,8 @@ gui:
     entity-world-default:
       desc: "<gray>What it does: Maximum creatures of a category in the whole world.\n<gray>Consequences: Applies to worlds without their own limits."
       name: "<aqua>World limits (all)"
-    entity-world-types:
-      desc: "<gray>What it does: Sets exact entity-type limits in a world.\n<gray>Consequences: Takes priority over that world's category limit."
-      name: "<aqua>Entity limits by type and world"
     entity-world-override:
-      desc: "<gray>What it does: Pick a world and set category limits.\n<gray>Consequences: Only configured categories override global values; other categories inherit the global limit."
+      desc: "<gray>What it does: Pick a world and set its category limits.\n<gray>Consequences: They replace the general per-world limits."
       name: "<aqua>Limits for a specific world"
     entity-worlds:
       desc: "<gray>What it does: Entities are not limited in these worlds.\n<gray>Consequences: Empty list: applies everywhere."
@@ -1463,7 +1426,7 @@ guide:
       name: "<aqua>Getting started"
       summary: "<gray>How this server works and where to get help."
     stations:
-      lore: "<gray>Commands such as <white>/craft</white>, <white>/anvil</white>, <white>/grindstone</white>, <white>/loom</white>, <white>/stonecutter</white>, <white>/cartography</white>, <white>/smithing</white> and <white>/enchanting</white> open stations without blocks.\n<gray>You can also use <white>/enderchest</white> and <white>/dispose</white>. They depend on your permissions."
+      lore: "<gray>Commands such as <white>/craft</white>, <white>/anvil</white>, <white>/enderchest</white> or <white>/dispose</white> open stations without needing blocks.\n<gray>They depend on your permissions."
       name: "<aqua>Stations"
       summary: "<gray>Virtual workstations."
   run-command:
@@ -1493,6 +1456,14 @@ optimize:
     gameplay: "Mobs spawn closer to the player."
     impact: "Fewer chunks with active spawning."
     reason: "A smaller spawn range concentrates spawns near the player."
+  paper-autosave:
+    gameplay: "No gameplay effect."
+    impact: "Smoother saves."
+    reason: "Limiting chunks saved per tick avoids save lag spikes."
+  paper-hopper-move-event:
+    gameplay: "Some hopper-filter plugins stop working: check first."
+    impact: "Cheaper hoppers."
+    reason: "Disables the hopper move event when no plugin needs it."
   paper-max-collisions:
     gameplay: "Entities push each other less in small spaces."
     impact: "Big savings in farms with many entities."
@@ -1501,8 +1472,12 @@ optimize:
     gameplay: "Minimal changes to explosion damage."
     impact: "Less lag in large explosions."
     reason: "Optimizes explosion calculation."
+  paper-per-player-spawns:
+    gameplay: "Each player has their own mob cap."
+    impact: "Fairer spawn distribution."
+    reason: "Computes mob caps per player instead of globally."
   paper-redstone:
-    gameplay: "Redstone dust behavior changes. Validate clocks, farms and circuits before applying."
+    gameplay: "Update order changes: some odd designs may break."
     impact: "Much faster redstone."
     reason: "The alternate_current implementation greatly reduces redstone cost."
   simulation-distance:
@@ -1548,8 +1523,6 @@ player:
     sea: "<gray>You are at sea level (Y <white><y></white>)."
   dispose:
     destroyed: "<yellow>Destroyed <white><amount></white> items."
-  items:
-    returned-to-enderchest: "<yellow>Some items could not be dropped and were stored in your ender chest."
   ext:
     done: "<green>The fire has been put out."
     other: "<green>You extinguished <white><player></white>."
@@ -1581,7 +1554,6 @@ player:
   more:
     done: "<green>Stack filled: <white><amount></white> x <white><item></white>."
     unstackable: "<red>That item can't be stacked."
-    full: "<yellow>This stack is already full or oversized; no items were changed."
   near:
     header: "<aqua>Players within <white><radius></white> blocks (<white><count></white>):"
     none: "<gray>No players within <white><radius></white> blocks."
@@ -1665,7 +1637,6 @@ server:
     clear: "<white>clear</white>"
     environment: "<gray>Environment: <white><environment> <dark_gray>| <gray>Difficulty: <white><difficulty>"
     header: "<gradient:#4facfe:#00f2fe><bold>World <world></bold></gradient>"
-    none: "<red>No worlds are currently loaded.</red>"
     players: "<gray>Players: <white><count>"
     rain: "<white>rain</white>"
     seed: "<gray>Seed: <white><seed>"
@@ -1679,4 +1650,3 @@ system:
   first-start-hover: "<gray>Runs <white>/sourcecore setup</white>"
   reload-failed: "<red>Nothing was reloaded because of errors: <white><errors></white>"
   reloaded: "<green>Configuration and languages reloaded successfully."
-  storage-restart-required: "<yellow>Storage settings changed. Restart the server to apply the new SQLite configuration.</yellow>"

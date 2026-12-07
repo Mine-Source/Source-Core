@@ -5,10 +5,8 @@ import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.AbstractModule;
 import dev.sourcecore.storage.PlayerData;
 import org.bukkit.Bukkit;
-import org.bukkit.NamespacedKey;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -19,18 +17,8 @@ import java.util.UUID;
 /** Guía interactiva para nuevos jugadores (/guide). El contenido se personaliza en menus.yml y en los idiomas. */
 public final class GuideModule extends AbstractModule implements Listener {
 
-    private final NamespacedKey guideSeenKey;
-
     public GuideModule(SourceCorePlugin plugin) {
         super(plugin, "guide");
-        this.guideSeenKey = new NamespacedKey(plugin, "guide_seen");
-    }
-
-    private void openGuide(Player player, boolean markSeen) {
-        new GuideMenu(plugin, player).open();
-        if (markSeen) {
-            player.getPersistentDataContainer().set(guideSeenKey, PersistentDataType.BYTE, (byte) 1);
-        }
     }
 
     @Override
@@ -41,7 +29,7 @@ public final class GuideModule extends AbstractModule implements Listener {
             protected void run(CommandSender sender, String label, String[] args) {
                 Player player = requirePlayer(sender);
                 if (player != null) {
-                    openGuide(player, true);
+                    new GuideMenu(plugin, player).open();
                 }
             }
         });
@@ -55,18 +43,14 @@ public final class GuideModule extends AbstractModule implements Listener {
             return;
         }
         PlayerData data = plugin.players().get(player.getUniqueId());
-        long now = System.currentTimeMillis();
-        long firstJoin = data == null ? 0L : data.firstJoin();
-        if (firstJoin <= 0L || now < firstJoin || now - firstJoin > 10_000L
-                || player.getPersistentDataContainer().has(guideSeenKey, PersistentDataType.BYTE)) {
+        if (data == null || System.currentTimeMillis() - data.firstJoin() > 10_000L) {
             return;
         }
         UUID id = player.getUniqueId();
         later(() -> {
             Player online = Bukkit.getPlayer(id);
-            if (online != null && online.isOnline()
-                    && !online.getPersistentDataContainer().has(guideSeenKey, PersistentDataType.BYTE)) {
-                openGuide(online, true);
+            if (online != null && online.isOnline()) {
+                new GuideMenu(plugin, online).open();
             }
         }, 60L);
     }

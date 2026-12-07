@@ -13,7 +13,6 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -45,7 +44,6 @@ public final class OptimizationAdvisor {
 
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
     private static final String SPIGOT = "world-settings.default.";
-    private static final int MAX_BACKUPS_PER_FILE = 20;
 
     private OptimizationAdvisor() {
     }
@@ -63,9 +61,12 @@ public final class OptimizationAdvisor {
         list.add(new Rule("tracking-animals", "spigot.yml", SPIGOT + "entity-tracking-range.animals", Direction.LOWER_IS_BETTER, 32, true));
         list.add(new Rule("tracking-monsters", "spigot.yml", SPIGOT + "entity-tracking-range.monsters", Direction.LOWER_IS_BETTER, 32, true));
         list.add(new Rule("hopper-check", "spigot.yml", SPIGOT + "ticks-per.hopper-check", Direction.HIGHER_IS_BETTER, 8, true));
+        list.add(new Rule("paper-autosave", "config/paper-world-defaults.yml", "chunks.max-auto-save-chunks-per-tick", Direction.LOWER_IS_BETTER, 8, true));
         list.add(new Rule("paper-optimize-explosions", "config/paper-world-defaults.yml", "environment.optimize-explosions", Direction.EQUALS, true, true));
         list.add(new Rule("paper-max-collisions", "config/paper-world-defaults.yml", "collisions.max-entity-collisions", Direction.LOWER_IS_BETTER, 2, true));
-        list.add(new Rule("paper-redstone", "config/paper-world-defaults.yml", "misc.redstone-implementation", Direction.EQUALS, "ALTERNATE_CURRENT", true));
+        list.add(new Rule("paper-per-player-spawns", "config/paper-world-defaults.yml", "entities.spawning.per-player-mob-spawns", Direction.EQUALS, true, true));
+        list.add(new Rule("paper-hopper-move-event", "config/paper-world-defaults.yml", "hopper.disable-move-event", Direction.EQUALS, true, true));
+        list.add(new Rule("paper-redstone", "config/paper-world-defaults.yml", "misc.redstone-implementation", Direction.EQUALS, "alternate_current", true));
         return list;
     }
 
@@ -75,15 +76,11 @@ public final class OptimizationAdvisor {
 
     /** Lee un valor del archivo; null si el archivo o la clave no existen. */
     static Object read(Path root, String file, String path) {
-        Path normalizedRoot = root.toAbsolutePath().normalize();
-        Path target = normalizedRoot.resolve(file).normalize();
-        if (!target.startsWith(normalizedRoot) || Files.isSymbolicLink(target) || !Files.isRegularFile(target)) {
+        Path target = root.resolve(file);
+        if (!Files.isRegularFile(target)) {
             return null;
         }
         try {
-            if (!target.toRealPath().startsWith(normalizedRoot.toRealPath())) {
-                return null;
-            }
             if (file.endsWith(".properties")) {
                 for (String line : Files.readAllLines(target, StandardCharsets.UTF_8)) {
                     String trimmed = line.trim();
@@ -158,34 +155,12 @@ public final class OptimizationAdvisor {
         return plugin.getDataFolder().toPath().resolve("backups").resolve("server-config");
     }
 
-    /** Conserva como máximo 20 copias por archivo, dejando espacio para la nueva. */
-    private static void pruneBackups(Path directory, String prefix) throws IOException {
-        try (var files = Files.list(directory)) {
-            List<Path> obsolete = files
-                    .filter(path -> {
-                        String name = path.getFileName().toString();
-                        return name.startsWith(prefix + ".") && name.endsWith(".bak");
-                    })
-                    .sorted(Comparator.comparing((Path path) -> path.getFileName().toString()).reversed())
-                    .skip(MAX_BACKUPS_PER_FILE - 1L)
-                    .toList();
-            for (Path path : obsolete) {
-                Files.deleteIfExists(path);
-            }
-        }
-    }
-
     /** Aplica una recomendación creando antes una copia de seguridad del archivo. Devuelve la copia. */
     public static Path apply(SourceCorePlugin plugin, Recommendation rec) throws IOException {
-        Path root = serverRoot(plugin).toAbsolutePath().normalize();
+        Path root = serverRoot(plugin);
         Path target = root.resolve(rec.rule().file()).normalize();
-        if (!target.startsWith(root) || Files.isSymbolicLink(target) || !Files.isRegularFile(target)) {
-            throw new IOException("La ruta de configuración no es válida, es un enlace simbólico o el archivo no existe: "
-                    + rec.rule().file());
-        }
-        Path realRoot = root.toRealPath();
-        if (!target.toRealPath().startsWith(realRoot)) {
-            throw new IOException("La configuración resuelve fuera de la carpeta del servidor.");
+        if (!target.startsWith(root.normalize()) || !Files.isRegularFile(target)) {
+            throw new IOException("La ruta de configuración no es válida o el archivo no existe: " + rec.rule().file());
         }
 
         // La configuración puede haber cambiado mientras el administrador revisaba la vista previa.
@@ -198,25 +173,14 @@ public final class OptimizationAdvisor {
             throw new IOException("La recomendación " + rec.id() + " ya no requiere cambios.");
         }
 
-        Path pluginRoot = plugin.getDataFolder().toPath().toAbsolutePath().normalize();
-        Path backups = backupDir(plugin).toAbsolutePath().normalize();
-        if (!backups.startsWith(pluginRoot)) {
-            throw new IOException("La carpeta de copias no está dentro de SourceCore.");
-        }
-        Files.createDirectories(backups);
-        if (!backups.toRealPath().startsWith(pluginRoot.toRealPath())) {
-            throw new IOException("La carpeta de copias resuelve fuera de SourceCore.");
-        }
+        Files.createDirectories(backupDir(plugin));
         String name = rec.rule().file().replace('/', '_');
-        Path backup = backups.resolve(name + "." + LocalDateTime.now().format(STAMP)
+        Path backup = backupDir(plugin).resolve(name + "." + LocalDateTime.now().format(STAMP)
                 + "-" + UUID.randomUUID().toString().substring(0, 8) + ".bak");
-        // Primero conserva la copia actual; la retención se aplica solo después de completar el cambio.
-
         Files.copy(target, backup);
+
         Path temporary = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".sourcecore.tmp");
         try {
-            // Conserva los atributos/permisos del archivo original antes de escribir el temporal.
-            Files.copy(target, temporary, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
             if (rec.rule().file().endsWith(".properties")) {
                 List<String> lines = new ArrayList<>(Files.readAllLines(target, StandardCharsets.UTF_8));
                 boolean replaced = false;
@@ -233,8 +197,6 @@ public final class OptimizationAdvisor {
                 Files.write(temporary, lines, StandardCharsets.UTF_8);
             } else {
                 YamlConfiguration yaml = new YamlConfiguration();
-                // Preserva comentarios de Paper/Bukkit al reescribir una sola opción.
-                yaml.options().parseComments(true);
                 try {
                     yaml.load(target.toFile());
                 } catch (org.bukkit.configuration.InvalidConfigurationException ex) {
@@ -248,40 +210,8 @@ public final class OptimizationAdvisor {
             } catch (AtomicMoveNotSupportedException ex) {
                 Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
             }
-        } catch (IOException failure) {
-            Path restore = null;
-            try {
-                restore = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".restore.tmp");
-                Files.copy(backup, restore, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
-                try {
-                    Files.move(restore, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-                } catch (AtomicMoveNotSupportedException ex) {
-                    Files.move(restore, target, StandardCopyOption.REPLACE_EXISTING);
-                }
-            } catch (IOException rollbackFailure) {
-                failure.addSuppressed(rollbackFailure);
-            } finally {
-                if (restore != null) {
-                    try {
-                        Files.deleteIfExists(restore);
-                    } catch (IOException cleanupFailure) {
-                        failure.addSuppressed(cleanupFailure);
-                    }
-                }
-            }
-            throw failure;
         } finally {
-            try {
-                Files.deleteIfExists(temporary);
-            } catch (IOException cleanupFailure) {
-                plugin.getLogger().warning("No se pudo eliminar el temporal de optimización: " + cleanupFailure.getMessage());
-            }
-        }
-        try {
-            pruneBackups(backups, name);
-        } catch (IOException ex) {
-            plugin.getLogger().warning("No se pudieron depurar copias antiguas de " + rec.rule().file()
-                    + "; la nueva copia previa sí se conservó: " + ex.getMessage());
+            Files.deleteIfExists(temporary);
         }
         return backup;
     }

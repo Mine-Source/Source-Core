@@ -102,31 +102,21 @@ public final class ListEditorMenu extends PagedMenu<String> {
     }
 
     private void persist(List<String> list, String messageKey, String entry) {
-        List<String> previous = values();
-        var config = plugin.configs().get(setting.file());
         try {
-            config.set(setting.path(), list);
+            plugin.configs().get(setting.file()).set(setting.path(), list);
             plugin.configs().save(setting.file());
             plugin.modules().reloadActive();
             msg().ok(viewer, messageKey, Messenger.p("value", entry));
         } catch (IOException ex) {
-            // La escritura atómica revierte el archivo; restaura también el objeto YAML en memoria.
-            config.set(setting.path(), previous);
             msg().error(viewer, "errors.save-failed", Messenger.p("file", setting.file()));
         }
         open();
     }
 
     private void add(String value) {
-        String input = value == null ? "" : value.trim();
-        if (input.isEmpty()) {
-            msg().error(viewer, "errors.invalid-number", Messenger.p("value", value == null ? "" : value));
-            open();
-            return;
-        }
         String normalized = switch (selector()) {
-            case "MATERIAL", "ENTITY_TYPE", "SPAWN_REASON" -> input.toUpperCase(Locale.ROOT);
-            default -> input;
+            case "MATERIAL", "ENTITY_TYPE", "SPAWN_REASON" -> value.toUpperCase(Locale.ROOT);
+            default -> value;
         };
         List<String> list = values();
         if (list.contains(normalized)) {

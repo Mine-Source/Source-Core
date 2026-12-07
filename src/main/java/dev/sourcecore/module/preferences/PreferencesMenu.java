@@ -12,7 +12,7 @@ import org.bukkit.entity.Player;
 /** Panel de preferencias individuales del jugador. */
 public final class PreferencesMenu extends Menu {
 
-    private static final long[] TIME_CYCLE = {-1L, 23000L, 1000L, 6000L, 12000L, 13000L, 18000L};
+    private static final long[] TIME_CYCLE = {-1L, 1000L, 6000L, 13000L, 18000L};
 
     private final PreferencesModule module;
 
@@ -34,11 +34,6 @@ public final class PreferencesMenu extends Menu {
     protected void build() {
         fillEmpty();
         PlayerData data = plugin.players().ensure(viewer);
-        if (data == null) {
-            plugin.messenger().error(viewer, "errors.database");
-            closeButton(22);
-            return;
-        }
 
         set(10, iconGlow(Material.NOTE_BLOCK, data.sounds(), "gui.prefs.sounds", Messenger.c("state", state(data.sounds()))),
                 click -> {

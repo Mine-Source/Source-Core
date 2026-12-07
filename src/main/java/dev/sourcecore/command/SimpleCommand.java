@@ -89,14 +89,6 @@ public abstract class SimpleCommand extends Command {
     /** Jugador conectado por nombre; envía error si no existe. */
     protected Player findOnline(CommandSender sender, String name) {
         Player target = Bukkit.getPlayerExact(name);
-        if (target == null) {
-            for (Player online : Bukkit.getOnlinePlayers()) {
-                if (online.getName().equalsIgnoreCase(name)) {
-                    target = online;
-                    break;
-                }
-            }
-        }
         // Un jugador oculto para quien ejecuta el comando (vanish) se trata como desconectado.
         if (target != null && sender instanceof Player viewer && !viewer.equals(target) && !viewer.canSee(target)) {
             target = null;

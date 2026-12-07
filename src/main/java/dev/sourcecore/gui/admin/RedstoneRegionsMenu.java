@@ -102,10 +102,6 @@ public final class RedstoneRegionsMenu extends PagedMenu<String> {
     }
 
     private void createRegion() {
-        if (entries().size() >= 128) {
-            msg().error(viewer, "gui.redstone-regions.limit-reached", Messenger.p("limit", 128));
-            return;
-        }
         plugin.menus().input().prompt(viewer, "gui.redstone-regions.prompt-name", text -> {
             String id = text.trim();
             if (!SAFE_ID.matcher(id).matches()) {
@@ -137,13 +133,8 @@ public final class RedstoneRegionsMenu extends PagedMenu<String> {
 
     private void askBounds(String id, World world, int[] values, int index) {
         if (index >= COORDINATES.length) {
-            // Normaliza antes de validar Y: el usuario puede introducir los extremos en cualquier orden.
-            int[] normalized = {
-                    Math.min(values[0], values[3]), Math.min(values[1], values[4]), Math.min(values[2], values[5]),
-                    Math.max(values[0], values[3]), Math.max(values[1], values[4]), Math.max(values[2], values[5])
-            };
-            if (normalized[1] < world.getMinHeight() || normalized[1] >= world.getMaxHeight()
-                    || normalized[4] < world.getMinHeight() || normalized[4] >= world.getMaxHeight()) {
+            if (values[1] < world.getMinHeight() || values[1] >= world.getMaxHeight()
+                    || values[4] < world.getMinHeight() || values[4] >= world.getMaxHeight()) {
                 msg().error(viewer, "gui.redstone-regions.invalid-y",
                         Messenger.p("min", world.getMinHeight()), Messenger.p("max", world.getMaxHeight() - 1));
                 open();
@@ -152,7 +143,7 @@ public final class RedstoneRegionsMenu extends PagedMenu<String> {
             String path = ROOT + "." + id;
             cfg().set(path + ".world", world.getName());
             for (int i = 0; i < COORDINATES.length; i++) {
-                cfg().set(path + ".bounds." + COORDINATES[i], normalized[i]);
+                cfg().set(path + ".bounds." + COORDINATES[i], values[i]);
             }
             if (cfg().getConfigurationSection(path + ".mechanisms") == null) {
                 cfg().createSection(path + ".mechanisms");
@@ -195,7 +186,7 @@ public final class RedstoneRegionsMenu extends PagedMenu<String> {
             plugin.modules().reloadActive();
             msg().ok(viewer, "gui.redstone-regions.saved");
         } catch (IOException ex) {
-            if (!plugin.configs().reloadFiles(List.of(FILE)).isEmpty()) {
+            if (!plugin.configs().reload().isEmpty()) {
                 plugin.getLogger().severe("No se pudo restaurar " + FILE + " en memoria después de un guardado fallido.");
             }
             msg().error(viewer, "errors.save-failed", Messenger.p("file", FILE));

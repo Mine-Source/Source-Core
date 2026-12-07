@@ -23,10 +23,8 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.MenuType;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.Damageable;
-import org.bukkit.inventory.view.builder.LocationInventoryViewBuilder;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.potion.PotionEffectType;
 
@@ -48,18 +46,10 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
             PotionEffectType.POISON, PotionEffectType.WITHER, PotionEffectType.LEVITATION,
             PotionEffectType.DARKNESS, PotionEffectType.UNLUCK);
 
-    private record FlightState(GameMode gameMode, boolean allowFlight, boolean flying) {
-    }
-
-    private record SpeedState(float walkSpeed, float flySpeed, boolean walkChanged, boolean flyChanged) {
-    }
-
     private final Set<UUID> god = new HashSet<>();
     private final Set<UUID> fly = new HashSet<>();
     private final Set<UUID> speedChanged = new HashSet<>();
-    private final Map<UUID, FlightState> originalFlight = new HashMap<>();
-    private final Map<UUID, SpeedState> originalSpeeds = new HashMap<>();
-    private final Map<UUID, Long> noFallUntilNanos = new HashMap<>();
+    private final Map<UUID, Long> noFallUntil = new HashMap<>();
 
     public PlayerUtilitiesModule(SourceCorePlugin plugin) {
         super(plugin, "player-utilities");
@@ -69,14 +59,13 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
     protected void start() {
         listen(this);
         commands(
-                station("craft", "sourcecore.craft", p -> openVirtualStation(p, MenuType.CRAFTING)),
-                station("anvil", "sourcecore.anvil", p -> openVirtualStation(p, MenuType.ANVIL)),
-                station("grindstone", "sourcecore.grindstone", p -> openVirtualStation(p, MenuType.GRINDSTONE)),
-                station("loom", "sourcecore.loom", p -> openVirtualStation(p, MenuType.LOOM)),
-                station("stonecutter", "sourcecore.stonecutter", p -> openVirtualStation(p, MenuType.STONECUTTER)),
-                station("cartography", "sourcecore.cartography", p -> openVirtualStation(p, MenuType.CARTOGRAPHY_TABLE)),
-                station("smithing", "sourcecore.smithing", p -> openVirtualStation(p, MenuType.SMITHING)),
-                station("enchanting", "sourcecore.enchanting", p -> openVirtualStation(p, MenuType.ENCHANTMENT)),
+                station("craft", "sourcecore.craft", p -> p.openWorkbench(p.getLocation(), true)),
+                station("anvil", "sourcecore.anvil", p -> p.openAnvil(p.getLocation(), true)),
+                station("grindstone", "sourcecore.grindstone", p -> p.openGrindstone(p.getLocation(), true)),
+                station("loom", "sourcecore.loom", p -> p.openLoom(p.getLocation(), true)),
+                station("stonecutter", "sourcecore.stonecutter", p -> p.openStonecutter(p.getLocation(), true)),
+                station("cartography", "sourcecore.cartography", p -> p.openCartographyTable(p.getLocation(), true)),
+                station("smithing", "sourcecore.smithing", p -> p.openSmithingTable(p.getLocation(), true)),
                 new EnderChestCommand(), new DisposeCommand(), new HatCommand(),
                 new HealCommand(), new FeedCommand(), new FlyCommand(), new SpeedCommand(),
                 new GodCommand(), new ExtCommand(), new RepairCommand(), new MoreCommand());
@@ -84,25 +73,15 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
 
     @Override
     protected void stop() {
-        // Desactivar/recargar el módulo no equivale a que el jugador confirme el descarte.
-        // Devuelve todo el contenido antes de cerrar para que InventoryCloseEvent no lo destruya.
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (player.getOpenInventory().getTopInventory().getHolder() instanceof DisposeHolder) {
-                Inventory inventory = player.getOpenInventory().getTopInventory();
-                ItemStack[] contents = inventory.getContents();
-                inventory.clear();
-                for (ItemStack stack : contents) {
-                    if (stack != null && !stack.getType().isAir()) {
-                        give(player, stack);
-                    }
-                }
                 player.closeInventory();
             }
         }
         for (UUID id : new HashSet<>(fly)) {
             Player player = Bukkit.getPlayer(id);
             if (player != null) {
-                restoreFlight(player);
+                disableFlight(player);
             }
         }
         for (UUID id : new HashSet<>(speedChanged)) {
@@ -114,9 +93,7 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
         god.clear();
         fly.clear();
         speedChanged.clear();
-        originalFlight.clear();
-        originalSpeeds.clear();
-        noFallUntilNanos.clear();
+        noFallUntil.clear();
     }
 
     public boolean isGod(UUID id) {
@@ -134,12 +111,12 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
                 return;
             }
             if (event.getCause() == EntityDamageEvent.DamageCause.FALL) {
-                Long until = noFallUntilNanos.get(player.getUniqueId());
+                Long until = noFallUntil.get(player.getUniqueId());
                 if (until != null) {
-                    if (System.nanoTime() - until <= 0L) {
+                    if (System.currentTimeMillis() <= until) {
                         event.setCancelled(true);
                     } else {
-                        noFallUntilNanos.remove(player.getUniqueId());
+                        noFallUntil.remove(player.getUniqueId());
                     }
                 }
             }
@@ -172,10 +149,11 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
         Player player = event.getPlayer();
         UUID id = player.getUniqueId();
         god.remove(id);
-        noFallUntilNanos.remove(id);
-        // Restaura el estado que tenía antes de que SourceCore lo modificara.
+        noFallUntil.remove(id);
+        // El permiso de vuelo y las velocidades se guardan con los datos del jugador: se restauran antes de salir
+        // para que no los conserve accidentalmente al volver a entrar.
         if (fly.remove(id)) {
-            restoreFlight(player);
+            disableFlight(player);
         }
         if (speedChanged.remove(id)) {
             resetSpeeds(player);
@@ -200,16 +178,6 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
     }
 
     // ---- Estaciones ----
-
-    private <V extends InventoryView> InventoryView openVirtualStation(
-            Player player, MenuType.Typed<V, LocationInventoryViewBuilder<V>> type) {
-        V view = type.builder()
-                // Sin location: es una estación virtual portátil, no está vinculada a un bloque del mundo.
-                .checkReachable(false)
-                .build(player);
-        view.open();
-        return view;
-    }
 
     private SimpleCommand station(String name, String permission, Function<Player, InventoryView> opener) {
         return new SimpleCommand(plugin, name, permission) {
@@ -316,48 +284,11 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
         }
     }
 
-    /** Entrega un objeto al jugador; si el mundo bloquea el drop, intenta guardarlo en su ender chest. */
-    private void give(Player player, ItemStack stack) {
+    /** Entrega un objeto al jugador; lo que no quepa cae a sus pies (nunca se pierde). */
+    private static void give(Player player, ItemStack stack) {
         Map<Integer, ItemStack> leftovers = player.getInventory().addItem(stack);
-        boolean storedInEnderChest = false;
-        long unrecoveredAmount = 0L;
-        String unrecoveredType = null;
         for (ItemStack left : leftovers.values()) {
-            boolean dropped = false;
-            try {
-                var entity = player.getWorld().dropItem(player.getLocation(), left);
-                dropped = entity != null && entity.isValid();
-            } catch (RuntimeException ex) {
-                plugin.getLogger().log(java.util.logging.Level.WARNING,
-                        "No se pudo soltar el sobrante de " + left.getType() + " para " + player.getName(), ex);
-            }
-            if (dropped) {
-                continue;
-            }
-            try {
-                Map<Integer, ItemStack> enderLeftovers = player.getEnderChest().addItem(left);
-                if (enderLeftovers.isEmpty()) {
-                    storedInEnderChest = true;
-                } else {
-                    for (ItemStack remaining : enderLeftovers.values()) {
-                        unrecoveredAmount += remaining.getAmount();
-                        if (unrecoveredType == null) unrecoveredType = remaining.getType().name();
-                    }
-                }
-            } catch (RuntimeException ex) {
-                unrecoveredAmount += left.getAmount();
-                if (unrecoveredType == null) unrecoveredType = left.getType().name();
-                plugin.getLogger().log(java.util.logging.Level.SEVERE,
-                        "Fallo al devolver objetos a " + player.getName(), ex);
-            }
-        }
-        if (storedInEnderChest) {
-            plugin.messenger().send(player, "player.items.returned-to-enderchest");
-        }
-        if (unrecoveredAmount > 0L) {
-            plugin.getLogger().severe("No se pudieron recuperar " + unrecoveredAmount + " objetos (" + unrecoveredType
-                    + ") de " + player.getName() + ": inventario y ender chest llenos o spawn cancelado.");
-            plugin.messenger().error(player, "errors.internal");
+            player.getWorld().dropItem(player.getLocation(), left);
         }
     }
 
@@ -490,19 +421,16 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
             if (target == null) {
                 return;
             }
-            UUID id = target.getUniqueId();
-            boolean enable = !fly.contains(id);
+            boolean enable = !fly.contains(target.getUniqueId());
             if (enable) {
-                originalFlight.putIfAbsent(id, new FlightState(target.getGameMode(), target.getAllowFlight(), target.isFlying()));
-                fly.add(id);
+                fly.add(target.getUniqueId());
                 target.setAllowFlight(true);
-                // isOnGround() depende del cliente y no es fiable; usa caída/velocidad del servidor.
-                if (target.getFallDistance() > 0.0f || target.getVelocity().getY() < -0.01) {
+                if (!target.isOnGround()) {
                     target.setFlying(true);
                 }
             } else {
-                fly.remove(id);
-                restoreFlight(target);
+                fly.remove(target.getUniqueId());
+                disableFlight(target);
             }
             feedback(sender, target, enable ? "player.fly.on" : "player.fly.off",
                     enable ? "player.fly.other-on" : "player.fly.other-off");
@@ -510,37 +438,20 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
     }
 
     private void resetSpeeds(Player player) {
-        SpeedState original = originalSpeeds.remove(player.getUniqueId());
-        if (original == null) {
-            return;
-        }
-        if (original.walkChanged()) {
-            player.setWalkSpeed(original.walkSpeed());
-        }
-        if (original.flyChanged()) {
-            player.setFlySpeed(original.flySpeed());
-        }
+        player.setWalkSpeed(0.2f);
+        player.setFlySpeed(0.1f);
     }
 
-    private void restoreFlight(Player player) {
-        FlightState original = originalFlight.remove(player.getUniqueId());
-        if (original == null) {
-            return;
-        }
+    private void disableFlight(Player player) {
         GameMode mode = player.getGameMode();
-        // El modo de juego actual es la autoridad sobre el vuelo creativo/espectador.
         if (mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR) {
             return;
         }
-        boolean originallyCreative = original.gameMode() == GameMode.CREATIVE
-                || original.gameMode() == GameMode.SPECTATOR;
-        if (player.isFlying() && (!original.flying() || originallyCreative)) {
-            noFallUntilNanos.put(player.getUniqueId(), System.nanoTime() + 15_000_000_000L);
-            player.setFlying(false);
+        if (player.isFlying()) {
+            noFallUntil.put(player.getUniqueId(), System.currentTimeMillis() + 15_000L);
         }
-        // No trasladar el permiso de vuelo creativo/espectador a supervivencia o aventura.
-        // Si se activó en supervivencia, sí se conserva el estado previo de otro proveedor de vuelo.
-        player.setAllowFlight(originallyCreative ? false : original.allowFlight());
+        player.setFlying(false);
+        player.setAllowFlight(false);
     }
 
     private final class SpeedCommand extends SimpleCommand {
@@ -590,13 +501,6 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
                 plugin.messenger().error(sender, "player.speed.range", Messenger.p("max", max));
                 return;
             }
-            UUID targetId = target.getUniqueId();
-            SpeedState original = originalSpeeds.get(targetId);
-            if (original == null) {
-                original = new SpeedState(target.getWalkSpeed(), target.getFlySpeed(), false, false);
-            }
-            originalSpeeds.put(targetId, new SpeedState(original.walkSpeed(), original.flySpeed(),
-                    original.walkChanged() || !fly, original.flyChanged() || fly));
             if (fly) {
                 target.setFlySpeed(0.1f + (level - 1) * 0.1f);
             } else {
@@ -640,39 +544,20 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
             }
             int repaired = 0;
             PlayerInventory inv = player.getInventory();
+            if (repair(inv.getItemInMainHand())) {
+                repaired++;
+            }
             if (all) {
-                // getStorageContents cubre inventario principal y hotbar; offhand y armadura son ranuras separadas.
-                ItemStack[] storage = inv.getStorageContents();
-                boolean storageChanged = false;
-                for (ItemStack stack : storage) {
-                    if (repair(stack)) {
-                        repaired++;
-                        storageChanged = true;
-                    }
-                }
-                if (storageChanged) {
-                    inv.setStorageContents(storage);
-                }
-                ItemStack offHand = inv.getItemInOffHand();
-                if (repair(offHand)) {
-                    inv.setItemInOffHand(offHand);
+                if (repair(inv.getItemInOffHand())) {
                     repaired++;
                 }
                 if (cfgBool("player-utilities.repair.include-armor", true)) {
-                    ItemStack[] armor = inv.getArmorContents();
-                    boolean armorChanged = false;
-                    for (ItemStack stack : armor) {
-                        if (repair(stack)) {
+                    for (ItemStack armor : inv.getArmorContents()) {
+                        if (armor != null && repair(armor)) {
                             repaired++;
-                            armorChanged = true;
                         }
                     }
-                    if (armorChanged) {
-                        inv.setArmorContents(armor);
-                    }
                 }
-            } else if (repair(inv.getItemInMainHand())) {
-                repaired++;
             }
             if (repaired == 0) {
                 plugin.messenger().error(player, "player.repair.nothing");
@@ -719,11 +604,6 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
             int max = hand.getMaxStackSize();
             if (max <= 1) {
                 plugin.messenger().error(player, "player.more.unstackable");
-                return;
-            }
-            // Nunca reduz una pila anómala: /more solo completa pilas válidas que aún tienen espacio.
-            if (hand.getAmount() >= max) {
-                plugin.messenger().error(player, "player.more.full");
                 return;
             }
             hand.setAmount(max);

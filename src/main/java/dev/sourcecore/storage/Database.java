@@ -12,7 +12,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -34,8 +33,6 @@ public final class Database implements AutoCloseable {
     private final Logger logger;
     private final ExecutorService executor;
     private Connection connection;
-    private volatile SQLException connectionFailure;
-    private final Object submissionLock = new Object();
     private volatile boolean closed;
 
     public Database(Path file, boolean wal, int busyTimeoutMs, Logger logger) {
@@ -64,7 +61,6 @@ public final class Database implements AutoCloseable {
                     throw new SQLException("El driver SQLite no está incluido en el JAR", ex);
                 }
                 connection = DriverManager.getConnection("jdbc:sqlite:" + file.toAbsolutePath());
-                connectionFailure = null;
                 try (Statement st = connection.createStatement()) {
                     st.execute("PRAGMA busy_timeout=" + Math.max(100, Math.min(60_000, busyTimeoutMs)));
                     st.execute("PRAGMA foreign_keys=ON");
@@ -90,33 +86,21 @@ public final class Database implements AutoCloseable {
 
     public <T> CompletableFuture<T> supply(SqlFunction<Connection, T> function) {
         CompletableFuture<T> future = new CompletableFuture<>();
-        synchronized (submissionLock) {
-            if (closed) {
-                future.completeExceptionally(new SQLException("La base de datos está cerrada"));
-                return future;
-            }
-            try {
-                executor.execute(() -> {
-                    try {
-                        SQLException broken = connectionFailure;
-                        if (broken != null) {
-                            future.completeExceptionally(new SQLException(
-                                    "La conexión SQLite quedó inutilizable tras un fallo transaccional", broken));
-                            return;
-                        }
-                        future.complete(function.apply(connection));
-                    } catch (SQLException | RuntimeException ex) {
-                        logger.log(Level.WARNING, "Error SQL: " + ex.getMessage(), ex);
-                        future.completeExceptionally(ex);
-                    } catch (Error error) {
-                        // No ocultar errores de la VM como OutOfMemoryError o LinkageError.
-                        future.completeExceptionally(error);
-                        throw error;
-                    }
-                });
-            } catch (RuntimeException ex) {
-                future.completeExceptionally(ex);
-            }
+        if (closed) {
+            future.completeExceptionally(new SQLException("La base de datos está cerrada"));
+            return future;
+        }
+        try {
+            executor.execute(() -> {
+                try {
+                    future.complete(function.apply(connection));
+                } catch (Throwable ex) {
+                    logger.log(Level.WARNING, "Error SQL: " + ex.getMessage(), ex);
+                    future.completeExceptionally(ex);
+                }
+            });
+        } catch (RuntimeException ex) {
+            future.completeExceptionally(ex);
         }
         return future;
     }
@@ -128,65 +112,19 @@ public final class Database implements AutoCloseable {
     /** Ejecuta una operación dentro de una transacción (commit o rollback). */
     public <T> CompletableFuture<T> transaction(SqlFunction<Connection, T> function) {
         return supply(conn -> {
-            boolean previous;
-            try {
-                previous = conn.getAutoCommit();
-            } catch (SQLException ex) {
-                markConnectionBroken(conn, ex);
-                throw ex;
-            }
-            if (!previous) {
-                throw new SQLException("No se permiten transacciones SQLite anidadas en la conexión compartida.");
-            }
-            try {
-                conn.setAutoCommit(false);
-            } catch (SQLException ex) {
-                markConnectionBroken(conn, ex);
-                throw ex;
-            }
-            Throwable failure = null;
+            boolean previous = conn.getAutoCommit();
+            conn.setAutoCommit(false);
             try {
                 T result = function.apply(conn);
                 conn.commit();
                 return result;
-            } catch (SQLException | RuntimeException | Error ex) {
-                failure = ex;
-                try {
-                    conn.rollback();
-                } catch (SQLException rollbackFailure) {
-                    ex.addSuppressed(rollbackFailure);
-                    // No se debe restaurar autoCommit tras un rollback fallido: JDBC podría confirmar cambios.
-                    markConnectionBroken(conn, rollbackFailure);
-                }
+            } catch (SQLException | RuntimeException ex) {
+                conn.rollback();
                 throw ex;
             } finally {
-                // La conexión rota ya fue cerrada y no debe volver a utilizarse.
-                if (connectionFailure == null) {
-                    try {
-                        conn.setAutoCommit(previous);
-                    } catch (SQLException restoreFailure) {
-                        // Una conexión que no puede restaurar su modo transaccional no debe reutilizarse.
-                        markConnectionBroken(conn, restoreFailure);
-                        if (failure != null) {
-                            failure.addSuppressed(restoreFailure);
-                        } else {
-                            throw restoreFailure;
-                        }
-                    }
-                }
+                conn.setAutoCommit(previous);
             }
         });
-    }
-
-    private void markConnectionBroken(Connection conn, SQLException failure) {
-        connectionFailure = failure;
-        try {
-            conn.close();
-        } catch (SQLException closeFailure) {
-            if (closeFailure != failure) {
-                failure.addSuppressed(closeFailure);
-            }
-        }
     }
 
     public Path file() {
@@ -197,62 +135,22 @@ public final class Database implements AutoCloseable {
         return closed;
     }
 
-    /** Espera a las operaciones pendientes y cierra SQLite desde el hilo propietario de la conexión. */
+    /** Espera a que terminen las operaciones pendientes y cierra la conexión. */
     @Override
     public void close() {
-        boolean closeQueued = false;
-        synchronized (submissionLock) {
-            if (closed) {
-                return;
-            }
-            closed = true;
-            try {
-                // Se encola después de todas las operaciones aceptadas. Ninguna operación nueva puede
-                // adelantarse porque supply() y close() comparten submissionLock.
-                executor.execute(this::closeConnection);
-                closeQueued = true;
-            } catch (RejectedExecutionException ignored) {
-                // Cola saturada: se cerrará tras terminar el executor, nunca en paralelo con una consulta.
-            }
-            executor.shutdown();
+        if (closed) {
+            return;
         }
-
+        closed = true;
+        executor.shutdown();
         try {
             if (!executor.awaitTermination(10, TimeUnit.SECONDS)) {
-                logger.warning("SQLite sigue drenando operaciones al apagar SourceCore; el cierre se completará en segundo plano.");
-                if (!closeQueued) {
-                    closeAfterTermination();
-                }
+                executor.shutdownNow();
             }
         } catch (InterruptedException ex) {
+            executor.shutdownNow();
             Thread.currentThread().interrupt();
-            if (!closeQueued) {
-                closeAfterTermination();
-            }
         }
-
-        // Si no se pudo encolar el cierre y el worker ya terminó, ahora es seguro cerrar desde aquí.
-        if (!closeQueued && executor.isTerminated()) {
-            closeConnection();
-        }
-    }
-
-    private void closeAfterTermination() {
-        Thread cleanup = new Thread(() -> {
-            try {
-                executor.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS);
-            } catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-            }
-            if (executor.isTerminated()) {
-                closeConnection();
-            }
-        }, "SourceCore-SQLite-Cleanup");
-        cleanup.setDaemon(true);
-        cleanup.start();
-    }
-
-    private synchronized void closeConnection() {
         try {
             if (connection != null && !connection.isClosed()) {
                 connection.close();

@@ -69,9 +69,7 @@ public final class ModuleManager {
         for (Module module : modules.values()) {
             boolean wanted = isConfiguredEnabled(module.id());
             if (wanted && !isActive(module.id())) {
-                if (!enable(module.id())) {
-                    persistDisabledState(module.id(), "falló al iniciar");
-                }
+                enable(module.id());
             } else if (!wanted && isActive(module.id())) {
                 disable(module.id());
             }
@@ -81,33 +79,14 @@ public final class ModuleManager {
 
     /** Notifica a los módulos activos que la configuración cambió. */
     public void reloadActive() {
-        boolean commandsChanged = false;
         for (Module module : new ArrayList<>(modules.values())) {
             if (isActive(module.id())) {
                 try {
                     module.reload();
                 } catch (RuntimeException ex) {
-                    plugin.getLogger().log(Level.SEVERE, "Error recargando el módulo " + module.id()
-                            + "; se desactivará para evitar dejarlo parcialmente configurado.", ex);
-                    // Fail-closed: un módulo que no pudo aplicar su nueva configuración no debe seguir activo.
-                    commandsChanged = true;
-                    disable(module.id());
-                    persistDisabledState(module.id(), "falló al recargar");
+                    plugin.getLogger().log(Level.SEVERE, "Error recargando el módulo " + module.id(), ex);
                 }
             }
-        }
-        if (commandsChanged) {
-            plugin.commands().syncPlayers();
-        }
-    }
-
-    private void persistDisabledState(String id, String reason) {
-        plugin.configs().get("modules.yml").set("modules." + id, false);
-        try {
-            plugin.configs().save("modules.yml");
-        } catch (java.io.IOException ex) {
-            plugin.getLogger().log(Level.SEVERE, "El módulo " + id + " " + reason
-                    + " y no se pudo persistir su desactivación; revisa modules.yml.", ex);
         }
     }
 
@@ -123,7 +102,6 @@ public final class ModuleManager {
             return true;
         } catch (RuntimeException ex) {
             plugin.getLogger().log(Level.SEVERE, "No se pudo activar el módulo " + id, ex);
-            active.remove(id);
             safeDisable(module);
             plugin.commands().unregisterAll(id);
             return false;

@@ -79,16 +79,7 @@ public record Setting(
                     }
                     return null;
                 case INTEGER: {
-                    long v;
-                    if (value instanceof Number number) {
-                        v = number.longValue();
-                        // No truncar silenciosamente valores decimales o no finitos procedentes de YAML.
-                        if (number.doubleValue() != (double) v) {
-                            return null;
-                        }
-                    } else {
-                        v = Long.parseLong(value.toString().trim());
-                    }
+                    long v = value instanceof Number n ? n.longValue() : Long.parseLong(value.toString().trim());
                     return v < min || v > max ? null : (Object) (int) v;
                 }
                 case DOUBLE: {

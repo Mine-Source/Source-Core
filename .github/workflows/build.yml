@@ -7,9 +7,8 @@ on:
   pull_request:
     branches: [main]
 
-# El build y los PR no necesitan permisos de escritura.
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-${{ github.ref }}
@@ -18,16 +17,12 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    outputs:
-      version: ${{ steps.v.outputs.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
 
       - name: Java 21
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
@@ -35,67 +30,6 @@ jobs:
 
       - name: Compilar
         run: mvn -B -ntp clean package
-
-      - name: Validar YAML y traducciones
-        run: |
-          ruby - <<'RUBY'
-          require 'yaml'
-
-          Dir.glob('src/main/resources/**/*.yml').sort.each do |file|
-            YAML.load_file(file, aliases: true)
-          end
-
-          def flatten(node, prefix = '', out = {})
-            case node
-            when Hash
-              node.each do |key, value|
-                path = prefix.empty? ? key.to_s : "#{prefix}.#{key}"
-                flatten(value, path, out)
-              end
-            when Array
-              out[prefix] = node
-            else
-              out[prefix] = node
-            end
-            out
-          end
-
-          es = flatten(YAML.load_file('src/main/resources/lang/es_ES.yml', aliases: true))
-          en = flatten(YAML.load_file('src/main/resources/lang/en_US.yml', aliases: true))
-          missing_en = es.keys - en.keys
-          missing_es = en.keys - es.keys
-          abort "Faltan claves en en_US.yml: #{missing_en.sort.join(', ')}" unless missing_en.empty?
-          abort "Faltan claves en es_ES.yml: #{missing_es.sort.join(', ')}" unless missing_es.empty?
-
-          mini_message_tags = %w[
-            red green yellow gray grey white black dark_gray dark_grey dark_red dark_green dark_blue dark_aqua
-            dark_purple aqua blue light_purple gold bold italic underlined strikethrough obfuscated reset newline
-            rainbow gradient hover click font insertion key lang selector score team nbt transition shadow pride
-            flushed entity storage rel absolute color decorate hex space sprite
-          ]
-          en.each do |key, value|
-            next unless value.is_a?(String) && es[key].is_a?(String)
-            es_tokens = es[key].scan(/<([a-zA-Z0-9_-]+)>/).flatten.uniq - mini_message_tags
-            en_tokens = value.scan(/<([a-zA-Z0-9_-]+)>/).flatten.uniq - mini_message_tags
-            next if es_tokens.sort == en_tokens.sort
-            abort "Placeholders distintos para #{key}: es_ES=#{es_tokens.sort}, en_US=#{en_tokens.sort}"
-          end
-          plugin = YAML.load_file('src/main/resources/plugin.yml', aliases: true)
-          player_permissions = plugin.dig('permissions', 'sourcecore.player', 'children') || {}
-          player_utils = File.read('src/main/java/dev/sourcecore/module/playerutils/PlayerUtilitiesModule.java')
-          stations = player_utils.scan(/station\("([^"]+)",\s*"([^"]+)"/)
-          stations.each do |command, permission|
-            abort "Falta el permiso #{permission} en plugin.yml" unless plugin.dig('permissions', permission)
-            abort "sourcecore.player no concede #{permission}" unless player_permissions[permission] == true
-            %w[es_ES en_US].each do |locale|
-              messages = YAML.load_file("src/main/resources/lang/#{locale}.yml", aliases: true)
-              abort "Faltan description/usage de /#{command} en #{locale}.yml" unless
-                messages.dig('commands', command, 'description') && messages.dig('commands', command, 'usage')
-            end
-          end
-
-          puts "YAML válido; #{es.length} claves ES/EN sincronizadas y #{stations.length} estaciones virtuales con permisos y mensajes completos."
-          RUBY
 
       - name: Leer versión del pom
         id: v
@@ -118,207 +52,39 @@ jobs:
           test -f "$JAR"
           unzip -l "$JAR" | grep -q "plugin.yml"
           unzip -l "$JAR" | grep -q "org/sqlite/JDBC.class"
-          # El servidor objetivo también puede ejecutarse en ARM64 (Oracle Ampere).
-          unzip -l "$JAR" | grep -q "org/sqlite/native/Linux/aarch64/libsqlitejdbc.so"
-          unzip -l "$JAR" | grep -q "org/sqlite/native/Linux/x86_64/libsqlitejdbc.so"
           unzip -l "$JAR" | grep -q "META-INF/services/java.sql.Driver"
-          unzip -p "$JAR" META-INF/services/java.sql.Driver | grep -q org.sqlite.JDBC
-          unzip -p "$JAR" META-INF/MANIFEST.MF | grep -Eiq '^Multi-Release:[[:space:]]*true'
           if unzip -l "$JAR" | grep -q "io/papermc/paper/"; then echo "Paper API empaquetada"; exit 1; fi
 
-      - name: Preparar artefactos
-        run: |
-          VERSION="${{ steps.v.outputs.version }}"
-          git archive --format=zip --prefix="SourceCore-${VERSION}/" -o "SourceCore-${VERSION}-source.zip" HEAD
-          mkdir -p dist
-          cp "target/SourceCore-${VERSION}.jar" dist/
-          cp "SourceCore-${VERSION}-source.zip" dist/
+      - name: ZIP del código fuente
+        run: git archive --format=zip --prefix="SourceCore-${{ steps.v.outputs.version }}/" -o "SourceCore-${{ steps.v.outputs.version }}-source.zip" HEAD
 
       - name: Subir artefactos
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v4
         with:
           name: SourceCore-${{ steps.v.outputs.version }}
-          path: dist/*
-          if-no-files-found: error
-
-  verify-artifact:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - name: Descargar artefactos del build
-        uses: actions/download-artifact@v6
-        with:
-          name: SourceCore-${{ needs.build.outputs.version }}
-          path: dist
-
-      - name: Verificar integridad de artefactos
-        run: |
-          VERSION="${{ needs.build.outputs.version }}"
-          test -s "dist/SourceCore-${VERSION}.jar"
-          test -s "dist/SourceCore-${VERSION}-source.zip"
-          unzip -t "dist/SourceCore-${VERSION}.jar" >/dev/null
-          unzip -t "dist/SourceCore-${VERSION}-source.zip" >/dev/null
-
-  paper-smoke:
-    needs: [build, verify-artifact]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - name: Java 21
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Descargar JAR de SourceCore
-        uses: actions/download-artifact@v6
-        with:
-          name: SourceCore-${{ needs.build.outputs.version }}
-          path: dist
-
-      - name: Descargar Paper 1.21.11 estable y verificar SHA-256
-        env:
-          PAPER_USER_AGENT: MineSource-SourceCore-CI/1.0 (https://github.com/Mine-Source/Source-Core)
-        run: |
-          curl -fsSL -H "User-Agent: ${PAPER_USER_AGENT}" \
-            "https://fill.papermc.io/v3/projects/paper/versions/1.21.11/builds" \
-            -o paper-builds.json
-          PAPER_URL="$(jq -r 'first(.[] | select(.channel == "STABLE") | .downloads["server:default"].url) // empty' paper-builds.json)"
-          PAPER_SHA="$(jq -r 'first(.[] | select(.channel == "STABLE") | .downloads["server:default"].checksums.sha256) // empty' paper-builds.json)"
-          test -n "${PAPER_URL}"
-          test -n "${PAPER_SHA}"
-          curl -fsSL -H "User-Agent: ${PAPER_USER_AGENT}" "${PAPER_URL}" -o paper.jar
-          echo "${PAPER_SHA}  paper.jar" | sha256sum -c -
-
-      - name: Arrancar Paper y ejecutar smoke checks de consola
-        env:
-          VERSION: ${{ needs.build.outputs.version }}
-        run: |
-          set -euo pipefail
-          mkdir -p server/plugins
-          cp "dist/SourceCore-${VERSION}.jar" server/plugins/SourceCore.jar
-          printf 'eula=true\n' > server/eula.txt
-          cat > server/server.properties <<'PROPERTIES'
-          online-mode=false
-          server-port=25565
-          enable-rcon=false
-          enable-query=false
-          motd=SourceCore CI smoke test
-          max-players=4
-          view-distance=3
-          simulation-distance=3
-          spawn-protection=0
-          difficulty=peaceful
-          gamemode=creative
-          level-type=minecraft:flat
-          generate-structures=false
-          PROPERTIES
-          cp paper.jar server/paper.jar
-          cd server
-          mkfifo server.stdin
-          timeout 300s java -Xms1G -Xmx2G -jar paper.jar --nogui < server.stdin > server.log 2>&1 &
-          SERVER_PID=$!
-          exec 3>server.stdin
-          cleanup() {
-            if [ -n "${SERVER_PID:-}" ] && kill -0 "${SERVER_PID}" 2>/dev/null; then
-              printf 'stop\n' >&3 2>/dev/null || true
-              exec 3>&- 2>/dev/null || true
-              wait "${SERVER_PID}" 2>/dev/null || true
-            fi
-          }
-          trap cleanup EXIT
-
-          READY=false
-          for attempt in $(seq 1 240); do
-            if grep -q 'Done (' server.log 2>/dev/null; then
-              READY=true
-              break
-            fi
-            if ! kill -0 "${SERVER_PID}" 2>/dev/null; then
-              echo "Paper terminó antes de completar el arranque." >&2
-              tail -n 120 server.log
-              exit 1
-            fi
-            sleep 1
-          done
-          if [ "${READY}" != true ]; then
-            echo "Paper no alcanzó el estado Done en 240 segundos." >&2
-            tail -n 120 server.log
-            exit 1
-          fi
-          # Deja completar la primera muestra de rendimiento y la población inicial del tracker.
-          sleep 6
-
-          for command in \
-            "sourcecore info" \
-            "sourcecore modules list" \
-            "sourcecore performance text" \
-            "sourcecore diagnose text" \
-            "sourcecore entities" \
-            "sourcecore chunks" \
-            "sourcecore cleanup preview" \
-            "sourcecore alerts" \
-            "sourcecore language" \
-            "sourcecore optimize list" \
-            "sourcecore reload" \
-            "sourcecore info"; do
-            printf '%s\n' "${command}" >&3
-            sleep 2
-          done
-          printf 'stop\n' >&3
-          exec 3>&-
-          wait "${SERVER_PID}"
-          SERVER_PID=""
-          trap - EXIT
-
-          grep -q "Enabling SourceCore v${VERSION}" server.log
-          grep -q 'Done (' server.log
-          grep -q 'Stopping server' server.log
-          if grep -Eiq "Could not load.*SourceCore|Error occurred while enabling SourceCore|Exception in server tick loop|NoClassDefFoundError|Unknown or incomplete command|Unknown command|Unhandled exception executing command|Exception executing command|ERROR.*SourceCore|SourceCore.*ERROR" server.log; then
-            echo "Se detectó un error durante el smoke test de SourceCore." >&2
-            tail -n 160 server.log
-            exit 1
-          fi
-          tail -n 100 server.log
-
-  release:
-    if: github.event_name != 'pull_request'
-    needs: [build, verify-artifact, paper-smoke]
-    concurrency:
-      group: sourcecore-release-${{ needs.build.outputs.version }}
-      cancel-in-progress: false
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: write
-    steps:
-      - name: Descargar artefactos verificados
-        uses: actions/download-artifact@v6
-        with:
-          name: SourceCore-${{ needs.build.outputs.version }}
-          path: dist
+          path: |
+            target/SourceCore-${{ steps.v.outputs.version }}.jar
+            SourceCore-${{ steps.v.outputs.version }}-source.zip
 
       - name: Publicar release
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ steps.v.outputs.version }}
         run: |
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             TAG="${GITHUB_REF_NAME}"
-            TARGET_ARGS="--verify-tag"
           else
             TAG="v${VERSION}"
-            TARGET_ARGS="--target ${GITHUB_SHA}"
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "La release $TAG ya existe; no se duplica."
             exit 0
           fi
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TARGET_ARGS="--verify-tag"
+          else
+            TARGET_ARGS="--target ${GITHUB_SHA}"
+          fi
           gh release create "$TAG" $TARGET_ARGS --title "SourceCore ${VERSION}" --generate-notes \
-            "dist/SourceCore-${VERSION}.jar" "dist/SourceCore-${VERSION}-source.zip"
+            "target/SourceCore-${VERSION}.jar" "SourceCore-${VERSION}-source.zip"

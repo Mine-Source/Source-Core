@@ -10,7 +10,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.ItemSpawnEvent;
-import org.bukkit.event.entity.ItemMergeEvent;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.HashSet;
@@ -21,7 +20,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.LongAdder;
-import java.util.logging.Level;
 
 /**
  * Apilamiento de objetos soltados. Fusiona stacks idénticos cercanos (misma metadata, encantamientos
@@ -32,7 +30,6 @@ import java.util.logging.Level;
 public final class ItemStackingModule extends AbstractModule implements Listener {
 
     private static final int SPECIAL_PICKUP_DELAY = 32767;
-    private static final long MAX_AGE_DIFFERENCE_TICKS = 200L;
     private static final int MAX_PENDING_CHECKS = 8192;
     private static final int CHECKS_PER_TASK = 64;
     private record PendingCheck(UUID id, int dueTick) {
@@ -48,7 +45,6 @@ public final class ItemStackingModule extends AbstractModule implements Listener
     private final LongAdder merged = new LongAdder();
     private final PriorityQueue<PendingCheck> pendingChecks = new PriorityQueue<>((a, b) -> Integer.compare(a.dueTick() - b.dueTick(), 0));
     private boolean queueScheduled;
-    private boolean queueFailureLogged;
 
     public ItemStackingModule(SourceCorePlugin plugin) {
         super(plugin, "item-stacking");
@@ -66,7 +62,6 @@ public final class ItemStackingModule extends AbstractModule implements Listener
         plugin.tracker().release();
         pendingChecks.clear();
         queueScheduled = false;
-        queueFailureLogged = false;
         merged.reset();
     }
 
@@ -116,15 +111,12 @@ public final class ItemStackingModule extends AbstractModule implements Listener
             return false;
         }
         Material type = item.getItemStack().getType();
-        if (type.isAir() || item.getItemStack().getAmount() <= 0 || blacklist.contains(type) || (!whitelist.isEmpty() && !whitelist.contains(type))) {
+        if (blacklist.contains(type) || (!whitelist.isEmpty() && !whitelist.contains(type))) {
             return false;
         }
         // Entidades gestionadas por otros plugins (hologramas de objetos, decoración): no se tocan.
         return item.customName() == null && !item.isCustomNameVisible() && item.hasGravity()
-                && item.getPersistentDataContainer().getKeys().isEmpty() && item.getScoreboardTags().isEmpty()
-                // Entidades especiales o persistentes pertenecen al plugin que las creó; no se fusionan.
-                && !item.isPersistent() && item.willAge() && !item.isUnlimitedLifetime()
-                && item.canPlayerPickup() && item.canMobPickup() && item.getOwner() == null
+                && item.getPersistentDataContainer().getKeys().isEmpty()
                 && item.getPickupDelay() != SPECIAL_PICKUP_DELAY;
     }
 
@@ -161,25 +153,12 @@ public final class ItemStackingModule extends AbstractModule implements Listener
         queueScheduled = false;
         int now = Bukkit.getCurrentTick();
         int processed = 0;
-        try {
-            while (!pendingChecks.isEmpty() && now - pendingChecks.peek().dueTick() >= 0
-                    && processed < CHECKS_PER_TASK) {
-                UUID id = pendingChecks.poll().id();
-                try {
-                    mergeById(id);
-                } catch (RuntimeException ex) {
-                    if (!queueFailureLogged) {
-                        plugin.getLogger().log(Level.SEVERE,
-                                "Falló una comprobación de ItemStacking; se omite ese objeto y la cola continúa.", ex);
-                        queueFailureLogged = true;
-                    }
-                }
-                processed++;
-            }
-        } finally {
-            // Un objeto defectuoso no debe dejar el resto de la cola sin programar.
-            scheduleQueue();
+        while (!pendingChecks.isEmpty() && now - pendingChecks.peek().dueTick() >= 0
+                && processed < CHECKS_PER_TASK) {
+            mergeById(pendingChecks.poll().id());
+            processed++;
         }
+        scheduleQueue();
     }
 
     private void mergeById(UUID id) {
@@ -194,35 +173,20 @@ public final class ItemStackingModule extends AbstractModule implements Listener
     }
 
     private boolean compatible(Item a, Item b) {
-        // Solo fusiona objetos asentados y no incendiados. Mezclar entidades en movimiento o con
-        // estados físicos distintos puede alterar trayectorias, protección o el tiempo de destrucción.
         return a.getWorld().equals(b.getWorld())
-                && a.isOnGround() && b.isOnGround()
-                && a.getVelocity().lengthSquared() <= 0.01 && b.getVelocity().lengthSquared() <= 0.01
-                && a.getFireTicks() <= 0 && b.getFireTicks() <= 0
-                && a.isInvulnerable() == b.isInvulnerable()
-                && a.isGlowing() == b.isGlowing()
-                && a.isSilent() == b.isSilent()
-                && a.isPersistent() == b.isPersistent()
-                && a.willAge() == b.willAge()
-                && a.canPlayerPickup() == b.canPlayerPickup()
-                && a.canMobPickup() == b.canMobPickup()
-                && a.getHealth() == b.getHealth()
-                && Math.abs((long) a.getTicksLived() - b.getTicksLived()) <= MAX_AGE_DIFFERENCE_TICKS
                 && Objects.equals(a.getOwner(), b.getOwner())
                 && Objects.equals(a.getThrower(), b.getThrower())
-                && a.getPickupDelay() == b.getPickupDelay()
                 && a.isUnlimitedLifetime() == b.isUnlimitedLifetime()
                 && a.getItemStack().isSimilar(b.getItemStack());
     }
 
     private void tryMerge(Item item) {
-        if (!item.isValid() || item.isDead() || item.getTicksLived() < minAgeTicks || !eligible(item)) {
+        if (!item.isValid() || item.isDead() || !eligible(item)) {
             return;
         }
         for (Item other : plugin.tracker().itemsNear(item.getLocation(), radius)) {
             if (other.getUniqueId().equals(item.getUniqueId()) || !other.isValid() || other.isDead()
-                    || other.getTicksLived() < minAgeTicks || !eligible(other) || !compatible(item, other)) {
+                    || !eligible(other) || !compatible(item, other)) {
                 continue;
             }
             ItemStack a = item.getItemStack();
@@ -238,28 +202,16 @@ public final class ItemStackingModule extends AbstractModule implements Listener
                     : !otherHasSpace ? item
                     : a.getAmount() >= b.getAmount() ? item : other;
             Item source = target == item ? other : item;
-
-            // Respeta a plugins de protección, economía de drops y control de stacks.
-            ItemMergeEvent mergeEvent = new ItemMergeEvent(source, target);
-            Bukkit.getPluginManager().callEvent(mergeEvent);
-            if (mergeEvent.isCancelled() || !source.isValid() || !target.isValid()
-                    || !eligible(source) || !eligible(target) || !compatible(source, target)
-                    || source.getLocation().distanceSquared(target.getLocation()) > radius * radius) {
-                continue;
-            }
-
-            // Un listener de ItemMergeEvent puede haber cambiado cualquiera de los dos stacks.
             ItemStack targetStack = target.getItemStack();
             ItemStack sourceStack = source.getItemStack();
-            int currentMax = limitFor(targetStack);
-            int space = currentMax - targetStack.getAmount();
-            if (space <= 0 || sourceStack.getAmount() <= 0) {
+            int space = max - targetStack.getAmount();
+            if (space <= 0) {
                 continue;
             }
             int moved = Math.min(space, sourceStack.getAmount());
             targetStack.setAmount(targetStack.getAmount() + moved);
             target.setItemStack(targetStack);
-            target.setTicksLived(Math.max(1, Math.min(target.getTicksLived(), source.getTicksLived())));
+            target.setTicksLived(Math.max(1, Math.max(target.getTicksLived(), source.getTicksLived())));
             if (moved >= sourceStack.getAmount()) {
                 source.remove();
             } else {

@@ -14,7 +14,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -55,97 +54,44 @@ public final class Localization {
     }
 
     public Path langDir() {
-        try {
-            return safeLangRoot();
-        } catch (IOException ex) {
-            throw new IllegalStateException("La carpeta lang no es segura o no está disponible.", ex);
-        }
+        return plugin.getDataFolder().toPath().resolve("lang");
     }
 
     /** Carga (y copia desde el JAR si faltan) todos los idiomas. */
     public synchronized void load() {
         cache.clear();
         languages.clear();
-        Path root;
         try {
-            root = safeLangRoot();
+            Files.createDirectories(langDir());
         } catch (IOException ex) {
-            plugin.getLogger().log(Level.SEVERE, "La carpeta lang no es segura o no está disponible; se usarán los idiomas incluidos en memoria.", ex);
-            languages.put(SPANISH, flatten(bundled(SPANISH)));
-            languages.put(ENGLISH, flatten(bundled(ENGLISH)));
-            return;
+            plugin.getLogger().log(Level.SEVERE, "No se pudo crear la carpeta lang", ex);
         }
-        try (Stream<Path> stream = Files.list(root)) {
+        for (String code : BUNDLED) {
+            File file = langDir().resolve(code + ".yml").toFile();
+            if (!file.exists()) {
+                plugin.saveResource("lang/" + code + ".yml", false);
+            }
+        }
+        try (Stream<Path> stream = Files.list(langDir())) {
             List<Path> files = stream.filter(p -> p.getFileName().toString().endsWith(".yml")).sorted().toList();
             for (Path path : files) {
-                String filename = path.getFileName().toString();
-                String code = filename.substring(0, filename.length() - 4);
-                if (!code.matches("[a-z]{2}_[A-Z]{2}")) {
-                    plugin.getLogger().warning("Se ignora un archivo de idioma con código inválido: " + filename);
-                    continue;
-                }
-                if (Files.isSymbolicLink(path) || !Files.isRegularFile(path)) {
-                    plugin.getLogger().warning("Archivo de idioma no regular/simbólico; se conservará como .broken si es posible: " + filename);
-                    quarantineInvalidLanguage(path, code);
-                    continue;
-                }
+                String code = path.getFileName().toString().replace(".yml", "");
                 try {
                     YamlConfiguration yaml = new YamlConfiguration();
                     yaml.load(path.toFile());
                     languages.put(code, flatten(yaml));
                 } catch (Exception ex) {
-                    plugin.getLogger().log(Level.SEVERE, "Idioma inválido: " + code + "; se conservará el archivo dañado y se restaurará el idioma incluido si corresponde.", ex);
-                    quarantineInvalidLanguage(path, code);
+                    plugin.getLogger().log(Level.SEVERE, "Idioma inválido: " + code, ex);
                 }
             }
         } catch (IOException ex) {
             plugin.getLogger().log(Level.SEVERE, "No se pudieron leer los idiomas", ex);
-        }
-        for (String code : BUNDLED) {
-            Path file = root.resolve(code + ".yml");
-            if (!Files.exists(file) && !Files.isSymbolicLink(file)) {
-                plugin.saveResource("lang/" + code + ".yml", false);
-            }
         }
         if (!languages.containsKey(SPANISH)) {
             languages.put(SPANISH, flatten(bundled(SPANISH)));
         }
         if (!languages.containsKey(ENGLISH)) {
             languages.put(ENGLISH, flatten(bundled(ENGLISH)));
-        }
-    }
-
-    private Path safeLangRoot() throws IOException {
-        Path dataDirectory = plugin.getDataFolder().toPath().toAbsolutePath().normalize();
-        Path root = dataDirectory.resolve("lang").normalize();
-        if (!root.startsWith(dataDirectory)) {
-            throw new IOException("La carpeta lang sale del directorio de datos del plugin.");
-        }
-        if (Files.isSymbolicLink(root)) {
-            throw new IOException("La carpeta lang no puede ser un enlace simbólico.");
-        }
-        Files.createDirectories(root);
-        if (Files.isSymbolicLink(root)) {
-            throw new IOException("La carpeta lang no puede ser un enlace simbólico.");
-        }
-        Path realDataDirectory = dataDirectory.toRealPath();
-        Path realRoot = root.toRealPath();
-        if (!realRoot.startsWith(realDataDirectory)) {
-            throw new IOException("La carpeta lang resuelve fuera del directorio de datos del plugin.");
-        }
-        return root;
-    }
-
-    private void quarantineInvalidLanguage(Path path, String code) {
-        try {
-            Path broken = path.resolveSibling(path.getFileName() + ".broken-" + Long.toUnsignedString(System.nanoTime()));
-            Files.move(path, broken);
-            plugin.getLogger().warning("Idioma dañado conservado en: " + broken.getFileName());
-            if (BUNDLED.contains(code)) {
-                plugin.saveResource("lang/" + code + ".yml", false);
-            }
-        } catch (IOException | IllegalArgumentException ex) {
-            plugin.getLogger().log(Level.SEVERE, "No se pudo conservar/restaurar el idioma dañado: " + code, ex);
         }
     }
 
@@ -192,9 +138,8 @@ public final class Localization {
         return languages.containsKey(code);
     }
 
-    public synchronized void setDefaultLanguage(String code) {
-        String normalized = normalize(code);
-        this.defaultLanguage = normalized != null && languages.containsKey(normalized) ? normalized : SPANISH;
+    public void setDefaultLanguage(String code) {
+        this.defaultLanguage = languages.containsKey(code) ? code : SPANISH;
         cache.clear();
     }
 
@@ -317,17 +262,8 @@ public final class Localization {
         if (map == null) {
             throw new IOException("Idioma desconocido: " + code);
         }
-        String previous = map.put(key, value);
-        try {
-            write(code);
-        } catch (IOException ex) {
-            if (previous == null) {
-                map.remove(key);
-            } else {
-                map.put(key, previous);
-            }
-            throw ex;
-        }
+        map.put(key, value);
+        write(code);
         cache.clear();
     }
 
@@ -346,36 +282,14 @@ public final class Localization {
         if (!isBundled(code)) {
             return false;
         }
-        Path root = safeLangRoot();
-        Path file = root.resolve(code + ".yml").normalize();
-        Path backup = root.resolve(code + ".yml.bak");
-        if (Files.isSymbolicLink(file) || Files.isSymbolicLink(backup)) {
-            throw new IOException("El archivo o backup del idioma no puede ser un enlace simbólico: " + code);
+        Path file = langDir().resolve(code + ".yml");
+        if (Files.exists(file)) {
+            Files.copy(file, langDir().resolve(code + ".yml.bak"), StandardCopyOption.REPLACE_EXISTING);
         }
-        Path temporary = Files.createTempFile(root, code + ".", ".restore.tmp");
-        try {
-            try (InputStream resource = plugin.getResource("lang/" + code + ".yml")) {
-                if (resource == null) {
-                    throw new IOException("No existe el idioma incluido en el JAR: " + code);
-                }
-                Files.copy(resource, temporary, StandardCopyOption.REPLACE_EXISTING);
-            }
-            YamlConfiguration restored = new YamlConfiguration();
-            try {
-                restored.load(temporary.toFile());
-            } catch (org.bukkit.configuration.InvalidConfigurationException ex) {
-                throw new IOException("El idioma incluido en el JAR no es YAML válido: " + code, ex);
-            }
-            if (Files.exists(file)) {
-                Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
-            }
-            moveAtomically(temporary, file);
-            languages.put(code, flatten(restored));
-            cache.clear();
-            return true;
-        } finally {
-            Files.deleteIfExists(temporary);
-        }
+        plugin.saveResource("lang/" + code + ".yml", true);
+        languages.put(code, flatten(bundled(code)));
+        cache.clear();
+        return true;
     }
 
     /** Duplica un idioma con un nuevo código. */
@@ -384,12 +298,7 @@ public final class Localization {
             return false;
         }
         languages.put(newCode, new LinkedHashMap<>(languages.get(from)));
-        try {
-            write(newCode);
-        } catch (IOException ex) {
-            languages.remove(newCode);
-            throw ex;
-        }
+        write(newCode);
         return true;
     }
 
@@ -398,13 +307,8 @@ public final class Localization {
         if (isBundled(code) || !languages.containsKey(code)) {
             return false;
         }
-        Path root = safeLangRoot();
-        Path file = root.resolve(code + ".yml").normalize();
-        if (!file.startsWith(root) || !root.equals(file.getParent()) || Files.isSymbolicLink(file)) {
-            throw new IOException("Ruta de idioma no válida o enlace simbólico: " + code);
-        }
-        Files.deleteIfExists(file);
         languages.remove(code);
+        Files.deleteIfExists(langDir().resolve(code + ".yml"));
         cache.clear();
         return true;
     }
@@ -414,37 +318,17 @@ public final class Localization {
         if (!languages.containsKey(code)) {
             throw new IOException("Idioma desconocido: " + code);
         }
-        Path root = safeLangRoot();
-        Path dir = root.resolve("export").normalize();
-        if (Files.isSymbolicLink(dir)) {
-            throw new IOException("La carpeta de exportación no puede ser un enlace simbólico.");
-        }
+        Path dir = langDir().resolve("export");
         Files.createDirectories(dir);
-        if (Files.isSymbolicLink(dir) || !dir.toRealPath().startsWith(root.toRealPath())) {
-            throw new IOException("La carpeta de exportación resuelve fuera de la carpeta lang.");
-        }
-        Path source = root.resolve(code + ".yml").normalize();
-        Path target = dir.resolve(code + ".yml").normalize();
-        if (!source.startsWith(root) || !target.startsWith(dir) || Files.isSymbolicLink(source)
-                || Files.isSymbolicLink(target) || !source.toRealPath().startsWith(root.toRealPath())) {
-            throw new IOException("La ruta del idioma o de exportación no es segura.");
-        }
-        Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+        Path target = dir.resolve(code + ".yml");
+        Files.copy(langDir().resolve(code + ".yml"), target, StandardCopyOption.REPLACE_EXISTING);
         return target;
     }
 
     /** Importa lang/import/&lt;code&gt;.yml como idioma, tras validar que es YAML correcto. */
     public synchronized boolean importLanguage(String code) throws IOException {
-        if (!code.matches("[a-z]{2}_[A-Z]{2}") || languages.containsKey(code)) {
-            return false; // Importar nunca sobrescribe un idioma existente.
-        }
-        Path langRoot = safeLangRoot();
-        Path importDir = langRoot.resolve("import").normalize();
-        Path source = importDir.resolve(code + ".yml").normalize();
-        if (!source.startsWith(importDir) || Files.isSymbolicLink(importDir) || Files.isSymbolicLink(source)
-                || !Files.isRegularFile(source)
-                || !importDir.toRealPath().startsWith(langRoot.toRealPath())
-                || !source.toRealPath().startsWith(importDir.toRealPath())) {
+        Path source = langDir().resolve("import").resolve(code + ".yml");
+        if (!Files.exists(source) || !code.matches("[a-z]{2}_[A-Z]{2}")) {
             return false;
         }
         YamlConfiguration yaml = new YamlConfiguration();
@@ -453,77 +337,35 @@ public final class Localization {
         } catch (org.bukkit.configuration.InvalidConfigurationException ex) {
             throw new IOException("YAML inválido: " + ex.getMessage(), ex);
         }
-        Map<String, String> previous = languages.put(code, flatten(yaml));
-        try {
-            write(code);
-        } catch (IOException ex) {
-            if (previous == null) {
-                languages.remove(code);
-            } else {
-                languages.put(code, previous);
-            }
-            throw ex;
-        }
+        languages.put(code, flatten(yaml));
+        write(code);
         cache.clear();
         return true;
     }
 
     /** Códigos de archivos disponibles en lang/import/. */
     public List<String> importable() {
-        try {
-            Path root = safeLangRoot();
-            Path dir = root.resolve("import").normalize();
-            if (Files.isSymbolicLink(dir) || !Files.isDirectory(dir)
-                    || !dir.toRealPath().startsWith(root.toRealPath())) {
-                return List.of();
-            }
-            try (Stream<Path> stream = Files.list(dir)) {
-                return stream.filter(path -> !Files.isSymbolicLink(path) && Files.isRegularFile(path))
-                        .map(path -> path.getFileName().toString())
-                        .filter(name -> name.endsWith(".yml"))
-                        .map(name -> name.substring(0, name.length() - 4))
-                        .filter(code -> code.matches("[a-z]{2}_[A-Z]{2}"))
-                        .sorted()
-                        .toList();
-            }
+        Path dir = langDir().resolve("import");
+        if (!Files.isDirectory(dir)) {
+            return List.of();
+        }
+        try (Stream<Path> stream = Files.list(dir)) {
+            return stream.map(p -> p.getFileName().toString())
+                    .filter(n -> n.endsWith(".yml"))
+                    .map(n -> n.substring(0, n.length() - 4))
+                    .sorted()
+                    .toList();
         } catch (IOException ex) {
             return List.of();
         }
     }
 
     private void write(String code) throws IOException {
-        if (!code.matches("[a-z]{2}_[A-Z]{2}")) {
-            throw new IOException("Código de idioma no válido: " + code);
+        YamlConfiguration yaml = new YamlConfiguration();
+        for (Map.Entry<String, String> entry : languages.get(code).entrySet()) {
+            yaml.set(entry.getKey(), entry.getValue());
         }
-        Map<String, String> values = languages.get(code);
-        if (values == null) {
-            throw new IOException("Idioma desconocido: " + code);
-        }
-        Path root = safeLangRoot();
-        Path target = root.resolve(code + ".yml").normalize();
-        if (!target.startsWith(root) || Files.isSymbolicLink(target)) {
-            throw new IOException("Ruta de idioma fuera de la carpeta lang o enlace simbólico: " + code);
-        }
-        Files.createDirectories(root);
-        Path temporary = Files.createTempFile(root, code + ".", ".sourcecore.tmp");
-        try {
-            YamlConfiguration yaml = new YamlConfiguration();
-            for (Map.Entry<String, String> entry : values.entrySet()) {
-                yaml.set(entry.getKey(), entry.getValue());
-            }
-            yaml.save(temporary.toFile());
-            moveAtomically(temporary, target);
-        } finally {
-            Files.deleteIfExists(temporary);
-        }
-    }
-
-    private static void moveAtomically(Path source, Path target) throws IOException {
-        try {
-            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } catch (AtomicMoveNotSupportedException ex) {
-            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
-        }
+        yaml.save(langDir().resolve(code + ".yml").toFile());
     }
 
     public static String normalize(String code) {

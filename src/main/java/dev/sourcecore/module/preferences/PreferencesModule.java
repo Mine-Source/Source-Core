@@ -20,7 +20,6 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -41,22 +40,20 @@ public final class PreferencesModule extends AbstractModule implements Listener 
     protected void start() {
         listen(this);
         commands(new PtimeCommand(), new PweatherCommand(), new PreferencesCommand(), new LanguageCommand());
-        applyAll();
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            apply(player);
+        }
     }
 
     @Override
     protected void stop() {
-        List<Player> online = new ArrayList<>(Bukkit.getOnlinePlayers());
-        for (Player player : online) {
+        for (Player player : Bukkit.getOnlinePlayers()) {
             player.resetPlayerTime();
             player.resetPlayerWeather();
-        }
-        for (int i = 0; i < online.size(); i++) {
-            Player first = online.get(i);
-            for (int j = i + 1; j < online.size(); j++) {
-                Player second = online.get(j);
-                first.showPlayer(plugin, second);
-                second.showPlayer(plugin, first);
+            for (Player other : Bukkit.getOnlinePlayers()) {
+                if (!other.equals(player)) {
+                    player.showPlayer(plugin, other);
+                }
             }
         }
     }
@@ -78,81 +75,28 @@ public final class PreferencesModule extends AbstractModule implements Listener 
 
     public void apply(Player player) {
         PlayerData data = plugin.players().ensure(player);
-        applyPersonal(player, data);
-        boolean hideEnabled = allows("hide-players");
+        if (data.ptime() >= 0) {
+            player.setPlayerTime(data.ptime(), data.ptimeRelative());
+        }
+        if (data.pweather() != null) {
+            try {
+                player.setPlayerWeather(WeatherType.valueOf(data.pweather()));
+            } catch (IllegalArgumentException ignored) {
+                data.pweather(null);
+            }
+        }
         for (Player other : Bukkit.getOnlinePlayers()) {
             if (other.equals(player)) {
                 continue;
             }
             PlayerData otherData = plugin.players().get(other.getUniqueId());
-            setVisibility(player, other, hideEnabled && data != null && data.hidePlayers());
-            setVisibility(other, player, hideEnabled && otherData != null && otherData.hidePlayers());
-        }
-    }
-
-    private void applyPersonal(Player player, PlayerData data) {
-        if (data != null && (data.ptime() < -1L || data.ptime() >= 24_000L)) {
-            data.ptime(data.ptime() < 0L ? -1L : data.ptime() % 24_000L);
-            changed(player, data, "ptime", String.valueOf(data.ptime()));
-        }
-        if (data != null && allows("time") && data.ptime() >= 0) {
-            player.setPlayerTime(data.ptime(), data.ptimeRelative());
-        } else {
-            player.resetPlayerTime();
-        }
-
-        WeatherType personalWeather = null;
-        if (data != null && data.pweather() != null) {
-            try {
-                personalWeather = WeatherType.valueOf(data.pweather());
-            } catch (IllegalArgumentException ignored) {
-                data.pweather(null);
-                changed(player, data, "pweather", "null");
+            if (data.hidePlayers()) {
+                player.hidePlayer(plugin, other);
+            }
+            if (otherData != null && otherData.hidePlayers()) {
+                other.hidePlayer(plugin, player);
             }
         }
-        if (data != null && allows("weather") && personalWeather != null) {
-            player.setPlayerWeather(personalWeather);
-        } else {
-            player.resetPlayerWeather();
-        }
-    }
-
-    private void setVisibility(Player viewer, Player target, boolean hide) {
-        if (hide) {
-            viewer.hidePlayer(plugin, target);
-        } else {
-            viewer.showPlayer(plugin, target);
-        }
-    }
-
-    /** Aplica los ajustes personales una vez y procesa cada pareja de visibilidad una sola vez. */
-    private void applyAll() {
-        List<Player> online = new ArrayList<>(Bukkit.getOnlinePlayers());
-        Map<UUID, PlayerData> dataByPlayer = new HashMap<>();
-        for (Player player : online) {
-            PlayerData data = plugin.players().ensure(player);
-            if (data != null) {
-                dataByPlayer.put(player.getUniqueId(), data);
-            }
-            applyPersonal(player, data);
-        }
-        boolean hideEnabled = allows("hide-players");
-        for (int i = 0; i < online.size(); i++) {
-            Player first = online.get(i);
-            PlayerData firstData = dataByPlayer.get(first.getUniqueId());
-            for (int j = i + 1; j < online.size(); j++) {
-                Player second = online.get(j);
-                PlayerData secondData = dataByPlayer.get(second.getUniqueId());
-                setVisibility(first, second, hideEnabled && firstData != null && firstData.hidePlayers());
-                setVisibility(second, first, hideEnabled && secondData != null && secondData.hidePlayers());
-            }
-        }
-    }
-
-    @Override
-    public void reload() {
-        // Los interruptores globales también afectan a las preferencias ya aplicadas a jugadores conectados.
-        applyAll();
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -184,31 +128,24 @@ public final class PreferencesModule extends AbstractModule implements Listener 
 
     public void setSounds(Player player, boolean value) {
         PlayerData data = data(player);
-        if (data == null) return;
         data.sounds(value);
         changed(player, data, "sounds", String.valueOf(value));
     }
 
     public void setNotifications(Player player, boolean value) {
         PlayerData data = data(player);
-        if (data == null) return;
         data.notifications(value);
         changed(player, data, "notifications", String.valueOf(value));
     }
 
     public void setActionBar(Player player, boolean value) {
         PlayerData data = data(player);
-        if (data == null) return;
         data.actionbar(value);
         changed(player, data, "actionbar", String.valueOf(value));
     }
 
     public void setHidePlayers(Player player, boolean value) {
-        if (!allows("hide-players")) {
-            return;
-        }
         PlayerData data = data(player);
-        if (data == null) return;
         data.hidePlayers(value);
         for (Player other : Bukkit.getOnlinePlayers()) {
             if (other.equals(player)) {
@@ -225,11 +162,7 @@ public final class PreferencesModule extends AbstractModule implements Listener 
 
     /** ticks &lt; 0 restablece la hora real. */
     public void setTime(Player player, long ticks) {
-        if (!allows("time")) {
-            return;
-        }
         PlayerData data = data(player);
-        if (data == null) return;
         if (ticks < 0) {
             data.ptime(-1L);
             player.resetPlayerTime();
@@ -243,11 +176,7 @@ public final class PreferencesModule extends AbstractModule implements Listener 
 
     /** null restablece el clima real. */
     public void setWeather(Player player, WeatherType weather) {
-        if (!allows("weather")) {
-            return;
-        }
         PlayerData data = data(player);
-        if (data == null) return;
         if (weather == null) {
             data.pweather(null);
             player.resetPlayerWeather();
@@ -261,12 +190,11 @@ public final class PreferencesModule extends AbstractModule implements Listener 
     /** Cambia el idioma individual; false si no existe o no está habilitado. */
     public boolean setLanguage(Player player, String code) {
         String normalized = dev.sourcecore.lang.Localization.normalize(code);
-        if (!allows("language") || normalized == null || !plugin.localization().exists(normalized)
+        if (normalized == null || !plugin.localization().exists(normalized)
                 || !plugin.enabledLanguages().contains(normalized)) {
             return false;
         }
         PlayerData data = data(player);
-        if (data == null) return false;
         String old = plugin.messenger().language(player);
         data.language(normalized);
         plugin.players().changed(data);
@@ -275,9 +203,7 @@ public final class PreferencesModule extends AbstractModule implements Listener 
     }
 
     public void resetLanguage(Player player) {
-        if (!allows("language")) return;
         PlayerData data = data(player);
-        if (data == null) return;
         String old = plugin.messenger().language(player);
         data.language(null);
         plugin.players().changed(data);
