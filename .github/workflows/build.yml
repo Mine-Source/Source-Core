@@ -36,6 +36,53 @@ jobs:
       - name: Compilar
         run: mvn -B -ntp clean package
 
+      - name: Validar YAML y traducciones
+        run: |
+          ruby - <<'RUBY'
+          require 'yaml'
+
+          Dir.glob('src/main/resources/**/*.yml').sort.each do |file|
+            YAML.load_file(file, aliases: true)
+          end
+
+          def flatten(node, prefix = '', out = {})
+            case node
+            when Hash
+              node.each do |key, value|
+                path = prefix.empty? ? key.to_s : "#{prefix}.#{key}"
+                flatten(value, path, out)
+              end
+            when Array
+              out[prefix] = node
+            else
+              out[prefix] = node
+            end
+            out
+          end
+
+          es = flatten(YAML.load_file('src/main/resources/lang/es_ES.yml', aliases: true))
+          en = flatten(YAML.load_file('src/main/resources/lang/en_US.yml', aliases: true))
+          missing_en = es.keys - en.keys
+          missing_es = en.keys - es.keys
+          abort "Faltan claves en en_US.yml: #{missing_en.sort.join(', ')}" unless missing_en.empty?
+          abort "Faltan claves en es_ES.yml: #{missing_es.sort.join(', ')}" unless missing_es.empty?
+
+          mini_message_tags = %w[
+            red green yellow gray grey white black dark_gray dark_grey dark_red dark_green dark_blue dark_aqua
+            dark_purple aqua blue light_purple gold bold italic underlined strikethrough obfuscated reset newline
+            rainbow gradient hover click font insertion key lang selector score team nbt transition shadow pride
+            flushed entity storage rel absolute color decorate hex space sprite
+          ]
+          en.each do |key, value|
+            next unless value.is_a?(String) && es[key].is_a?(String)
+            es_tokens = es[key].scan(/<([a-zA-Z0-9_-]+)>/).flatten.uniq - mini_message_tags
+            en_tokens = value.scan(/<([a-zA-Z0-9_-]+)>/).flatten.uniq - mini_message_tags
+            next if es_tokens.sort == en_tokens.sort
+            abort "Placeholders distintos para #{key}: es_ES=#{es_tokens.sort}, en_US=#{en_tokens.sort}"
+          end
+          puts "YAML válido; #{es.length} claves de traducción coinciden y sus placeholders están sincronizados."
+          RUBY
+
       - name: Leer versión del pom
         id: v
         run: echo "version=$(mvn -B -ntp -q -DforceStdout help:evaluate -Dexpression=project.version)" >> "$GITHUB_OUTPUT"
