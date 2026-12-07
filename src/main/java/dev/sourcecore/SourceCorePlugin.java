@@ -223,6 +223,10 @@ public final class SourceCorePlugin extends JavaPlugin {
     public List<String> reloadAll() {
         List<String> errors = configs.reload();
         if (!errors.isEmpty()) {
+            if (errors.stream().anyMatch(error -> error.startsWith("storage.yml:"))) {
+                storageRestartPending = true;
+                getLogger().warning("storage.yml tuvo un error y fue restaurado; reinicia el servidor para aplicar de forma segura la configuración de almacenamiento.");
+            }
             return errors;
         }
         validateSettings();
