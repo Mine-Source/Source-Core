@@ -128,6 +128,7 @@
 - [ ] Override de idioma con nombre pero sin lore: debe volver al texto base completo.
 - [ ] Cambiar entre `es_ES` y `en_US`; sin claves visibles ni mezcla de idiomas.
 - [ ] En una copia de prueba, dañar el YAML de un idioma incluido; debe conservarse como `.broken-*`, restaurarse el recurso del JAR y seguir disponible el idioma.
+- [ ] Añadir un código inexistente o mal formado a `language.enabled` y recargar; no debe aparecer como idioma seleccionable ni desplazar el fallback válido.
 - [ ] Probar editor de idioma, duplicar, exportar, importar, comparar y restaurar idioma incluido.
 - [ ] Con PlaceholderAPI, probar placeholders online/offline y lecturas asíncronas desde snapshots.
 - [ ] Sin PlaceholderAPI, SourceCore debe seguir arrancando y funcionando.
