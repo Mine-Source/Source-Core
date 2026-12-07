@@ -91,18 +91,27 @@ public final class PreferencesModule extends AbstractModule implements Listener 
     }
 
     private void applyPersonal(Player player, PlayerData data) {
+        if (data != null && (data.ptime() < -1L || data.ptime() >= 24_000L)) {
+            data.ptime(data.ptime() < 0L ? -1L : data.ptime() % 24_000L);
+            changed(player, data, "ptime", String.valueOf(data.ptime()));
+        }
         if (data != null && allows("time") && data.ptime() >= 0) {
             player.setPlayerTime(data.ptime(), data.ptimeRelative());
         } else {
             player.resetPlayerTime();
         }
-        if (data != null && allows("weather") && data.pweather() != null) {
+
+        WeatherType personalWeather = null;
+        if (data != null && data.pweather() != null) {
             try {
-                player.setPlayerWeather(WeatherType.valueOf(data.pweather()));
+                personalWeather = WeatherType.valueOf(data.pweather());
             } catch (IllegalArgumentException ignored) {
                 data.pweather(null);
-                player.resetPlayerWeather();
+                changed(player, data, "pweather", "null");
             }
+        }
+        if (data != null && allows("weather") && personalWeather != null) {
+            player.setPlayerWeather(personalWeather);
         } else {
             player.resetPlayerWeather();
         }
