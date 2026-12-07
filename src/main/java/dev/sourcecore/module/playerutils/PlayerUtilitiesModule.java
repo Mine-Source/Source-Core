@@ -436,7 +436,8 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
                 originalFlight.putIfAbsent(id, new FlightState(target.getGameMode(), target.getAllowFlight(), target.isFlying()));
                 fly.add(id);
                 target.setAllowFlight(true);
-                if (!target.isOnGround()) {
+                // isOnGround() depende del cliente y no es fiable; usa caída/velocidad del servidor.
+                if (target.getFallDistance() > 0.0f || target.getVelocity().getY() < -0.01) {
                     target.setFlying(true);
                 }
             } else {
