@@ -185,12 +185,11 @@ In addition to category limits, `entity-limiter.per-world.types.<world>` lets yo
   limits until initial population is complete**; creature spawns are allowed during that interval. This avoids
   synchronous chunk scans inside `CreatureSpawnEvent` and prevents decisions based on incomplete counters. Other
   plugins can check `entities().isTrackingComplete()` in the API.
-- **Per-radius limits:** counting is per chunk, not by exact entity distance. For a radius of R blocks around the spawn
-  point, only chunks that fall entirely inside the circle are counted. Intersecting chunks are omitted, including the
-  spawn chunk when it does not fit completely inside the radius. This is a conservative approximation: it avoids
-  counting entities that may be outside the radius, but can undercount near the boundary and is not an exact
-  per-entity distance check. Small radii or spawn points near chunk edges may count no chunks; use a sufficiently
-  large radius and account for this limitation.
+- **Per-radius limits:** counting is per chunk, not by exact entity distance. The spawn chunk is always included so a
+  small radius never silently disables the limit. Neighboring chunks are counted only when they fit entirely inside
+  the circle; chunks that merely intersect it are omitted. This approximation may include entities outside the exact
+  radius in the spawn chunk while undercounting neighboring chunks near the boundary. It is not an exact per-entity
+  distance check; increase the radius when you need to cover more chunks.
 - **Item stacking:** merges nearby identical items only after both stacks reach the configured minimum age, preserving
   every unit and pickup delay. Each spatial lookup examines at most 128 candidates and rotates its starting chunk to
   avoid starving neighboring chunks; extremely dense areas may defer some merges to later checks, but the budget never
