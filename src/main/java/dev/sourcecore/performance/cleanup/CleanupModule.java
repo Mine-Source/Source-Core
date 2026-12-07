@@ -215,6 +215,10 @@ public final class CleanupModule extends AbstractModule {
         if (mob instanceof Tameable tameable && tameable.isTamed()) {
             return true;
         }
+        // Los zorros tienen dos jugadores de confianza, pero no implementan Tameable.
+        if (mob instanceof Fox fox && (fox.getFirstTrustedPlayer() != null || fox.getSecondTrustedPlayer() != null)) {
+            return true;
+        }
         if (mob instanceof Animals animals && animals.isLoveMode()) {
             return true;
         }
