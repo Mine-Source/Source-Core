@@ -208,14 +208,16 @@ public final class PerformanceModule extends AbstractModule {
                     pressure ? "alerts.memory-pressure" : "alerts.gc-heavy",
                     Messenger.p("heap", fmt(heapPct)), Messenger.p("gc", fmt(gc)));
         }
-        int min = Math.max(1, cfg.getInt("analyzer.hotspot-min-entities", 100));
-        List<EntityTracker.Hotspot> hotspots = plugin.tracker().hotspots(min, 1);
-        if (!hotspots.isEmpty()) {
-            EntityTracker.Hotspot h = hotspots.get(0);
-            alerts.raise("hotspot:" + h.worldId() + ":" + h.chunkX() + ":" + h.chunkZ(), "entities", Severity.WARNING,
-                    "/sourcecore chunks info " + h.worldName() + " " + h.chunkX() + " " + h.chunkZ(), "alerts.hotspot",
-                    Messenger.p("world", h.worldName()), Messenger.p("x", h.chunkX()), Messenger.p("z", h.chunkZ()),
-                    Messenger.p("count", h.total()), Messenger.p("category", h.dominant().name().toLowerCase(Locale.ROOT)));
+        if (plugin.tracker().isPopulated()) {
+            int min = Math.max(1, cfg.getInt("analyzer.hotspot-min-entities", 100));
+            List<EntityTracker.Hotspot> hotspots = plugin.tracker().hotspots(min, 1);
+            if (!hotspots.isEmpty()) {
+                EntityTracker.Hotspot h = hotspots.get(0);
+                alerts.raise("hotspot:" + h.worldId() + ":" + h.chunkX() + ":" + h.chunkZ(), "entities", Severity.WARNING,
+                        "/sourcecore chunks info " + h.worldName() + " " + h.chunkX() + " " + h.chunkZ(), "alerts.hotspot",
+                        Messenger.p("world", h.worldName()), Messenger.p("x", h.chunkX()), Messenger.p("z", h.chunkZ()),
+                        Messenger.p("count", h.total()), Messenger.p("category", h.dominant().name().toLowerCase(Locale.ROOT)));
+            }
         }
     }
 
