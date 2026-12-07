@@ -278,35 +278,36 @@ public final class CleanupModule extends AbstractModule {
         boolean exceedsSafeLimit = false;
         List<World> selectedWorlds = worlds(selection);
         Map<UUID, List<Location>> playerPositions = playerLocations(selectedWorlds, near);
-        for (World world : selectedWorlds) {
-            if (selection.items) {
-                for (Item item : world.getEntitiesByClass(Item.class)) {
-                    if (protectedItem(item, excluded, minAge) || nearPlayer(item, near, playerPositions)) {
-                        itemsProtected++;
-                    } else {
-                        items++;
-                        if (candidateIds.size() < MAX_PREVIEW_CANDIDATES) {
-                            candidateIds.add(item.getUniqueId());
+        // Una sola pasada por mundo: evita construir y recorrer dos colecciones filtradas
+        // (Items y LivingEntities) sobre la misma población de entidades.
+        if (selection.items || !selection.mobs.isEmpty()) {
+            for (World world : selectedWorlds) {
+                for (Entity entity : world.getEntities()) {
+                    if (selection.items && entity instanceof Item item) {
+                        if (protectedItem(item, excluded, minAge) || nearPlayer(item, near, playerPositions)) {
+                            itemsProtected++;
                         } else {
-                            exceedsSafeLimit = true;
+                            items++;
+                            if (candidateIds.size() < MAX_PREVIEW_CANDIDATES) {
+                                candidateIds.add(item.getUniqueId());
+                            } else {
+                                exceedsSafeLimit = true;
+                            }
                         }
-                    }
-                }
-            }
-            if (!selection.mobs.isEmpty()) {
-                for (LivingEntity mob : world.getEntitiesByClass(LivingEntity.class)) {
-                    EntityCategory category = EntityCategory.of(mob);
-                    if (!selection.mobs.contains(category)) {
-                        continue;
-                    }
-                    if (protectedMob(mob, near, playerPositions)) {
-                        mobsProtected.merge(category, 1, Integer::sum);
-                    } else {
-                        mobs.merge(category, 1, Integer::sum);
-                        if (candidateIds.size() < MAX_PREVIEW_CANDIDATES) {
-                            candidateIds.add(mob.getUniqueId());
+                    } else if (!selection.mobs.isEmpty() && entity instanceof LivingEntity mob) {
+                        EntityCategory category = EntityCategory.of(mob);
+                        if (!selection.mobs.contains(category)) {
+                            continue;
+                        }
+                        if (protectedMob(mob, near, playerPositions)) {
+                            mobsProtected.merge(category, 1, Integer::sum);
                         } else {
-                            exceedsSafeLimit = true;
+                            mobs.merge(category, 1, Integer::sum);
+                            if (candidateIds.size() < MAX_PREVIEW_CANDIDATES) {
+                                candidateIds.add(mob.getUniqueId());
+                            } else {
+                                exceedsSafeLimit = true;
+                            }
                         }
                     }
                 }
