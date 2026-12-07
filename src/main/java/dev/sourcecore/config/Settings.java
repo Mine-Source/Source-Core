@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.logging.Logger;
 
 /** Registro central de ajustes editables desde la GUI. */
@@ -192,6 +193,11 @@ public final class Settings {
      * por su valor predeterminado. Devuelve el número de correcciones.
      */
     public static int validateAll(ConfigManager configs, Logger logger) {
+        return validateAll(configs, logger, null);
+    }
+
+    /** Variante que informa qué archivos requieren persistir las correcciones automáticas. */
+    public static int validateAll(ConfigManager configs, Logger logger, Set<String> correctedFiles) {
         int fixed = 0;
         for (Setting setting : ALL.values()) {
             if (!setting.simple()) {
@@ -204,6 +210,9 @@ public final class Settings {
                 logger.warning("Valor inválido en " + setting.file() + " -> " + setting.path()
                         + " (" + value + "). Se usa el predeterminado: " + def);
                 cfg.set(setting.path(), def);
+                if (correctedFiles != null) {
+                    correctedFiles.add(setting.file());
+                }
                 fixed++;
             }
         }
@@ -212,6 +221,9 @@ public final class Settings {
         double tpsCritical = performance.getDouble("alerts.tps-critical", 12.0);
         if (tpsCritical > tpsWarn) {
             performance.set("alerts.tps-critical", tpsWarn);
+            if (correctedFiles != null) {
+                correctedFiles.add(PERF);
+            }
             logger.warning("performance.yml: alerts.tps-critical no puede ser mayor que alerts.tps-warn; se ajustó a "
                     + tpsWarn + ".");
             fixed++;
@@ -222,6 +234,9 @@ public final class Settings {
         int nearMax = config.getInt("player-info.near.max-radius", 500);
         if (nearMax < nearDefault) {
             config.set("player-info.near.max-radius", nearDefault);
+            if (correctedFiles != null) {
+                correctedFiles.add(CFG);
+            }
             logger.warning("config.yml: player-info.near.max-radius no puede ser menor que default-radius; se ajustó a "
                     + nearDefault + ".");
             fixed++;
