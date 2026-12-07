@@ -138,8 +138,10 @@ public final class AfkModule extends AbstractModule implements Listener {
     private void applyVisual(Player player) {
         if (cfgBool("afk.visual.tab-prefix", true)) {
             Component before = player.playerListName();
-            Component applied = plugin.messenger().component(player, "afk.tab-prefix").append(before);
-            previousListName.put(player.getUniqueId(), before);
+            Component base = before == null ? Component.text(player.getName()) : before;
+            Component applied = plugin.messenger().component(player, "afk.tab-prefix").append(base);
+            // ConcurrentHashMap no admite null; el componente por defecto se traduce a null al restaurar.
+            previousListName.put(player.getUniqueId(), base);
             appliedListName.put(player.getUniqueId(), applied);
             player.playerListName(applied);
         }
