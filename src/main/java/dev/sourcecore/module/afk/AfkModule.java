@@ -75,9 +75,7 @@ public final class AfkModule extends AbstractModule implements Listener {
     @Override
     public void reload() {
         // Reprogramar sin desactivar el módulo: recargar no debe borrar estados AFK ni su tiempo acumulado.
-        if (checkTask != null) {
-            checkTask.cancel();
-        }
+        cancelTask(checkTask);
         scheduleCheck();
     }
 
