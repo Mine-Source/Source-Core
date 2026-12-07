@@ -6,7 +6,7 @@ a setup wizard and two complete languages.
 
 > Versión en español (guía completa para principiantes): [README.md](README.md)
 
-> **Honest status:** The latest published release is **v1.0.7**. The current candidate branch prepares **v1.0.8** and passes Java 21 compilation, YAML/ES-EN validation and JAR structural checks in GitHub Actions. This confirms compilation and packaging (including resources and SQLite), but **does not replace functional testing on a real Paper server**. This project has no automated tests: install it on a test server first
+> **Honest status:** The published base release for this candidate is **v1.0.7**. This branch prepares **v1.0.8** and passes Java 21 compilation, YAML/ES-EN validation and JAR structural checks in GitHub Actions. This confirms compilation and packaging (including resources and SQLite), but **does not replace functional testing on a real Paper server**. This project has no automated tests: install it on a test server first
 > and follow the verification checklist in this guide.
 
 ## Requirements and compatibility
