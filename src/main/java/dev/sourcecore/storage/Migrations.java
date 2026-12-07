@@ -71,6 +71,7 @@ public final class Migrations {
             throw new SQLException("Las migraciones no pueden ejecutarse dentro de una transacción existente.");
         }
         Throwable failure = null;
+        boolean connectionUsable = true;
         try {
             connection.setAutoCommit(false);
             for (Migration migration : ALL) {
@@ -95,6 +96,13 @@ public final class Migrations {
                         if (rollbackFailure != ex) {
                             ex.addSuppressed(rollbackFailure);
                         }
+                        // No restauramos autoCommit: JDBC podría confirmar cambios que no se pudieron revertir.
+                        connectionUsable = false;
+                        try {
+                            connection.close();
+                        } catch (SQLException closeFailure) {
+                            ex.addSuppressed(closeFailure);
+                        }
                     }
                     throw ex;
                 }
@@ -103,15 +111,17 @@ public final class Migrations {
             failure = ex;
             throw ex;
         } finally {
-            try {
-                connection.setAutoCommit(previousAutoCommit);
-            } catch (SQLException restoreFailure) {
-                if (failure != null) {
-                    if (failure != restoreFailure) {
-                        failure.addSuppressed(restoreFailure);
+            if (connectionUsable) {
+                try {
+                    connection.setAutoCommit(previousAutoCommit);
+                } catch (SQLException restoreFailure) {
+                    if (failure != null) {
+                        if (failure != restoreFailure) {
+                            failure.addSuppressed(restoreFailure);
+                        }
+                    } else {
+                        throw restoreFailure;
                     }
-                } else {
-                    throw restoreFailure;
                 }
             }
         }
