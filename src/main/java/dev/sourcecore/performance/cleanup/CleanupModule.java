@@ -344,6 +344,10 @@ public final class CleanupModule extends AbstractModule {
 
     /** Guarda la selección pendiente de confirmación explícita. */
     public void request(CommandSender sender, Selection selection) {
+        String key = keyOf(sender);
+        // Cualquier solicitud nueva invalida la confirmación anterior, incluso si esta vista previa
+        // se rechaza por superar el límite seguro. Nunca se debe confirmar accidentalmente una selección vieja.
+        pending.remove(key);
         long now = System.nanoTime();
         pending.entrySet().removeIf(entry -> entry.getValue().expiresAtNanos() - now <= 0L);
         Preview preview = preview(selection);
@@ -351,7 +355,6 @@ public final class CleanupModule extends AbstractModule {
         if (preview.exceedsSafeCandidateLimit()) {
             return;
         }
-        String key = keyOf(sender);
         if (!pending.containsKey(key) && pending.size() >= MAX_PENDING_CONFIRMATIONS) {
             var iterator = pending.keySet().iterator();
             if (iterator.hasNext()) {
