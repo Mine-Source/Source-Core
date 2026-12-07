@@ -3,7 +3,7 @@
 Esta guía explica **qué hace cada parte de SourceCore, cómo se usa y cómo se configura**, paso a paso y sin dar
 nada por sabido. Si nunca has configurado un plugin, empieza por el capítulo 1 y sigue en orden.
 
-> **Aviso honesto:** La última release publicada es **v1.0.7**. La rama candidata actual prepara **v1.0.8** y ya supera la compilación Java 21, la validación YAML/ES-EN y las verificaciones estructurales del JAR en GitHub Actions. Eso confirma compilación y empaquetado, pero **no sustituye las pruebas funcionales en un servidor Paper real**. No hay pruebas automatizadas: instala primero
+> **Aviso honesto:** La release base de esta candidata es **v1.0.7**. Esta rama prepara **v1.0.8** y ya supera la compilación Java 21, la validación YAML/ES-EN y las verificaciones estructurales del JAR en GitHub Actions. Eso confirma compilación y empaquetado, pero **no sustituye las pruebas funcionales en un servidor Paper real**. No hay pruebas automatizadas: instala primero
 > en un servidor de pruebas y sigue la lista de verificación de esta guía. English version: [README.en.md](README.en.md).
 
 ---
