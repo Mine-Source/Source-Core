@@ -8,16 +8,19 @@ import dev.sourcecore.util.WorldKeys;
 import dev.sourcecore.util.Chunks;
 import org.bukkit.Chunk;
 import org.bukkit.ChunkSnapshot;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
+import org.bukkit.block.data.Directional;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockFadeEvent;
@@ -33,6 +36,8 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.world.ChunkUnloadEvent;
+import org.bukkit.event.player.PlayerBucketEmptyEvent;
+import org.bukkit.event.player.PlayerBucketFillEvent;
 
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -376,6 +381,127 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         Material material = event.getBlock().getType();
         adjust(event.getBlock(), material, -1);
         recordChange("break", event.getBlock(), material, event.getPlayer());
+    }
+
+    private static Material bucketBlock(Material bucket) {
+        return switch (bucket) {
+            case WATER_BUCKET -> Material.WATER;
+            case LAVA_BUCKET -> Material.LAVA;
+            case POWDER_SNOW_BUCKET -> Material.POWDER_SNOW;
+            default -> null;
+        };
+    }
+
+    /** PlayerBucketEmptyEvent expone el bloque objetivo en Paper; tolera también eventos antiguos. */
+    private static Block bucketTarget(PlayerBucketEmptyEvent event) {
+        Block block = event.getBlock();
+        Block clicked = event.getBlockClicked();
+        if (block.getWorld().equals(clicked.getWorld()) && block.getX() == clicked.getX()
+                && block.getY() == clicked.getY() && block.getZ() == clicked.getZ()) {
+            return clicked.getRelative(event.getBlockFace());
+        }
+        return block;
+    }
+
+    private static boolean bucketCanPlace(Block target, Material material) {
+        if (material == null || !target.isPassable() || target.isLiquid()) {
+            return false;
+        }
+        // En el Nether el agua de un cubo se evapora: no crea un bloque que deba contabilizarse.
+        return material != Material.WATER || target.getWorld().getEnvironment() != World.Environment.NETHER;
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBucketEmpty(PlayerBucketEmptyEvent event) {
+        Material material = bucketBlock(event.getBucket());
+        if (!tracked.contains(material)) {
+            return;
+        }
+        Block target = bucketTarget(event);
+        if (!bucketCanPlace(target, material)) {
+            return;
+        }
+        Player player = event.getPlayer();
+        Integer limit = player.hasPermission(BYPASS) ? null : violation(target, material, false, null);
+        if (limit != null) {
+            event.setCancelled(true);
+            deny(player, target, material, limit);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBucketEmptyMonitor(PlayerBucketEmptyEvent event) {
+        Material material = bucketBlock(event.getBucket());
+        if (!tracked.contains(material)) {
+            return;
+        }
+        Block target = bucketTarget(event);
+        if (!bucketCanPlace(target, material)) {
+            return;
+        }
+        invalidate(target);
+        UUID playerId = event.getPlayer().getUniqueId();
+        later(() -> {
+            if (target.getType() == material) {
+                recordChange("place", target, material, Bukkit.getPlayer(playerId));
+            }
+        }, 1L);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBucketFillMonitor(PlayerBucketFillEvent event) {
+        Block source = event.getBlock();
+        Material material = source.getType();
+        if (!tracked.contains(material)) {
+            return;
+        }
+        invalidate(source);
+        UUID playerId = event.getPlayer().getUniqueId();
+        later(() -> {
+            if (source.getType() != material) {
+                recordChange("remove", source, material, Bukkit.getPlayer(playerId));
+            }
+        }, 1L);
+    }
+
+    private static Block dispenseTarget(Block dispenser) {
+        return dispenser.getBlockData() instanceof Directional directional
+                ? dispenser.getRelative(directional.getFacing()) : null;
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBucketDispense(BlockDispenseEvent event) {
+        Material material = bucketBlock(event.getItem().getType());
+        if (!tracked.contains(material)) {
+            return;
+        }
+        Block target = dispenseTarget(event.getBlock());
+        if (target == null || !bucketCanPlace(target, material)) {
+            return;
+        }
+        Integer limit = violation(target, material, false, null);
+        if (limit != null) {
+            event.setCancelled(true);
+            deny(null, target, material, limit);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBucketDispenseMonitor(BlockDispenseEvent event) {
+        Material material = bucketBlock(event.getItem().getType());
+        if (!tracked.contains(material)) {
+            return;
+        }
+        Block target = dispenseTarget(event.getBlock());
+        if (target == null || !bucketCanPlace(target, material)) {
+            return;
+        }
+        invalidate(target);
+        later(() -> {
+            if (target.getType() == material) {
+                recordChange("place", target, material, null);
+            }
+        }, 1L);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
