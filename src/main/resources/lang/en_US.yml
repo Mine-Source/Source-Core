@@ -567,37 +567,37 @@ gui:
       name: "<green>Add limit"
     added: "<green>Limit for <white><key></white> added."
     block-area:
-      entry: "<gray>Maximum in area: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
+      entry: "<gray>Maximum in area: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove (confirm)"
       help:
         lore: "<gray>Maximum blocks of this material in the configured square of chunks.\n<gray>Set the radius in Settings → Blocks."
         name: "<aqua>Help"
       title: "<dark_aqua>Block limits per area"
     block-world:
-      entry: "<gray>Maximum per chunk in this world: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
+      entry: "<gray>Maximum per chunk in this world: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove (confirm)"
       help:
         lore: "<gray>Overrides the general per-chunk limit for this material in the selected world."
         name: "<aqua>Help"
       title: "<dark_aqua>Block limits in <world>"
     blocks:
-      entry: "<gray>Maximum per chunk: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
+      entry: "<gray>Maximum per chunk: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove (confirm)"
       help:
         lore: "<gray>Maximum blocks of that material per chunk.\n<gray>Requires the block-limiter module."
         name: "<aqua>Help"
       title: "<dark_aqua>Block limits"
     entity-categories:
-      entry: "<gray>Maximum per chunk: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
+      entry: "<gray>Maximum per chunk: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove (confirm)"
       help:
         lore: "<gray>0 disables the limit for that category.\n<gray>Changes are saved immediately\n<gray>(with a backup)."
         name: "<aqua>Help"
       title: "<dark_aqua>Category limits"
     entity-radius-categories:
-      entry: "<gray>Maximum: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
+      entry: "<gray>Maximum: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove (confirm)"
       help:
         lore: "<gray>Maximum creatures of the category within the configured radius.\n<gray>0 disables the limit.\n<gray>Saved immediately."
         name: "<aqua>Help"
       title: "<dark_aqua>Radius limits by category"
     entity-radius-types:
-      entry: "<gray>Maximum: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
+      entry: "<gray>Maximum: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove (confirm)"
       help:
         lore: "<gray>Maximum of an exact type within the configured radius.\n<gray>0 disables the limit.\n<gray>Saved immediately."
         name: "<aqua>Help"
@@ -606,31 +606,31 @@ gui:
       lore: "<gray>ALERT/LIMIT mode, activation window\n<gray>and piston moved-block cap."
       name: "<gold>Global redstone options"
     redstone-region:
-      entry: "<gray>Per chunk: <white><value>\n<gray>Per block: <white><block>\n<yellow>Left click: change per chunk\n<yellow>Shift-left: change per block\n<yellow>Right click: remove"
+      entry: "<gray>Per chunk: <white><value>\n<gray>Per block: <white><block>\n<yellow>Left click: change per chunk\n<yellow>Shift-left: change per block\n<yellow>Right click: remove (confirm)"
       help:
         lore: "<gray>Activation thresholds for this mechanism\n<gray>inside the selected 3D region."
         name: "<aqua>Help"
       title: "<dark_aqua>Mechanisms: <world>"
     entity-world-types:
-      entry: "<gray>Maximum per world: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
+      entry: "<gray>Maximum per world: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove (confirm)"
       help:
         lore: "<gray>Limit an exact entity type in the selected world.\n<gray>Takes priority over the world category limit."
         name: "<aqua>Help"
       title: "<dark_aqua>Per-type limits in <world>"
     entity-types:
-      entry: "<gray>Maximum per chunk: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
+      entry: "<gray>Maximum per chunk: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove (confirm)"
       help:
         lore: "<gray>One limit per exact type (for example\n<gray>VILLAGER). It takes priority over its\n<gray>category limit."
         name: "<aqua>Help"
       title: "<dark_aqua>Entity type limits"
     entity-world-default:
-      entry: "<gray>Maximum: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
+      entry: "<gray>Maximum: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove (confirm)"
       help:
         lore: "<gray>Maximum creatures of the category in the whole world.\n<gray>0 disables the limit.\n<gray>Saved immediately."
         name: "<aqua>Help"
       title: "<dark_aqua>World limits"
     entity-world:
-      entry: "<gray>Maximum: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
+      entry: "<gray>Maximum: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove (confirm)"
       help:
         lore: "<gray>Only categories configured here override their global values; other categories inherit the global limit.\n<gray>0 disables the limit.\n<gray>Saved immediately."
         name: "<aqua>Help"
@@ -645,7 +645,7 @@ gui:
     pick-entity: "<dark_aqua>Pick an entity type"
     pick-world: "<dark_aqua>Pick a world"
     redstone:
-      entry: "<gray>Per chunk: <white><value>\n<gray>Per block: <white><block>\n<yellow>Left click: change per chunk\n<yellow>Shift+left: change per block\n<yellow>Right click: remove"
+      entry: "<gray>Per chunk: <white><value>\n<gray>Per block: <white><block>\n<yellow>Left click: change per chunk\n<yellow>Shift+left: change per block\n<yellow>Right click: remove (confirm)"
       help:
         lore: "<gray>Activations allowed per time window.\n<gray>The mode (LIMIT/ALERT) is in Settings."
         name: "<aqua>Help"
