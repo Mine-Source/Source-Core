@@ -173,7 +173,14 @@ public final class ItemStackingModule extends AbstractModule implements Listener
     }
 
     private boolean compatible(Item a, Item b) {
+        // Solo fusiona objetos asentados y no incendiados. Mezclar entidades en movimiento o con
+        // estados físicos distintos puede alterar trayectorias, protección o el tiempo de destrucción.
         return a.getWorld().equals(b.getWorld())
+                && a.isOnGround() && b.isOnGround()
+                && a.getFireTicks() <= 0 && b.getFireTicks() <= 0
+                && a.isInvulnerable() == b.isInvulnerable()
+                && a.isGlowing() == b.isGlowing()
+                && a.isSilent() == b.isSilent()
                 && Objects.equals(a.getOwner(), b.getOwner())
                 && Objects.equals(a.getThrower(), b.getThrower())
                 && a.getPickupDelay() == b.getPickupDelay()
