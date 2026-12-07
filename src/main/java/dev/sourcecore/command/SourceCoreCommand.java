@@ -264,14 +264,13 @@ public final class SourceCoreCommand extends SimpleCommand {
         switch (action) {
             case "list" -> listRecommendations(sender);
             case "apply" -> {
-                List<OptimizationAdvisor.Recommendation> all = OptimizationAdvisor.analyze(plugin);
-                List<OptimizationAdvisor.Recommendation> chosen = new ArrayList<>();
-                String target = args.length > 1 ? args[1] : "all";
-                for (OptimizationAdvisor.Recommendation rec : all) {
-                    if (target.equalsIgnoreCase("all") || rec.id().equalsIgnoreCase(target)) {
-                        chosen.add(rec);
-                    }
+                if (args.length != 2 || args[1].equalsIgnoreCase("all")) {
+                    msg().error(sender, "commands.sourcecore.optimize-usage");
+                    return;
                 }
+                String target = args[1];
+                List<OptimizationAdvisor.Recommendation> chosen = OptimizationAdvisor.analyze(plugin).stream()
+                        .filter(rec -> rec.id().equalsIgnoreCase(target)).toList();
                 if (chosen.isEmpty()) {
                     msg().error(sender, "gui.optimize.nothing");
                     return;
@@ -328,7 +327,9 @@ public final class SourceCoreCommand extends SimpleCommand {
             msg().sendRaw(sender, "commands.sourcecore.optimize-line", Messenger.p("rule", rec.id()),
                     Messenger.p("file", rec.rule().file()), Messenger.p("path", rec.rule().path()),
                     Messenger.p("current", String.valueOf(rec.current())), Messenger.p("recommended", String.valueOf(rec.recommended())),
-                    Messenger.c("reason", msg().component(sender, rec.textKey("reason"))));
+                    Messenger.c("reason", msg().component(sender, rec.textKey("reason"))),
+                    Messenger.c("impact", msg().component(sender, rec.textKey("impact"))),
+                    Messenger.c("gameplay", msg().component(sender, rec.textKey("gameplay"))));
         }
         msg().sendRaw(sender, "commands.sourcecore.optimize-footer");
     }
