@@ -29,11 +29,13 @@ class RateLimitWindowTest {
     @Test
     void refillsAtConfiguredRate() {
         RateLimitWindow window = new RateLimitWindow();
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 10; i++) {
             assertTrue(window.tryAcquire(10, 0L));
         }
         assertFalse(window.tryAcquire(10, 0L));
-        assertTrue(window.tryAcquire(10, 500_000_000L));
+        for (int i = 0; i < 5; i++) {
+            assertTrue(window.tryAcquire(10, 500_000_000L));
+        }
         assertFalse(window.tryAcquire(10, 500_000_000L));
     }
 
