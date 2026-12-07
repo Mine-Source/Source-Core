@@ -116,12 +116,18 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
         }
         disabledWorlds.addAll(root.getStringList("disabled-worlds"));
         for (String reason : root.getStringList("limited-spawn-reasons")) {
-            limitedReasons.add(reason.toUpperCase(Locale.ROOT));
+            try {
+                limitedReasons.add(CreatureSpawnEvent.SpawnReason.valueOf(reason.toUpperCase(Locale.ROOT)).name());
+            } catch (IllegalArgumentException ex) {
+                plugin.getLogger().warning("limits.yml: razón de aparición desconocida '" + reason + "'");
+            }
         }
         for (String name : root.getStringList("exempt-types")) {
             EntityType type = type(name);
             if (type != null) {
                 exemptTypes.add(type);
+            } else {
+                plugin.getLogger().warning("limits.yml: tipo exento desconocido '" + name + "'");
             }
         }
     }
