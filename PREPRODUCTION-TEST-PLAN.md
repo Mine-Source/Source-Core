@@ -36,6 +36,7 @@
 
 - [ ] Probar `/craft`, `/anvil`, `/grindstone`, `/loom`, `/stonecutter`, `/cartography`, `/smithing` y `/enchanting`.
 - [ ] Probar esas estaciones con jugador sin OP que herede `sourcecore.player` y con permisos retirados; no debe faltar ningún nodo ni permitir uso tras revocación.
+- [ ] Abrir cada estación sin tener el bloque correspondiente cerca; debe funcionar como menú virtual y no vincularse, dañar ni modificar ningún bloque del mundo.
 - [ ] Probar `/enderchest` con y sin `sourcecore.enderchest`; solo debe abrir el cofre propio si el permiso lo concede.
 - [ ] Probar `/hat` con mano vacía, pila, casco equipado y Binding Curse; no perder objetos.
 - [ ] Probar `/dispose`; solo debe destruir lo depositado voluntariamente.
