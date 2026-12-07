@@ -39,6 +39,7 @@
 
 - [ ] Probar `/ping`, `/seen`, `/playtime`, `/near`, `/list`, `/compass`, `/depth` y `/whois`.
 - [ ] Consultar jugadores online y offline; la consulta no debe bloquear el hilo principal.
+- [ ] Ejecutar comandos de objetivo con el nombre del jugador en mayúsculas/minúsculas distintas; debe resolver al jugador online, no mostrar datos offline obsoletos.
 - [ ] Cambiar idioma, hora/clima personal, visibilidad, sonidos y notificaciones; salir y entrar para verificar persistencia.
 - [ ] AFK: esperar el umbral y comprobar entrada/salida.
 - [ ] Movimiento sub-bloque, giro, chat, comandos, inventarios, drag, cambio de mano, consumo, pesca, pickup/drop, animaciones e interacciones deben contar como actividad.
