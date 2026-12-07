@@ -623,7 +623,7 @@ gui:
     entity-world:
       entry: "<gray>Maximum: <white><value>\n<yellow>Left click: change value\n<yellow>Right click: remove"
       help:
-        lore: "<gray>Limits for this world; they replace the general per-world limits.\n<gray>0 disables the limit.\n<gray>Saved immediately."
+        lore: "<gray>Only categories configured here override their global values; other categories inherit the global limit.\n<gray>0 disables the limit.\n<gray>Saved immediately."
         name: "<aqua>Help"
       title: "<dark_aqua>Limits for <world>"
     exists: "<red><white><key></white> already has a limit. Edit it from the list."
@@ -1033,7 +1033,7 @@ gui:
       desc: "<gray>What it does: Maximum of an exact type within the radius.\n<gray>Consequences: Counts nearby chunks: costlier than the per-chunk limit."
       name: "<aqua>Radius limits by type"
     entity-radius:
-      desc: "<gray>What it does: Radius around the spawn point. Chunks that fall entirely inside that circle are counted, plus the spawn chunk.\n<gray>Consequences: Chunk-based approximation: radii under 16 only count the spawn chunk. 0 disables radius limits."
+      desc: "<gray>What it does: Radius around the spawn point. Only chunks fully inside the circle are counted; chunks that partially intersect it are omitted.\n<gray>Consequences: Conservative chunk approximation: it may undercount near edges and is not an exact per-entity distance check. 0 disables radius limits."
       name: "<aqua>Radius for radius limits (blocks)"
     entity-reasons:
       desc: "<gray>What it does: Only spawns with these reasons can be blocked. NATURAL by default.\n<gray>Consequences: Adding SPAWNER, BREEDING, etc. affects farms and normal mechanics."
@@ -1048,7 +1048,7 @@ gui:
       desc: "<gray>What it does: Sets exact entity-type limits in a world.\n<gray>Consequences: Takes priority over that world's category limit."
       name: "<aqua>Entity limits by type and world"
     entity-world-override:
-      desc: "<gray>What it does: Pick a world and set its category limits.\n<gray>Consequences: They replace the general per-world limits."
+      desc: "<gray>What it does: Pick a world and set category limits.\n<gray>Consequences: Only configured categories override global values; other categories inherit the global limit."
       name: "<aqua>Limits for a specific world"
     entity-worlds:
       desc: "<gray>What it does: Entities are not limited in these worlds.\n<gray>Consequences: Empty list: applies everywhere."
