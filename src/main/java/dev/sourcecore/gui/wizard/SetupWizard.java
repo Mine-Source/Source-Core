@@ -242,6 +242,7 @@ public final class SetupWizard extends Menu {
     // ---- Aplicación ----
 
     private void apply() {
+        Set<String> files = new LinkedHashSet<>(List.of("config.yml", "modules.yml", "menus.yml", "performance.yml", "limits.yml"));
         try {
             var config = plugin.configs().get("config.yml");
             Profiles.applyPreset(plugin, profile, intensity);
@@ -264,7 +265,6 @@ public final class SetupWizard extends Menu {
             config.set("commands.override-builtin", overrideBuiltin);
             plugin.configs().get("menus.yml").set("guide.show-on-first-join", guideOnJoin);
             config.set("setup-complete", true);
-            Set<String> files = new LinkedHashSet<>(List.of("config.yml", "modules.yml", "menus.yml", "performance.yml", "limits.yml"));
             Set<String> correctedFiles = new LinkedHashSet<>();
             Settings.validateAll(plugin.configs(), plugin.getLogger(), correctedFiles);
             files.addAll(correctedFiles);
