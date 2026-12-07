@@ -10,6 +10,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.ItemSpawnEvent;
+import org.bukkit.event.entity.ItemMergeEvent;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.HashSet;
@@ -237,10 +238,21 @@ public final class ItemStackingModule extends AbstractModule implements Listener
                     : !otherHasSpace ? item
                     : a.getAmount() >= b.getAmount() ? item : other;
             Item source = target == item ? other : item;
+
+            // Respeta a plugins de protección, economía de drops y control de stacks.
+            ItemMergeEvent mergeEvent = new ItemMergeEvent(source, target);
+            Bukkit.getPluginManager().callEvent(mergeEvent);
+            if (mergeEvent.isCancelled() || !source.isValid() || !target.isValid()
+                    || !eligible(source) || !eligible(target) || !compatible(source, target)) {
+                continue;
+            }
+
+            // Un listener de ItemMergeEvent puede haber cambiado cualquiera de los dos stacks.
             ItemStack targetStack = target.getItemStack();
             ItemStack sourceStack = source.getItemStack();
-            int space = max - targetStack.getAmount();
-            if (space <= 0) {
+            int currentMax = limitFor(targetStack);
+            int space = currentMax - targetStack.getAmount();
+            if (space <= 0 || sourceStack.getAmount() <= 0) {
                 continue;
             }
             int moved = Math.min(space, sourceStack.getAmount());
