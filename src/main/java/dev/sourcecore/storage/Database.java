@@ -100,7 +100,9 @@ public final class Database implements AutoCloseable {
                     try {
                         SQLException broken = connectionFailure;
                         if (broken != null) {
-                            throw new SQLException("La conexión SQLite quedó inutilizable tras un fallo transaccional", broken);
+                            future.completeExceptionally(new SQLException(
+                                    "La conexión SQLite quedó inutilizable tras un fallo transaccional", broken));
+                            return;
                         }
                         future.complete(function.apply(connection));
                     } catch (SQLException | RuntimeException ex) {
