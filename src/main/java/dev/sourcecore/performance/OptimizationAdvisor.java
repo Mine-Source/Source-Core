@@ -278,9 +278,10 @@ public final class OptimizationAdvisor {
             }
         }
         try {
-            Files.copy(target, backup);
+            pruneBackups(backups, name);
         } catch (IOException ex) {
-            throw new IOException("No se pudo crear la copia de seguridad previa; no se aplicó ningún cambio.", ex);
+            plugin.getLogger().warning("No se pudieron depurar copias antiguas de " + rec.rule().file()
+                    + "; la nueva copia previa sí se conservó: " + ex.getMessage());
         }
         return backup;
     }
