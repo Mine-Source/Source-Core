@@ -235,10 +235,18 @@ public final class PlayerService {
 
     /** Busca por nombre: primero conectados, luego base de datos. */
     public CompletableFuture<Optional<PlayerData>> findByName(String name) {
+        if (name == null || name.isBlank()) {
+            return CompletableFuture.completedFuture(Optional.empty());
+        }
+        PlayerData newestCached = null;
         for (PlayerData data : cache.values()) {
-            if (data.name().equalsIgnoreCase(name)) {
-                return CompletableFuture.completedFuture(Optional.of(data));
+            if (data.name().equalsIgnoreCase(name)
+                    && (newestCached == null || data.lastSeen() > newestCached.lastSeen())) {
+                newestCached = data;
             }
+        }
+        if (newestCached != null) {
+            return CompletableFuture.completedFuture(Optional.of(newestCached));
         }
         return repository.findByName(name);
     }
