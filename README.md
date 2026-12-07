@@ -573,13 +573,14 @@ hace una **copia de seguridad** de los archivos afectados. Reglas disponibles:
 | `tracking-animals` / `tracking-monsters` | Rango de seguimiento de entidades |
 | `activation-animals` / `-monsters` / `-villagers` | Rango de activación (Spigot) |
 | `hopper-check` | Frecuencia de comprobación de tolvas |
-| `paper-autosave` | Chunks guardados por tick |
 | `paper-max-collisions` | Colisiones entre entidades |
 | `paper-optimize-explosions` | Cálculo de explosiones |
 | `paper-per-player-spawns` | Spawns por jugador |
 | `paper-redstone` | Implementación de redstone `ALTERNATE_CURRENT` |
 
-SourceCore no recomienda desactivar `hopper.disable-move-event`: Paper advierte que rompe plugins de protección y otros que dependen de `InventoryMoveItemEvent`.
+SourceCore no modifica automáticamente `chunks.max-auto-save-chunks-per-tick`: Paper lo define como el máximo de chunks guardados por tick y no existe un valor universal que sea seguro recomendar sin medir el ritmo de guardado y la carga del servidor. Consulta la [documentación oficial de Paper](https://docs.papermc.io/paper/reference/world-configuration/).
+
+SourceCore tampoco recomienda desactivar `hopper.disable-move-event`: Paper advierte que rompe plugins de protección y otros que dependen de `InventoryMoveItemEvent`.
 
 Las distancias recomendadas por perfil se definen en `performance.yml`:
 
