@@ -249,6 +249,8 @@ jobs:
             tail -n 120 server.log
             exit 1
           fi
+          # Deja completar la primera muestra de rendimiento y la población inicial del tracker.
+          sleep 6
 
           for command in \
             "sourcecore info" \
