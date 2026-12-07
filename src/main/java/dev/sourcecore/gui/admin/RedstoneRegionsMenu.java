@@ -102,6 +102,10 @@ public final class RedstoneRegionsMenu extends PagedMenu<String> {
     }
 
     private void createRegion() {
+        if (entries().size() >= 128) {
+            msg().error(viewer, "gui.redstone-regions.limit-reached", Messenger.p("limit", 128));
+            return;
+        }
         plugin.menus().input().prompt(viewer, "gui.redstone-regions.prompt-name", text -> {
             String id = text.trim();
             if (!SAFE_ID.matcher(id).matches()) {
