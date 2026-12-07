@@ -381,7 +381,8 @@ public final class PlayerInfoModule extends AbstractModule {
                 m.sendRaw(sender, "player.whois.location", Messenger.p("world", l.getWorld().getName()),
                         Messenger.p("x", l.getBlockX()), Messenger.p("y", l.getBlockY()), Messenger.p("z", l.getBlockZ()));
             }
-            if (sender.hasPermission("sourcecore.whois.ip") && target.getAddress() != null) {
+            if (sender.hasPermission("sourcecore.whois.ip") && target.getAddress() != null
+                    && target.getAddress().getAddress() != null) {
                 m.sendRaw(sender, "player.whois.ip", Messenger.p("ip", target.getAddress().getAddress().getHostAddress()));
             }
             m.sendRaw(sender, "player.whois.first", Messenger.p("first", date(data == null ? 0L : data.firstJoin())));
