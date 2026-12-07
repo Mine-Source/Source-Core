@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.UUID;
+import java.util.logging.Level;
 
 /**
  * Seguimiento incremental de entidades basado en eventos de Paper (añadir/quitar del mundo y teletransporte).
@@ -103,6 +104,8 @@ public final class EntityTracker implements Listener {
     private double averagePerTick;
     /** Evita repetir el aviso de ciclo excedido mientras siga excedido. */
     private boolean lagWarned;
+    private boolean populationFailureLogged;
+    private boolean syncFailureLogged;
     /** Rota el chunk inicial de las búsquedas limitadas para que un chunk denso no monopolice los 128 candidatos. */
     private int itemSearchChunkCursor;
 
@@ -119,9 +122,11 @@ public final class EntityTracker implements Listener {
             averagePerTick = 0.0;
             ensured.clear();
             lagWarned = false;
+            populationFailureLogged = false;
+            syncFailureLogged = false;
             Bukkit.getPluginManager().registerEvents(this, plugin);
             startPopulation();
-            syncTask = Bukkit.getScheduler().runTaskTimer(plugin, this::syncBatch, 2L, 1L);
+            syncTask = Bukkit.getScheduler().runTaskTimer(plugin, this::syncBatchSafely, 2L, 1L);
         }
     }
 
@@ -297,6 +302,20 @@ public final class EntityTracker implements Listener {
                     return;
                 }
             }
+            } catch (RuntimeException ex) {
+                if (!populationFailureLogged) {
+                    populationFailureLogged = true;
+                    plugin.getLogger().log(Level.WARNING,
+                            "La población inicial del tracker encontró una entidad/chunk no disponible; continuará con el resto.",
+                            ex);
+                }
+                // Si falló al obtener los chunks de un mundo, lo omite para evitar bloquear el progreso para siempre.
+                if (world[0] != null && chunks[0] == null && entities[0] == null) {
+                    world[0] = null;
+                    indexes[2]++;
+                    progress = Math.min(0.999, indexes[2] / (double) worldCount);
+                }
+            }
         }, 1L, 1L);
     }
 
@@ -429,6 +448,18 @@ public final class EntityTracker implements Listener {
      * que cambiaron de chunk. El lote objetivo completa una vuelta en {@code tracker-cycle-ticks}, pero se corta al
      * agotar el presupuesto de tiempo del tick. Solo consulta entidades ya cargadas; nunca carga chunks.
      */
+    private synchronized void syncBatchSafely() {
+        try {
+            syncBatch();
+        } catch (RuntimeException ex) {
+            if (!syncFailureLogged) {
+                syncFailureLogged = true;
+                plugin.getLogger().log(Level.WARNING,
+                        "El tracker encontró un error inesperado durante la reconciliación; continuará en el siguiente tick.", ex);
+            }
+        }
+    }
+
     private synchronized void syncBatch() {
         int size = ring.size();
         if (size == 0) {
@@ -453,18 +484,29 @@ public final class EntityTracker implements Listener {
             if (t.dead) {
                 continue;
             }
-            Entity entity = Bukkit.getEntity(t.id);
-            if (entity == null || !entity.isValid()) {
-                unregister(t);
-                continue;
-            }
-            UUID world = entity.getWorld().getUID();
-            long chunk = chunkOf(entity);
-            if (chunk != t.chunk || !world.equals(t.world)) {
-                unregister(t);
-                register(t.id, world, chunk, t.category, t.type, t.item);
-            } else {
-                ring.addLast(t);
+            try {
+                Entity entity = Bukkit.getEntity(t.id);
+                if (entity == null || !entity.isValid()) {
+                    unregister(t);
+                    continue;
+                }
+                UUID world = entity.getWorld().getUID();
+                long chunk = chunkOf(entity);
+                if (chunk != t.chunk || !world.equals(t.world)) {
+                    unregister(t);
+                    register(t.id, world, chunk, t.category, t.type, t.item);
+                } else {
+                    ring.addLast(t);
+                }
+            } catch (RuntimeException ex) {
+                if (!t.dead) {
+                    ring.addLast(t);
+                }
+                if (!syncFailureLogged) {
+                    syncFailureLogged = true;
+                    plugin.getLogger().log(Level.WARNING,
+                            "No se pudo reconciliar una entidad del tracker; se reintentará en otra vuelta.", ex);
+                }
             }
         }
         averagePerTick = averagePerTick <= 0.0 ? processed : averagePerTick * 0.9 + processed * 0.1;
