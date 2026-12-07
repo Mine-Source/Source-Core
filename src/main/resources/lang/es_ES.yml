@@ -567,37 +567,37 @@ gui:
       name: "<green>Añadir límite"
     added: "<green>Límite para <white><key></white> añadido."
     block-area:
-      entry: "<gray>Máximo en el área: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      entry: "<gray>Máximo en el área: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>Máximo de bloques de este material en el cuadrado de chunks configurado.\n<gray>El radio se ajusta en Configuración → Bloques."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Límites de bloques por área"
     block-world:
-      entry: "<gray>Máximo por chunk en este mundo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      entry: "<gray>Máximo por chunk en este mundo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>Sustituye el límite general por chunk para este material en el mundo elegido."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Límites de bloques en <world>"
     blocks:
-      entry: "<gray>Máximo por chunk: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      entry: "<gray>Máximo por chunk: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>Máximo de bloques de ese material por chunk.\n<gray>Requiere activar el módulo block-limiter."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Límites de bloques"
     entity-categories:
-      entry: "<gray>Máximo por chunk: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      entry: "<gray>Máximo por chunk: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>0 desactiva el límite de esa categoría.\n<gray>Los cambios se guardan al instante\n<gray>(con copia de seguridad)."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Límites por categoría"
     entity-radius-categories:
-      entry: "<gray>Máximo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      entry: "<gray>Máximo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>Máximo de criaturas de la categoría dentro del radio configurado.\n<gray>0 desactiva el límite.\n<gray>Se guarda al instante."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Límites por radio y categoría"
     entity-radius-types:
-      entry: "<gray>Máximo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      entry: "<gray>Máximo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>Máximo de un tipo exacto dentro del radio configurado.\n<gray>0 desactiva el límite.\n<gray>Se guarda al instante."
         name: "<aqua>Ayuda"
@@ -606,31 +606,31 @@ gui:
       lore: "<gray>Modo ALERT/LIMIT, ventana de activación\n<gray>y límite de bloques por pistón."
       name: "<gold>Opciones globales de redstone"
     redstone-region:
-      entry: "<gray>Por chunk: <white><value>\n<gray>Por bloque: <white><block>\n<yellow>Clic izq: cambiar por chunk\n<yellow>Mayús+izq: cambiar por bloque\n<yellow>Clic der: eliminar"
+      entry: "<gray>Por chunk: <white><value>\n<gray>Por bloque: <white><block>\n<yellow>Clic izq: cambiar por chunk\n<yellow>Mayús+izq: cambiar por bloque\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>Umbrales de activación de este mecanismo\n<gray>dentro de la región 3D seleccionada."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Mecanismos: <world>"
     entity-world-types:
-      entry: "<gray>Máximo por mundo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      entry: "<gray>Máximo por mundo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>Límite de un tipo exacto en el mundo elegido.\n<gray>Tiene prioridad sobre el límite por categoría."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Límites por tipo en <world>"
     entity-types:
-      entry: "<gray>Máximo por chunk: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      entry: "<gray>Máximo por chunk: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>Un límite por tipo exacto (por ejemplo\n<gray>VILLAGER). Tiene prioridad sobre el de\n<gray>su categoría."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Límites por tipo de entidad"
     entity-world-default:
-      entry: "<gray>Máximo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      entry: "<gray>Máximo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>Máximo de criaturas de la categoría en todo el mundo.\n<gray>0 desactiva el límite.\n<gray>Se guarda al instante."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Límites por mundo"
     entity-world:
-      entry: "<gray>Máximo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      entry: "<gray>Máximo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>Los valores definidos aquí sustituyen solo esas categorías; las demás heredan el límite general.\n<gray>0 desactiva el límite.\n<gray>Se guarda al instante."
         name: "<aqua>Ayuda"
@@ -645,7 +645,7 @@ gui:
     pick-entity: "<dark_aqua>Elige un tipo de entidad"
     pick-world: "<dark_aqua>Elige un mundo"
     redstone:
-      entry: "<gray>Por chunk: <white><value>\n<gray>Por bloque: <white><block>\n<yellow>Clic izq: cambiar por chunk\n<yellow>Mayús+izq: cambiar por bloque\n<yellow>Clic der: eliminar"
+      entry: "<gray>Por chunk: <white><value>\n<gray>Por bloque: <white><block>\n<yellow>Clic izq: cambiar por chunk\n<yellow>Mayús+izq: cambiar por bloque\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>Activaciones permitidas por ventana de tiempo.\n<gray>El modo (LIMIT/ALERT) está en Configuración."
         name: "<aqua>Ayuda"
