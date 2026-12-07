@@ -299,8 +299,10 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         }
         int seconds = Math.max(0, cfg().getInt("protection.ender-pearls.cooldown-seconds", 0));
         if (seconds > 0) {
+            // Usa long antes de convertir: un valor YAML extremo no debe desbordar los ticks.
+            int cooldownTicks = (int) Math.min(Integer.MAX_VALUE, (long) seconds * 20L);
             // Cooldown nativo del objeto: el cliente lo muestra y el servidor lo aplica sin cancelar eventos.
-            player.setCooldown(Material.ENDER_PEARL, seconds * 20);
+            player.setCooldown(Material.ENDER_PEARL, cooldownTicks);
         }
     }
 
