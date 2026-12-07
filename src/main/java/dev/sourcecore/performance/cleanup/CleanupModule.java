@@ -60,7 +60,8 @@ public final class CleanupModule extends AbstractModule {
 
     /** Resultado de la vista previa. */
     public record Preview(int items, int itemsProtected, Map<EntityCategory, Integer> mobs,
-                          Map<EntityCategory, Integer> mobsProtected) {
+                          Map<EntityCategory, Integer> mobsProtected, List<UUID> candidateIds,
+                          boolean exceedsSafeCandidateLimit) {
         public int totalToRemove() {
             int total = items;
             for (int n : mobs.values()) {
@@ -70,11 +71,13 @@ public final class CleanupModule extends AbstractModule {
         }
     }
 
-    private record Pending(Selection selection, long expiresAt) {
+    private record Pending(Selection selection, long expiresAt, List<UUID> candidateIds) {
     }
 
     private static final String CONSOLE = "console";
-    private static final int MAX_PENDING_CONFIRMATIONS = 256;
+    private static final int MAX_PENDING_CONFIRMATIONS = 32;
+    /** Límite poka-yoke para que una vista previa no retenga cientos de miles de UUID en memoria. */
+    private static final int MAX_PREVIEW_CANDIDATES = 20_000;
 
     private final Map<String, Pending> pending = new HashMap<>();
     private BukkitTask running;
@@ -196,6 +199,8 @@ public final class CleanupModule extends AbstractModule {
         int itemsProtected = 0;
         Map<EntityCategory, Integer> mobs = new EnumMap<>(EntityCategory.class);
         Map<EntityCategory, Integer> mobsProtected = new EnumMap<>(EntityCategory.class);
+        List<UUID> candidateIds = new ArrayList<>();
+        boolean exceedsSafeLimit = false;
         for (World world : worlds(selection)) {
             if (selection.items) {
                 for (Item item : world.getEntitiesByClass(Item.class)) {
@@ -203,6 +208,11 @@ public final class CleanupModule extends AbstractModule {
                         itemsProtected++;
                     } else {
                         items++;
+                        if (candidateIds.size() < MAX_PREVIEW_CANDIDATES) {
+                            candidateIds.add(item.getUniqueId());
+                        } else {
+                            exceedsSafeLimit = true;
+                        }
                     }
                 }
             }
@@ -216,16 +226,24 @@ public final class CleanupModule extends AbstractModule {
                         mobsProtected.merge(category, 1, Integer::sum);
                     } else {
                         mobs.merge(category, 1, Integer::sum);
+                        if (candidateIds.size() < MAX_PREVIEW_CANDIDATES) {
+                            candidateIds.add(mob.getUniqueId());
+                        } else {
+                            exceedsSafeLimit = true;
+                        }
                     }
                 }
             }
         }
-        return new Preview(items, itemsProtected, mobs, mobsProtected);
+        return new Preview(items, itemsProtected, mobs, mobsProtected, List.copyOf(candidateIds), exceedsSafeLimit);
     }
 
     /** Muestra la vista previa en el chat. */
     public void sendPreview(CommandSender sender, Selection selection) {
-        Preview preview = preview(selection);
+        sendPreview(sender, selection, preview(selection));
+    }
+
+    private void sendPreview(CommandSender sender, Selection selection, Preview preview) {
         Messenger m = plugin.messenger();
         m.sendRaw(sender, "cleanup.preview-header");
         if (selection.items) {
@@ -238,6 +256,9 @@ public final class CleanupModule extends AbstractModule {
                     Messenger.p("protected", preview.mobsProtected().getOrDefault(category, 0)));
         }
         m.sendRaw(sender, "cleanup.preview-total", Messenger.p("count", preview.totalToRemove()));
+        if (preview.exceedsSafeCandidateLimit()) {
+            m.error(sender, "cleanup.too-many", Messenger.p("limit", MAX_PREVIEW_CANDIDATES));
+        }
     }
 
     private static String keyOf(CommandSender sender) {
@@ -248,6 +269,11 @@ public final class CleanupModule extends AbstractModule {
     public void request(CommandSender sender, Selection selection) {
         long now = System.currentTimeMillis();
         pending.entrySet().removeIf(entry -> entry.getValue().expiresAt() <= now);
+        Preview preview = preview(selection);
+        sendPreview(sender, selection, preview);
+        if (preview.exceedsSafeCandidateLimit()) {
+            return;
+        }
         String key = keyOf(sender);
         if (!pending.containsKey(key) && pending.size() >= MAX_PENDING_CONFIRMATIONS) {
             var iterator = pending.keySet().iterator();
@@ -256,8 +282,7 @@ public final class CleanupModule extends AbstractModule {
             }
         }
         long timeout = Math.max(10, cfg().getInt("cleanup.confirm-timeout-seconds", 60)) * 1000L;
-        pending.put(key, new Pending(selection.copy(), now + timeout));
-        sendPreview(sender, selection);
+        pending.put(key, new Pending(selection.copy(), now + timeout, preview.candidateIds()));
         plugin.messenger().sendRaw(sender, "cleanup.pending", Messenger.p("seconds", timeout / 1000L));
     }
 
@@ -268,7 +293,7 @@ public final class CleanupModule extends AbstractModule {
             pending.remove(key);
             return null;
         }
-        return p == null ? null : p.selection();
+        return p == null ? null : p.selection().copy();
     }
 
     /** Confirma y ejecuta la limpieza pendiente del remitente. */
@@ -282,13 +307,38 @@ public final class CleanupModule extends AbstractModule {
             plugin.messenger().error(sender, "cleanup.expired");
             return;
         }
-        execute(sender, p.selection());
+        execute(sender, p.selection(), p.candidateIds());
     }
 
     /** Ejecuta la limpieza en lotes. Solo debe invocarse tras una confirmación explícita. */
     public void execute(CommandSender sender, Selection selection) {
+        Preview preview = preview(selection);
+        if (preview.exceedsSafeCandidateLimit()) {
+            plugin.messenger().error(sender, "cleanup.too-many", Messenger.p("limit", MAX_PREVIEW_CANDIDATES));
+            return;
+        }
+        execute(sender, selection, preview.candidateIds());
+    }
+
+    private boolean selectedNow(Entity entity, Selection selection) {
+        if (selection.world != null && !selection.world.equals(entity.getWorld().getUID())) {
+            return false;
+        }
+        if (entity instanceof Item) {
+            return selection.items;
+        }
+        return entity instanceof LivingEntity living
+                && selection.mobs.contains(EntityCategory.of(living));
+    }
+
+    /** Ejecuta exclusivamente los UUID incluidos en la vista previa confirmada. */
+    public void execute(CommandSender sender, Selection selection, List<UUID> candidateIds) {
         if (running != null) {
             plugin.messenger().error(sender, "cleanup.busy");
+            return;
+        }
+        if (candidateIds.size() > MAX_PREVIEW_CANDIDATES) {
+            plugin.messenger().error(sender, "cleanup.too-many", Messenger.p("limit", MAX_PREVIEW_CANDIDATES));
             return;
         }
         Set<Material> excluded = excludedItems();
@@ -296,22 +346,13 @@ public final class CleanupModule extends AbstractModule {
         double near = cfg().getDouble("cleanup.protect-near-players-radius", 32.0);
         int batch = Math.max(10, cfg().getInt("cleanup.batch-size", 200));
 
-        List<Entity> candidates = new ArrayList<>();
-        for (World world : worlds(selection)) {
-            if (selection.items) {
-                for (Item item : world.getEntitiesByClass(Item.class)) {
-                    if (!protectedItem(item, excluded, minAge)) {
-                        candidates.add(item);
-                    }
-                }
+        List<Entity> candidates = new ArrayList<>(candidateIds.size());
+        for (UUID id : candidateIds) {
+            Entity entity = Bukkit.getEntity(id);
+            if (entity == null || !selectedNow(entity, selection)) {
+                continue;
             }
-            if (!selection.mobs.isEmpty()) {
-                for (LivingEntity mob : world.getEntitiesByClass(LivingEntity.class)) {
-                    if (selection.mobs.contains(EntityCategory.of(mob)) && !protectedMob(mob, near)) {
-                        candidates.add(mob);
-                    }
-                }
-            }
+            candidates.add(entity);
         }
         if (candidates.isEmpty()) {
             plugin.messenger().send(sender, "cleanup.nothing");
