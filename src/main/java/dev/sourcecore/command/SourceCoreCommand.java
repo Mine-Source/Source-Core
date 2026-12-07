@@ -270,6 +270,8 @@ public final class SourceCoreCommand extends SimpleCommand {
         switch (action) {
             case "list" -> listRecommendations(sender);
             case "apply" -> {
+                // Una solicitud nueva invalida cualquier confirmación anterior, incluso si el ID es inválido.
+                pendingOptimizations.remove(senderKey(sender));
                 if (args.length != 2 || args[1].equalsIgnoreCase("all")) {
                     msg().error(sender, "commands.sourcecore.optimize-usage");
                     return;
