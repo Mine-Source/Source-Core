@@ -1562,6 +1562,7 @@ player:
   more:
     done: "<green>Pila completada: <white><amount></white> x <white><item></white>."
     unstackable: "<red>Ese objeto no se puede apilar."
+    full: "<yellow>La pila ya está en su máximo o lo supera; no se modificó ningún objeto."
   near:
     header: "<aqua>Jugadores a menos de <white><radius></white> bloques (<white><count></white>):"
     none: "<gray>No hay jugadores a menos de <white><radius></white> bloques."
