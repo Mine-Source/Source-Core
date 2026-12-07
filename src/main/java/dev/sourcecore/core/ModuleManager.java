@@ -70,14 +70,7 @@ public final class ModuleManager {
             boolean wanted = isConfiguredEnabled(module.id());
             if (wanted && !isActive(module.id())) {
                 if (!enable(module.id())) {
-                    // No dejes modules.yml afirmando que el módulo está activo si su arranque falló.
-                    plugin.configs().get("modules.yml").set("modules." + module.id(), false);
-                    try {
-                        plugin.configs().save("modules.yml");
-                    } catch (java.io.IOException ex) {
-                        plugin.getLogger().log(Level.SEVERE, "El módulo " + module.id()
-                                + " falló al iniciar y no se pudo persistir su desactivación; revisa modules.yml.", ex);
-                    }
+                    persistDisabledState(module.id(), "falló al iniciar");
                 }
             } else if (!wanted && isActive(module.id())) {
                 disable(module.id());
@@ -99,11 +92,22 @@ public final class ModuleManager {
                     // Fail-closed: un módulo que no pudo aplicar su nueva configuración no debe seguir activo.
                     commandsChanged = true;
                     disable(module.id());
+                    persistDisabledState(module.id(), "falló al recargar");
                 }
             }
         }
         if (commandsChanged) {
             plugin.commands().syncPlayers();
+        }
+    }
+
+    private void persistDisabledState(String id, String reason) {
+        plugin.configs().get("modules.yml").set("modules." + id, false);
+        try {
+            plugin.configs().save("modules.yml");
+        } catch (java.io.IOException ex) {
+            plugin.getLogger().log(Level.SEVERE, "El módulo " + id + " " + reason
+                    + " y no se pudo persistir su desactivación; revisa modules.yml.", ex);
         }
     }
 
