@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.LongAdder;
+import java.util.logging.Level;
 
 /**
  * Apilamiento de objetos soltados. Fusiona stacks idénticos cercanos (misma metadata, encantamientos
@@ -46,6 +47,7 @@ public final class ItemStackingModule extends AbstractModule implements Listener
     private final LongAdder merged = new LongAdder();
     private final PriorityQueue<PendingCheck> pendingChecks = new PriorityQueue<>((a, b) -> Integer.compare(a.dueTick() - b.dueTick(), 0));
     private boolean queueScheduled;
+    private boolean queueFailureLogged;
 
     public ItemStackingModule(SourceCorePlugin plugin) {
         super(plugin, "item-stacking");
@@ -157,12 +159,26 @@ public final class ItemStackingModule extends AbstractModule implements Listener
         queueScheduled = false;
         int now = Bukkit.getCurrentTick();
         int processed = 0;
-        while (!pendingChecks.isEmpty() && now - pendingChecks.peek().dueTick() >= 0
-                && processed < CHECKS_PER_TASK) {
-            mergeById(pendingChecks.poll().id());
-            processed++;
+        try {
+            while (!pendingChecks.isEmpty() && now - pendingChecks.peek().dueTick() >= 0
+                    && processed < CHECKS_PER_TASK) {
+                UUID id = pendingChecks.poll().id();
+                try {
+                    mergeById(id);
+                    queueFailureLogged = false;
+                } catch (RuntimeException ex) {
+                    if (!queueFailureLogged) {
+                        plugin.getLogger().log(Level.SEVERE,
+                                "Falló una comprobación de ItemStacking; se omite ese objeto y la cola continúa.", ex);
+                        queueFailureLogged = true;
+                    }
+                }
+                processed++;
+            }
+        } finally {
+            // Un objeto defectuoso no debe dejar el resto de la cola sin programar.
+            scheduleQueue();
         }
-        scheduleQueue();
     }
 
     private void mergeById(UUID id) {
@@ -181,6 +197,7 @@ public final class ItemStackingModule extends AbstractModule implements Listener
         // estados físicos distintos puede alterar trayectorias, protección o el tiempo de destrucción.
         return a.getWorld().equals(b.getWorld())
                 && a.isOnGround() && b.isOnGround()
+                && a.getVelocity().lengthSquared() <= 0.01 && b.getVelocity().lengthSquared() <= 0.01
                 && a.getFireTicks() <= 0 && b.getFireTicks() <= 0
                 && a.isInvulnerable() == b.isInvulnerable()
                 && a.isGlowing() == b.isGlowing()
