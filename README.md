@@ -557,7 +557,7 @@ Compara tu configuración con la recomendada para tu perfil y **propone cambios*
 
 ```
 /sourcecore optimize list              ← ver recomendaciones
-/sourcecore optimize apply [regla|all] ← preparar la aplicación (queda pendiente 60 s)
+/sourcecore optimize apply <regla> ← preparar una regla concreta (queda pendiente 60 s)
 /sourcecore optimize confirm           ← confirmar y aplicar
 ```
 
@@ -574,11 +574,12 @@ hace una **copia de seguridad** de los archivos afectados. Reglas disponibles:
 | `activation-animals` / `-monsters` / `-villagers` | Rango de activación (Spigot) |
 | `hopper-check` | Frecuencia de comprobación de tolvas |
 | `paper-autosave` | Chunks guardados por tick |
-| `paper-hopper-move-event` | Evento de movimiento de tolvas |
 | `paper-max-collisions` | Colisiones entre entidades |
 | `paper-optimize-explosions` | Cálculo de explosiones |
 | `paper-per-player-spawns` | Spawns por jugador |
 | `paper-redstone` | Implementación de redstone `alternate_current` |
+
+SourceCore no recomienda desactivar `hopper.disable-move-event`: Paper advierte que rompe plugins de protección y otros que dependen de `InventoryMoveItemEvent`.
 
 Las distancias recomendadas por perfil se definen en `performance.yml`:
 
