@@ -64,7 +64,11 @@ public final class InteractionsModule extends AbstractModule implements Listener
     @Override
     protected void stop() {
         for (UUID id : new ArrayList<>(seats.keySet())) {
-            release(id, true);
+            try {
+                release(id, true);
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("No se pudo liberar el asiento de " + id + " durante el apagado: " + ex.getMessage());
+            }
         }
         seats.clear();
         occupied.clear();
@@ -263,7 +267,11 @@ public final class InteractionsModule extends AbstractModule implements Listener
                 boolean near = player != null && player.isOnline() && !player.isDead()
                         && player.getWorld().equals(seat.blockCenter().getWorld())
                         && player.getLocation().distanceSquared(seat.blockCenter()) < 4.0;
-                release(id, near);
+                try {
+                    release(id, near);
+                } catch (RuntimeException ex) {
+                    plugin.getLogger().warning("No se pudo liberar el asiento de " + id + ": " + ex.getMessage());
+                }
             }
         }
     }
