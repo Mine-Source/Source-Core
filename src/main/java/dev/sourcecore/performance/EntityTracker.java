@@ -320,7 +320,10 @@ public final class EntityTracker implements Listener {
     }
 
     private synchronized void track(Entity entity) {
-        if (entity instanceof Player || tracked.containsKey(entity.getUniqueId())) {
+        // La población inicial conserva arrays de entidades entre ticks. Una entidad puede morir o
+        // descargarse mientras la tarea está pausada; EntityRemoveFromWorldEvent puede llegar antes
+        // de que esa referencia haya entrado al índice. No volver a registrar referencias obsoletas.
+        if (entity instanceof Player || !entity.isValid() || tracked.containsKey(entity.getUniqueId())) {
             return;
         }
         register(entity.getUniqueId(), entity.getWorld().getUID(), chunkOf(entity), EntityCategory.of(entity), entity.getType(),
