@@ -71,13 +71,16 @@ public final class AfkModule extends AbstractModule implements Listener {
 
     @Override
     protected void stop() {
-        for (UUID id : afkSince.keySet()) {
-            Player player = Bukkit.getPlayer(id);
+        cancelTask(checkTask);
+        for (Map.Entry<UUID, Long> entry : new java.util.HashMap<>(afkSince).entrySet()) {
+            Player player = Bukkit.getPlayer(entry.getKey());
             if (player != null) {
                 clearVisual(player);
+                Bukkit.getPluginManager().callEvent(new AfkExitEvent(player,
+                        Math.max(0L, (System.nanoTime() - entry.getValue()) / 1_000_000L)));
             }
+            afkSince.remove(entry.getKey());
         }
-        afkSince.clear();
         lastActivity.clear();
         previousListName.clear();
         appliedListName.clear();
@@ -382,7 +385,13 @@ public final class AfkModule extends AbstractModule implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
-        UUID id = event.getPlayer().getUniqueId();
+        Player player = event.getPlayer();
+        UUID id = player.getUniqueId();
+        Long since = afkSince.get(id);
+        if (since != null) {
+            Bukkit.getPluginManager().callEvent(new AfkExitEvent(player,
+                    Math.max(0L, (System.nanoTime() - since) / 1_000_000L)));
+        }
         lastActivity.remove(id);
         afkSince.remove(id);
         previousListName.remove(id);
