@@ -19,8 +19,8 @@ entity-limiter:
     types: {}
   per-world:
     default: {}
-    worlds: {}
-    # Límites por tipo exacto y mundo; tienen prioridad sobre la categoría de ese mundo.
+    worlds: {} # Un 0 explícito desactiva el límite heredado de esa categoría en ese mundo.
+    # Los tipos exactos tienen prioridad; un 0 explícito desactiva el límite de categoría para ese tipo.
     types: {}
   disabled-worlds: []
   # Solo se limitan las apariciones con estos motivos (CreatureSpawnEvent.SpawnReason). Por defecto solo NATURAL:
