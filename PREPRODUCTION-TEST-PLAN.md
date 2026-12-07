@@ -132,6 +132,7 @@
 - [ ] En una copia de prueba, dañar el YAML de un idioma incluido; debe conservarse como `.broken-*`, restaurarse el recurso del JAR y seguir disponible el idioma.
 - [ ] Añadir un código inexistente o mal formado a `language.enabled` y recargar; no debe aparecer como idioma seleccionable ni desplazar el fallback válido.
 - [ ] En una copia de prueba Linux, sustituir `lang` o un archivo de idioma por un symlink externo; SourceCore no debe leer ni escribir fuera del directorio del plugin y debe conservar fallback ES/EN.
+- [ ] Sustituir `lang/import` y `lang/export` por symlinks externos; las acciones de importar/exportar deben rechazarse sin modificar el destino externo.
 - [ ] Probar editor de idioma, duplicar, exportar, importar, comparar y restaurar idioma incluido.
 - [ ] Con PlaceholderAPI, probar placeholders online/offline y lecturas asíncronas desde snapshots.
 - [ ] Sin PlaceholderAPI, SourceCore debe seguir arrancando y funcionando.
