@@ -85,6 +85,7 @@
 
 - [ ] Esperar a que termine la población inicial; verificar diagnóstico y comportamiento fail-open mientras el tracker no está completo.
 - [ ] Probar límites por mundo, tipo exacto, categoría, chunk y radio (1, 32, 128 y 512 bloques); repetir con pocos y muchos chunks con entidades para recorrer ambas estrategias del índice adaptativo.
+- [ ] En límites por mundo, comprobar herencia cuando una clave no está declarada y desactivación explícita con `0`: categoría `0` debe anular el valor global de mundo; tipo exacto `0` debe anular el límite de categoría para ese tipo concreto.
 - [ ] Probar mundos deshabilitados, tipos exentos, razones de spawn y teleports entre mundos.
 - [ ] Descargar/recargar chunks y comparar contadores.
 - [ ] Confirmar que no se cargan chunks descargados para contar.

@@ -640,7 +640,8 @@ entity-limiter:
     types: {}
   per-world:
     default: {}          # límites por categoría aplicados al mundo entero
-    worlds: {}           # límites distintos por nombre de mundo
+    worlds: {}           # límites distintos por nombre de mundo; 0 desactiva el límite heredado de esa categoría
+    types: {}            # límites por tipo exacto y mundo; 0 desactiva el límite de categoría para ese tipo
   disabled-worlds: []    # mundos donde NO se aplica
   limited-spawn-reasons: # motivos de aparición que SÍ se limitan
     - NATURAL
