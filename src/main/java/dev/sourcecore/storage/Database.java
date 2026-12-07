@@ -97,9 +97,13 @@ public final class Database implements AutoCloseable {
                 executor.execute(() -> {
                     try {
                         future.complete(function.apply(connection));
-                    } catch (Throwable ex) {
+                    } catch (SQLException | RuntimeException ex) {
                         logger.log(Level.WARNING, "Error SQL: " + ex.getMessage(), ex);
                         future.completeExceptionally(ex);
+                    } catch (Error error) {
+                        // No ocultar errores de la VM como OutOfMemoryError o LinkageError.
+                        future.completeExceptionally(error);
+                        throw error;
                     }
                 });
             } catch (RuntimeException ex) {
@@ -122,8 +126,12 @@ public final class Database implements AutoCloseable {
                 T result = function.apply(conn);
                 conn.commit();
                 return result;
-            } catch (SQLException | RuntimeException ex) {
-                conn.rollback();
+            } catch (SQLException | RuntimeException | Error ex) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackFailure) {
+                    ex.addSuppressed(rollbackFailure);
+                }
                 throw ex;
             } finally {
                 conn.setAutoCommit(previous);
