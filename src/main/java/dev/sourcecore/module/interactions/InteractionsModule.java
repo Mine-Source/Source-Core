@@ -59,6 +59,7 @@ public final class InteractionsModule extends AbstractModule implements Listener
 
     private final NamespacedKey seatKey;
     private final Map<UUID, Seat> seats = new HashMap<>();
+    private final Map<String, String> warnedConfigValues = new HashMap<>();
     private final Set<SeatPos> occupied = new HashSet<>();
     private final Set<Material> extra = new HashSet<>();
 
@@ -94,16 +95,34 @@ public final class InteractionsModule extends AbstractModule implements Listener
     }
 
     private double boundedDouble(String path, double fallback, double min, double max) {
-        double value = cfgDouble(path, fallback);
+        Object raw = plugin.configs().get("config.yml").get(path);
+        if (raw == null) {
+            warnedConfigValues.remove(path);
+            return fallback;
+        }
+        if (!(raw instanceof Number number)) {
+            warnConfig(path, raw, "debe ser numérico; se usa " + fallback + ".");
+            return fallback;
+        }
+        double value = number.doubleValue();
         if (!Double.isFinite(value)) {
-            plugin.getLogger().warning("config.yml: '" + path + "' no es finito; se usa " + fallback + ".");
+            warnConfig(path, raw, "no es finito; se usa " + fallback + ".");
             return fallback;
         }
         double bounded = Math.max(min, Math.min(max, value));
         if (bounded != value) {
-            plugin.getLogger().warning("config.yml: '" + path + "' fuera de rango; se limita a [" + min + ", " + max + "].");
+            warnConfig(path, raw, "fuera de rango; se limita a [" + min + ", " + max + "].");
+        } else {
+            warnedConfigValues.remove(path);
         }
         return bounded;
+    }
+
+    private void warnConfig(String path, Object raw, String reason) {
+        String signature = String.valueOf(raw) + "|" + reason;
+        if (!signature.equals(warnedConfigValues.put(path, signature))) {
+            plugin.getLogger().warning("config.yml: '" + path + "' " + reason);
+        }
     }
 
     private void loadExtra() {
