@@ -67,6 +67,10 @@ public final class BackupsMenu extends PagedMenu<String> {
                         msg().error(viewer, "gui.backups.reload-failed", Messenger.p("file", file));
                         return;
                     }
+                    if (plugin.storageRestartPending()) {
+                        msg().sendRaw(viewer, "gui.backups.restart-required", Messenger.p("file", file));
+                        return;
+                    }
                     msg().ok(viewer, "gui.backups.restored", Messenger.p("file", file));
                 }
             } catch (IOException | org.bukkit.configuration.InvalidConfigurationException ex) {
