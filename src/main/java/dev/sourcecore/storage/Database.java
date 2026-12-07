@@ -165,13 +165,13 @@ public final class Database implements AutoCloseable {
                     try {
                         conn.setAutoCommit(previous);
                     } catch (SQLException restoreFailure) {
-                    // Una conexión que no puede restaurar su modo transaccional no debe reutilizarse.
-                    markConnectionBroken(conn, restoreFailure);
-                    if (failure != null) {
-                        failure.addSuppressed(restoreFailure);
-                    } else {
-                        throw restoreFailure;
-                    }
+                        // Una conexión que no puede restaurar su modo transaccional no debe reutilizarse.
+                        markConnectionBroken(conn, restoreFailure);
+                        if (failure != null) {
+                            failure.addSuppressed(restoreFailure);
+                        } else {
+                            throw restoreFailure;
+                        }
                     }
                 }
             }
