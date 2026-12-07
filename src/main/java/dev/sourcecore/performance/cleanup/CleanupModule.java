@@ -80,6 +80,18 @@ public final class CleanupModule extends AbstractModule {
     private static final int MAX_PENDING_CONFIRMATIONS = 32;
     /** Límite poka-yoke para que una vista previa no retenga cientos de miles de UUID en memoria. */
     private static final int MAX_PREVIEW_CANDIDATES = 20_000;
+    /** Recursos valiosos protegidos también en instalaciones que conservan un performance.yml antiguo. */
+    private static final Set<Material> SAFE_VALUABLE_ITEMS = Set.of(
+            Material.DIAMOND, Material.EMERALD, Material.LAPIS_LAZULI, Material.REDSTONE, Material.COAL,
+            Material.RAW_IRON, Material.RAW_GOLD, Material.RAW_COPPER, Material.IRON_INGOT, Material.GOLD_INGOT,
+            Material.COPPER_INGOT, Material.ANCIENT_DEBRIS, Material.NETHERITE_INGOT, Material.NETHERITE_SCRAP,
+            Material.QUARTZ, Material.AMETHYST_SHARD, Material.PRISMARINE_SHARD, Material.PRISMARINE_CRYSTALS,
+            Material.ECHO_SHARD, Material.HEART_OF_THE_SEA, Material.NAUTILUS_SHELL, Material.SHULKER_SHELL,
+            Material.NETHERITE_BLOCK, Material.DIAMOND_BLOCK, Material.EMERALD_BLOCK, Material.GOLD_BLOCK,
+            Material.IRON_BLOCK, Material.COPPER_BLOCK, Material.ELYTRA, Material.TOTEM_OF_UNDYING,
+            Material.NETHER_STAR, Material.ENCHANTED_GOLDEN_APPLE, Material.GOLDEN_APPLE, Material.SHULKER_BOX,
+            Material.BEACON, Material.CONDUIT, Material.DRAGON_EGG, Material.DRAGON_HEAD,
+            Material.WITHER_SKELETON_SKULL, Material.TRIAL_KEY, Material.OMINOUS_TRIAL_KEY);
 
     private final Map<String, Pending> pending = new HashMap<>();
     private BukkitTask running;
@@ -211,6 +223,9 @@ public final class CleanupModule extends AbstractModule {
 
     private Set<Material> excludedItems() {
         Set<Material> excluded = new HashSet<>();
+        if (cfg().getBoolean("cleanup.protect-valuable-items", true)) {
+            excluded.addAll(SAFE_VALUABLE_ITEMS);
+        }
         for (String name : cfg().getStringList("cleanup.exclude-items")) {
             Material material = Material.matchMaterial(name.toUpperCase(Locale.ROOT));
             if (material != null) {
