@@ -159,7 +159,8 @@ public final class SettingsMenu extends PagedMenu<Setting> {
         if (kind == null) {
             return;
         }
-        if (kind == LimitsEditorMenu.Kind.ENTITY_WORLD) {
+        if (kind == LimitsEditorMenu.Kind.ENTITY_WORLD || kind == LimitsEditorMenu.Kind.ENTITY_WORLD_TYPES
+                || kind == LimitsEditorMenu.Kind.BLOCK_WORLD) {
             SelectorMenu.worlds(plugin, viewer, "gui.limits.pick-world", back,
                     (World world) -> new LimitsEditorMenu(plugin, viewer, kind, world.getName(), back).open()).open();
             return;
