@@ -238,7 +238,7 @@ public final class AfkModule extends AbstractModule implements Listener {
         double dx = to.getX() - from.getX();
         double dy = to.getY() - from.getY();
         double dz = to.getZ() - from.getZ();
-        boolean moved = dx * dx + dy * dy + dz * dz > 0.0001;
+        boolean moved = from.getWorld() != to.getWorld() || dx * dx + dy * dy + dz * dz > 0.0001;
         float yawDelta = Math.abs(from.getYaw() - to.getYaw());
         yawDelta = Math.min(yawDelta, 360.0f - yawDelta);
         boolean rotated = cfgBool("afk.detect-rotation", true)
