@@ -1476,10 +1476,6 @@ optimize:
     gameplay: "Mobs spawn closer to the player."
     impact: "Fewer chunks with active spawning."
     reason: "A smaller spawn range concentrates spawns near the player."
-  paper-autosave:
-    gameplay: "No gameplay effect."
-    impact: "Smoother saves."
-    reason: "Limiting chunks saved per tick avoids save lag spikes."
   paper-max-collisions:
     gameplay: "Entities push each other less in small spaces."
     impact: "Big savings in farms with many entities."
