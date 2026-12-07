@@ -1548,6 +1548,8 @@ player:
     sea: "<gray>Estás al nivel del mar (Y <white><y></white>)."
   dispose:
     destroyed: "<yellow>Se destruyeron <white><amount></white> objetos."
+  items:
+    returned-to-enderchest: "<yellow>Algunos objetos no pudieron soltarse y se guardaron en tu ender chest."
   ext:
     done: "<green>El fuego se ha apagado."
     other: "<green>Has apagado el fuego de <white><player></white>."
