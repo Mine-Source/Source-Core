@@ -71,6 +71,7 @@
 
 - [ ] Sentarse en escaleras, losas y materiales extra sólidos.
 - [ ] Verificar permisos, mundos deshabilitados, distancia, mano vacía y espacio libre sobre el asiento.
+- [ ] Al desmontar o romper el asiento, la búsqueda de salida no debe colocar al jugador sobre magma, cactus, fogatas, dripstone ni dentro de fuego, polvo de nieve o portales; no debe cargar chunks.
 - [ ] Dos jugadores no deben ocupar el mismo asiento.
 - [ ] Bajarse, romper el bloque, morir, desconectarse, teletransportarse y deshabilitar el módulo.
 - [ ] Confirmar que el ArmorStand auxiliar se elimina y el jugador queda en suelo cercano seguro si existe.
