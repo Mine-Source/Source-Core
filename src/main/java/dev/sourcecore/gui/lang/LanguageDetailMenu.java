@@ -112,7 +112,7 @@ public final class LanguageDetailMenu extends Menu {
         } else {
             set(20, icon(Material.TNT, "gui.language.delete"), click -> new ConfirmMenu(plugin, viewer, "gui.language.confirm-delete", () -> {
                 try {
-                    if (isDefault || !loc.delete(code)) {
+                    if (isDefault || !loc.exists(code)) {
                         msg().error(viewer, "gui.language.cannot-delete");
                         return;
                     }
