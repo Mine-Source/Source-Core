@@ -6,7 +6,7 @@ a setup wizard and two complete languages.
 
 > Versión en español (guía completa para principiantes): [README.md](README.md)
 
-> **Honest status:** The published base release is **v1.0.7**; the pre-production branch prepares **v1.0.8**. GitHub Actions is configured to compile with Java 21, validate YAML and ES/EN translations, verify the JAR and prepare the source artifacts. Check the latest PR run before installing: a successful build confirms compilation and packaging, but **does not replace functional testing on a real Paper server**. This project has no automated tests: install it on a test server first and follow the verification checklist. Detailed manual acceptance plan: [PREPRODUCTION-TEST-PLAN.md](PREPRODUCTION-TEST-PLAN.md).
+> **Honest status:** The published base release is **v1.0.7**; the pre-production branch prepares **v1.0.8**. GitHub Actions compiles with Java 21, validates YAML and ES/EN translations, verifies artifacts, and boots a temporary Paper 1.21.11 server to run console smoke checks. There is no JUnit/Surefire suite or automated player/benchmark testing: the smoke test confirms plugin startup and console-command responses, but **does not replace functional acceptance on a real server with players**. Install on a test server and follow the verification checklist. Detailed manual acceptance plan: [PREPRODUCTION-TEST-PLAN.md](PREPRODUCTION-TEST-PLAN.md).
 
 ## Requirements and compatibility
 
