@@ -222,7 +222,8 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
         if (!category.limitable()) {
             return;
         }
-        String scope = exceeded(destination, to, category, entity.getType());
+        boolean destinationChunkLoaded = destination.isChunkLoaded(to.getBlockX() >> 4, to.getBlockZ() >> 4);
+        String scope = exceeded(destination, to, category, entity.getType(), destinationChunkLoaded);
         if (scope == null) {
             return;
         }
@@ -249,6 +250,11 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
      * índices incrementales del rastreador.
      */
     private String exceeded(World world, Location location, EntityCategory category, EntityType type) {
+        return exceeded(world, location, category, type, true);
+    }
+
+    private String exceeded(World world, Location location, EntityCategory category, EntityType type,
+                            boolean checkLocalScopes) {
         EntityTracker tracker = plugin.tracker();
         if (!tracker.isRunning()) {
             return null;
@@ -262,17 +268,18 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
         int cz = location.getBlockZ() >> 4;
         long chunk = Chunks.key(cx, cz);
 
-        Integer typeLimit = chunkType.get(type);
-        Integer limit = typeLimit == null ? chunkCategory.get(category) : null;
-        if (limit != null && tracker.chunkCategoryCount(id, chunk, category) >= limit) {
-            return "chunk";
-        }
-        if (typeLimit != null && tracker.chunkTypeCount(id, chunk, type) >= typeLimit) {
-            return "chunk";
-        }
-        Integer radiusTypeLimit = radiusType.get(type);
-        Integer radiusLimit = radiusTypeLimit == null ? radiusCategory.get(category) : null;
-        if ((radiusLimit != null || radiusTypeLimit != null) && radiusBlocks > 0) {
+        if (checkLocalScopes) {
+            Integer typeLimit = chunkType.get(type);
+            Integer limit = typeLimit == null ? chunkCategory.get(category) : null;
+            if (limit != null && tracker.chunkCategoryCount(id, chunk, category) >= limit) {
+                return "chunk";
+            }
+            if (typeLimit != null && tracker.chunkTypeCount(id, chunk, type) >= typeLimit) {
+                return "chunk";
+            }
+            Integer radiusTypeLimit = radiusType.get(type);
+            Integer radiusLimit = radiusTypeLimit == null ? radiusCategory.get(category) : null;
+            if ((radiusLimit != null || radiusTypeLimit != null) && radiusBlocks > 0) {
             int categoryCount = 0;
             int typeCount = 0;
             double x = location.getX();
@@ -295,9 +302,10 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
                     }
                 }
             }
-            if ((radiusLimit != null && categoryCount >= radiusLimit)
-                    || (radiusTypeLimit != null && typeCount >= radiusTypeLimit)) {
-                return "radius";
+                if ((radiusLimit != null && categoryCount >= radiusLimit)
+                        || (radiusTypeLimit != null && typeCount >= radiusTypeLimit)) {
+                    return "radius";
+                }
             }
         }
         Map<EntityCategory, Integer> perWorld = worldOverrides.get(world.getName());
