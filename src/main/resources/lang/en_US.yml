@@ -1451,7 +1451,7 @@ guide:
       name: "<aqua>Getting started"
       summary: "<gray>How this server works and where to get help."
     stations:
-      lore: "<gray>Commands such as <white>/craft</white>, <white>/anvil</white>, <white>/enderchest</white> or <white>/dispose</white> open stations without needing blocks.\n<gray>They depend on your permissions."
+      lore: "<gray>Commands such as <white>/craft</white>, <white>/anvil</white>, <white>/grindstone</white>, <white>/loom</white>, <white>/stonecutter</white>, <white>/cartography</white>, <white>/smithing</white> and <white>/enchanting</white> open stations without blocks.\n<gray>You can also use <white>/enderchest</white> and <white>/dispose</white>. They depend on your permissions."
       name: "<aqua>Stations"
       summary: "<gray>Virtual workstations."
   run-command:
