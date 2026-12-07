@@ -514,7 +514,7 @@ public final class SourceCoreCommand extends SimpleCommand {
 
     private void alerts(CommandSender sender, String[] args) {
         if (args.length > 0 && args[0].equalsIgnoreCase("clear")) {
-            plugin.alerts().clearHistory().whenComplete((ignored, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
+            plugin.alerts().clearHistory().whenComplete((ignored, error) -> plugin.runSync(() -> {
                 if (error == null) {
                     msg().ok(sender, "gui.alerts.cleared");
                 } else {
@@ -527,7 +527,7 @@ public final class SourceCoreCommand extends SimpleCommand {
             AlertsMenu.openFor(plugin, player);
             return;
         }
-        plugin.alerts().recent(10).whenComplete((list, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
+        plugin.alerts().recent(10).whenComplete((list, error) -> plugin.runSync(() -> {
             if (error != null || list == null) {
                 msg().error(sender, "errors.database");
                 return;
