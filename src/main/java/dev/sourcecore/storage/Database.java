@@ -34,6 +34,7 @@ public final class Database implements AutoCloseable {
     private final Logger logger;
     private final ExecutorService executor;
     private Connection connection;
+    private volatile Thread workerThread;
     private volatile SQLException connectionFailure;
     private final Object submissionLock = new Object();
     private boolean openRequested;
@@ -48,6 +49,7 @@ public final class Database implements AutoCloseable {
                 new ArrayBlockingQueue<>(4096), runnable -> {
                     Thread thread = new Thread(runnable, "SourceCore-SQLite");
                     thread.setDaemon(true);
+                    workerThread = thread;
                     return thread;
                 }, new ThreadPoolExecutor.AbortPolicy());
     }
@@ -108,6 +110,11 @@ public final class Database implements AutoCloseable {
 
     public <T> CompletableFuture<T> supply(SqlFunction<Connection, T> function) {
         CompletableFuture<T> future = new CompletableFuture<>();
+        if (Thread.currentThread() == workerThread) {
+            future.completeExceptionally(new SQLException(
+                    "No se permiten operaciones SQLite anidadas desde el hilo propietario de la conexión."));
+            return future;
+        }
         synchronized (submissionLock) {
             if (closed) {
                 future.completeExceptionally(new SQLException("La base de datos está cerrada"));

@@ -83,6 +83,23 @@ class DatabaseTest {
     }
 
     @Test
+    void rejectsNestedDatabaseSubmissionImmediatelyInsteadOfDeadlockingWorker() throws Exception {
+        Database database = database();
+        try {
+            database.open();
+            CompletableFuture<Void> outer = database.run(connection -> {
+                database.supply(inner -> null).join();
+                return null;
+            });
+            assertThrows(Exception.class, () -> outer.get(2, TimeUnit.SECONDS));
+            assertEquals(Migrations.latestVersion(), database.supply(Migrations::currentVersion)
+                    .get(2, TimeUnit.SECONDS));
+        } finally {
+            database.close();
+        }
+    }
+
+    @Test
     void closeDrainsAcceptedWritesAndRejectsNewOperations() throws Exception {
         Database database = database();
         database.open();
