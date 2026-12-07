@@ -1161,10 +1161,11 @@ commands:
 **Compilar y publicar (GitHub Actions)**
 
 `.github/workflows/build.yml` se ejecuta en cada push a `main` y en cada tag `v*`: instala Java 21, ejecuta
-`mvn clean package` (sin pruebas automatizadas), comprueba que el JAR incluye `plugin.yml` y el driver SQLite y que
-no empaqueta la API de Paper, sube los artefactos y crea la **release** `vX.Y.Z` (versión del `pom.xml`, o el nombre
-del tag) con `SourceCore-x.x.x.jar` y `SourceCore-x.x.x-source.zip`. Si la release ya existe **no se duplica**; para una
-nueva, sube la versión del `pom.xml`. Usa `GITHUB_TOKEN` con `contents: write`, que no lanza workflows nuevos.
+`mvn clean package` (sin pruebas automatizadas), verifica el JAR y sube los artefactos. Los PR solo reciben permisos
+de lectura y ejecutan el build; no pueden publicar releases. Un job separado recibe `contents: write` únicamente en
+push/tag y crea la **release** `vX.Y.Z` con `SourceCore-x.x.x.jar` y `SourceCore-x.x.x-source.zip`. Si la release ya
+existe **no se duplica**; para una nueva, sube la versión del `pom.xml`. El workflow usa checkout v7, setup-java v6 y
+upload/download-artifact v6 (Node.js 24).
 
 ---
 
