@@ -10,6 +10,7 @@ import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Animals;
+import org.bukkit.entity.Ageable;
 import org.bukkit.entity.Boss;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
@@ -78,6 +79,7 @@ public final class CleanupModule extends AbstractModule {
     private static final int MAX_PENDING_CONFIRMATIONS = 32;
     /** Límite poka-yoke para que una vista previa no retenga cientos de miles de UUID en memoria. */
     private static final int MAX_PREVIEW_CANDIDATES = 20_000;
+    private static final int SPECIAL_PICKUP_DELAY = 32_767;
 
     private final Map<String, Pending> pending = new HashMap<>();
     private BukkitTask running;
@@ -137,11 +139,13 @@ public final class CleanupModule extends AbstractModule {
                 || item.customName() != null
                 || !item.getPersistentDataContainer().getKeys().isEmpty()
                 || item.isUnlimitedLifetime()
+                || item.getPickupDelay() == SPECIAL_PICKUP_DELAY
                 || excluded.contains(item.getItemStack().getType());
     }
 
     private boolean protectedMob(LivingEntity mob, double nearRadius) {
         if (mob instanceof Player || mob instanceof Boss || mob.customName() != null
+                || (mob instanceof Ageable ageable && !ageable.isAdult())
                 || mob.isLeashed() || !mob.getPassengers().isEmpty() || mob.isInsideVehicle()
                 || !mob.getPersistentDataContainer().getKeys().isEmpty()
                 || !mob.getRemoveWhenFarAway()) {
