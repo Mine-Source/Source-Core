@@ -80,7 +80,7 @@ public final class InteractionsModule extends AbstractModule implements Listener
         extra.clear();
         for (String name : plugin.configs().get("config.yml").getStringList("interactions.sit.extra-materials")) {
             Material material = Material.matchMaterial(name);
-            if (material != null && material.isBlock()) {
+            if (material != null && material.isBlock() && material.isSolid() && !material.isAir()) {
                 extra.add(material);
             } else {
                 plugin.getLogger().warning("interactions.sit.extra-materials: material inválido '" + name + "'");
@@ -107,7 +107,7 @@ public final class InteractionsModule extends AbstractModule implements Listener
         if (data instanceof Slab slab && cfgBool("interactions.sit.slabs", true)) {
             return slab.getType() == Slab.Type.BOTTOM;
         }
-        return extra.contains(block.getType());
+        return extra.contains(block.getType()) && block.isSolid();
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -190,21 +190,56 @@ public final class InteractionsModule extends AbstractModule implements Listener
         if (teleportSafe && player != null && player.isOnline() && !player.isDead()
                 && player.getWorld().equals(seat.blockCenter().getWorld())
                 && player.getLocation().distanceSquared(seat.blockCenter()) < 16.0) {
-            Location safe = seat.blockCenter().clone().add(0.0, 1.0, 0.0);
-            safe.setYaw(player.getLocation().getYaw());
-            safe.setPitch(player.getLocation().getPitch());
-            if (safe.getBlock().isPassable() && !safe.getBlock().isLiquid() && safe.clone().add(0, 1, 0).getBlock().isPassable()) {
+            Location safe = findSafeReleaseLocation(seat.blockCenter(), player);
+            if (safe != null) {
                 player.teleport(safe, PlayerTeleportEvent.TeleportCause.PLUGIN);
-            } else {
-                // Sin hueco libre sobre el asiento: se deja al jugador junto al bloque en la posición más cercana segura.
-                Location spot = player.getWorld().getHighestBlockAt(seat.blockCenter()).getLocation().add(0.5, 1.0, 0.5);
-                if (spot.getBlock().isPassable() && spot.clone().add(0, 1, 0).getBlock().isPassable()) {
-                    spot.setYaw(player.getLocation().getYaw());
-                    spot.setPitch(player.getLocation().getPitch());
-                    player.teleport(spot, PlayerTeleportEvent.TeleportCause.PLUGIN);
+            }
+        }
+    }
+
+    /**
+     * Busca un suelo seguro cerca del asiento. Nunca usa getHighestBlockAt: en cuevas podía
+     * teletransportar al jugador hasta la superficie si el bloque del asiento desaparecía.
+     */
+    private Location findSafeReleaseLocation(Location center, Player player) {
+        var world = center.getWorld();
+        if (world == null) {
+            return null;
+        }
+        int baseX = center.getBlockX();
+        int baseY = center.getBlockY();
+        int baseZ = center.getBlockZ();
+        int[] verticalOffsets = {0, -1, 1, 2};
+        float yaw = player.getLocation().getYaw();
+        float pitch = player.getLocation().getPitch();
+        for (int radius = 0; radius <= 2; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) {
+                        continue;
+                    }
+                    for (int dy : verticalOffsets) {
+                        int floorY = baseY + dy;
+                        if (floorY < world.getMinHeight() || floorY + 2 >= world.getMaxHeight()) {
+                            continue;
+                        }
+                        Block floor = world.getBlockAt(baseX + dx, floorY, baseZ + dz);
+                        Block feet = floor.getRelative(BlockFace.UP);
+                        Block head = feet.getRelative(BlockFace.UP);
+                        if (!floor.isSolid() || floor.isLiquid()
+                                || !feet.isPassable() || feet.isLiquid()
+                                || !head.isPassable() || head.isLiquid()) {
+                            continue;
+                        }
+                        Location result = feet.getLocation().add(0.5, 0.0, 0.5);
+                        result.setYaw(yaw);
+                        result.setPitch(pitch);
+                        return result;
+                    }
                 }
             }
         }
+        return null;
     }
 
     /** Detecta bajadas voluntarias, bloques rotos o asientos eliminados por otros plugins. */
