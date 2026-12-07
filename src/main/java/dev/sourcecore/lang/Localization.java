@@ -474,6 +474,7 @@ public final class Localization {
                         .map(path -> path.getFileName().toString())
                         .filter(name -> name.endsWith(".yml"))
                         .map(name -> name.substring(0, name.length() - 4))
+                        .filter(code -> code.matches("[a-z]{2}_[A-Z]{2}"))
                         .sorted()
                         .toList();
             }
