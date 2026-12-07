@@ -163,7 +163,7 @@ commands:
     optimize-line: "<dark_gray> - <white><rule> <gray>(<file> <path>): <red><current></red> -> <green><recommended></green>\n<gray>   <reason>\n<gray>   Impact: <impact>\n<gray>   Gameplay: <gameplay>"
     optimize-none: "<red>There is no optimization waiting for confirmation (or it expired)."
     optimize-pending: "<yellow>The <white><rule></white> rule will be applied to server files. Backups go to <white><backup></white>.\n<yellow>Type <white>/sourcecore optimize confirm</white> within 60 seconds to confirm."
-    optimize-usage: "<red>Usage: /sourcecore optimize [list|apply <rule>|confirm]"
+    optimize-usage: "<red>Usage: /sourcecore optimize [list|apply rule|confirm]"
     performance-body: "<gradient:#4facfe:#00f2fe><bold>Performance</bold></gradient>\n<gray>TPS: <white><tps> <dark_gray>| <gray>MSPT: <white><mspt>\n<gray>Memory: <white><used>/<max> MB <gray>(<percent>%) <dark_gray>| <gray>GC: <white><gc>%\n<gray>CPU: <white><cpu>% <dark_gray>| <gray>Chunks: <white><chunks> <dark_gray>| <gray>Entities: <white><entities> <dark_gray>| <gray>Players: <white><players>"
     performance-world: "<dark_gray> - <white><world> <gray>players <white><players> <gray>chunks <white><chunks> <gray>entities <white><entities> <gray>tiles <white><tiles>"
     spark-hint: "<gray>spark is installed: for deep profiling use <white>/spark profiler start</white>. SourceCore does not duplicate its work."
