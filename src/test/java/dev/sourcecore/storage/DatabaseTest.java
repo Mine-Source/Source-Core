@@ -73,7 +73,7 @@ class DatabaseTest {
         try {
             database.open();
             CompletableFuture<Void> nested = database.transaction(connection ->
-                    database.transaction(inner -> null).join());
+                    database.<Void>transaction(inner -> null).join());
             assertThrows(Exception.class, () -> nested.get(2, TimeUnit.SECONDS));
             assertEquals(Migrations.latestVersion(), database.supply(Migrations::currentVersion)
                     .get(2, TimeUnit.SECONDS));
