@@ -78,7 +78,7 @@
 - [ ] No debe fusionar ítems en el aire, incendiados, con PDC/nombre, pickup delay especial, dueño/lanzador distinto o estados incompatibles.
 - [ ] Edades separadas por más de 200 ticks: no fusionar.
 - [ ] Edades dentro de 200 ticks: la pila resultante conserva la edad más joven.
-- [ ] No fusionar si difieren persistencia, willAge, owner/thrower, pickup delay, permisos de recogida, salud, gravedad, fuego o estados visuales/físicos.
+- [ ] No fusionar objetos especiales: persistentes, sin envejecimiento, con vida ilimitada, owner asignado o recogida deshabilitada; tampoco fusionar parejas con diferencias de pickup delay, permisos de recogida, salud, gravedad, fuego o estados visuales/físicos. El thrower se compara, pero por sí solo no excluye un objeto normal.
 - [ ] Probar whitelist, blacklist, mundos deshabilitados y máximo de cantidad.
 - [ ] En chunks densos, el presupuesto de candidatos no debe provocar pérdida de unidades.
 
