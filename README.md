@@ -626,7 +626,7 @@ entity-limiter:
       AMBIENT: 20
       OTHER_LIVING: 80
     types: {}            # límite por tipo exacto (prioridad sobre la categoría), p. ej. VILLAGER: 30
-# En claves de mundo, los puntos se codifican como %2E y los signos % como %25.
+# Si el nombre contiene ., %, o empieza por ~sc~, la clave usa ~sc~ + escapes (%2E para . y %25 para %).
   per-radius:
     radius: 32           # radio en bloques (0-512); ver "Cómo se cuenta el radio" abajo
     categories: {}
