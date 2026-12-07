@@ -85,12 +85,27 @@ public final class SelectorMenu<T> extends PagedMenu<T> {
                                                    boolean blocksOnly, Supplier<Menu> parent, Consumer<Material> onPick) {
         List<Material> list = new ArrayList<>();
         for (Material material : Material.values()) {
-            // REDSTONE_WIRE no tiene item propio, pero sí es un bloque configurable del RedstoneLimiter.
-            if (material.isLegacy() || material.isAir()
-                    || (!material.isItem() && !(blocksOnly && material == Material.REDSTONE_WIRE))) {
+            if (material.isLegacy() || material.isAir() || !material.isItem()) {
                 continue;
             }
             if (blocksOnly && !material.isBlock()) {
+                continue;
+            }
+            list.add(material);
+        }
+        list.sort(Comparator.comparing(Material::name));
+        return new SelectorMenu<>(plugin, viewer, titleKey, list,
+                material -> entry(plugin, viewer, material, material.name()),
+                material -> material.name(), onPick, parent);
+    }
+
+    /** Selector de mecanismos de redstone; incluye REDSTONE_WIRE aunque no tenga item propio. */
+    public static SelectorMenu<Material> redstoneMaterials(SourceCorePlugin plugin, Player viewer, String titleKey,
+                                                           Supplier<Menu> parent, Consumer<Material> onPick) {
+        List<Material> list = new ArrayList<>();
+        for (Material material : Material.values()) {
+            if (material.isLegacy() || material.isAir()
+                    || !material.isBlock() || (!material.isItem() && material != Material.REDSTONE_WIRE)) {
                 continue;
             }
             list.add(material);
