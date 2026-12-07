@@ -172,11 +172,12 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
             areaRadius = Math.max(0, Math.min(3, root.getInt("per-area.radius-chunks", 0)));
             readMaterials(root.getConfigurationSection("per-chunk"), chunkLimits);
             readMaterials(root.getConfigurationSection("per-area.limits"), areaLimits);
-            if (areaRadius > 1 && !areaLimits.isEmpty() && lastWarnedAreaRadius != areaRadius) {
+            if (areaRadius > 0 && !areaLimits.isEmpty() && lastWarnedAreaRadius != areaRadius) {
                 long chunksOnCacheMiss = (2L * areaRadius + 1L) * (2L * areaRadius + 1L);
                 plugin.getLogger().warning("BlockLimiter: per-area.radius-chunks=" + areaRadius
-                        + " puede requerir snapshots síncronos de hasta " + chunksOnCacheMiss
-                        + " chunks cargados durante un cache miss. En servidores con carga alta, usa 0 o 1.");
+                        + " puede requerir snapshots y conteos síncronos de hasta " + chunksOnCacheMiss
+                        + " chunks ya cargados durante un cache miss. Es un límite costoso; usa 0 si priorizas"
+                        + " el rendimiento y prueba el impacto antes de habilitarlo en producción.");
                 lastWarnedAreaRadius = areaRadius;
             }
             ConfigurationSection worlds = root.getConfigurationSection("worlds");
