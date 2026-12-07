@@ -17,6 +17,7 @@
 - [ ] Arranque limpio, sin errores de YAML, SQLite, dependencias ni registro de comandos.
 - [ ] Probar `/sourcecore info`, `/sourcecore modules`, `/sourcecore diagnose` y el dashboard.
 - [ ] Probar `/sourcecore:help`, paginación, página 0 y comandos clicables; los enlaces deben usar el namespace y no abrir el help de otro plugin.
+- [ ] Abrir `/guide`, entrar en cada página y ejecutar sus botones; deben invocar comandos SourceCore namespaced, incluso con EssentialsX u otro plugin instalado.
 - [ ] Recorrer `/sourcecore setup`, avanzar y retroceder; el título debe reflejar el paso actual.
 - [ ] Cambiar una opción desde GUI, guardar y verificar persistencia tras reinicio.
 - [ ] En servidor de pruebas, introducir YAML inválido: debe conservarse copia `.broken`, cargarse un valor seguro y registrarse el aviso.
