@@ -285,7 +285,8 @@ public final class CleanupModule extends AbstractModule {
         }
         long timeoutSeconds = Math.max(10, Math.min(600, cfg().getInt("cleanup.confirm-timeout-seconds", 60)));
         long timeoutNanos = java.util.concurrent.TimeUnit.SECONDS.toNanos(timeoutSeconds);
-        pending.put(key, new Pending(selection.copy(), now + timeoutNanos, preview.candidateIds()));
+        // El tiempo de confirmación empieza después de terminar el escaneo, no antes.
+        pending.put(key, new Pending(selection.copy(), System.nanoTime() + timeoutNanos, preview.candidateIds()));
         plugin.messenger().sendRaw(sender, "cleanup.pending", Messenger.p("seconds", timeoutSeconds));
     }
 
