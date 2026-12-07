@@ -470,13 +470,9 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
         if (player.isFlying() && !original.flying()) {
             noFallUntilNanos.put(player.getUniqueId(), System.nanoTime() + 15_000_000_000L);
             player.setFlying(false);
-        } else if (player.isFlying() && !original.allowFlight()) {
-            player.setFlying(false);
         }
+        // No reanuda un vuelo antiguo si el jugador aterrizó mientras el módulo estaba activo.
         player.setAllowFlight(original.allowFlight());
-        if (original.allowFlight() && original.flying()) {
-            player.setFlying(true);
-        }
     }
 
     private final class SpeedCommand extends SimpleCommand {
