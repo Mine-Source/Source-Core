@@ -19,6 +19,12 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockFadeEvent;
+import org.bukkit.event.block.BlockFertilizeEvent;
+import org.bukkit.event.block.BlockFormEvent;
+import org.bukkit.event.block.BlockFromToEvent;
+import org.bukkit.event.block.BlockPhysicsEvent;
+import org.bukkit.event.block.BlockSpreadEvent;
 import org.bukkit.event.block.BlockGrowEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
@@ -421,6 +427,78 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         }
     }
 
+    /**
+     * Cambios ambientales que no pasan por BlockPlace/Break. Se invalida la caché del chunk afectado
+     * para que el siguiente límite se calcule desde un snapshot actualizado, sin escaneos por evento.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onForm(BlockFormEvent event) {
+        Block block = event.getBlock();
+        Material from = block.getType();
+        Material to = event.getNewState().getType();
+        if (tracked.contains(from) || tracked.contains(to)) {
+            invalidate(block);
+            if (tracked.contains(from)) recordChange("remove", block, from, null);
+            if (tracked.contains(to)) recordChange("place", block, to, null);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onSpread(BlockSpreadEvent event) {
+        Block block = event.getBlock();
+        Material from = block.getType();
+        Material to = event.getNewState().getType();
+        if (tracked.contains(from) || tracked.contains(to)) {
+            invalidate(block);
+            if (tracked.contains(from)) recordChange("remove", block, from, null);
+            if (tracked.contains(to)) recordChange("place", block, to, null);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onFade(BlockFadeEvent event) {
+        Block block = event.getBlock();
+        Material from = block.getType();
+        Material to = event.getNewState().getType();
+        if (tracked.contains(from) || tracked.contains(to)) {
+            invalidate(block);
+            if (tracked.contains(from)) recordChange("remove", block, from, null);
+            if (tracked.contains(to)) recordChange("place", block, to, null);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onFlow(BlockFromToEvent event) {
+        Block source = event.getBlock();
+        Block target = event.getToBlock();
+        Material material = source.getType();
+        if (tracked.contains(material) || tracked.contains(target.getType())) {
+            invalidate(target);
+            if (tracked.contains(material)) recordChange("place", target, material, null);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onFertilize(BlockFertilizeEvent event) {
+        for (BlockState state : event.getBlocks()) {
+            Block block = state.getBlock();
+            Material from = block.getType();
+            Material to = state.getType();
+            if (tracked.contains(from) || tracked.contains(to)) {
+                invalidate(block);
+                if (tracked.contains(from)) recordChange("remove", block, from, null);
+                if (tracked.contains(to)) recordChange("place", block, to, null);
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPhysics(BlockPhysicsEvent event) {
+        if (tracked.contains(event.getBlock().getType())) {
+            invalidate(event.getBlock());
+        }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEntityChange(EntityChangeBlockEvent event) {
         Block block = event.getBlock();
@@ -443,6 +521,12 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPistonRetract(BlockPistonRetractEvent event) {
         invalidate(event.getBlocks(), event.getDirection());
+    }
+
+    private void invalidate(Block block) {
+        if (cache != null) {
+            cache.remove(new Key(block.getWorld().getUID(), Chunks.keyOfBlock(block.getX(), block.getZ())));
+        }
     }
 
     /** Los bloques movidos por pistones pueden cambiar de chunk: se descarta la caché de los chunks implicados. */
