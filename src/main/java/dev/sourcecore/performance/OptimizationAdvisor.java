@@ -13,6 +13,7 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -44,6 +45,7 @@ public final class OptimizationAdvisor {
 
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
     private static final String SPIGOT = "world-settings.default.";
+    private static final int MAX_BACKUPS_PER_FILE = 20;
 
     private OptimizationAdvisor() {
     }
@@ -158,6 +160,23 @@ public final class OptimizationAdvisor {
         return plugin.getDataFolder().toPath().resolve("backups").resolve("server-config");
     }
 
+    /** Conserva como máximo 20 copias por archivo, dejando espacio para la nueva. */
+    private static void pruneBackups(Path directory, String prefix) throws IOException {
+        try (var files = Files.list(directory)) {
+            List<Path> obsolete = files
+                    .filter(path -> {
+                        String name = path.getFileName().toString();
+                        return name.startsWith(prefix + ".") && name.endsWith(".bak");
+                    })
+                    .sorted(Comparator.comparing((Path path) -> path.getFileName().toString()).reversed())
+                    .skip(MAX_BACKUPS_PER_FILE - 1L)
+                    .toList();
+            for (Path path : obsolete) {
+                Files.deleteIfExists(path);
+            }
+        }
+    }
+
     /** Aplica una recomendación creando antes una copia de seguridad del archivo. Devuelve la copia. */
     public static Path apply(SourceCorePlugin plugin, Recommendation rec) throws IOException {
         Path root = serverRoot(plugin).toAbsolutePath().normalize();
@@ -191,6 +210,7 @@ public final class OptimizationAdvisor {
             throw new IOException("La carpeta de copias resuelve fuera de SourceCore.");
         }
         String name = rec.rule().file().replace('/', '_');
+        pruneBackups(backups, name);
         Path backup = backups.resolve(name + "." + LocalDateTime.now().format(STAMP)
                 + "-" + UUID.randomUUID().toString().substring(0, 8) + ".bak");
         Files.copy(target, backup);
