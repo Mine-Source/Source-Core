@@ -136,7 +136,7 @@
 
 ## 11. Protection y SQLite
 
-- [ ] Probar rate limits de interacción en bloques y entidades (incluidos armor stands), comandos, inventario, drops y colocación sin bloquear uso normal.
+- [ ] Probar rate limits de interacción en bloques y entidades (incluidos armor stands), comandos, inventario (clicks y drags), drops y colocación sin bloquear uso normal.
 - [ ] Probar cooldown y mundos de Ender Pearl, incluidos teleports denegados.
 - [ ] Probar pila anómala pequeña: división/detección sin pérdida de unidades.
 - [ ] Probar pila anómala superior al presupuesto seguro: detectar sin generar miles de objetos.
