@@ -105,7 +105,7 @@ jobs:
           unzip -l "$JAR" | grep -q "plugin.yml"
           unzip -l "$JAR" | grep -q "org/sqlite/JDBC.class"
           unzip -l "$JAR" | grep -q "META-INF/services/java.sql.Driver"
-          unzip -p "$JAR" META-INF/services/java.sql.Driver | grep -q '^org.sqlite.JDBC
+          unzip -p "$JAR" META-INF/services/java.sql.Driver | grep -q org.sqlite.JDBC
           if unzip -l "$JAR" | grep -q "io/papermc/paper/"; then echo "Paper API empaquetada"; exit 1; fi
 
       - name: Preparar artefactos
