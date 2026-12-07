@@ -198,3 +198,10 @@
 7. Módulos, comandos, permisos, menús e idiomas funcionan.
 
 Registra fecha, build/JAR, Paper, Java, plugins, jugadores, pasos, resultado esperado/real, logs y MSPT antes/después. **No marques como aprobada una prueba que solo compiló: debe ejecutarse en el servidor.**
+
+
+## Protección — pruebas automatizadas de limitación de tasa
+- [ ] La ráfaga inicial no supera el límite configurado.
+- [ ] La recarga es continua y no permite duplicar la ráfaga en el borde de un segundo.
+- [ ] Reducir el límite aplica inmediatamente la nueva capacidad.
+- [ ] La alerta de infracción se emite una vez por episodio de bloqueo y se rearma tras una acción permitida.

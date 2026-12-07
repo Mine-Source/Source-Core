@@ -68,12 +68,7 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         }
     }
 
-    private static final class Window {
-        long startNanos;
-        long count;
-    }
-
-    private final Map<UUID, Map<RateAction, Window>> windows = new HashMap<>();
+    private final Map<UUID, Map<RateAction, RateLimitWindow>> windows = new HashMap<>();
     private final Map<String, String> warnedConfigValues = new HashMap<>();
     private final Map<RateAction, Long> violations = new EnumMap<>(RateAction.class);
     private final Set<UUID> sanitizing = new HashSet<>();
@@ -154,8 +149,7 @@ public final class ProtectionModule extends AbstractModule implements Listener {
     private void cleanup() {
         long now = System.nanoTime();
         windows.values().removeIf(map -> {
-            map.values().removeIf(window -> window.startNanos != 0L
-                    && now - window.startNanos > 5_000_000_000L);
+            map.values().removeIf(window -> now - window.lastTouchedNanos() > 5_000_000_000L);
             return map.isEmpty();
         });
     }
@@ -172,17 +166,12 @@ public final class ProtectionModule extends AbstractModule implements Listener {
             return false;
         }
         long now = System.nanoTime();
-        Window window = windows.computeIfAbsent(player.getUniqueId(), id -> new EnumMap<>(RateAction.class))
-                .computeIfAbsent(action, key -> new Window());
-        if (window.startNanos == 0L || now - window.startNanos >= 1_000_000_000L) {
-            window.startNanos = now;
-            window.count = 0;
-        }
-        window.count++;
-        if (window.count <= limit) {
+        RateLimitWindow window = windows.computeIfAbsent(player.getUniqueId(), id -> new EnumMap<>(RateAction.class))
+                .computeIfAbsent(action, key -> new RateLimitWindow());
+        if (window.tryAcquire(limit, now)) {
             return false;
         }
-        if (window.count == (long) limit + 1L) {
+        if (window.markViolation()) {
             violations.merge(action, 1L, Long::sum);
             report(player, action, limit);
         }
