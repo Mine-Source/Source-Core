@@ -46,7 +46,7 @@ public final class AfkModule extends AbstractModule implements Listener {
 
     @Override
     protected void start() {
-        long now = System.currentTimeMillis();
+        long now = System.nanoTime();
         for (Player player : Bukkit.getOnlinePlayers()) {
             lastActivity.put(player.getUniqueId(), now);
         }
@@ -85,7 +85,7 @@ public final class AfkModule extends AbstractModule implements Listener {
 
     public long idleMillis(Player player) {
         Long last = lastActivity.get(player.getUniqueId());
-        return last == null ? 0L : Math.max(0L, System.currentTimeMillis() - last);
+        return last == null ? 0L : Math.max(0L, (System.nanoTime() - last) / 1_000_000L);
     }
 
     public boolean setAfk(Player player, boolean afk, boolean automatic) {
@@ -98,15 +98,15 @@ public final class AfkModule extends AbstractModule implements Listener {
             if (event.isCancelled()) {
                 return false;
             }
-            afkSince.put(player.getUniqueId(), System.currentTimeMillis());
+            afkSince.put(player.getUniqueId(), System.nanoTime());
             applyVisual(player);
             announce(player, "afk.now-afk");
         } else {
             Long since = afkSince.remove(player.getUniqueId());
-            lastActivity.put(player.getUniqueId(), System.currentTimeMillis());
+            lastActivity.put(player.getUniqueId(), System.nanoTime());
             clearVisual(player);
             Bukkit.getPluginManager().callEvent(new AfkExitEvent(player,
-                    since == null ? 0L : System.currentTimeMillis() - since));
+                    since == null ? 0L : Math.max(0L, (System.nanoTime() - since) / 1_000_000L)));
             announce(player, "afk.no-longer-afk");
         }
         return true;
@@ -153,8 +153,8 @@ public final class AfkModule extends AbstractModule implements Listener {
     // ---- Revisión periódica ----
 
     private void check() {
-        long timeout = Math.max(10, cfgInt("afk.timeout-seconds", 300)) * 1000L;
-        long now = System.currentTimeMillis();
+        long timeoutNanos = Math.max(10, cfgInt("afk.timeout-seconds", 300)) * 1_000_000_000L;
+        long now = System.nanoTime();
         boolean exemptCreative = cfgBool("afk.exempt-creative", false);
         boolean exemptSpectator = cfgBool("afk.exempt-spectator", true);
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -179,7 +179,7 @@ public final class AfkModule extends AbstractModule implements Listener {
                 continue;
             }
             Long last = lastActivity.get(player.getUniqueId());
-            if (last != null && now - last >= timeout) {
+            if (last != null && now - last >= timeoutNanos) {
                 setAfk(player, true, true);
             }
         }
@@ -188,7 +188,7 @@ public final class AfkModule extends AbstractModule implements Listener {
     // ---- Seguimiento de actividad ----
 
     private void activity(Player player) {
-        lastActivity.put(player.getUniqueId(), System.currentTimeMillis());
+        lastActivity.put(player.getUniqueId(), System.nanoTime());
         if (isAfk(player)) {
             setAfk(player, false, true);
         }
@@ -210,7 +210,7 @@ public final class AfkModule extends AbstractModule implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onChat(AsyncChatEvent event) {
         UUID id = event.getPlayer().getUniqueId();
-        lastActivity.put(id, System.currentTimeMillis());
+        lastActivity.put(id, System.nanoTime());
         if (afkSince.containsKey(id)) {
             onMainThread(() -> {
                 Player player = Bukkit.getPlayer(id);
@@ -247,7 +247,7 @@ public final class AfkModule extends AbstractModule implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
-        lastActivity.put(event.getPlayer().getUniqueId(), System.currentTimeMillis());
+        lastActivity.put(event.getPlayer().getUniqueId(), System.nanoTime());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
