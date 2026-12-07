@@ -36,6 +36,8 @@ analyzer:
   tracker-populate-budget-micros: 1000
 
 cleanup:
+  # Protección adicional de recursos valiosos apilables (aplica también a configuraciones antiguas).
+  protect-valuable-items: true
   # Edad mínima de un objeto para poder ser limpiado.
   item-min-age-seconds: 60
   # Tiempo para confirmar una limpieza pendiente.
