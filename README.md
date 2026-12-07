@@ -1165,7 +1165,7 @@ commands:
 **Compilar y publicar (GitHub Actions)**
 
 `.github/workflows/build.yml` se ejecuta en cada push a `main` y en cada tag `v*`: instala Java 21, ejecuta
-`mvn clean package` (sin pruebas automatizadas), verifica el JAR y sube los artefactos. Los PR solo reciben permisos
+`mvn clean package` (sin pruebas automatizadas), valida todos los YAML y la paridad de claves/placeholders ES/EN, verifica el JAR y sube los artefactos. Los PR solo reciben permisos
 de lectura y ejecutan el build; no pueden publicar releases. Un job separado recibe `contents: write` únicamente en
 push/tag y crea la **release** `vX.Y.Z` con `SourceCore-x.x.x.jar` y `SourceCore-x.x.x-source.zip`. Si la release ya
 existe **no se duplica**; para una nueva, sube la versión del `pom.xml`. El workflow usa checkout v7, setup-java v6 y
