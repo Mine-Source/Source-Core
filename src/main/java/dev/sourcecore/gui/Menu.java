@@ -230,7 +230,7 @@ public abstract class Menu implements InventoryHolder {
     }
 
     private void warnLayoutSlot(String elementId, int configuredSlot, int fallbackSlot, String reason) {
-        String warningKey = menuId() + ":" + elementId + ":" + configuredSlot + ":" + fallbackSlot;
+        String warningKey = menuId() + ":" + configuredSlot + ":" + fallbackSlot;
         if (WARNED_LAYOUT_SLOTS.add(warningKey)) {
             String fallback = fallbackSlot >= 0 ? " Se usará el slot original " + fallbackSlot + "." : " El botón se omitirá.";
             plugin.getLogger().warning("menus.yml: slot inválido para " + menuId() + "/" + elementId
