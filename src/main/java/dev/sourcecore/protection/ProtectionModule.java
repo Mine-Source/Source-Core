@@ -119,6 +119,27 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         return plugin.configs().get("config.yml");
     }
 
+    private int boundedConfigInt(String path, int fallback, int min, int max) {
+        Object raw = cfg().get(path);
+        if (raw == null) {
+            return fallback;
+        }
+        if (!(raw instanceof Number number)) {
+            plugin.getLogger().warning("config.yml: '" + path + "' debe ser un número entero; se usa " + fallback + ".");
+            return fallback;
+        }
+        double numeric = number.doubleValue();
+        if (!Double.isFinite(numeric) || numeric != Math.rint(numeric)) {
+            plugin.getLogger().warning("config.yml: '" + path + "' debe ser un entero finito; se usa " + fallback + ".");
+            return fallback;
+        }
+        if (numeric < min || numeric > max) {
+            plugin.getLogger().warning("config.yml: '" + path + "' fuera de rango; se limita a [" + min + ", " + max + "].");
+            numeric = Math.max(min, Math.min(max, numeric));
+        }
+        return (int) numeric;
+    }
+
     private void cleanup() {
         long now = System.nanoTime();
         windows.values().removeIf(map -> {
@@ -135,7 +156,7 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         if (!cfg().getBoolean("protection.rate-limits.enabled", true) || player.hasPermission(BYPASS)) {
             return false;
         }
-        int limit = cfg().getInt("protection.rate-limits." + action.key, 0);
+        int limit = boundedConfigInt("protection.rate-limits." + action.key, 0, 0, 1_000_000);
         if (limit <= 0) {
             return false;
         }
@@ -333,7 +354,7 @@ public final class ProtectionModule extends AbstractModule implements Listener {
                 || player.hasPermission(BYPASS)) {
             return;
         }
-        int seconds = Math.max(0, cfg().getInt("protection.ender-pearls.cooldown-seconds", 0));
+        int seconds = boundedConfigInt("protection.ender-pearls.cooldown-seconds", 0, 0, 86_400);
         if (seconds > 0) {
             // Usa long antes de convertir: un valor YAML extremo no debe desbordar los ticks.
             int cooldownTicks = (int) Math.min(Integer.MAX_VALUE, (long) seconds * 20L);
