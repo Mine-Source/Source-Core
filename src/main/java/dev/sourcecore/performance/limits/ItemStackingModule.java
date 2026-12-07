@@ -182,6 +182,11 @@ public final class ItemStackingModule extends AbstractModule implements Listener
                 && a.isInvulnerable() == b.isInvulnerable()
                 && a.isGlowing() == b.isGlowing()
                 && a.isSilent() == b.isSilent()
+                && a.isPersistent() == b.isPersistent()
+                && a.willAge() == b.willAge()
+                && a.canPlayerPickup() == b.canPlayerPickup()
+                && a.canMobPickup() == b.canMobPickup()
+                && a.getHealth() == b.getHealth()
                 && Math.abs((long) a.getTicksLived() - b.getTicksLived()) <= MAX_AGE_DIFFERENCE_TICKS
                 && Objects.equals(a.getOwner(), b.getOwner())
                 && Objects.equals(a.getThrower(), b.getThrower())
