@@ -235,7 +235,8 @@ public final class InteractionsModule extends AbstractModule implements Listener
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
-        release(event.getPlayer().getUniqueId(), true);
+        // No mover al jugador durante la desconexión: el servidor debe guardar su última ubicación real.
+        release(event.getPlayer().getUniqueId(), false);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
