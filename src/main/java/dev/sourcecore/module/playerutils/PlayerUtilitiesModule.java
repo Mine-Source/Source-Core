@@ -23,8 +23,10 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.MenuType;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.Damageable;
+import org.bukkit.inventory.view.builder.LocationInventoryViewBuilder;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.potion.PotionEffectType;
 
@@ -67,13 +69,14 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
     protected void start() {
         listen(this);
         commands(
-                station("craft", "sourcecore.craft", p -> p.openWorkbench(p.getLocation(), true)),
-                station("anvil", "sourcecore.anvil", p -> p.openAnvil(p.getLocation(), true)),
-                station("grindstone", "sourcecore.grindstone", p -> p.openGrindstone(p.getLocation(), true)),
-                station("loom", "sourcecore.loom", p -> p.openLoom(p.getLocation(), true)),
-                station("stonecutter", "sourcecore.stonecutter", p -> p.openStonecutter(p.getLocation(), true)),
-                station("cartography", "sourcecore.cartography", p -> p.openCartographyTable(p.getLocation(), true)),
-                station("smithing", "sourcecore.smithing", p -> p.openSmithingTable(p.getLocation(), true)),
+                station("craft", "sourcecore.craft", p -> openVirtualStation(p, MenuType.CRAFTING)),
+                station("anvil", "sourcecore.anvil", p -> openVirtualStation(p, MenuType.ANVIL)),
+                station("grindstone", "sourcecore.grindstone", p -> openVirtualStation(p, MenuType.GRINDSTONE)),
+                station("loom", "sourcecore.loom", p -> openVirtualStation(p, MenuType.LOOM)),
+                station("stonecutter", "sourcecore.stonecutter", p -> openVirtualStation(p, MenuType.STONECUTTER)),
+                station("cartography", "sourcecore.cartography", p -> openVirtualStation(p, MenuType.CARTOGRAPHY_TABLE)),
+                station("smithing", "sourcecore.smithing", p -> openVirtualStation(p, MenuType.SMITHING)),
+                station("enchanting", "sourcecore.enchanting", p -> openVirtualStation(p, MenuType.ENCHANTMENT)),
                 new EnderChestCommand(), new DisposeCommand(), new HatCommand(),
                 new HealCommand(), new FeedCommand(), new FlyCommand(), new SpeedCommand(),
                 new GodCommand(), new ExtCommand(), new RepairCommand(), new MoreCommand());
@@ -187,6 +190,16 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
     }
 
     // ---- Estaciones ----
+
+    private <V extends InventoryView> InventoryView openVirtualStation(
+            Player player, MenuType.Typed<V, LocationInventoryViewBuilder<V>> type) {
+        V view = type.builder()
+                .location(player.getLocation())
+                .checkReachable(false)
+                .build(player);
+        player.openInventory(view);
+        return view;
+    }
 
     private SimpleCommand station(String name, String permission, Function<Player, InventoryView> opener) {
         return new SimpleCommand(plugin, name, permission) {
