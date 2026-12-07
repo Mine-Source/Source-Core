@@ -198,7 +198,7 @@ In addition to category limits, `entity-limiter.per-world.types.<world>` lets yo
 - **Redstone limiter:** `ALERT` by default; `LIMIT` cancels activations over the window threshold. No destructive actions.
 
 **3D redstone regions:** in addition to global per-block and per-chunk limits, `redstone-limiter.regions` supports up to 128 cuboid regions per world with inclusive X/Y/Z coordinates and per-mechanism thresholds. Regional limits apply alongside global limits; world, block and chunk exemptions take precedence. `piston-max-moved-blocks` optionally cancels piston extensions/retractions that move more than the configured threshold (0 = disabled). Create, edit and delete regions in Tools → Redstone regions; per-mechanism thresholds are edited from that menu. This does not force-load chunks or scan blocks.
-- **Block limiter:** off by default; denies placement above the limit. Bypass: `sourcecore.limits.bypass`.
+- **Block limiter:** off by default; denies placement above the limit. Supports per-chunk limits, square per-area limits (up to 3 chunks radius) and per-world per-chunk overrides, all editable in the GUI. It only inspects already-loaded chunks and never forces chunk loads; unloaded neighbors are excluded from area counts, so this is not an exact world-wide block total. Bypass: `sourcecore.limits.bypass`.
 - **Cleanup:** preview + confirmation, `exclude-items` (diamond, netherite, elytra, totem, nether star, enchanted golden
   apple, shulker boxes by default), protection radius around players, batch deletion. It is never automatic.
 - **Protection:** per-second action limits cancel the excess actions (nobody is kicked); ender pearl cooldown, endermite
