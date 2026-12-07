@@ -233,7 +233,7 @@ public final class PlayerService {
         return player.getStatistic(Statistic.PLAY_ONE_MINUTE);
     }
 
-    /** Busca por nombre: primero conectados, luego base de datos. */
+    /** Busca por nombre: prioriza la entrada en caché con lastSeen más reciente y luego consulta SQLite. */
     public CompletableFuture<Optional<PlayerData>> findByName(String name) {
         if (name == null || name.isBlank()) {
             return CompletableFuture.completedFuture(Optional.empty());
