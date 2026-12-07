@@ -392,15 +392,9 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         };
     }
 
-    /** PlayerBucketEmptyEvent expone el bloque objetivo en Paper; tolera también eventos antiguos. */
+    /** En Paper 1.21.11 getBlock() es el bloque que recibirá el fluido. */
     private static Block bucketTarget(PlayerBucketEmptyEvent event) {
-        Block block = event.getBlock();
-        Block clicked = event.getBlockClicked();
-        if (block.getWorld().equals(clicked.getWorld()) && block.getX() == clicked.getX()
-                && block.getY() == clicked.getY() && block.getZ() == clicked.getZ()) {
-            return clicked.getRelative(event.getBlockFace());
-        }
-        return block;
+        return event.getBlock();
     }
 
     private static boolean bucketCanPlace(Block target, Material material) {
@@ -450,7 +444,8 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBucketFillMonitor(PlayerBucketFillEvent event) {
-        Block source = event.getBlock();
+        // Paper 1.21.11 invierte estos campos para el evento de llenado: getBlockClicked() es la fuente retirada.
+        Block source = event.getBlockClicked();
         Material material = source.getType();
         if (!tracked.contains(material)) {
             return;
