@@ -231,9 +231,14 @@ public final class ProtectionModule extends AbstractModule implements Listener {
             return;
         }
         // Una pila anómala no debe salir al mundo antes de que el inventario pueda sanearse.
-        if (oversizeEnabled() && !player.hasPermission(BYPASS) && isOversized(event.getItemDrop().getItemStack())) {
-            event.setCancelled(true);
-            scheduleSanitize(player);
+        ItemStack dropped = event.getItemDrop().getItemStack();
+        if (oversizeEnabled() && !player.hasPermission(BYPASS) && isOversized(dropped)) {
+            if (cfg().getBoolean("protection.items.split-oversized", true)) {
+                event.setCancelled(true);
+                scheduleSanitize(player);
+            } else {
+                report(player, dropped);
+            }
         }
     }
 
