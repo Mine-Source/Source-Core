@@ -38,6 +38,8 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
         ENTITY_WORLD("entity-limiter.per-world.worlds", "entity-limiter", Material.NETHERRACK),
         ENTITY_WORLD_TYPES("entity-limiter.per-world.types", "entity-limiter", Material.SPAWNER),
         BLOCKS("block-limiter.per-chunk", "block-limiter", Material.HOPPER),
+        BLOCK_AREA("block-limiter.per-area.limits", "block-limiter", Material.COMPASS),
+        BLOCK_WORLD("block-limiter.worlds", "block-limiter", Material.GRASS_BLOCK),
         REDSTONE("redstone-limiter.mechanisms", "redstone-limiter", Material.REDSTONE),
         REDSTONE_REGION("redstone-limiter.regions", "redstone-limiter", Material.REDSTONE_BLOCK);
 
@@ -92,7 +94,7 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
         super(plugin, viewer);
         this.kind = kind;
         this.world = world;
-        this.path = (kind == Kind.ENTITY_WORLD || kind == Kind.ENTITY_WORLD_TYPES) && world != null
+        this.path = (kind == Kind.ENTITY_WORLD || kind == Kind.ENTITY_WORLD_TYPES || kind == Kind.BLOCK_WORLD) && world != null
                 ? kind.path + "." + world
                 : kind == Kind.REDSTONE_REGION && world != null ? kind.path + "." + world + ".mechanisms" : kind.path;
         this.back = back;
@@ -140,7 +142,7 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
                 Material egg = Material.matchMaterial(key.toUpperCase(Locale.ROOT) + "_SPAWN_EGG");
                 yield egg == null ? Material.NAME_TAG : egg;
             }
-            case BLOCKS, REDSTONE, REDSTONE_REGION -> {
+            case BLOCKS, BLOCK_AREA, BLOCK_WORLD, REDSTONE, REDSTONE_REGION -> {
                 Material block = Material.matchMaterial(key.toUpperCase(Locale.ROOT));
                 yield block == null || !block.isItem() ? Material.BARRIER : block;
             }
