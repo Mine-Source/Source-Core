@@ -90,10 +90,18 @@ public final class SourceCorePlugin extends JavaPlugin {
             databaseFile = dataDirectory.resolve("data.db");
         }
         try {
-            Files.createDirectories(databaseFile.getParent());
+            Path parent = databaseFile.getParent();
+            // Rechaza enlaces en directorios intermedios antes de crear carpetas.
+            for (Path current = parent; current != null && current.startsWith(dataDirectory)
+                    && !current.equals(dataDirectory); current = current.getParent()) {
+                if (Files.isSymbolicLink(current)) {
+                    throw new IOException("La ruta SQLite no puede atravesar directorios simbólicos.");
+                }
+            }
+            Files.createDirectories(parent);
             Path realDataDirectory = dataDirectory.toRealPath();
             if (Files.isSymbolicLink(databaseFile)
-                    || !databaseFile.getParent().toRealPath().startsWith(realDataDirectory)
+                    || !parent.toRealPath().startsWith(realDataDirectory)
                     || (Files.exists(databaseFile) && !databaseFile.toRealPath().startsWith(realDataDirectory))) {
                 throw new IOException("La ruta SQLite atraviesa un enlace simbólico o resuelve fuera de la carpeta del plugin");
             }
