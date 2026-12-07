@@ -34,6 +34,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.logging.Level;
 
 /**
  * Sentarse con clic derecho en escaleras y losas. Cada asiento es un ArmorStand invisible, marcador,
@@ -188,30 +189,48 @@ public final class InteractionsModule extends AbstractModule implements Listener
     }
 
     private void sit(Player player, Block block, SeatPos key) {
-        double offset = boundedDouble("interactions.sit.y-offset", -0.35, -0.5, 0.5);
-        Location location = block.getLocation().add(0.5, 0.5 + offset, 0.5);
-        if (block.getBlockData() instanceof Stairs stairs) {
-            location.setDirection(stairs.getFacing().getOppositeFace().getDirection());
-        } else {
-            location.setYaw(player.getLocation().getYaw());
-        }
-        ArmorStand stand = block.getWorld().spawn(location, ArmorStand.class, as -> {
-            as.setInvisible(true);
-            as.setMarker(true);
-            as.setGravity(false);
-            as.setSilent(true);
-            as.setInvulnerable(true);
-            as.setPersistent(false);
-            as.setSmall(true);
-            // Safe Cleanup debe reconocer este ArmorStand como entidad auxiliar del propio plugin.
-            as.getPersistentDataContainer().set(seatKey, PersistentDataType.BYTE, (byte) 1);
-        });
-        if (!stand.addPassenger(player)) {
-            stand.remove();
+        if (!occupied.add(key)) {
             return;
         }
-        seats.put(player.getUniqueId(), new Seat(stand.getUniqueId(), block.getLocation().add(0.5, 0.0, 0.5), key));
-        occupied.add(key);
+        ArmorStand stand = null;
+        try {
+            double offset = boundedDouble("interactions.sit.y-offset", -0.35, -0.5, 0.5);
+            Location location = block.getLocation().add(0.5, 0.5 + offset, 0.5);
+            if (block.getBlockData() instanceof Stairs stairs) {
+                location.setDirection(stairs.getFacing().getOppositeFace().getDirection());
+            } else {
+                location.setYaw(player.getLocation().getYaw());
+            }
+            stand = block.getWorld().spawn(location, ArmorStand.class, as -> {
+                as.setInvisible(true);
+                as.setMarker(true);
+                as.setGravity(false);
+                as.setSilent(true);
+                as.setInvulnerable(true);
+                as.setPersistent(false);
+                as.setSmall(true);
+                // Safe Cleanup debe reconocer este ArmorStand como entidad auxiliar del propio plugin.
+                as.getPersistentDataContainer().set(seatKey, PersistentDataType.BYTE, (byte) 1);
+            });
+            if (!stand.isValid() || !stand.addPassenger(player)) {
+                stand.remove();
+                occupied.remove(key);
+                return;
+            }
+            seats.put(player.getUniqueId(), new Seat(stand.getUniqueId(),
+                    block.getLocation().add(0.5, 0.0, 0.5), key));
+        } catch (RuntimeException ex) {
+            occupied.remove(key);
+            if (stand != null) {
+                try {
+                    stand.remove();
+                } catch (RuntimeException cleanupError) {
+                    ex.addSuppressed(cleanupError);
+                }
+            }
+            plugin.getLogger().log(Level.WARNING, "No se pudo crear un asiento en "
+                    + block.getWorld().getName() + " " + block.getX() + " " + block.getY() + " " + block.getZ(), ex);
+        }
     }
 
     /** Elimina el asiento y, si se pide, coloca al jugador en una posición segura sobre el bloque. */
