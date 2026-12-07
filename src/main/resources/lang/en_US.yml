@@ -60,7 +60,10 @@ commands:
     usage: "/dispose"
   enderchest:
     description: "Opens your ender chest (or another player's)."
-    usage: "/enderchest [jugador]"
+    usage: "/enderchest [player]"
+  enchanting:
+    description: "Opens a virtual enchanting table."
+    usage: "/enchanting"
   ext:
     description: "Extinguishes a player."
     usage: "/ext [jugador]"
