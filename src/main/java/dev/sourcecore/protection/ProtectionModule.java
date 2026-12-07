@@ -20,6 +20,7 @@ import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
@@ -201,8 +202,27 @@ public final class ProtectionModule extends AbstractModule implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDrop(PlayerDropItemEvent event) {
-        if (limited(event.getPlayer(), RateAction.DROP)) {
+        Player player = event.getPlayer();
+        if (limited(player, RateAction.DROP)) {
             event.setCancelled(true);
+            return;
+        }
+        // Una pila anómala no debe salir al mundo antes de que el inventario pueda sanearse.
+        if (oversizeEnabled() && !player.hasPermission(BYPASS) && isOversized(event.getItemDrop().getItemStack())) {
+            event.setCancelled(true);
+            scheduleSanitize(player);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDrag(InventoryDragEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player) || !oversizeEnabled()
+                || player.hasPermission(BYPASS)) {
+            return;
+        }
+        if (isOversized(event.getOldCursor())
+                || event.getNewItems().values().stream().anyMatch(ProtectionModule::isOversized)) {
+            scheduleSanitize(player);
         }
     }
 
