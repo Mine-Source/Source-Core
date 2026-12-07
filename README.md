@@ -437,7 +437,7 @@ Necesita el permiso `sourcecore.sit` (por defecto, todos).
 Detalles de seguridad: cada asiento se identifica por **mundo + coordenadas** (dos mundos nunca comparten bloqueo),
 se exige espacio libre de dos bloques sobre el asiento (sin sólidos ni líquidos) y el asiento (un armor stand
 invisible **no persistente**, que nunca se guarda en disco) se elimina al bajar, desconectarse, morir,
-teletransportarse, romperse el bloque o apagar el módulo/servidor, devolviendo al jugador a una posición segura.
+teletransportarse, romperse el bloque o apagar el módulo/servidor, devolviendo al jugador a un suelo sólido cercano. La búsqueda de salida está limitada a 2 bloques y solo consulta chunks ya cargados; si no encuentra una posición segura local, no fuerza cargas ni teletransporta al jugador a la superficie.
 
 ---
 
