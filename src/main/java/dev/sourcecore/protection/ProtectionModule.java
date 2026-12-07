@@ -69,7 +69,7 @@ public final class ProtectionModule extends AbstractModule implements Listener {
 
     private static final class Window {
         long startNanos;
-        int count;
+        long count;
     }
 
     private final Map<UUID, Map<RateAction, Window>> windows = new HashMap<>();
@@ -149,7 +149,7 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         if (window.count <= limit) {
             return false;
         }
-        if (window.count == limit + 1) {
+        if (window.count == (long) limit + 1L) {
             violations.merge(action, 1L, Long::sum);
             report(player, action, limit);
         }
