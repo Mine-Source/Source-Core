@@ -192,7 +192,7 @@ In addition to category limits, `entity-limiter.per-world.types.<world>` lets yo
   the circle; chunks that merely intersect it are omitted. This approximation may include entities outside the exact
   radius in the spawn chunk while undercounting neighboring chunks near the boundary. It is not an exact per-entity
   distance check; increase the radius when you need to cover more chunks.
-- **Item stacking:** merges nearby identical items only after both stacks reach the configured minimum age; both entities must be settled and not burning, and their invulnerability, glow, silence, owner, thrower, pickup delay and lifetime states must match. It preserves
+- **Item stacking:** merges nearby identical items only after both stacks reach the configured minimum age; both entities must be settled and not burning, their age difference must be at most 200 ticks, and their invulnerability, glow, silence, owner, thrower, pickup delay and lifetime states must match. It preserves
   every unit. Each spatial lookup examines at most 128 candidates and rotates its starting chunk to
   avoid starving neighboring chunks; extremely dense areas may defer some merges to later checks, but the budget never
   deletes or alters items.
