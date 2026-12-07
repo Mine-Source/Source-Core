@@ -396,6 +396,8 @@ public final class CleanupModule extends AbstractModule {
         running = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             try {
                 int processed = 0;
+                // La tarea corre en el hilo principal: esta instantánea es válida para todo el lote.
+                Map<UUID, List<Location>> playerPositions = playerLocations(worlds(selection), near);
                 while (index[0] < candidates.size() && processed < batch) {
                     Entity entity = candidates.get(index[0]++);
                     processed++;
@@ -403,7 +405,6 @@ public final class CleanupModule extends AbstractModule {
                         continue;
                     }
                     // Se revalida justo antes de eliminar: el estado pudo cambiar desde la vista previa.
-                    Map<UUID, List<Location>> playerPositions = playerLocations(worlds(selection), near);
                     boolean safe = selectedNow(entity, selection) && (entity instanceof Item item
                             ? !protectedItem(item, excluded, minAge) && !nearPlayer(item, near, playerPositions)
                             : entity instanceof LivingEntity mob && !protectedMob(mob, near, playerPositions));
