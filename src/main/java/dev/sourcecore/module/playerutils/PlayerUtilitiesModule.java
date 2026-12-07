@@ -84,8 +84,18 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
 
     @Override
     protected void stop() {
+        // Desactivar/recargar el módulo no equivale a que el jugador confirme el descarte.
+        // Devuelve todo el contenido antes de cerrar para que InventoryCloseEvent no lo destruya.
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (player.getOpenInventory().getTopInventory().getHolder() instanceof DisposeHolder) {
+                Inventory inventory = player.getOpenInventory().getTopInventory();
+                ItemStack[] contents = inventory.getContents();
+                inventory.clear();
+                for (ItemStack stack : contents) {
+                    if (stack != null && !stack.getType().isAir()) {
+                        give(player, stack);
+                    }
+                }
                 player.closeInventory();
             }
         }
