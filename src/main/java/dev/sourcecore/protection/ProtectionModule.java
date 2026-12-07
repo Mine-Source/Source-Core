@@ -450,10 +450,32 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         if (extra.isEmpty()) {
             return;
         }
-        // Los sobrantes se entregan al inventario; lo que no quepa se deja en el suelo junto al jugador.
+        // Los sobrantes se entregan al inventario; si otro plugin cancela el drop, se usa el ender chest.
         Map<Integer, ItemStack> leftovers = inventory.addItem(extra.toArray(new ItemStack[0]));
         for (ItemStack rest : leftovers.values()) {
-            player.getWorld().dropItem(player.getLocation(), rest);
+            boolean dropped = false;
+            try {
+                var entity = player.getWorld().dropItem(player.getLocation(), rest);
+                dropped = entity != null && entity.isValid();
+            } catch (RuntimeException ex) {
+                plugin.getLogger().log(Level.WARNING, "No se pudo soltar un sobrante de " + rest.getType()
+                        + " para " + player.getName(), ex);
+            }
+            if (dropped) {
+                continue;
+            }
+            try {
+                Map<Integer, ItemStack> enderLeftovers = player.getEnderChest().addItem(rest);
+                if (!enderLeftovers.isEmpty()) {
+                    plugin.getLogger().severe("No se pudieron devolver " + rest.getAmount() + " " + rest.getType()
+                            + " a " + player.getName() + ": inventario y ender chest llenos o spawn cancelado.");
+                    plugin.messenger().error(player, "errors.internal");
+                }
+            } catch (RuntimeException ex) {
+                plugin.getLogger().log(Level.SEVERE, "Fallo al devolver un sobrante a " + player.getName()
+                        + "; posible pérdida de " + rest.getType(), ex);
+                plugin.messenger().error(player, "errors.internal");
+            }
         }
     }
 
