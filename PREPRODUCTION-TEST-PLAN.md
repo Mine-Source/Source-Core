@@ -19,6 +19,7 @@
 - [ ] Probar `/sourcecore:help`, paginación, página 0 y comandos clicables; los enlaces deben usar el namespace y no abrir el help de otro plugin.
 - [ ] Abrir `/guide`, entrar en cada página y ejecutar sus botones; deben invocar comandos SourceCore namespaced, incluso con EssentialsX u otro plugin instalado.
 - [ ] Recorrer `/sourcecore setup`, avanzar y retroceder; el título debe reflejar el paso actual.
+- [ ] Verificar que clics previamente cancelados por otros plugins no ejecutan acciones del menú y que una vista de inventario compartida no permite a otro jugador actuar como su propietario.
 - [ ] Cambiar una opción desde GUI, guardar y verificar persistencia tras reinicio.
 - [ ] Corromper un archivo de configuración; debe conservarse como `*.broken-*`, restaurarse desde el JAR y cargar defaults en memoria.
 - [ ] Corromper un archivo durante `/sourcecore reload`; debe conservarse/restaurarse, pero la recarga no debe aplicar parcialmente otros archivos.
