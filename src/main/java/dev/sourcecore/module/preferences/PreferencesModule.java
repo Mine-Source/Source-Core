@@ -20,6 +20,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -40,9 +41,7 @@ public final class PreferencesModule extends AbstractModule implements Listener 
     protected void start() {
         listen(this);
         commands(new PtimeCommand(), new PweatherCommand(), new PreferencesCommand(), new LanguageCommand());
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            apply(player);
-        }
+        applyAll();
     }
 
     @Override
@@ -75,12 +74,25 @@ public final class PreferencesModule extends AbstractModule implements Listener 
 
     public void apply(Player player) {
         PlayerData data = plugin.players().ensure(player);
-        if (allows("time") && data.ptime() >= 0) {
+        applyPersonal(player, data);
+        boolean hideEnabled = allows("hide-players");
+        for (Player other : Bukkit.getOnlinePlayers()) {
+            if (other.equals(player)) {
+                continue;
+            }
+            PlayerData otherData = plugin.players().get(other.getUniqueId());
+            setVisibility(player, other, hideEnabled && data != null && data.hidePlayers());
+            setVisibility(other, player, hideEnabled && otherData != null && otherData.hidePlayers());
+        }
+    }
+
+    private void applyPersonal(Player player, PlayerData data) {
+        if (data != null && allows("time") && data.ptime() >= 0) {
             player.setPlayerTime(data.ptime(), data.ptimeRelative());
         } else {
             player.resetPlayerTime();
         }
-        if (allows("weather") && data.pweather() != null) {
+        if (data != null && allows("weather") && data.pweather() != null) {
             try {
                 player.setPlayerWeather(WeatherType.valueOf(data.pweather()));
             } catch (IllegalArgumentException ignored) {
@@ -90,21 +102,36 @@ public final class PreferencesModule extends AbstractModule implements Listener 
         } else {
             player.resetPlayerWeather();
         }
+    }
+
+    private void setVisibility(Player viewer, Player target, boolean hide) {
+        if (hide) {
+            viewer.hidePlayer(plugin, target);
+        } else {
+            viewer.showPlayer(plugin, target);
+        }
+    }
+
+    /** Aplica los ajustes personales una vez y procesa cada pareja de visibilidad una sola vez. */
+    private void applyAll() {
+        List<Player> online = new ArrayList<>(Bukkit.getOnlinePlayers());
+        Map<UUID, PlayerData> dataByPlayer = new HashMap<>();
+        for (Player player : online) {
+            PlayerData data = plugin.players().ensure(player);
+            if (data != null) {
+                dataByPlayer.put(player.getUniqueId(), data);
+            }
+            applyPersonal(player, data);
+        }
         boolean hideEnabled = allows("hide-players");
-        for (Player other : Bukkit.getOnlinePlayers()) {
-            if (other.equals(player)) {
-                continue;
-            }
-            PlayerData otherData = plugin.players().get(other.getUniqueId());
-            if (hideEnabled && data.hidePlayers()) {
-                player.hidePlayer(plugin, other);
-            } else {
-                player.showPlayer(plugin, other);
-            }
-            if (hideEnabled && otherData != null && otherData.hidePlayers()) {
-                other.hidePlayer(plugin, player);
-            } else {
-                other.showPlayer(plugin, player);
+        for (int i = 0; i < online.size(); i++) {
+            Player first = online.get(i);
+            PlayerData firstData = dataByPlayer.get(first.getUniqueId());
+            for (int j = i + 1; j < online.size(); j++) {
+                Player second = online.get(j);
+                PlayerData secondData = dataByPlayer.get(second.getUniqueId());
+                setVisibility(first, second, hideEnabled && firstData != null && firstData.hidePlayers());
+                setVisibility(second, first, hideEnabled && secondData != null && secondData.hidePlayers());
             }
         }
     }
@@ -112,9 +139,7 @@ public final class PreferencesModule extends AbstractModule implements Listener 
     @Override
     public void reload() {
         // Los interruptores globales también afectan a las preferencias ya aplicadas a jugadores conectados.
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            apply(player);
-        }
+        applyAll();
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
