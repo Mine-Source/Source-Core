@@ -82,7 +82,8 @@ public final class Localization {
                     yaml.load(path.toFile());
                     languages.put(code, flatten(yaml));
                 } catch (Exception ex) {
-                    plugin.getLogger().log(Level.SEVERE, "Idioma inválido: " + code, ex);
+                    plugin.getLogger().log(Level.SEVERE, "Idioma inválido: " + code + "; se conservará el archivo dañado y se restaurará el idioma incluido si corresponde.", ex);
+                    quarantineInvalidLanguage(path, code);
                 }
             }
         } catch (IOException ex) {
@@ -93,6 +94,19 @@ public final class Localization {
         }
         if (!languages.containsKey(ENGLISH)) {
             languages.put(ENGLISH, flatten(bundled(ENGLISH)));
+        }
+    }
+
+    private void quarantineInvalidLanguage(Path path, String code) {
+        try {
+            Path broken = path.resolveSibling(path.getFileName() + ".broken-" + Long.toUnsignedString(System.nanoTime()));
+            Files.move(path, broken);
+            plugin.getLogger().warning("Idioma dañado conservado en: " + broken.getFileName());
+            if (BUNDLED.contains(code)) {
+                plugin.saveResource("lang/" + code + ".yml", false);
+            }
+        } catch (IOException | IllegalArgumentException ex) {
+            plugin.getLogger().log(Level.SEVERE, "No se pudo conservar/restaurar el idioma dañado: " + code, ex);
         }
     }
 
