@@ -14,6 +14,7 @@ import org.bukkit.entity.Animals;
 import org.bukkit.entity.Ageable;
 import org.bukkit.entity.Boss;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Fox;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
