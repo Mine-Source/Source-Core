@@ -63,7 +63,7 @@ public final class SourceCorePlugin extends JavaPlugin {
     private ModuleManager modules;
     private SourceCoreApiImpl api;
     private PapiHook papiHook;
-    private String activeStorageSettings;
+    private StorageSettings activeStorageSettings;
     private volatile boolean storageRestartPending;
 
     @Override
@@ -269,7 +269,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         return set;
     }
 
-    private String storageSettingsSnapshot() {
+    private StorageSettings storageSettingsSnapshot() {
         YamlConfiguration storage = configs.get("storage.yml");
         String file = storage.getString("sqlite.file", "data.db");
         String normalizedFile;
@@ -278,10 +278,12 @@ public final class SourceCorePlugin extends JavaPlugin {
         } catch (InvalidPathException ex) {
             normalizedFile = String.valueOf(file);
         }
-        return normalizedFile + "\u0000"
-                + storage.getBoolean("sqlite.wal", true) + "\u0000"
-                + storage.getInt("sqlite.busy-timeout-ms", 5000);
+        return new StorageSettings(normalizedFile,
+                storage.getBoolean("sqlite.wal", true),
+                storage.getInt("sqlite.busy-timeout-ms", 5000));
     }
+
+    private record StorageSettings(String file, boolean wal, int busyTimeoutMs) {}
 
     public boolean storageRestartPending() {
         return storageRestartPending;
