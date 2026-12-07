@@ -54,6 +54,8 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         int count;
     }
 
+    private static final int MAX_COUNTERS_PER_SCOPE = 65_536;
+
     private record Limit(int perBlock, int perChunk) {
     }
 
@@ -72,6 +74,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
     private boolean limitMode;
     private long windowTicks = 20;
     private int pistonMaxMovedBlocks;
+    private boolean counterCapacityWarned;
 
     public RedstoneLimiterModule(SourceCorePlugin plugin) {
         super(plugin, "redstone-limiter");
@@ -128,6 +131,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         limitMode = false;
         windowTicks = 20L;
         pistonMaxMovedBlocks = 0;
+        counterCapacityWarned = false;
         ConfigurationSection root = plugin.configs().get("limits.yml").getConfigurationSection("redstone-limiter");
         if (root == null) {
             return;
@@ -320,7 +324,20 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
     }
 
     private <K> int bump(Map<K, Counter> map, K key, int now) {
-        Counter counter = map.computeIfAbsent(key, k -> new Counter());
+        Counter counter = map.get(key);
+        if (counter == null) {
+            if (map.size() >= MAX_COUNTERS_PER_SCOPE) {
+                if (!counterCapacityWarned) {
+                    counterCapacityWarned = true;
+                    plugin.getLogger().warning("RedstoneLimiter alcanzó " + MAX_COUNTERS_PER_SCOPE
+                            + " contadores en un ámbito; las nuevas activaciones se tratarán como excedidas hasta liberar contadores antiguos.");
+                }
+                // Fallo seguro: en modo LIMIT bloquea nuevos mecanismos; en ALERT genera la alerta habitual.
+                return Integer.MAX_VALUE;
+            }
+            counter = new Counter();
+            map.put(key, counter);
+        }
         // La resta int es intencional: conserva el tiempo transcurrido aunque el contador de ticks
         // de Paper desborde de Integer.MAX_VALUE y vuelva a Integer.MIN_VALUE.
         int elapsed = now - counter.windowStartTick;
