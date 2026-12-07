@@ -326,7 +326,8 @@ public final class CleanupModule extends AbstractModule {
     }
 
     /** Ejecuta exclusivamente los UUID incluidos en la vista previa confirmada. */
-    private void execute(CommandSender sender, Selection selection, List<UUID> candidateIds) {
+    /** Ejecuta únicamente la lista de candidatos que una interfaz ya mostró y confirmó explícitamente. */
+    public void execute(CommandSender sender, Selection selection, List<UUID> candidateIds) {
         if (running != null) {
             plugin.messenger().error(sender, "cleanup.busy");
             return;
