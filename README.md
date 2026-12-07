@@ -818,7 +818,7 @@ protection:
     disabled-worlds: []    # mundos donde el teletransporte con perla se cancela
   items:
     detect-oversized: true # detecta pilas con más unidades que su máximo
-    split-oversized: true  # las divide en pilas válidas (nunca se pierden unidades)
+    split-oversized: true  # divide en pilas válidas; si el drop se cancela, intenta el ender chest
 ```
 
 - **Límites de frecuencia:** cuando un jugador supera el límite en un segundo, **las acciones sobrantes se
