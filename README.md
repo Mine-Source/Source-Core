@@ -649,12 +649,12 @@ incluidos límites por tipo exacto en un mundo) y categoría **Entidades** de lo
 genera una alerta (con tiempo de espera para no saturar al staff). Este limitador no tiene permiso de bypass porque
 las apariciones no están ligadas a un jugador: usa `exempt-types` y `disabled-worlds`.
 
-**Cómo se cuenta el radio:** el rastreador cuenta entidades **por chunk**, no por bloque. Para un radio de R bloques
-alrededor del punto de aparición solo se suman los chunks que caen **completos** dentro del círculo. Los chunks que
-solo lo intersectan se omiten, incluido el chunk de aparición si no cabe entero dentro del radio. Es una aproximación
-conservadora: evita contar entidades que podrían estar fuera del radio, pero puede subestimar la población real cerca
-del borde y no equivale a una distancia exacta por entidad. Con radios pequeños o puntos de aparición cerca de un
-borde de chunk, puede que no se cuente ningún chunk; usa un radio suficientemente amplio y ten presente esta limitación.
+**Cómo se cuenta el radio:** el rastreador cuenta entidades **por chunk**, no por bloque. El chunk donde ocurre la
+aparición siempre se incluye para que un radio pequeño nunca deje el límite inactivo. Los chunks vecinos solo se
+suman si caben **completos** dentro del círculo; los que solo lo intersectan se omiten. Es una aproximación: el chunk
+de aparición puede incluir entidades que estén fuera del radio real, mientras que los vecinos cercanos al borde pueden
+quedar fuera del recuento. No equivale a una distancia exacta por entidad; aumenta el radio si necesitas abarcar más
+chunks y ten presente este margen conservador.
 
 **Cómo se mantiene el recuento (y su retraso real):**
 
