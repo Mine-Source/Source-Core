@@ -166,6 +166,9 @@ public final class SourceCoreCommand extends SimpleCommand {
             }
         } else {
             msg().error(sender, "system.reload-failed", Messenger.p("errors", String.join("; ", errors)));
+            if (plugin.storageRestartPending()) {
+                msg().sendRaw(sender, "system.storage-restart-required");
+            }
         }
     }
 
