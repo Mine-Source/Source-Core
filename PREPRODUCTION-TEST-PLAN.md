@@ -131,6 +131,7 @@
 - [ ] Probar editor de idioma, duplicar, exportar, importar, comparar y restaurar idioma incluido.
 - [ ] Con PlaceholderAPI, probar placeholders online/offline y lecturas asíncronas desde snapshots.
 - [ ] Sin PlaceholderAPI, SourceCore debe seguir arrancando y funcionando.
+- [ ] Desde un plugin de prueba, obtener `SourceCoreApi` por ServicesManager y probar setters de sonidos, notificaciones, actionbar, visibilidad e idioma; al desactivar Preferences, los setters deben ser no-op seguros.
 
 ## 13. Rendimiento y aceptación
 
