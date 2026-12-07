@@ -212,6 +212,9 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
         }
         Location from = event.getFrom();
         Location to = event.getTo();
+        if (from == null || to == null) {
+            return;
+        }
         World destination = to.getWorld();
         if (destination == null || from.getWorld() == destination
                 || disabledWorlds.contains(destination.getName())
@@ -280,28 +283,28 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
             Integer radiusTypeLimit = radiusType.get(type);
             Integer radiusLimit = radiusTypeLimit == null ? radiusCategory.get(category) : null;
             if ((radiusLimit != null || radiusTypeLimit != null) && radiusBlocks > 0) {
-            int categoryCount = 0;
-            int typeCount = 0;
-            double x = location.getX();
-            double z = location.getZ();
-            double r2 = (double) radiusBlocks * radiusBlocks;
-            int span = (radiusBlocks >> 4) + 1;
-            for (int chunkX = cx - span; chunkX <= cx + span; chunkX++) {
-                for (int chunkZ = cz - span; chunkZ <= cz + span; chunkZ++) {
-                    // Solo cuentan chunks que caen COMPLETOS dentro del círculo. Incluir siempre el chunk
-                    // de aparición produciría falsos positivos cuando el radio es menor que su diagonal efectiva.
-                    if (farthestSquared(x, z, chunkX, chunkZ) > r2) {
-                        continue;
-                    }
-                    long key = Chunks.key(chunkX, chunkZ);
-                    if (radiusLimit != null) {
-                        categoryCount += tracker.chunkCategoryCount(id, key, category);
-                    }
-                    if (radiusTypeLimit != null) {
-                        typeCount += tracker.chunkTypeCount(id, key, type);
+                int categoryCount = 0;
+                int typeCount = 0;
+                double x = location.getX();
+                double z = location.getZ();
+                double r2 = (double) radiusBlocks * radiusBlocks;
+                int span = (radiusBlocks >> 4) + 1;
+                for (int chunkX = cx - span; chunkX <= cx + span; chunkX++) {
+                    for (int chunkZ = cz - span; chunkZ <= cz + span; chunkZ++) {
+                        // Solo cuentan chunks que caen COMPLETOS dentro del círculo. Incluir siempre el chunk
+                        // de aparición produciría falsos positivos cuando el radio es menor que su diagonal efectiva.
+                        if (farthestSquared(x, z, chunkX, chunkZ) > r2) {
+                            continue;
+                        }
+                        long key = Chunks.key(chunkX, chunkZ);
+                        if (radiusLimit != null) {
+                            categoryCount += tracker.chunkCategoryCount(id, key, category);
+                        }
+                        if (radiusTypeLimit != null) {
+                            typeCount += tracker.chunkTypeCount(id, key, type);
+                        }
                     }
                 }
-            }
                 if ((radiusLimit != null && categoryCount >= radiusLimit)
                         || (radiusTypeLimit != null && typeCount >= radiusTypeLimit)) {
                     return "radius";
