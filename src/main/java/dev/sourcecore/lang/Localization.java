@@ -113,6 +113,9 @@ public final class Localization {
         if (!root.startsWith(dataDirectory)) {
             throw new IOException("La carpeta lang sale del directorio de datos del plugin.");
         }
+        if (Files.isSymbolicLink(root)) {
+            throw new IOException("La carpeta lang no puede ser un enlace simbólico.");
+        }
         Files.createDirectories(root);
         if (Files.isSymbolicLink(root)) {
             throw new IOException("La carpeta lang no puede ser un enlace simbólico.");
