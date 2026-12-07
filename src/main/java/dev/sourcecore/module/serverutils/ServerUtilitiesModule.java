@@ -77,7 +77,12 @@ public final class ServerUtilitiesModule extends AbstractModule {
             } else if (sender instanceof Player player) {
                 world = player.getWorld();
             } else {
-                world = Bukkit.getWorlds().get(0);
+                List<World> loadedWorlds = Bukkit.getWorlds();
+                if (loadedWorlds.isEmpty()) {
+                    plugin.messenger().error(sender, "server.world.none");
+                    return;
+                }
+                world = loadedWorlds.get(0);
             }
             Messenger m = plugin.messenger();
             m.sendRaw(sender, "server.world.header", Messenger.p("world", world.getName()));
