@@ -105,6 +105,7 @@ public final class ModuleManager {
             return true;
         } catch (RuntimeException ex) {
             plugin.getLogger().log(Level.SEVERE, "No se pudo activar el módulo " + id, ex);
+            active.remove(id);
             safeDisable(module);
             plugin.commands().unregisterAll(id);
             return false;
