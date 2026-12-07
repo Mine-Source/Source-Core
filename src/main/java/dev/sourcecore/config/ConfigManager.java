@@ -10,6 +10,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -42,24 +43,27 @@ public final class ConfigManager {
         this.plugin = plugin;
     }
 
-    /** Carga todos los archivos. Si uno es inválido se usa su versión por defecto en memoria. */
+    /** Carga todos los archivos. Un YAML inválido se conserva y se sustituye por el recurso del JAR. */
     public List<String> loadAll() {
         List<String> errors = new ArrayList<>();
-        plugin.getDataFolder().mkdirs();
         for (String name : FILES) {
-            File file = new File(plugin.getDataFolder(), name);
-            if (!file.exists()) {
-                plugin.saveResource(name, false);
-            }
             defaults.put(name, loadBundled(name));
+            Path file = null;
             try {
+                file = safeConfigPath(name);
                 configs.put(name, loadFile(name));
             } catch (IOException | InvalidConfigurationException ex) {
                 errors.add(name + ": " + ex.getMessage());
-                plugin.getLogger().log(Level.SEVERE, "Configuración inválida en " + name + ", se usan los valores por defecto", ex);
-                YamlConfiguration fallback = loadBundled(name);
-                fallback.setDefaults(loadBundled(name));
-                configs.put(name, fallback);
+                plugin.getLogger().log(Level.SEVERE, "Configuración inválida en " + name + "; se conservará el archivo y se usarán los valores predeterminados.", ex);
+                if (file != null) {
+                    try {
+                        quarantineAndRestore(name, file);
+                    } catch (IOException recoveryFailure) {
+                        ex.addSuppressed(recoveryFailure);
+                        plugin.getLogger().log(Level.SEVERE, "No se pudo restaurar el archivo de configuración " + name, recoveryFailure);
+                    }
+                }
+                configs.put(name, fallback(name));
             }
         }
         return errors;
@@ -67,19 +71,26 @@ public final class ConfigManager {
 
     /**
      * Recarga de forma segura: si algún archivo es inválido, no se aplica nada y se devuelven los errores.
+     * Los archivos dañados se conservan y se restaura su recurso predeterminado para la siguiente recarga.
      */
     public List<String> reload() {
         List<String> errors = new ArrayList<>();
         Map<String, YamlConfiguration> fresh = new ConcurrentHashMap<>();
         for (String name : FILES) {
+            Path file = null;
             try {
-                File file = new File(plugin.getDataFolder(), name);
-                if (!file.exists()) {
-                    plugin.saveResource(name, false);
-                }
+                file = safeConfigPath(name);
                 fresh.put(name, loadFile(name));
             } catch (IOException | InvalidConfigurationException ex) {
                 errors.add(name + ": " + ex.getMessage());
+                if (file != null) {
+                    try {
+                        quarantineAndRestore(name, file);
+                    } catch (IOException recoveryFailure) {
+                        ex.addSuppressed(recoveryFailure);
+                        plugin.getLogger().log(Level.SEVERE, "No se pudo conservar/restaurar " + name, recoveryFailure);
+                    }
+                }
             }
         }
         if (errors.isEmpty()) {
@@ -100,17 +111,21 @@ public final class ConfigManager {
                 errors.add("Archivo de configuración no permitido: " + name);
                 continue;
             }
+            Path file = null;
             try {
-                File file = new File(plugin.getDataFolder(), name);
-                if (!file.exists()) {
-                    plugin.saveResource(name, false);
-                }
+                file = safeConfigPath(name);
                 fresh.put(name, loadFile(name));
             } catch (IOException | InvalidConfigurationException ex) {
                 errors.add(name + ": " + ex.getMessage());
-                YamlConfiguration fallback = loadBundled(name);
-                fallback.setDefaults(loadBundled(name));
-                fresh.put(name, fallback);
+                if (file != null) {
+                    try {
+                        quarantineAndRestore(name, file);
+                    } catch (IOException recoveryFailure) {
+                        ex.addSuppressed(recoveryFailure);
+                        plugin.getLogger().log(Level.SEVERE, "No se pudo conservar/restaurar " + name, recoveryFailure);
+                    }
+                }
+                fresh.put(name, fallback(name));
             }
         }
         configs.putAll(fresh);
@@ -118,10 +133,78 @@ public final class ConfigManager {
     }
 
     private YamlConfiguration loadFile(String name) throws IOException, InvalidConfigurationException {
+        Path file = safeConfigPath(name);
+        if (Files.isSymbolicLink(file)
+                || (Files.exists(file, LinkOption.NOFOLLOW_LINKS) && !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS))) {
+            throw new IOException("El archivo no es regular o es un enlace simbólico: " + name);
+        }
+        if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
+            restoreBundled(name, file);
+        }
+        if (Files.isSymbolicLink(file) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("No se pudo crear un archivo de configuración local seguro: " + name);
+        }
         YamlConfiguration cfg = new YamlConfiguration();
-        cfg.load(new File(plugin.getDataFolder(), name));
+        cfg.load(file.toFile());
         cfg.setDefaults(defaults.getOrDefault(name, loadBundled(name)));
         return cfg;
+    }
+
+    private YamlConfiguration fallback(String name) {
+        YamlConfiguration cfg = loadBundled(name);
+        cfg.setDefaults(loadBundled(name));
+        return cfg;
+    }
+
+    private Path safeConfigPath(String name) throws IOException {
+        requireAllowedFile(name);
+        Path root = plugin.getDataFolder().toPath().toAbsolutePath().normalize();
+        Files.createDirectories(root);
+        Path target = root.resolve(name).normalize();
+        if (!target.startsWith(root) || !root.equals(target.getParent())
+                || !target.getParent().toRealPath().startsWith(root.toRealPath())) {
+            throw new IOException("Ruta de configuración fuera del directorio de SourceCore: " + name);
+        }
+        return target;
+    }
+
+    private void quarantineAndRestore(String name, Path file) throws IOException {
+        if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
+            Path broken = file.resolveSibling(name + ".broken-" + STAMP.format(LocalDateTime.now())
+                    + "-" + UUID.randomUUID().toString().substring(0, 8));
+            Files.move(file, broken);
+            plugin.getLogger().warning("Configuración dañada conservada en: " + broken.getFileName());
+        }
+        restoreBundled(name, file);
+    }
+
+    private void restoreBundled(String name, Path target) throws IOException {
+        if (Files.isSymbolicLink(target)) {
+            throw new IOException("No se sobrescribirá un enlace simbólico de configuración: " + name);
+        }
+        Path temporary = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".restore.tmp");
+        try {
+            try (InputStream resource = plugin.getResource(name)) {
+                if (resource == null) {
+                    throw new IOException("No existe el recurso predeterminado: " + name);
+                }
+                Files.copy(resource, temporary, StandardCopyOption.REPLACE_EXISTING);
+            }
+            if (Files.isSymbolicLink(target)) {
+                throw new IOException("La ruta de configuración se convirtió en un enlace simbólico: " + name);
+            }
+            moveAtomically(temporary, target);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
+
+    private static void moveAtomically(Path source, Path target) throws IOException {
+        try {
+            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException ex) {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     private YamlConfiguration loadBundled(String name) {
