@@ -579,71 +579,20 @@ public final class EntityTracker implements Listener {
     public synchronized int chunkCategoryCountWithinRadius(UUID world, int centerX, int centerZ,
                                                              double x, double z, int radiusBlocks,
                                                              EntityCategory category) {
-        return countWithinRadius(world, centerX, centerZ, x, z, radiusBlocks, category, null);
+        Map<Long, ChunkStats> worldStats = stats.get(world);
+        return ChunkRadiusQuery.count(worldStats, centerX, centerZ, x, z, radiusBlocks,
+                chunk -> chunk.categories[category.ordinal()]);
     }
 
     /** Entidades de un tipo exacto en un radio horizontal, usando el índice de chunks bajo un único lock. */
     public synchronized int chunkTypeCountWithinRadius(UUID world, int centerX, int centerZ,
                                                         double x, double z, int radiusBlocks,
                                                         EntityType type) {
-        return countWithinRadius(world, centerX, centerZ, x, z, radiusBlocks, null, type);
-    }
-
-    private int countWithinRadius(UUID world, int centerX, int centerZ, double x, double z,
-                                  int radiusBlocks, EntityCategory category, EntityType type) {
         Map<Long, ChunkStats> worldStats = stats.get(world);
-        if (worldStats == null || worldStats.isEmpty()) {
-            return 0;
-        }
-        int span = (radiusBlocks >> 4) + 1;
-        double radiusSquared = (double) radiusBlocks * radiusBlocks;
-        long gridCells = (2L * span + 1L) * (2L * span + 1L);
-        int total = 0;
-
-        // Para radios pequeños, las consultas directas al índice son más baratas. Para radios grandes,
-        // recorrer solo los chunks que contienen entidades evita miles de búsquedas vacías.
-        if (gridCells <= worldStats.size()) {
-            for (int chunkX = centerX - span; chunkX <= centerX + span; chunkX++) {
-                for (int chunkZ = centerZ - span; chunkZ <= centerZ + span; chunkZ++) {
-                    if ((chunkX != centerX || chunkZ != centerZ)
-                            && farthestSquared(x, z, chunkX, chunkZ) > radiusSquared) {
-                        continue;
-                    }
-                    ChunkStats chunk = worldStats.get(Chunks.key(chunkX, chunkZ));
-                    if (chunk != null) {
-                        total += category != null ? chunk.categories[category.ordinal()]
-                                : chunk.types.getOrDefault(type, 0);
-                    }
-                }
-            }
-        } else {
-            for (Map.Entry<Long, ChunkStats> entry : worldStats.entrySet()) {
-                long key = entry.getKey();
-                int chunkX = Chunks.x(key);
-                int chunkZ = Chunks.z(key);
-                if (chunkX < centerX - span || chunkX > centerX + span
-                        || chunkZ < centerZ - span || chunkZ > centerZ + span) {
-                    continue;
-                }
-                if ((chunkX != centerX || chunkZ != centerZ)
-                        && farthestSquared(x, z, chunkX, chunkZ) > radiusSquared) {
-                    continue;
-                }
-                ChunkStats chunk = entry.getValue();
-                total += category != null ? chunk.categories[category.ordinal()]
-                        : chunk.types.getOrDefault(type, 0);
-            }
-        }
-        return total;
+        return ChunkRadiusQuery.count(worldStats, centerX, centerZ, x, z, radiusBlocks,
+                chunk -> chunk.types.getOrDefault(type, 0));
     }
 
-    private static double farthestSquared(double x, double z, int chunkX, int chunkZ) {
-        double minX = chunkX * 16.0;
-        double minZ = chunkZ * 16.0;
-        double dx = Math.max(Math.abs(x - minX), Math.abs(x - (minX + 16.0)));
-        double dz = Math.max(Math.abs(z - minZ), Math.abs(z - (minZ + 16.0)));
-        return dx * dx + dz * dz;
-    }
 
     /** Tipos y cantidades de entidades de un chunk (copia independiente). */
     public synchronized Map<EntityType, Integer> chunkTypeTotals(UUID world, long chunkKey) {
