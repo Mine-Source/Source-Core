@@ -257,6 +257,7 @@ gui:
     entry: "<gray>Copias disponibles: <white><count>\n<yellow>Clic para restaurar la más reciente"
     none: "<red>No hay copias de <white><file></white>."
     restored: "<green><white><file></white> restaurado desde su copia."
+    reload-failed: "<red>La copia de <white><file></white> se restauró en disco, pero la recarga falló. Revisa la consola; los ajustes activos no cambiaron.</red>"
     title: "<dark_aqua>Copias de seguridad"
   redstone-settings:
     title: "<dark_aqua>Opciones de redstone"
