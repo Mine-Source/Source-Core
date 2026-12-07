@@ -161,6 +161,9 @@ public final class SourceCoreCommand extends SimpleCommand {
         List<String> errors = plugin.reloadAll();
         if (errors.isEmpty()) {
             msg().ok(sender, "system.reloaded");
+            if (plugin.storageRestartPending()) {
+                msg().sendRaw(sender, "system.storage-restart-required");
+            }
         } else {
             msg().error(sender, "system.reload-failed", Messenger.p("errors", String.join("; ", errors)));
         }
