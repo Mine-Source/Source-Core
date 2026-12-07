@@ -56,7 +56,7 @@ public final class PlayerInfoModule extends AbstractModule {
     }
 
     private Player onlinePlayer(String name) {
-        Player exact = onlinePlayer(name);
+        Player exact = Bukkit.getPlayerExact(name);
         if (exact != null) {
             return exact;
         }
