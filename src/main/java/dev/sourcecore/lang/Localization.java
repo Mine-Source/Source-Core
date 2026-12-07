@@ -55,7 +55,11 @@ public final class Localization {
     }
 
     public Path langDir() {
-        return plugin.getDataFolder().toPath().resolve("lang");
+        try {
+            return safeLangRoot();
+        } catch (IOException ex) {
+            throw new IllegalStateException("La carpeta lang no es segura o no está disponible.", ex);
+        }
     }
 
     /** Carga (y copia desde el JAR si faltan) todos los idiomas. */
