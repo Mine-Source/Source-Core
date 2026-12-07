@@ -8,7 +8,9 @@ import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -181,11 +183,21 @@ public final class PlayerService {
     public void flushAll() {
         List<CompletableFuture<Void>> saves = new ArrayList<>();
         List<PlayerData> finalSnapshots = new ArrayList<>();
+        Set<UUID> captured = new HashSet<>();
         for (Player player : plugin.getServer().getOnlinePlayers()) {
+            UUID uuid = player.getUniqueId();
             saves.add(handleQuit(player));
-            PlayerData data = cache.get(player.getUniqueId());
-            if (data != null) {
+            PlayerData data = cache.get(uuid);
+            if (data != null && captured.add(uuid)) {
                 finalSnapshots.add(data.copy());
+            }
+        }
+        // Incluye también jugadores que ya salieron pero cuyo guardado de quit aún no terminó
+        // o falló. En apagado no se puede depender de un callback que programe otro reintento Bukkit.
+        for (Map.Entry<UUID, PlayerData> entry : cache.entrySet()) {
+            if (captured.add(entry.getKey())) {
+                finalSnapshots.add(entry.getValue().copy());
+                saves.add(save(entry.getValue()));
             }
         }
         pendingLoads.clear();
