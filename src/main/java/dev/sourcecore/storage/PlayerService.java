@@ -99,6 +99,10 @@ public final class PlayerService {
     public PlayerData ensure(Player player) {
         UUID uuid = player.getUniqueId();
         PlayerData data = cache.get(uuid);
+        if (data != null) {
+            // Un guardado de salida fallido puede conservar datos en caché; descarta la carga duplicada de pre-login.
+            pendingLoads.remove(uuid);
+        }
         if (data == null) {
             PendingLoad pending = pendingLoads.remove(uuid);
             if (pending == null || System.nanoTime() - pending.loadedAtNanos() > PENDING_LOAD_TTL_NANOS) {
