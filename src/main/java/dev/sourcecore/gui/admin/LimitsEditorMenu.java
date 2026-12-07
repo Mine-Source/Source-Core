@@ -158,8 +158,10 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
     @Override
     protected void onSelect(String key, MenuItem.MenuClick click) {
         if (click.isRight()) {
-            cfg().set(path + "." + key, null);
-            persist("gui.limits.removed", key);
+            new ConfirmMenu(plugin, viewer, "gui.limits.remove-confirm", () -> {
+                cfg().set(path + "." + key, null);
+                persist("gui.limits.removed", key);
+            }, this::open, Messenger.p("key", key)).open();
             return;
         }
         if ((kind == Kind.REDSTONE || kind == Kind.REDSTONE_REGION) && click.isShift()) {
