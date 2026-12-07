@@ -1009,6 +1009,9 @@ gui:
     cleanup-min-age:
       desc: "<gray>What it does: Items newer than this are never cleaned.\n<gray>Consequences: Protects what a player just dropped."
       name: "<aqua>Minimum item age to clean (s)"
+    cleanup-protect-valuables:
+      desc: "<gray>What it does: Protects valuable stackable resources even without metadata.\n<gray>Consequences: Disable only if you accept that cleanup may remove them."
+      name: "<aqua>Protect valuable resources"
     cleanup-protect:
       desc: "<gray>What it does: Items and mobs this close to a player are not cleaned.\n<gray>Consequences: 0 disables the protection."
       name: "<aqua>Radius protected near players"
