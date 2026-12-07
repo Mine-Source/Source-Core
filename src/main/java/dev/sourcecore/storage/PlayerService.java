@@ -7,10 +7,15 @@ import org.bukkit.Bukkit;
 import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 
@@ -123,24 +128,57 @@ public final class PlayerService {
         save(data);
     }
 
-    public void handleQuit(Player player) {
+    public CompletableFuture<Void> handleQuit(Player player) {
         UUID uuid = player.getUniqueId();
         pendingLoads.remove(uuid);
-        PlayerData data = cache.remove(uuid);
+        PlayerData data = cache.get(uuid);
         if (data == null) {
-            return;
+            return CompletableFuture.completedFuture(null);
         }
         data.lastSeen(System.currentTimeMillis());
         data.playtimeTicks(playtimeTicks(player));
-        save(data);
+        CompletableFuture<Void> future = save(data);
+        future.whenComplete((ignored, ex) -> completeQuitSave(uuid, data, 1, ex));
+        return future;
     }
 
-    /** Guarda y libera a todos los jugadores (apagado). */
-    public void flushAll() {
-        for (Player player : plugin.getServer().getOnlinePlayers()) {
-            handleQuit(player);
+    private void completeQuitSave(UUID uuid, PlayerData data, int attempt, Throwable failure) {
+        try {
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (failure == null) {
+                    if (Bukkit.getPlayer(uuid) == null) {
+                        cache.remove(uuid, data);
+                    }
+                    return;
+                }
+                if (attempt < 3 && plugin.isEnabled() && cache.get(uuid) == data) {
+                    long delay = 100L * attempt;
+                    try {
+                        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                            if (cache.get(uuid) == data) {
+                                save(data).whenComplete((ignored, retryFailure) ->
+                                        completeQuitSave(uuid, data, attempt + 1, retryFailure));
+                            }
+                        }, delay);
+                    } catch (IllegalPluginAccessException ignored) {
+                        // El plugin está apagándose; flushAll() ya espera las escrituras aceptadas.
+                    }
+                } else if (failure != null) {
+                    plugin.getLogger().log(Level.SEVERE,
+                            "No se pudo persistir la salida de " + data.name() + " tras " + attempt + " intentos", failure);
+                }
+            });
+        } catch (IllegalPluginAccessException ignored) {
+            // El plugin ya está apagándose; no se accede a Bukkit desde el hilo de SQLite.
         }
-        cache.clear();
+    }
+
+    /** Guarda y espera las escrituras de salida antes de cerrar SQLite (apagado). */
+    public void flushAll() {
+        List<CompletableFuture<Void>> saves = new ArrayList<>();
+        for (Player player : plugin.getServer().getOnlinePlayers()) {
+            saves.add(handleQuit(player));
+        }
         pendingLoads.clear();
         synchronized (this) {
             if (pendingCleanup != null) {
@@ -148,6 +186,17 @@ public final class PlayerService {
                 pendingCleanup = null;
             }
         }
+        if (!saves.isEmpty()) {
+            try {
+                CompletableFuture.allOf(saves.toArray(CompletableFuture[]::new)).get(8, TimeUnit.SECONDS);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                plugin.getLogger().log(Level.SEVERE, "Se interrumpió el guardado final de jugadores", ex);
+            } catch (ExecutionException | TimeoutException ex) {
+                plugin.getLogger().log(Level.SEVERE, "No todas las escrituras de jugadores terminaron antes del cierre", ex);
+            }
+        }
+        cache.clear();
     }
 
     public static long playtimeTicks(Player player) {
