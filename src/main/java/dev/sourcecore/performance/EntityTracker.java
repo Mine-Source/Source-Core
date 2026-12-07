@@ -253,7 +253,8 @@ public final class EntityTracker implements Listener {
         populateTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             long deadline = System.nanoTime() + populateBudgetNanos();
             int work = 0;
-            while (true) {
+            try {
+                while (true) {
                 if (entities[0] != null) {
                     while (indexes[1] < entities[0].length) {
                         Entity entity = entities[0][indexes[1]++];
