@@ -46,7 +46,7 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
             PotionEffectType.POISON, PotionEffectType.WITHER, PotionEffectType.LEVITATION,
             PotionEffectType.DARKNESS, PotionEffectType.UNLUCK);
 
-    private record FlightState(boolean allowFlight, boolean flying) {
+    private record FlightState(GameMode gameMode, boolean allowFlight, boolean flying) {
     }
 
     private record SpeedState(float walkSpeed, float flySpeed, boolean walkChanged, boolean flyChanged) {
@@ -433,7 +433,7 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
             UUID id = target.getUniqueId();
             boolean enable = !fly.contains(id);
             if (enable) {
-                originalFlight.putIfAbsent(id, new FlightState(target.getAllowFlight(), target.isFlying()));
+                originalFlight.putIfAbsent(id, new FlightState(target.getGameMode(), target.getAllowFlight(), target.isFlying()));
                 fly.add(id);
                 target.setAllowFlight(true);
                 if (!target.isOnGround()) {
@@ -471,12 +471,15 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
         if (mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR) {
             return;
         }
-        if (player.isFlying() && !original.flying()) {
+        boolean originallyCreative = original.gameMode() == GameMode.CREATIVE
+                || original.gameMode() == GameMode.SPECTATOR;
+        if (player.isFlying() && (!original.flying() || originallyCreative)) {
             noFallUntilNanos.put(player.getUniqueId(), System.nanoTime() + 15_000_000_000L);
             player.setFlying(false);
         }
-        // No reanuda un vuelo antiguo si el jugador aterrizó mientras el módulo estaba activo.
-        player.setAllowFlight(original.allowFlight());
+        // No trasladar el permiso de vuelo creativo/espectador a supervivencia o aventura.
+        // Si se activó en supervivencia, sí se conserva el estado previo de otro proveedor de vuelo.
+        player.setAllowFlight(originallyCreative ? false : original.allowFlight());
     }
 
     private final class SpeedCommand extends SimpleCommand {
