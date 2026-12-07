@@ -186,11 +186,15 @@ In addition to category limits, `entity-limiter.per-world.types.<world>` lets yo
   synchronous chunk scans inside `CreatureSpawnEvent` and prevents decisions based on incomplete counters. Other
   plugins can check `entities().isTrackingComplete()` in the API.
 - **Per-radius limits:** counting is per chunk, not by exact entity distance. For a radius of R blocks around the spawn
-  point, chunks that fall entirely inside the circle are summed, plus always the spawn chunk. The spawn chunk can
-  include entities outside the configured radius, while other chunks that only intersect the circle's edge are omitted.
-  This is an approximation and can overcount or undercount compared with a true circular radius; radii under 16 only
-  count the spawn chunk.
-- **Item stacking:** merges nearby identical items, preserving every unit. Each spatial lookup examines at most 128 candidates; extremely dense chunks may defer some merges to later checks, but the budget never deletes or alters items.
+  point, only chunks that fall entirely inside the circle are counted. Intersecting chunks are omitted, including the
+  spawn chunk when it does not fit completely inside the radius. This is a conservative approximation: it avoids
+  counting entities that may be outside the radius, but can undercount near the boundary and is not an exact
+  per-entity distance check. Small radii or spawn points near chunk edges may count no chunks; use a sufficiently
+  large radius and account for this limitation.
+- **Item stacking:** merges nearby identical items only after both stacks reach the configured minimum age, preserving
+  every unit and pickup delay. Each spatial lookup examines at most 128 candidates and rotates its starting chunk to
+  avoid starving neighboring chunks; extremely dense areas may defer some merges to later checks, but the budget never
+  deletes or alters items.
 - **Redstone limiter:** `ALERT` by default; `LIMIT` cancels activations over the window threshold. No destructive actions.
 
 **3D redstone regions:** in addition to global per-block and per-chunk limits, `redstone-limiter.regions` supports up to 128 cuboid regions per world with inclusive X/Y/Z coordinates and per-mechanism thresholds. Regional limits apply alongside global limits; world, block and chunk exemptions take precedence. `piston-max-moved-blocks` optionally cancels piston extensions/retractions that move more than the configured threshold (0 = disabled). Create, edit and delete regions in Tools → Redstone regions; per-mechanism thresholds are edited from that menu. This does not force-load chunks or scan blocks.
