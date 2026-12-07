@@ -67,6 +67,9 @@ public final class Migrations {
                     + "). Se cancela el inicio para evitar degradar o dañar los datos.");
         }
         boolean previousAutoCommit = connection.getAutoCommit();
+        if (!previousAutoCommit) {
+            throw new SQLException("Las migraciones no pueden ejecutarse dentro de una transacción existente.");
+        }
         Throwable failure = null;
         try {
             connection.setAutoCommit(false);
