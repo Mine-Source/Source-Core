@@ -110,9 +110,11 @@ public final class PlayerService {
     }
 
     public CompletableFuture<Void> save(PlayerData data) {
-        return repository.save(data).exceptionally(ex -> {
-            plugin.getLogger().log(Level.WARNING, "No se pudieron guardar los datos de " + data.name(), ex);
-            return null;
+        // Registra el fallo sin convertir el future en éxito: los llamadores pueden detectar la pérdida de escritura.
+        return repository.save(data).whenComplete((ignored, ex) -> {
+            if (ex != null) {
+                plugin.getLogger().log(Level.WARNING, "No se pudieron guardar los datos de " + data.name(), ex);
+            }
         });
     }
 
