@@ -99,7 +99,7 @@ public final class SelectorMenu<T> extends PagedMenu<T> {
                 material -> material.name(), onPick, parent);
     }
 
-    /** Selector de mecanismos de redstone; incluye REDSTONE_WIRE aunque no tenga item propio. */
+    /** Selector de materiales limitables; incluye REDSTONE_WIRE aunque no tenga item propio. */
     public static SelectorMenu<Material> blockLimitMaterials(SourceCorePlugin plugin, Player viewer, String titleKey,
                                                            Supplier<Menu> parent, Consumer<Material> onPick) {
         List<Material> list = new ArrayList<>();
