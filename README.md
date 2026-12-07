@@ -688,7 +688,7 @@ Además de los límites por categoría, `entity-limiter.per-world.types.<mundo>`
 
 ### 13.2 Unión de ítems (`item-stacking`)
 
-Agrupa ítems iguales del suelo cercanos en pilas más grandes, reduciendo entidades. Solo fusiona entidades asentadas y no incendiadas, y exige que coincidan los estados de invulnerabilidad, brillo, silencio, dueño, lanzador, pickup delay y duración. La búsqueda espacial revisa como máximo 128 candidatos por comprobación; en chunks extremadamente densos puede dejar alguna fusión pendiente para comprobaciones posteriores, pero nunca modifica ni elimina objetos por superar ese presupuesto.
+Agrupa ítems iguales del suelo cercanos en pilas más grandes, reduciendo entidades. Solo fusiona entidades asentadas y no incendiadas, con una diferencia de edad máxima de 200 ticks; también exige que coincidan invulnerabilidad, brillo, silencio, dueño, lanzador, pickup delay y duración. La búsqueda espacial revisa como máximo 128 candidatos por comprobación; en chunks extremadamente densos puede dejar alguna fusión pendiente para comprobaciones posteriores, pero nunca modifica ni elimina objetos por superar ese presupuesto.
 
 ```yaml
 item-stacking:
