@@ -184,7 +184,7 @@ jobs:
           PAPER_USER_AGENT: MineSource-SourceCore-CI/1.0 (https://github.com/Mine-Source/Source-Core)
         run: |
           curl -fsSL -H "User-Agent: ${PAPER_USER_AGENT}" \
-            "https://fill.papermc.io/v3/projects/paper/versions/1.21.11/builds?channel=STABLE" \
+            "https://fill.papermc.io/v3/projects/paper/versions/1.21.11/builds" \
             -o paper-builds.json
           PAPER_URL="$(jq -r 'first(.[] | select(.channel == "STABLE") | .downloads["server:default"].url) // empty' paper-builds.json)"
           PAPER_SHA="$(jq -r 'first(.[] | select(.channel == "STABLE") | .downloads["server:default"].checksums.sha256) // empty' paper-builds.json)"
