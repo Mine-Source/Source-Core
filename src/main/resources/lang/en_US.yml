@@ -1484,10 +1484,6 @@ optimize:
     gameplay: "Minimal changes to explosion damage."
     impact: "Less lag in large explosions."
     reason: "Optimizes explosion calculation."
-  paper-per-player-spawns:
-    gameplay: "Each player has their own mob cap."
-    impact: "Fairer spawn distribution."
-    reason: "Computes mob caps per player instead of globally."
   paper-redstone:
     gameplay: "Redstone dust behavior changes. Validate clocks, farms and circuits before applying."
     impact: "Much faster redstone."
