@@ -45,6 +45,7 @@
 - [ ] Probar `/hat` con mano vacía, pila, casco equipado y Binding Curse; no perder objetos.
 - [ ] Probar `/dispose`; solo debe destruir lo depositado voluntariamente.
 - [ ] Abrir `/dispose`, depositar objetos y desactivar/recargar `player-utilities`; los objetos deben volver al inventario o al suelo, nunca destruirse por el cierre automático.
+- [ ] Con inventario lleno, cancelar `ItemSpawnEvent`; los objetos devueltos/sobrantes deben intentar guardarse en el ender chest y notificarlo. Si ambos inventarios están llenos, debe registrarse un error crítico visible, nunca descartarse silenciosamente.
 - [ ] Probar `/heal`, `/feed`, `/ext`, `/god`, `/fly` y `/speed`; comprobar restauración de valores previos al desactivar.
 - [ ] Activar `/fly` mientras se cae y mientras se salta/está en suelo; el detector debe usar datos del servidor y no el `isOnGround()` del cliente.
 - [ ] Probar `/repair` y `/repair all` con objetos dañados en hotbar, inventario, offhand y armadura configurable.
