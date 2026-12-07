@@ -333,7 +333,9 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
             }
             try {
                 Map<Integer, ItemStack> enderLeftovers = player.getEnderChest().addItem(left);
-                if (!enderLeftovers.isEmpty()) {
+                if (enderLeftovers.isEmpty()) {
+                    plugin.messenger().send(player, "player.items.returned-to-enderchest");
+                } else {
                     plugin.getLogger().severe("No se pudieron devolver " + left.getAmount() + " " + left.getType()
                             + " a " + player.getName() + ": inventario y ender chest llenos o spawn cancelado.");
                     plugin.messenger().error(player, "errors.internal");
