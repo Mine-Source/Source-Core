@@ -85,7 +85,9 @@ public final class SelectorMenu<T> extends PagedMenu<T> {
                                                    boolean blocksOnly, Supplier<Menu> parent, Consumer<Material> onPick) {
         List<Material> list = new ArrayList<>();
         for (Material material : Material.values()) {
-            if (material.isLegacy() || material.isAir() || !material.isItem()) {
+            // REDSTONE_WIRE no tiene item propio, pero sí es un bloque configurable del RedstoneLimiter.
+            if (material.isLegacy() || material.isAir()
+                    || (!material.isItem() && material != Material.REDSTONE_WIRE)) {
                 continue;
             }
             if (blocksOnly && !material.isBlock()) {
