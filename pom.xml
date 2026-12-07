@@ -6,7 +6,7 @@
 
     <groupId>dev.sourcecore</groupId>
     <artifactId>SourceCore</artifactId>
-    <version>1.0.7</version>
+    <version>1.0.8</version>
     <packaging>jar</packaging>
     <name>SourceCore</name>
     <description>SourceCore - The essentials, perfected.</description>
