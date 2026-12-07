@@ -886,6 +886,8 @@ personalizados).
 **Crear un idioma nuevo:** duplica `es_ES` o `en_US` desde el gestor, ponle un código (p. ej. `fr_FR`), y
 tradúcelo desde el editor.
 
+Si un archivo de idioma contiene YAML inválido, SourceCore lo conserva con sufijo `.broken-*`; para `es_ES` y `en_US` restaura el recurso incluido en el JAR y mantiene el idioma disponible.
+
 ### Editor de traducciones (en el juego)
 
 Elige un idioma → **Editar** → una de las **13 categorías**: General, Comandos, Errores, Jugador, AFK,
