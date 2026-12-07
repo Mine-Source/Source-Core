@@ -641,6 +641,11 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
                 plugin.messenger().error(player, "player.more.unstackable");
                 return;
             }
+            // Nunca reduz una pila anómala: /more solo completa pilas válidas que aún tienen espacio.
+            if (hand.getAmount() >= max) {
+                plugin.messenger().error(player, "player.more.full");
+                return;
+            }
             hand.setAmount(max);
             player.getInventory().setItemInMainHand(hand);
             plugin.messenger().ok(player, "player.more.done", Messenger.p("amount", max),
