@@ -436,6 +436,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         Block block = event.getBlock();
         Material from = block.getType();
         Material to = event.getNewState().getType();
+        if (from == to) return;
         if (tracked.contains(from) || tracked.contains(to)) {
             invalidate(block);
             if (tracked.contains(from)) recordChange("remove", block, from, null);
@@ -472,6 +473,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         Block source = event.getBlock();
         Block target = event.getToBlock();
         Material material = source.getType();
+        if (target.getType() == material) return;
         if (tracked.contains(material) || tracked.contains(target.getType())) {
             invalidate(target);
             if (tracked.contains(material)) recordChange("place", target, material, null);
@@ -484,6 +486,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
             Block block = state.getBlock();
             Material from = block.getType();
             Material to = state.getType();
+            if (from == to) continue;
             if (tracked.contains(from) || tracked.contains(to)) {
                 invalidate(block);
                 if (tracked.contains(from)) recordChange("remove", block, from, null);
