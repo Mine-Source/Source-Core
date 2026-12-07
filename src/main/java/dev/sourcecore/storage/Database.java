@@ -194,7 +194,7 @@ public final class Database implements AutoCloseable {
         cleanup.start();
     }
 
-    private void closeConnection() {
+    private synchronized void closeConnection() {
         try {
             if (connection != null && !connection.isClosed()) {
                 connection.close();
