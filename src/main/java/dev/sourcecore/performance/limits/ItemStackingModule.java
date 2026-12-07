@@ -116,7 +116,7 @@ public final class ItemStackingModule extends AbstractModule implements Listener
             return false;
         }
         Material type = item.getItemStack().getType();
-        if (blacklist.contains(type) || (!whitelist.isEmpty() && !whitelist.contains(type))) {
+        if (type.isAir() || item.getItemStack().getAmount() <= 0 || blacklist.contains(type) || (!whitelist.isEmpty() && !whitelist.contains(type))) {
             return false;
         }
         // Entidades gestionadas por otros plugins (hologramas de objetos, decoración): no se tocan.
@@ -243,7 +243,8 @@ public final class ItemStackingModule extends AbstractModule implements Listener
             ItemMergeEvent mergeEvent = new ItemMergeEvent(source, target);
             Bukkit.getPluginManager().callEvent(mergeEvent);
             if (mergeEvent.isCancelled() || !source.isValid() || !target.isValid()
-                    || !eligible(source) || !eligible(target) || !compatible(source, target)) {
+                    || !eligible(source) || !eligible(target) || !compatible(source, target)
+                    || source.getLocation().distanceSquared(target.getLocation()) > radius * radius) {
                 continue;
             }
 
