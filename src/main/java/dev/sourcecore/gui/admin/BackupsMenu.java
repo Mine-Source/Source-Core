@@ -60,8 +60,20 @@ public final class BackupsMenu extends PagedMenu<String> {
         new ConfirmMenu(plugin, viewer, "gui.backups.confirm", () -> {
             try {
                 if (plugin.configs().rollback(file)) {
-                    plugin.modules().reconcile();
-                    plugin.modules().reloadActive();
+                    List<String> errors = plugin.reloadAll();
+                    if (!errors.isEmpty()) {
+                        plugin.getLogger().warning("Backup restored for " + file
+                                + " but the full configuration reload failed: " + String.join("; ", errors));
+                        msg().error(viewer, "gui.backups.reload-failed", Messenger.p("file", file));
+                        if (plugin.storageRestartPending() || "storage.yml".equals(file)) {
+                            msg().sendRaw(viewer, "gui.backups.restart-required", Messenger.p("file", file));
+                        }
+                        return;
+                    }
+                    if (plugin.storageRestartPending()) {
+                        msg().sendRaw(viewer, "gui.backups.restart-required", Messenger.p("file", file));
+                        return;
+                    }
                     msg().ok(viewer, "gui.backups.restored", Messenger.p("file", file));
                 }
             } catch (IOException | org.bukkit.configuration.InvalidConfigurationException ex) {

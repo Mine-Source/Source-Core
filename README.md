@@ -3,10 +3,7 @@
 Esta guía explica **qué hace cada parte de SourceCore, cómo se usa y cómo se configura**, paso a paso y sin dar
 nada por sabido. Si nunca has configurado un plugin, empieza por el capítulo 1 y sigue en orden.
 
-> **Aviso honesto:** La versión publicada se ha **compilado correctamente con GitHub Actions** y el JAR ha superado las verificaciones
-> estructurales del workflow. Eso confirma que el proyecto compila y que el paquete contiene sus recursos y SQLite;
-> **no sustituye las pruebas funcionales en un servidor Paper real**. No hay pruebas automatizadas: instala primero
-> en un servidor de pruebas y sigue la lista de verificación de esta guía. English version: [README.en.md](README.en.md).
+> **Aviso honesto:** La release base publicada es **v1.0.7**; la rama de preproducción prepara **v1.0.8**. GitHub Actions compila con Java 21, valida YAML y traducciones ES/EN, verifica los artefactos (incluidas las bibliotecas SQLite nativas Linux ARM64/x86_64) y arranca un servidor Paper 1.21.11 temporal para ejecutar smoke checks de consola en x86_64. El arranque nativo ARM64 sigue pendiente de validación en el host objetivo. No hay suite JUnit/Surefire ni pruebas automatizadas con jugadores o benchmarks: el smoke test confirma que el plugin arranca y responde a comandos de consola, pero **no sustituye la aceptación funcional en un servidor real con jugadores**. Instala primero en un servidor de pruebas y sigue la lista de verificación. Plan detallado: [PREPRODUCTION-TEST-PLAN.md](PREPRODUCTION-TEST-PLAN.md). English version: [README.en.md](README.en.md).
 
 ---
 
@@ -306,6 +303,7 @@ Abren la interfaz sin necesidad del bloque.
 | `/stonecutter` | Cortapiedras |
 | `/cartography` | Mesa de cartografía |
 | `/smithing` | Mesa de herrería |
+| `/enchanting` | Mesa de encantamientos |
 | `/enderchest [jugador]` | Cofre de ender (el tuyo o el de otro, con permiso) |
 | `/dispose` | Cubo de basura: **lo que dejes dentro se destruye** al cerrar |
 
@@ -430,7 +428,7 @@ interactions:
     slabs: true                # permite sentarse en losas
     max-distance: 3.0          # distancia máxima al bloque
     y-offset: -0.35            # altura del asiento (-1.0 a 1.0)
-    extra-materials: []        # otros bloques donde sentarse, p. ej. [OAK_FENCE]
+    extra-materials: []        # otros bloques sólidos donde sentarse, p. ej. [STONE]
     disabled-worlds: []        # mundos donde no se puede sentar
 ```
 
@@ -439,7 +437,7 @@ Necesita el permiso `sourcecore.sit` (por defecto, todos).
 Detalles de seguridad: cada asiento se identifica por **mundo + coordenadas** (dos mundos nunca comparten bloqueo),
 se exige espacio libre de dos bloques sobre el asiento (sin sólidos ni líquidos) y el asiento (un armor stand
 invisible **no persistente**, que nunca se guarda en disco) se elimina al bajar, desconectarse, morir,
-teletransportarse, romperse el bloque o apagar el módulo/servidor, devolviendo al jugador a una posición segura.
+teletransportarse, romperse el bloque o apagar el módulo/servidor, devolviendo al jugador a un suelo sólido cercano. La búsqueda de salida está limitada a 2 bloques y solo consulta chunks ya cargados; si no encuentra una posición segura local, no fuerza cargas ni teletransporta al jugador a la superficie.
 
 ---
 
@@ -469,8 +467,10 @@ Abre un menú con páginas informativas para jugadores. Se muestra automáticame
 guide:
   show-on-first-join: true
   pages:
-    start:      { icon: COMPASS,            slot: 10, command: help }
-    stations:   { icon: CRAFTING_TABLE,     slot: 12, command: craft }
+    start:      { icon: COMPASS,            slot: 10, command: sourcecore:help }
+    stations:   { icon: CRAFTING_TABLE,     slot: 12, command: sourcecore:craft }
+    info:       { icon: SPYGLASS,           slot: 14, command: sourcecore:list }
+    afk:        { icon: CLOCK,              slot: 16, command: sourcecore:afk }
     ...
 ```
 
@@ -535,6 +535,7 @@ Consultar historial: `/sourcecore alerts` (o menú *Alertas*). Otros plugins pue
 - Trabaja de forma **incremental** (poco a poco) y **nunca fuerza la carga de chunks**: solo mira lo que ya está
   cargado.
 - Un chunk se marca como acumulación cuando supera `hotspot-min-entities`.
+- Las alertas del monitor recalculan el ranking global de hotspots como máximo una vez por minuto; abrir `/sourcecore chunks` permite consultar el estado en ese momento.
 
 ```yaml
 analyzer:
@@ -557,7 +558,7 @@ Compara tu configuración con la recomendada para tu perfil y **propone cambios*
 
 ```
 /sourcecore optimize list              ← ver recomendaciones
-/sourcecore optimize apply [regla|all] ← preparar la aplicación (queda pendiente 60 s)
+/sourcecore optimize apply <regla> ← preparar una regla concreta (queda pendiente 60 s)
 /sourcecore optimize confirm           ← confirmar y aplicar
 ```
 
@@ -573,12 +574,15 @@ hace una **copia de seguridad** de los archivos afectados. Reglas disponibles:
 | `tracking-animals` / `tracking-monsters` | Rango de seguimiento de entidades |
 | `activation-animals` / `-monsters` / `-villagers` | Rango de activación (Spigot) |
 | `hopper-check` | Frecuencia de comprobación de tolvas |
-| `paper-autosave` | Chunks guardados por tick |
-| `paper-hopper-move-event` | Evento de movimiento de tolvas |
 | `paper-max-collisions` | Colisiones entre entidades |
 | `paper-optimize-explosions` | Cálculo de explosiones |
-| `paper-per-player-spawns` | Spawns por jugador |
-| `paper-redstone` | Implementación de redstone `alternate_current` |
+| `paper-redstone` | Implementación de redstone `ALTERNATE_CURRENT` |
+
+SourceCore tampoco recomienda automáticamente `entities.spawning.per-player-mob-spawns`: cambia cómo se reparte el cupo de mobs entre jugadores, no garantiza una mejora de rendimiento y puede aumentar la población total. Elige ese comportamiento manualmente si buscas ese tipo de distribución.
+
+SourceCore no modifica automáticamente `chunks.max-auto-save-chunks-per-tick`: Paper lo define como el máximo de chunks guardados por tick y no existe un valor universal que sea seguro recomendar sin medir el ritmo de guardado y la carga del servidor. Consulta la [documentación oficial de Paper](https://docs.papermc.io/paper/reference/world-configuration/).
+
+SourceCore tampoco recomienda desactivar `hopper.disable-move-event`: Paper advierte que rompe plugins de protección y otros que dependen de `InventoryMoveItemEvent`.
 
 Las distancias recomendadas por perfil se definen en `performance.yml`:
 
@@ -615,6 +619,9 @@ la nueva criatura** (nunca mata ni elimina las existentes). Es deliberadamente c
   Spawners, crianza, huevos, comandos, golems, raids, etc. **no se tocan** salvo que los añadas tú.
 - Los límites por defecto son altos (hostiles 80, animales 80, agua 40, ambientales 20, otros 80 por chunk).
 - Los jefes (`Boss`) nunca se limitan.
+- Los contadores solo incluyen entidades cargadas; SourceCore nunca fuerza carga de chunks. Los teleports entre mundos
+  se validan si el chunk de destino ya está cargado; si no lo está, se omiten los límites locales de chunk/radio y
+  solo se comprueba el límite del mundo.
 
 ```yaml
 entity-limiter:
@@ -626,6 +633,7 @@ entity-limiter:
       AMBIENT: 20
       OTHER_LIVING: 80
     types: {}            # límite por tipo exacto (prioridad sobre la categoría), p. ej. VILLAGER: 30
+# Si el nombre contiene ., %, o empieza por ~sc~, la clave usa ~sc~ + escapes (%2E para . y %25 para %).
   per-radius:
     radius: 32           # radio en bloques (0-512); ver "Cómo se cuenta el radio" abajo
     categories: {}
@@ -639,17 +647,17 @@ entity-limiter:
   exempt-types: []       # tipos de entidad que nunca se limitan
 ```
 
-Todo esto se edita desde la GUI: `/sourcecore` → **Herramientas** (por categoría, por tipo, por radio, por mundo) y
-categoría **Entidades** de los ajustes (motivos, tipos exentos, mundos). Cada vez que se bloquea una aparición se
+Todo esto se edita desde la GUI: `/sourcecore` → **Herramientas** (por categoría, por tipo, por radio y por mundo,
+incluidos límites por tipo exacto en un mundo) y categoría **Entidades** de los ajustes (motivos, tipos exentos, mundos). Cada vez que se bloquea una aparición se
 genera una alerta (con tiempo de espera para no saturar al staff). Este limitador no tiene permiso de bypass porque
 las apariciones no están ligadas a un jugador: usa `exempt-types` y `disabled-worlds`.
 
-**Cómo se cuenta el radio:** el rastreador cuenta entidades **por chunk**, no por bloque. Para un radio de R bloques
-alrededor del punto de aparición se suman los chunks que caen **completos** dentro del círculo y también siempre el
-chunk de la aparición. Es una aproximación, no una distancia exacta: el chunk de aparición puede contener entidades
-que estén fuera del radio, mientras que los demás chunks que solo intersectan el borde del círculo se omiten. Por
-eso el límite puede contar de más dentro del chunk de aparición o de menos en los bordes. Con radios menores de 16
-solo se cuenta el chunk de aparición.
+**Cómo se cuenta el radio:** el rastreador cuenta entidades **por chunk**, no por bloque. El chunk donde ocurre la
+aparición siempre se incluye para que un radio pequeño nunca deje el límite inactivo. Los chunks vecinos solo se
+suman si caben **completos** dentro del círculo; los que solo lo intersectan se omiten. Es una aproximación: el chunk
+de aparición puede incluir entidades que estén fuera del radio real, mientras que los vecinos cercanos al borde pueden
+quedar fuera del recuento. No equivale a una distancia exacta por entidad; aumenta el radio si necesitas abarcar más
+chunks y ten presente este margen conservador.
 
 **Cómo se mantiene el recuento (y su retraso real):**
 
@@ -680,7 +688,7 @@ Además de los límites por categoría, `entity-limiter.per-world.types.<mundo>`
 
 ### 13.2 Unión de ítems (`item-stacking`)
 
-Agrupa ítems iguales del suelo cercanos en pilas más grandes, reduciendo entidades. La búsqueda espacial revisa como máximo 128 candidatos por comprobación; en chunks extremadamente densos puede dejar alguna fusión pendiente para comprobaciones posteriores, pero nunca modifica ni elimina objetos por superar ese presupuesto.
+Agrupa ítems iguales del suelo cercanos en pilas más grandes, reduciendo entidades. Solo fusiona entidades asentadas, con gravedad, no incendiadas y sin estados especiales administrados por otros plugins. Exige que coincidan invulnerabilidad, brillo, silencio, persistencia, envejecimiento, permisos de recogida, salud, dueño, lanzador, pickup delay, duración y contenido del ItemStack; además, no fusiona objetos persistentes, sin envejecimiento, de vida ilimitada, con owner o con recogida deshabilitada. La diferencia de edad máxima es 200 ticks y la pila resultante conserva la edad más joven dentro de ese margen. Dispara `ItemMergeEvent` y respeta los plugins que cancelen la fusión; tampoco fusiona entidades marcadas con scoreboard tags. La búsqueda espacial revisa como máximo 128 candidatos por comprobación; en chunks extremadamente densos puede dejar alguna fusión pendiente para comprobaciones posteriores, pero nunca modifica ni elimina objetos por superar ese presupuesto.
 
 ```yaml
 item-stacking:
@@ -719,6 +727,10 @@ redstone-limiter:
   exempt-chunks: []    # formato "mundo,chunkX,chunkZ"
 ```
 
+La memoria de contadores está acotada a 65.536 claves por ámbito. Si se alcanza el máximo, las claves nuevas se
+tratan como excedidas: el modo **LIMIT** las bloquea y **ALERT** genera la alerta habitual hasta que expiren
+contadores antiguos. Es un comportamiento de fallo seguro para evitar crecimiento de memoria sin límite.
+
 > **Recomendación:** empieza en **`ALERT`** unos días, mira qué se avisa y solo entonces pasa a **`LIMIT`** (que
 > puede romper máquinas legítimas muy rápidas).
 
@@ -743,8 +755,13 @@ block-limiter:
 ```
 
 Cuando un jugador intenta superar el límite, **no puede colocar** más de ese bloque en ese chunk (no se elimina
-ningún bloque existente). Los jugadores con `sourcecore.limits.bypass` están exentos. `per-area` suma los chunks
-vecinos (hasta 3 de radio) y `worlds` permite límites distintos por mundo.
+ningún bloque existente). También comprueba la colocación de agua, lava y polvo de nieve mediante cubos y dispensers; llenar cubos invalida el conteo de la fuente. Los droppers que solo expulsan cubos no se confunden con dispensers. Los jugadores con `sourcecore.limits.bypass` están exentos. `per-area` suma los chunks del cuadrado configurado (hasta 3 de radio) y `worlds` permite límites por chunk
+distintos por mundo. La GUI de **Configuración → Bloques** permite editar el radio, los límites por área y los
+límites específicos de cada mundo, además de los límites por chunk. Solo se inspeccionan chunks ya cargados:
+SourceCore nunca fuerza su carga. Por ello, los chunks vecinos descargados no contribuyen al conteo del área;
+este límite no debe tratarse como un total global exacto de bloques del mundo. El primer conteo de un chunk y los
+chunks sin caché de un área se escanean sincrónicamente en el hilo principal; radio 3 puede inspeccionar hasta 49
+chunks cargados en una colocación. En servidores activos, empieza con radio 0 o 1 y mide antes de ampliarlo. Si WorldEdit u otro plugin cambia bloques sin emitir eventos Bukkit, ejecuta `/sourcecore reload` en baja actividad para invalidar los conteos almacenados; los chunks se volverán a contar de forma diferida al necesitarlos.
 
 ---
 
@@ -761,28 +778,19 @@ Módulo `cleanup`. Elimina ítems del suelo y mobs sobrantes **siempre con vista
 
 (También hay menú: `/sourcecore` → Herramientas → Limpieza.)
 
-Salvaguardas: nunca elimina ítems de la lista `exclude-items`, ni objetos/mobs **cerca de jugadores**, ni ítems
-más jóvenes que `item-min-age-seconds`. La confirmación caduca si tardas demasiado.
+Salvaguardas: nunca elimina ítems de `exclude-items`, recursos valiosos apilables si `protect-valuable-items` está activo (por defecto sí), objetos/mobs **cerca de jugadores** ni ítems más jóvenes que `item-min-age-seconds`. También protege pilas anómalas por encima del máximo, objetos no apilables, cualquier ItemMeta, nombre, PDC, owner asignado, estado persistente, vida ilimitada, sin envejecimiento, recogida deshabilitada o cualquier pickup delay positivo. Los mobs bebé, bosses, domesticados, persistentes, equipados, con nombre, leash, pasajeros, vehículo, PDC o scoreboard tags también quedan protegidos; los zorros con jugadores de confianza se consideran mascotas y no se eliminan. La confirmación conserva exactamente los candidatos de la vista previa y vuelve a validar cada entidad antes de eliminarla. El límite seguro es 20.000 candidatos por operación; si se supera, reduce el alcance o divide la limpieza. El escaneo de vista previa es síncrono y solo inspecciona entidades cargadas: úsalo en momentos de baja actividad. La confirmación caduca si tardas demasiado.
 
 ```yaml
 cleanup:
+  protect-valuable-items: true      # protege recursos valiosos apilables incluso en configs antiguas
   item-min-age-seconds: 60          # edad mínima para poder limpiarse
   confirm-timeout-seconds: 60       # tiempo para confirmar
   protect-near-players-radius: 32.0 # radio protegido alrededor de jugadores
   batch-size: 200                   # entidades por tick (evita tirones)
-  exclude-items:                    # nunca se eliminan
-    - DIAMOND
-    - NETHERITE_INGOT
-    - NETHERITE_SCRAP
-    - ELYTRA
-    - TOTEM_OF_UNDYING
-    - NETHER_STAR
-    - ENCHANTED_GOLDEN_APPLE
-    - SHULKER_BOX
+  exclude-items: []                 # materiales adicionales que nunca se eliminan
 ```
 
-> Añade a `exclude-items` cualquier material valioso de tu servidor (nombres de `Material` de Bukkit, en
-> mayúsculas).
+> `protect-valuable-items: true` protege una lista interna de recursos habituales y también se aplica a configuraciones antiguas. Añade en `exclude-items` otros materiales propios de tu servidor (nombres de `Material` de Bukkit en mayúsculas).
 
 ---
 
@@ -798,6 +806,7 @@ protection:
   rate-limits:
     enabled: true
     # acciones máximas por segundo y jugador (0 = sin límite):
+    # interact incluye interacción con bloques y entidades; inventory-click incluye clicks y drags.
     interact: 40
     inventory-click: 60
     drop: 30
@@ -809,16 +818,15 @@ protection:
     disabled-worlds: []    # mundos donde el teletransporte con perla se cancela
   items:
     detect-oversized: true # detecta pilas con más unidades que su máximo
-    split-oversized: true  # las divide en pilas válidas (nunca se pierden unidades)
+    split-oversized: true  # divide en pilas válidas; si el drop se cancela, intenta el ender chest
 ```
 
-- **Límites de frecuencia:** cuando un jugador supera el límite en un segundo, **las acciones sobrantes se
-  cancelan** (no se expulsa a nadie) y se registra una infracción. Un jugador normal nunca los alcanza.
+- **Límites de frecuencia:** cubren interacciones con bloques y entidades, clicks y drags de inventario, comandos, drops y colocación. Los intentos se contabilizan incluso si otro plugin cancela el evento; al superar el límite por segundo, las acciones sobrantes se **cancelan** (no se expulsa a nadie) y se registra una infracción.
 - **Perlas de ender:** enfriamiento opcional, bloqueo de endermites y mundos donde no se permite teletransportarse.
 - **Pilas anómalas:** al detectar (al entrar al servidor, en clics de inventario o al recoger objetos) una pila mayor que su máximo, el
   inventario del jugador (inventario principal, armadura, mano secundaria y cursor) se revisa **en el siguiente tick**,
   nunca dentro del evento (evita duplicaciones). La pila se **divide** en pilas válidas: las unidades sobrantes van al
-  inventario y, si no caben, **se dejan en el suelo junto al jugador**. Nunca se elimina ninguna unidad. Con
+  inventario y, si no caben, **se dejan en el suelo junto al jugador**. Si otro plugin cancela el spawn, se intenta guardar el sobrante en el ender chest; si también está lleno, se registra un error crítico para revisión manual. Con
   `split-oversized: false` solo se detecta y se avisa (no se modifica nada y no cuenta como división).
   Por seguridad, la división automática se limita a **256 pilas adicionales por revisión completa del inventario** y nunca más de 256 por pila. Si una pila
   supera el presupuesto disponible, se deja intacto y se registra un aviso para revisión manual: no se intenta crear miles o millones
@@ -867,6 +875,8 @@ personalizados).
 **Crear un idioma nuevo:** duplica `es_ES` o `en_US` desde el gestor, ponle un código (p. ej. `fr_FR`), y
 tradúcelo desde el editor.
 
+Si un archivo de idioma contiene YAML inválido, SourceCore lo conserva con sufijo `.broken-*`; para `es_ES` y `en_US` restaura el recurso incluido en el JAR y mantiene el idioma disponible. La carpeta `lang` y sus operaciones de importación/exportación no siguen enlaces simbólicos fuera del directorio del plugin.
+
 ### Editor de traducciones (en el juego)
 
 Elige un idioma → **Editar** → una de las **13 categorías**: General, Comandos, Errores, Jugador, AFK,
@@ -899,6 +909,7 @@ reemplaza al mostrar el mensaje. **No los borres ni cambies su nombre**, o saldr
   recarga los módulos afectados.
 - Si algo va mal con un archivo editado a mano, restaura la última copia desde ese mismo menú.
 - Los ajustes también pueden **restaurarse a los valores por defecto** desde el editor de configuración.
+- Si un YAML está dañado, SourceCore conserva el original como `*.broken-*` y restaura el recurso del JAR. Los archivos de configuración y la carpeta de backups rechazan enlaces simbólicos; una recarga con errores no aplica parcialmente los demás archivos.
 
 ---
 
@@ -996,9 +1007,16 @@ api.language();     // idiomas
 api.performance();  // último snapshot de rendimiento
 api.entities();     // entidades seguidas
 api.utilities();    // formatDuration, isGod
+
+// Preferencias del jugador (se persisten en SQLite)
+api.preferences().setSounds(player, false);
+api.preferences().setNotifications(player, true);
+api.preferences().setActionBar(player, true);
+api.preferences().setHidePlayers(player, false);
+api.language().setLanguage(player, "en_US");
 ```
 
-Todos los servicios son seguros si el módulo correspondiente está apagado (devuelven valores vacíos/por defecto).
+Todos los servicios son seguros si el módulo correspondiente está apagado (devuelven valores vacíos/por defecto; los setters no hacen cambios).
 
 **Eventos** (paquete `dev.sourcecore.api.event`): `AfkEnterEvent`, `AfkExitEvent`, `PreferenceChangedEvent`,
 `LanguageChangedEvent`, `PerformanceAlertEvent`, `ModuleStateChangedEvent`.
@@ -1140,15 +1158,16 @@ commands:
 - Las métricas dependen de la plataforma: si la JVM no ofrece la carga de CPU, el panel muestra «-» en lugar de
   inventar un valor. Para perfilar a fondo, usa **Spark** (SourceCore lo recomienda, no lo sustituye).
 - La protección no es un anticheat.
-- Aún no se ha compilado ni probado en un servidor real: la compilación real es la de GitHub Actions.
+- La rama candidata se compila con Java 21 y se verifica mediante GitHub Actions. Todavía no se ha validado esta versión en un servidor Paper real con jugadores; no se debe considerar producción hasta completar esa prueba.
 
 **Compilar y publicar (GitHub Actions)**
 
 `.github/workflows/build.yml` se ejecuta en cada push a `main` y en cada tag `v*`: instala Java 21, ejecuta
-`mvn clean package` (sin pruebas automatizadas), comprueba que el JAR incluye `plugin.yml` y el driver SQLite y que
-no empaqueta la API de Paper, sube los artefactos y crea la **release** `vX.Y.Z` (versión del `pom.xml`, o el nombre
-del tag) con `SourceCore-x.x.x.jar` y `SourceCore-x.x.x-source.zip`. Si la release ya existe **no se duplica**; para una
-nueva, sube la versión del `pom.xml`. Usa `GITHUB_TOKEN` con `contents: write`, que no lanza workflows nuevos.
+`mvn clean package` (sin pruebas automatizadas), valida todos los YAML y la paridad de claves/placeholders ES/EN, verifica el JAR y sube los artefactos. Los PR solo reciben permisos
+de lectura y ejecutan el build; no pueden publicar releases. Un job separado recibe `contents: write` únicamente en
+push/tag y crea la **release** `vX.Y.Z` con `SourceCore-x.x.x.jar` y `SourceCore-x.x.x-source.zip`. Si la release ya
+existe **no se duplica**; para una nueva, sube la versión del `pom.xml`. El workflow usa checkout v7, setup-java v6 y
+upload/download-artifact v6 (Node.js 24).
 
 ---
 

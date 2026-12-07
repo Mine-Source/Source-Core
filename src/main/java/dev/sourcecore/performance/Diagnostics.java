@@ -78,22 +78,26 @@ public final class Diagnostics {
                     Messenger.p("ratio", latest.loadedChunks() / players)}, "/sourcecore optimize"));
         }
 
-        int itemWarn = cfg.getInt("analyzer.item-warn-count", 1000);
-        for (Map.Entry<UUID, Integer> entry : worldItems(plugin).entrySet()) {
-            if (entry.getValue() > itemWarn) {
-                var world = Bukkit.getWorld(entry.getKey());
-                out.add(new Finding(Level.WARNING, "diag.items-high", new TagResolver[]{
-                        Messenger.p("world", world == null ? "?" : world.getName()), Messenger.p("count", entry.getValue())},
-                        "/sourcecore entities"));
+        if (plugin.tracker().isPopulated()) {
+            int itemWarn = cfg.getInt("analyzer.item-warn-count", 1000);
+            for (Map.Entry<UUID, Integer> entry : worldItems(plugin).entrySet()) {
+                if (entry.getValue() > itemWarn) {
+                    var world = Bukkit.getWorld(entry.getKey());
+                    out.add(new Finding(Level.WARNING, "diag.items-high", new TagResolver[]{
+                            Messenger.p("world", world == null ? "?" : world.getName()), Messenger.p("count", entry.getValue())},
+                            "/sourcecore entities"));
+                }
             }
-        }
 
-        int min = Math.max(1, cfg.getInt("analyzer.hotspot-min-entities", 100));
-        for (EntityTracker.Hotspot h : plugin.tracker().hotspots(min, 3)) {
-            out.add(new Finding(Level.WARNING, "diag.hotspot", new TagResolver[]{
-                    Messenger.p("world", h.worldName()), Messenger.p("x", h.chunkX()), Messenger.p("z", h.chunkZ()),
-                    Messenger.p("count", h.total()), Messenger.p("category", h.dominant().name().toLowerCase(Locale.ROOT))},
-                    "/sourcecore chunks info " + h.worldName() + " " + h.chunkX() + " " + h.chunkZ()));
+            int min = Math.max(1, cfg.getInt("analyzer.hotspot-min-entities", 100));
+            for (EntityTracker.Hotspot h : plugin.tracker().hotspots(min, 3)) {
+                out.add(new Finding(Level.WARNING, "diag.hotspot", new TagResolver[]{
+                        Messenger.p("world", h.worldName()), Messenger.p("x", h.chunkX()), Messenger.p("z", h.chunkZ()),
+                        Messenger.p("count", h.total()), Messenger.p("category", h.dominant().name().toLowerCase(Locale.ROOT))},
+                        "/sourcecore chunks info " + h.worldName() + " " + h.chunkX() + " " + h.chunkZ()));
+            }
+        } else if (plugin.tracker().isRunning()) {
+            out.add(new Finding(Level.INFO, "diag.entities-initializing", new TagResolver[0], null));
         }
         if (out.isEmpty()) {
             out.add(new Finding(Level.OK, "diag.all-good", new TagResolver[0], null));

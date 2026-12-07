@@ -9,6 +9,7 @@ import dev.sourcecore.util.Platform;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
@@ -21,6 +22,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.logging.Level;
 import java.util.UUID;
 
 /**
@@ -39,6 +41,11 @@ public final class PerformanceModule extends AbstractModule {
     private final List<GarbageCollectorMXBean> collectors = ManagementFactory.getGarbageCollectorMXBeans();
     private long lastGcMillis;
     private long lastSampleMillis;
+    private long lastSampleNanos;
+    /** El ranking de hotspots recorre el índice de chunks; se limita a una consulta por minuto. */
+    private long lastHotspotScanNanos;
+    private BukkitTask sampleTask;
+    private boolean sampleFailureLogged;
     private volatile List<WorldStats> worlds = List.of();
 
     public PerformanceModule(SourceCorePlugin plugin) {
@@ -50,23 +57,34 @@ public final class PerformanceModule extends AbstractModule {
         plugin.tracker().acquire();
         lastGcMillis = totalGcMillis();
         lastSampleMillis = System.currentTimeMillis();
-        long interval = Math.max(20, plugin.configs().get("performance.yml").getInt("monitor.sample-interval-ticks", 100));
-        repeat(this::sample, interval, interval);
+        lastSampleNanos = System.nanoTime();
+        lastHotspotScanNanos = 0L;
+        scheduleSampling();
     }
 
     @Override
     protected void stop() {
+        cancelTask(sampleTask);
+        sampleTask = null;
         plugin.tracker().release();
         synchronized (history) {
             history.clear();
         }
         worlds = List.of();
+        lastHotspotScanNanos = 0L;
     }
 
     @Override
     public void reload() {
-        plugin.modules().disable(id());
-        plugin.modules().enable(id());
+        // Cambiar el intervalo no debe desactivar el módulo ni borrar el historial de muestras.
+        cancelTask(sampleTask);
+        scheduleSampling();
+    }
+
+    private void scheduleSampling() {
+        long interval = Math.max(20, plugin.configs().get("performance.yml")
+                .getInt("monitor.sample-interval-ticks", 100));
+        sampleTask = repeat(this::sampleSafely, interval, interval);
     }
 
     // ---- Datos ----
@@ -132,13 +150,29 @@ public final class PerformanceModule extends AbstractModule {
 
     // ---- Muestreo ----
 
+    private void sampleSafely() {
+        try {
+            sample();
+            sampleFailureLogged = false;
+        } catch (RuntimeException ex) {
+            if (!sampleFailureLogged) {
+                plugin.getLogger().log(Level.SEVERE,
+                        "Falló una muestra de rendimiento; el monitor seguirá intentando en el siguiente intervalo.", ex);
+                sampleFailureLogged = true;
+            }
+        }
+    }
+
     private void sample() {
         long now = System.currentTimeMillis();
+        long nowNanos = System.nanoTime();
         long gc = totalGcMillis();
-        long elapsed = Math.max(1L, now - lastSampleMillis);
-        double gcPercent = Math.min(100.0, Math.max(0.0, (gc - lastGcMillis) * 100.0 / elapsed));
+        double elapsedMillis = Math.max(0.001, (nowNanos - lastSampleNanos) / 1_000_000.0);
+        double gcPercent = Math.min(100.0, Math.max(0.0,
+                Math.max(0L, gc - lastGcMillis) * 100.0 / elapsedMillis));
         lastGcMillis = gc;
         lastSampleMillis = now;
+        lastSampleNanos = nowNanos;
 
         MemoryUsage heap = memory.getHeapMemoryUsage();
         List<WorldStats> stats = new ArrayList<>();
@@ -173,10 +207,11 @@ public final class PerformanceModule extends AbstractModule {
         if (!cfg.getBoolean("alerts.enabled", true)) {
             return;
         }
-        int window = Math.max(1, cfg.getInt("alerts.window-samples", 3));
-        if (history().size() < window) {
+        int availableSamples = history().size();
+        if (availableSamples == 0) {
             return;
         }
+        int window = Math.max(1, Math.min(availableSamples, cfg.getInt("alerts.window-samples", 3)));
         AlertService alerts = plugin.alerts();
         double tps = average(window, PerformanceSnapshot::tps);
         double mspt = average(window, PerformanceSnapshot::mspt);
@@ -203,14 +238,21 @@ public final class PerformanceModule extends AbstractModule {
                     pressure ? "alerts.memory-pressure" : "alerts.gc-heavy",
                     Messenger.p("heap", fmt(heapPct)), Messenger.p("gc", fmt(gc)));
         }
-        int min = Math.max(1, cfg.getInt("analyzer.hotspot-min-entities", 100));
-        List<EntityTracker.Hotspot> hotspots = plugin.tracker().hotspots(min, 1);
-        if (!hotspots.isEmpty()) {
-            EntityTracker.Hotspot h = hotspots.get(0);
-            alerts.raise("hotspot:" + h.worldId() + ":" + h.chunkX() + ":" + h.chunkZ(), "entities", Severity.WARNING,
-                    "/sourcecore chunks info " + h.worldName() + " " + h.chunkX() + " " + h.chunkZ(), "alerts.hotspot",
-                    Messenger.p("world", h.worldName()), Messenger.p("x", h.chunkX()), Messenger.p("z", h.chunkZ()),
-                    Messenger.p("count", h.total()), Messenger.p("category", h.dominant().name().toLowerCase(Locale.ROOT)));
+        long nowNanos = System.nanoTime();
+        // No se recorre el índice completo de chunks en cada muestra del monitor.
+        // El ranking es diagnóstico de baja frecuencia; el detalle inmediato sigue disponible en la GUI.
+        if (plugin.tracker().isPopulated()
+                && (lastHotspotScanNanos == 0L || nowNanos - lastHotspotScanNanos >= 60_000_000_000L)) {
+            List<EntityTracker.Hotspot> hotspots = plugin.tracker().hotspots(
+                    Math.max(1, cfg.getInt("analyzer.hotspot-min-entities", 100)), 1);
+            lastHotspotScanNanos = nowNanos;
+            if (!hotspots.isEmpty()) {
+                EntityTracker.Hotspot h = hotspots.get(0);
+                alerts.raise("hotspot:" + h.worldId() + ":" + h.chunkX() + ":" + h.chunkZ(), "entities", Severity.WARNING,
+                        "/sourcecore chunks info " + h.worldName() + " " + h.chunkX() + " " + h.chunkZ(), "alerts.hotspot",
+                        Messenger.p("world", h.worldName()), Messenger.p("x", h.chunkX()), Messenger.p("z", h.chunkZ()),
+                        Messenger.p("count", h.total()), Messenger.p("category", h.dominant().name().toLowerCase(Locale.ROOT)));
+            }
         }
     }
 

@@ -159,7 +159,8 @@ public final class SettingsMenu extends PagedMenu<Setting> {
         if (kind == null) {
             return;
         }
-        if (kind == LimitsEditorMenu.Kind.ENTITY_WORLD) {
+        if (kind == LimitsEditorMenu.Kind.ENTITY_WORLD || kind == LimitsEditorMenu.Kind.ENTITY_WORLD_TYPES
+                || kind == LimitsEditorMenu.Kind.BLOCK_WORLD) {
             SelectorMenu.worlds(plugin, viewer, "gui.limits.pick-world", back,
                     (World world) -> new LimitsEditorMenu(plugin, viewer, kind, world.getName(), back).open()).open();
             return;
@@ -280,15 +281,13 @@ public final class SettingsMenu extends PagedMenu<Setting> {
             restart |= setting.restart();
             applied++;
         }
-        int corrected = Settings.validateAll(plugin.configs(), plugin.getLogger());
-        if (corrected > 0) {
-            files.add("config.yml");
-            files.add("performance.yml");
-        }
+        Set<String> correctedFiles = new HashSet<>();
+        int corrected = Settings.validateAll(plugin.configs(), plugin.getLogger(), correctedFiles);
+        files.addAll(correctedFiles);
         try {
             plugin.configs().saveAll(files);
         } catch (IOException ex) {
-            if (!plugin.configs().reload().isEmpty()) {
+            if (!plugin.configs().reloadFiles(files).isEmpty()) {
                 plugin.getLogger().severe("No se pudo restaurar la configuración en memoria después de un guardado fallido.");
             }
             msg().error(viewer, "errors.save-failed", Messenger.p("file", String.join(", ", files)));

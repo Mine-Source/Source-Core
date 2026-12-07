@@ -110,6 +110,22 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
                 module.setNotifications(player, value);
             }
         }
+
+        @Override
+        public void setActionBar(Player player, boolean value) {
+            PreferencesModule module = plugin.modules().active(PreferencesModule.class);
+            if (module != null) {
+                module.setActionBar(player, value);
+            }
+        }
+
+        @Override
+        public void setHidePlayers(Player player, boolean value) {
+            PreferencesModule module = plugin.modules().active(PreferencesModule.class);
+            if (module != null) {
+                module.setHidePlayers(player, value);
+            }
+        }
     };
     private final LanguageService language = new LanguageService() {
         @Override

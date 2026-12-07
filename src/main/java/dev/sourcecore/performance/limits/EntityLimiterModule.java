@@ -5,6 +5,7 @@ import dev.sourcecore.core.AbstractModule;
 import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.performance.AlertService.Severity;
 import dev.sourcecore.performance.EntityTracker;
+import dev.sourcecore.util.WorldKeys;
 import dev.sourcecore.util.Chunks;
 import dev.sourcecore.util.EntityCategory;
 import org.bukkit.Location;
@@ -12,11 +13,13 @@ import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Boss;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
 import org.bukkit.entity.EntityType;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityTeleportEvent;
 
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -101,24 +104,30 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
             for (String name : worlds.getKeys(false)) {
                 Map<EntityCategory, Integer> map = new EnumMap<>(EntityCategory.class);
                 readCategories(worlds.getConfigurationSection(name), map);
-                worldOverrides.put(name, map);
+                worldOverrides.put(WorldKeys.decode(name), map);
             }
         }
         if (worldTypes != null) {
             for (String name : worldTypes.getKeys(false)) {
                 Map<EntityType, Integer> types = new HashMap<>();
                 readTypes(worldTypes.getConfigurationSection(name), types);
-                worldTypeOverrides.put(name, types);
+                worldTypeOverrides.put(WorldKeys.decode(name), types);
             }
         }
         disabledWorlds.addAll(root.getStringList("disabled-worlds"));
         for (String reason : root.getStringList("limited-spawn-reasons")) {
-            limitedReasons.add(reason.toUpperCase(Locale.ROOT));
+            try {
+                limitedReasons.add(CreatureSpawnEvent.SpawnReason.valueOf(reason.toUpperCase(Locale.ROOT)).name());
+            } catch (IllegalArgumentException ex) {
+                plugin.getLogger().warning("limits.yml: razón de aparición desconocida '" + reason + "'");
+            }
         }
         for (String name : root.getStringList("exempt-types")) {
             EntityType type = type(name);
             if (type != null) {
                 exemptTypes.add(type);
+            } else {
+                plugin.getLogger().warning("limits.yml: tipo exento desconocido '" + name + "'");
             }
         }
     }
@@ -130,10 +139,10 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
         for (String key : section.getKeys(false)) {
             try {
                 EntityCategory category = EntityCategory.valueOf(key.toUpperCase(Locale.ROOT));
-                int value = section.getInt(key, 0);
+                Integer value = readLimit(section, key);
                 if (!category.limitable()) {
                     plugin.getLogger().warning("limits.yml: la categoría " + category + " no se puede limitar (se ignora)");
-                } else if (value > 0) {
+                } else if (value != null) {
                     out.put(category, value);
                 }
             } catch (IllegalArgumentException ignored) {
@@ -148,13 +157,32 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
         }
         for (String key : section.getKeys(false)) {
             EntityType type = type(key);
-            int value = section.getInt(key, 0);
-            if (type != null && value > 0) {
+            Integer value = readLimit(section, key);
+            if (type != null && value != null) {
                 out.put(type, value);
             } else if (type == null) {
                 plugin.getLogger().warning("limits.yml: tipo de entidad desconocido '" + key + "'");
             }
         }
+    }
+
+    private Integer readLimit(ConfigurationSection section, String key) {
+        Object raw = section.get(key);
+        if (raw == null) {
+            return null;
+        }
+        if (!(raw instanceof Number number)) {
+            plugin.getLogger().warning("limits.yml: el límite '" + key + "' debe ser un número entero; se ignora.");
+            return null;
+        }
+        double numeric = number.doubleValue();
+        if (!Double.isFinite(numeric) || numeric < 0 || numeric > Integer.MAX_VALUE
+                || numeric != Math.rint(numeric)) {
+            plugin.getLogger().warning("limits.yml: el límite '" + key + "' está fuera de rango o no es entero; se ignora.");
+            return null;
+        }
+        int value = (int) numeric;
+        return value > 0 ? value : null;
     }
 
     private static EntityType type(String name) {
@@ -198,6 +226,41 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
             return;
         }
         event.setCancelled(true);
+        recordBlocked(world, location, category, scope);
+    }
+
+    /** Evita que criaturas entren en otro mundo saltándose los límites de destino mediante portales o plugins. */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onCrossWorldTeleport(EntityTeleportEvent event) {
+        Entity entity = event.getEntity();
+        if (!(entity instanceof org.bukkit.entity.LivingEntity) || entity instanceof Player || entity instanceof Boss) {
+            return;
+        }
+        Location from = event.getFrom();
+        Location to = event.getTo();
+        if (from == null || to == null) {
+            return;
+        }
+        World destination = to.getWorld();
+        if (destination == null || from.getWorld() == destination
+                || disabledWorlds.contains(destination.getName())
+                || exemptTypes.contains(entity.getType())) {
+            return;
+        }
+        EntityCategory category = EntityCategory.of(entity);
+        if (!category.limitable()) {
+            return;
+        }
+        boolean destinationChunkLoaded = destination.isChunkLoaded(to.getBlockX() >> 4, to.getBlockZ() >> 4);
+        String scope = exceeded(destination, to, category, entity.getType(), destinationChunkLoaded);
+        if (scope == null) {
+            return;
+        }
+        event.setCancelled(true);
+        recordBlocked(destination, to, category, scope);
+    }
+
+    private void recordBlocked(World world, Location location, EntityCategory category, String scope) {
         blockedTotal.increment();
         blockedByCategory.computeIfAbsent(category.name(), key -> new LongAdder()).increment();
         int cx = location.getBlockX() >> 4;
@@ -216,6 +279,11 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
      * índices incrementales del rastreador.
      */
     private String exceeded(World world, Location location, EntityCategory category, EntityType type) {
+        return exceeded(world, location, category, type, true);
+    }
+
+    private String exceeded(World world, Location location, EntityCategory category, EntityType type,
+                            boolean checkLocalScopes) {
         EntityTracker tracker = plugin.tracker();
         if (!tracker.isRunning()) {
             return null;
@@ -229,49 +297,54 @@ public final class EntityLimiterModule extends AbstractModule implements Listene
         int cz = location.getBlockZ() >> 4;
         long chunk = Chunks.key(cx, cz);
 
-        Integer typeLimit = chunkType.get(type);
-        Integer limit = typeLimit == null ? chunkCategory.get(category) : null;
-        if (limit != null && tracker.chunkCategoryCount(id, chunk, category) >= limit) {
-            return "chunk";
-        }
-        if (typeLimit != null && tracker.chunkTypeCount(id, chunk, type) >= typeLimit) {
-            return "chunk";
-        }
-        Integer radiusTypeLimit = radiusType.get(type);
-        Integer radiusLimit = radiusTypeLimit == null ? radiusCategory.get(category) : null;
-        if ((radiusLimit != null || radiusTypeLimit != null) && radiusBlocks > 0) {
-            int categoryCount = 0;
-            int typeCount = 0;
-            double x = location.getX();
-            double z = location.getZ();
-            double r2 = (double) radiusBlocks * radiusBlocks;
-            int span = (radiusBlocks >> 4) + 1;
-            for (int chunkX = cx - span; chunkX <= cx + span; chunkX++) {
-                for (int chunkZ = cz - span; chunkZ <= cz + span; chunkZ++) {
-                    boolean own = chunkX == cx && chunkZ == cz;
-                    // Solo cuentan los chunks que caen COMPLETOS dentro del círculo (y siempre el de la aparición):
-                    // nunca se cuentan entidades que puedan estar fuera del radio configurado.
-                    if (!own && farthestSquared(x, z, chunkX, chunkZ) > r2) {
-                        continue;
-                    }
-                    long key = Chunks.key(chunkX, chunkZ);
-                    if (radiusLimit != null) {
-                        categoryCount += tracker.chunkCategoryCount(id, key, category);
-                    }
-                    if (radiusTypeLimit != null) {
-                        typeCount += tracker.chunkTypeCount(id, key, type);
+        if (checkLocalScopes) {
+            Integer typeLimit = chunkType.get(type);
+            Integer limit = typeLimit == null ? chunkCategory.get(category) : null;
+            if (limit != null && tracker.chunkCategoryCount(id, chunk, category) >= limit) {
+                return "chunk";
+            }
+            if (typeLimit != null && tracker.chunkTypeCount(id, chunk, type) >= typeLimit) {
+                return "chunk";
+            }
+            Integer radiusTypeLimit = radiusType.get(type);
+            Integer radiusLimit = radiusTypeLimit == null ? radiusCategory.get(category) : null;
+            if ((radiusLimit != null || radiusTypeLimit != null) && radiusBlocks > 0) {
+                int categoryCount = 0;
+                int typeCount = 0;
+                double x = location.getX();
+                double z = location.getZ();
+                double r2 = (double) radiusBlocks * radiusBlocks;
+                int span = (radiusBlocks >> 4) + 1;
+                for (int chunkX = cx - span; chunkX <= cx + span; chunkX++) {
+                    for (int chunkZ = cz - span; chunkZ <= cz + span; chunkZ++) {
+                        // El chunk de aparición siempre cuenta como mínimo: de lo contrario, radios menores
+                        // que la diagonal del chunk podrían dejar el límite completamente inactivo. Los vecinos
+                        // solo cuentan si caben enteros dentro del círculo para reducir falsos positivos.
+                        if ((chunkX != cx || chunkZ != cz) && farthestSquared(x, z, chunkX, chunkZ) > r2) {
+                            continue;
+                        }
+                        long key = Chunks.key(chunkX, chunkZ);
+                        if (radiusLimit != null) {
+                            categoryCount += tracker.chunkCategoryCount(id, key, category);
+                        }
+                        if (radiusTypeLimit != null) {
+                            typeCount += tracker.chunkTypeCount(id, key, type);
+                        }
                     }
                 }
-            }
-            if ((radiusLimit != null && categoryCount >= radiusLimit)
-                    || (radiusTypeLimit != null && typeCount >= radiusTypeLimit)) {
-                return "radius";
+                if ((radiusLimit != null && categoryCount >= radiusLimit)
+                        || (radiusTypeLimit != null && typeCount >= radiusTypeLimit)) {
+                    return "radius";
+                }
             }
         }
-        Map<EntityCategory, Integer> perWorld = worldOverrides.getOrDefault(world.getName(), worldDefault);
+        Map<EntityCategory, Integer> perWorld = worldOverrides.get(world.getName());
         Map<EntityType, Integer> perWorldTypes = worldTypeOverrides.get(world.getName());
         Integer worldTypeLimit = perWorldTypes == null ? null : perWorldTypes.get(type);
-        Integer worldLimit = worldTypeLimit == null ? perWorld.get(category) : null;
+        // Un override por mundo solo reemplaza las categorías que declara; las demás heredan el valor global.
+        Integer worldLimit = worldTypeLimit != null ? null
+                : perWorld != null && perWorld.containsKey(category)
+                ? perWorld.get(category) : worldDefault.get(category);
         if (worldTypeLimit != null && tracker.worldTypeCount(id, type) >= worldTypeLimit) {
             return "world";
         }

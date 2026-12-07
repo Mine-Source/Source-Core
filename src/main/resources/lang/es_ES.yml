@@ -35,6 +35,7 @@ cleanup:
   preview-mobs: "<dark_gray> - <gray>Mobs (<category>): <white><count></white> a eliminar, <green><protected></green> protegidos"
   preview-total: "<gray>Total a eliminar: <white><count>"
   running: "<yellow>Limpiando <white><count></white> entidades en lotes..."
+  too-many: "<red>La vista previa supera el máximo seguro de <white><limit></white> entidades. Reduce el alcance o divide la limpieza."
 commands:
   afk:
     description: "Activa o desactiva tu estado AFK."
@@ -60,6 +61,9 @@ commands:
   enderchest:
     description: "Abre tu cofre de ender (o el de otro jugador)."
     usage: "/enderchest [jugador]"
+  enchanting:
+    description: "Abre una mesa de encantamientos virtual."
+    usage: "/enchanting"
   ext:
     description: "Apaga el fuego de un jugador."
     usage: "/ext [jugador]"
@@ -159,10 +163,10 @@ commands:
     optimize-clean: "<green>Tu configuración ya coincide con las recomendaciones. No hay nada que optimizar."
     optimize-footer: "<gray>Aplica con <white>/sourcecore optimize apply [regla|all]</white>. Es necesario reiniciar el servidor después."
     optimize-header: "<aqua>Recomendaciones: <white><count></white> de <white><rules></white> reglas evaluadas"
-    optimize-line: "<dark_gray> - <white><rule> <gray>(<file> <path>): <red><current></red> -> <green><recommended></green>\n<gray>   <reason>"
+    optimize-line: "<dark_gray> - <white><rule> <gray>(<file> <path>): <red><current></red> -> <green><recommended></green>\n<gray>   <reason>\n<gray>   Impacto: <impact>\n<gray>   Gameplay: <gameplay>"
     optimize-none: "<red>No hay ninguna optimización pendiente de confirmar (o expiró)."
-    optimize-pending: "<yellow>Se aplicarán <white><count></white> cambios en archivos del servidor. Se hará copia de seguridad en <white><backup></white>.\n<yellow>Escribe <white>/sourcecore optimize confirm</white> en 60 segundos para confirmar."
-    optimize-usage: "<red>Uso: /sourcecore optimize [list|apply [regla|all]|confirm]"
+    optimize-pending: "<yellow>Se aplicará <white><rule></white>. Impacto: <impact>\n<yellow>Gameplay: <gameplay>\n<yellow>Copia de seguridad: <white><backup></white>. Escribe <white>/sourcecore optimize confirm</white> en 60 segundos para confirmar."
+    optimize-usage: "<red>Uso: /sourcecore optimize [list|apply regla|confirm]"
     performance-body: "<gradient:#4facfe:#00f2fe><bold>Rendimiento</bold></gradient>\n<gray>TPS: <white><tps> <dark_gray>| <gray>MSPT: <white><mspt>\n<gray>Memoria: <white><used>/<max> MB <gray>(<percent>%) <dark_gray>| <gray>GC: <white><gc>%\n<gray>CPU: <white><cpu>% <dark_gray>| <gray>Chunks: <white><chunks> <dark_gray>| <gray>Entidades: <white><entities> <dark_gray>| <gray>Jugadores: <white><players>"
     performance-world: "<dark_gray> - <white><world> <gray>jugadores <white><players> <gray>chunks <white><chunks> <gray>entidades <white><entities> <gray>tiles <white><tiles>"
     spark-hint: "<gray>spark está instalado: para perfilar a fondo usa <white>/spark profiler start</white>. SourceCore no duplica su trabajo."
@@ -213,6 +217,7 @@ diag:
   no-samples: "<gray>Aún no hay muestras. Espera unos segundos y repite el diagnóstico."
   not-a-cause: "<gray>Estos datos son indicios, no una causa demostrada: confirma con un perfil real antes de actuar."
   performance-off: "<gray>El módulo de rendimiento está desactivado: actívalo para diagnosticar."
+  entities-initializing: "<gray>El rastreador de entidades aún está recopilando datos; los avisos de objetos y chunks aparecerán cuando termine."
   spark-available: "<gray>spark está disponible: úsalo para localizar la causa exacta. <aqua>Clic para iniciar un perfil."
   spark-missing: "<gray>Para un análisis profundo se recomienda instalar el plugin spark (SourceCore no lo duplica)."
   tps-critical: "<gray>TPS muy bajos (<red><tps></red>). El servidor va con retraso."
@@ -242,6 +247,7 @@ gui:
         lore: "<gray>Esta acción no se puede deshacer."
         name: "<yellow>Borrar todas las alertas"
       title: "<dark_red>¿Borrar historial?"
+    initializing: "<yellow>El rastreador está inicializando (<percent>%). Los hotspots aparecerán al terminar."
     entry:
       name: "<yellow><time> <gray>[<category>]"
     title: "<dark_aqua>Alertas"
@@ -254,6 +260,8 @@ gui:
     entry: "<gray>Copias disponibles: <white><count>\n<yellow>Clic para restaurar la más reciente"
     none: "<red>No hay copias de <white><file></white>."
     restored: "<green><white><file></white> restaurado desde su copia."
+    reload-failed: "<red>La copia de <white><file></white> se restauró en disco, pero la recarga falló. Revisa la consola; los ajustes activos no cambiaron.</red>"
+    restart-required: "<yellow><white><file></white> se restauró, pero los ajustes SQLite solo se aplican al reiniciar el servidor.</yellow>"
     title: "<dark_aqua>Copias de seguridad"
   redstone-settings:
     title: "<dark_aqua>Opciones de redstone"
@@ -273,6 +281,7 @@ gui:
     prompt-name: "el nombre de la región (A-Z, 0-9, guion o guion bajo)"
     confirm-delete: "escribe DELETE para borrar la región"
     invalid-name: "<red>Nombre inválido. Usa 1-32 caracteres A-Z, 0-9, guion o guion bajo."
+    limit-reached: "<red>Se alcanzó el máximo de <white><limit></white> regiones."
     exists: "<red>Ya existe la región <white><region></white>."
     invalid-y: "<red>La altura debe estar entre <white><min></white> y <white><max></white>."
     saved: "<green>Región de redstone guardada."
@@ -557,26 +566,38 @@ gui:
       lore: "<gray>Elige qué limitar y luego el valor."
       name: "<green>Añadir límite"
     added: "<green>Límite para <white><key></white> añadido."
+    block-area:
+      entry: "<gray>Máximo en el área: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar (confirmar)"
+      help:
+        lore: "<gray>Máximo de bloques de este material en el cuadrado de chunks configurado.\n<gray>El radio se ajusta en Configuración → Bloques."
+        name: "<aqua>Ayuda"
+      title: "<dark_aqua>Límites de bloques por área"
+    block-world:
+      entry: "<gray>Máximo por chunk en este mundo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar (confirmar)"
+      help:
+        lore: "<gray>Sustituye el límite general por chunk para este material en el mundo elegido."
+        name: "<aqua>Ayuda"
+      title: "<dark_aqua>Límites de bloques en <world>"
     blocks:
-      entry: "<gray>Máximo por chunk: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      entry: "<gray>Máximo por chunk: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>Máximo de bloques de ese material por chunk.\n<gray>Requiere activar el módulo block-limiter."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Límites de bloques"
     entity-categories:
-      entry: "<gray>Máximo por chunk: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      entry: "<gray>Máximo por chunk: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>0 desactiva el límite de esa categoría.\n<gray>Los cambios se guardan al instante\n<gray>(con copia de seguridad)."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Límites por categoría"
     entity-radius-categories:
-      entry: "<gray>Máximo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      entry: "<gray>Máximo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>Máximo de criaturas de la categoría dentro del radio configurado.\n<gray>0 desactiva el límite.\n<gray>Se guarda al instante."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Límites por radio y categoría"
     entity-radius-types:
-      entry: "<gray>Máximo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      entry: "<gray>Máximo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>Máximo de un tipo exacto dentro del radio configurado.\n<gray>0 desactiva el límite.\n<gray>Se guarda al instante."
         name: "<aqua>Ayuda"
@@ -585,33 +606,33 @@ gui:
       lore: "<gray>Modo ALERT/LIMIT, ventana de activación\n<gray>y límite de bloques por pistón."
       name: "<gold>Opciones globales de redstone"
     redstone-region:
-      entry: "<gray>Por chunk: <white><value>\n<gray>Por bloque: <white><block>\n<yellow>Clic izq: cambiar por chunk\n<yellow>Mayús+izq: cambiar por bloque\n<yellow>Clic der: eliminar"
+      entry: "<gray>Por chunk: <white><value>\n<gray>Por bloque: <white><block>\n<yellow>Clic izq: cambiar por chunk\n<yellow>Mayús+izq: cambiar por bloque\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>Umbrales de activación de este mecanismo\n<gray>dentro de la región 3D seleccionada."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Mecanismos: <world>"
     entity-world-types:
-      entry: "<gray>Máximo por mundo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      entry: "<gray>Máximo por mundo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>Límite de un tipo exacto en el mundo elegido.\n<gray>Tiene prioridad sobre el límite por categoría."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Límites por tipo en <world>"
     entity-types:
-      entry: "<gray>Máximo por chunk: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      entry: "<gray>Máximo por chunk: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>Un límite por tipo exacto (por ejemplo\n<gray>VILLAGER). Tiene prioridad sobre el de\n<gray>su categoría."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Límites por tipo de entidad"
     entity-world-default:
-      entry: "<gray>Máximo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      entry: "<gray>Máximo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>Máximo de criaturas de la categoría en todo el mundo.\n<gray>0 desactiva el límite.\n<gray>Se guarda al instante."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Límites por mundo"
     entity-world:
-      entry: "<gray>Máximo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar"
+      entry: "<gray>Máximo: <white><value>\n<yellow>Clic izq: cambiar valor\n<yellow>Clic der: eliminar (confirmar)"
       help:
-        lore: "<gray>Límites de este mundo; sustituyen a los generales por mundo.\n<gray>0 desactiva el límite.\n<gray>Se guarda al instante."
+        lore: "<gray>Los valores definidos aquí sustituyen solo esas categorías; las demás heredan el límite general.\n<gray>0 desactiva el límite.\n<gray>Se guarda al instante."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Límites de <world>"
     exists: "<red><white><key></white> ya tiene un límite. Edítalo desde la lista."
@@ -624,11 +645,20 @@ gui:
     pick-entity: "<dark_aqua>Elige un tipo de entidad"
     pick-world: "<dark_aqua>Elige un mundo"
     redstone:
-      entry: "<gray>Por chunk: <white><value>\n<gray>Por bloque: <white><block>\n<yellow>Clic izq: cambiar por chunk\n<yellow>Mayús+izq: cambiar por bloque\n<yellow>Clic der: eliminar"
+      entry: "<gray>Por chunk: <white><value>\n<gray>Por bloque: <white><block>\n<yellow>Clic izq: cambiar por chunk\n<yellow>Mayús+izq: cambiar por bloque\n<yellow>Clic der: eliminar (confirmar)"
       help:
         lore: "<gray>Activaciones permitidas por ventana de tiempo.\n<gray>El modo (LIMIT/ALERT) está en Configuración."
         name: "<aqua>Ayuda"
       title: "<dark_aqua>Límites de redstone"
+    remove-confirm:
+      title: "<dark_red>Confirmar eliminación"
+      info:
+        name: "<red>Eliminar límite <white><key></white>"
+        lore: "<gray>Se quitará esta regla configurada. Los valores predeterminados de otros niveles pueden seguir aplicándose."
+      confirm:
+        name: "<red>Eliminar límite"
+      cancel:
+        name: "<gray>Conservar límite"
     removed: "<yellow>Límite <white><key></white> eliminado."
     updated: "<green>Límite <white><key></white> actualizado."
   list:
@@ -699,18 +729,10 @@ gui:
     title: "<dark_aqua>Módulos"
   optimize:
     applied: "<green>Se aplicaron <white><count></white> cambios. Copias en <white><backup></white>."
-    apply-all:
-      lore: "<gray>Recomendaciones: <white><count>\n<gray>Pide confirmación antes de escribir."
-      name: "<green>Aplicar todas"
     apply-hint: "<yellow>Clic para aplicar (con confirmación y copia)"
-    confirm-all:
-      info:
-        lore: "<gray>Se modifican archivos del servidor.\n<gray>Cada archivo se copia antes de escribir.\n<gray>Después hay que reiniciar."
-        name: "<yellow>Aplicar <white><count></white> cambios"
-      title: "<dark_red>¿Aplicar todas?"
     confirm:
       info:
-        lore: "<gray>Valor actual: <red><current>\n<gray>Valor nuevo: <green><recommended>\n<gray>Se hace copia de seguridad del archivo."
+        lore: "<gray>Valor actual: <red><current>\n<gray>Valor nuevo: <green><recommended>\n<gray>Impacto: <impact>\n<gray>Gameplay: <gameplay>\n<gray>Se hace copia de seguridad del archivo."
         name: "<yellow><file>: <path>"
       title: "<dark_red>¿Aplicar optimización?"
     entry:
@@ -922,6 +944,15 @@ gui:
     block-cache:
       desc: "<gray>Qué hace: Chunks recientes que se recuerdan para evitar re-escanear.\n<gray>Consecuencias: Más caché usa más memoria."
       name: "<aqua>Caché del limitador de bloques"
+    block-area-radius:
+      desc: "<gray>Qué hace: Radio en chunks del área cuadrada (0 desactiva límites por área).\n<gray>Consecuencias: Un radio mayor amplía el área que se cuenta y puede aumentar el coste al colocar."
+      name: "<aqua>Radio de límites por área (chunks)"
+    block-area-limits:
+      desc: "<gray>Qué hace: Máximo de cada material dentro del área configurada.\n<gray>Consecuencias: Requiere activar block-limiter y definir un radio mayor que 0."
+      name: "<aqua>Bloques por área"
+    block-world-limits:
+      desc: "<gray>Qué hace: Sustituye el límite por chunk de materiales en un mundo concreto.\n<gray>Consecuencias: Solo afecta al mundo elegido."
+      name: "<aqua>Límites de bloques por mundo"
     block-limits:
       desc: "<gray>Qué hace: Máximo de bloques de cada material por chunk.\n<gray>Consecuencias: Requiere activar el módulo block-limiter."
       name: "<aqua>Bloques por chunk"
@@ -990,6 +1021,9 @@ gui:
     cleanup-min-age:
       desc: "<gray>Qué hace: Los objetos más recientes que esto nunca se limpian.\n<gray>Consecuencias: Protege lo que un jugador acaba de soltar."
       name: "<aqua>Edad mínima de objetos a limpiar (s)"
+    cleanup-protect-valuables:
+      desc: "<gray>Qué hace: Protege recursos valiosos apilables aunque no tengan metadata.\n<gray>Consecuencias: Desactívalo solo si aceptas que la limpieza pueda eliminarlos."
+      name: "<aqua>Proteger recursos valiosos"
     cleanup-protect:
       desc: "<gray>Qué hace: Objetos y mobs a esta distancia de un jugador no se limpian.\n<gray>Consecuencias: 0 desactiva la protección."
       name: "<aqua>Radio protegido junto a jugadores"
@@ -1012,7 +1046,7 @@ gui:
       desc: "<gray>Qué hace: Máximo de un tipo exacto dentro del radio.\n<gray>Consecuencias: Cuenta los chunks cercanos: más caro que el límite por chunk."
       name: "<aqua>Límites por radio y tipo"
     entity-radius:
-      desc: "<gray>Qué hace: Radio alrededor del punto de aparición. Se cuentan los chunks que caen completos dentro de ese círculo, más el chunk de la aparición.\n<gray>Consecuencias: Aproximación por chunks: radios menores de 16 solo cuentan el chunk de la aparición. 0 desactiva los límites por radio."
+      desc: "<gray>Qué hace: Radio alrededor del punto de aparición. Solo se cuentan chunks completos dentro del círculo; los chunks que lo intersectan parcialmente se omiten.\n<gray>Consecuencias: Aproximación conservadora por chunks: puede subestimar cerca de los bordes y no es distancia exacta por entidad. 0 desactiva los límites por radio."
       name: "<aqua>Radio de los límites por radio (bloques)"
     entity-reasons:
       desc: "<gray>Qué hace: Solo las apariciones con estos motivos se pueden bloquear. Por defecto, NATURAL.\n<gray>Consecuencias: Añadir SPAWNER, BREEDING, etc. afecta a granjas y mecánicas normales."
@@ -1023,8 +1057,11 @@ gui:
     entity-world-default:
       desc: "<gray>Qué hace: Máximo de criaturas de una categoría en todo el mundo.\n<gray>Consecuencias: Se aplica a los mundos sin límites propios."
       name: "<aqua>Límites por mundo (todos)"
+    entity-world-types:
+      desc: "<gray>Qué hace: Define límites por tipo exacto de entidad en un mundo.\n<gray>Consecuencias: Tiene prioridad sobre el límite de categoría de ese mundo."
+      name: "<aqua>Límites por tipo y mundo"
     entity-world-override:
-      desc: "<gray>Qué hace: Elige un mundo y define sus límites por categoría.\n<gray>Consecuencias: Sustituyen a los límites generales por mundo."
+      desc: "<gray>Qué hace: Elige un mundo y define límites por categoría.\n<gray>Consecuencias: Solo reemplaza las categorías que configures; las demás heredan el valor general."
       name: "<aqua>Límites de un mundo concreto"
     entity-worlds:
       desc: "<gray>Qué hace: En estos mundos no se limitan las entidades.\n<gray>Consecuencias: Lista vacía: se aplica en todos."
@@ -1426,7 +1463,7 @@ guide:
       name: "<aqua>Primeros pasos"
       summary: "<gray>Cómo funciona este servidor y dónde pedir ayuda."
     stations:
-      lore: "<gray>Comandos como <white>/craft</white>, <white>/anvil</white>, <white>/enderchest</white> o <white>/dispose</white> abren estaciones sin necesidad de bloques.\n<gray>Dependen de tus permisos."
+      lore: "<gray>Comandos como <white>/craft</white>, <white>/anvil</white>, <white>/grindstone</white>, <white>/loom</white>, <white>/stonecutter</white>, <white>/cartography</white>, <white>/smithing</white> y <white>/enchanting</white> abren estaciones sin bloques.\n<gray>También puedes usar <white>/enderchest</white> y <white>/dispose</white>. Dependen de tus permisos."
       name: "<aqua>Estaciones"
       summary: "<gray>Mesas de trabajo virtuales."
   run-command:
@@ -1456,14 +1493,6 @@ optimize:
     gameplay: "Los mobs aparecen más cerca del jugador."
     impact: "Menos chunks con aparición activa."
     reason: "Un rango de aparición menor concentra los spawns cerca del jugador."
-  paper-autosave:
-    gameplay: "Sin efecto en el juego."
-    impact: "Guardados más suaves."
-    reason: "Limitar los chunks guardados por tick evita picos de lag al guardar."
-  paper-hopper-move-event:
-    gameplay: "Algunos plugins de filtros de tolvas dejan de funcionar: comprueba antes."
-    impact: "Tolvas más baratas."
-    reason: "Desactiva el evento de movimiento de tolvas cuando ningún plugin lo necesita."
   paper-max-collisions:
     gameplay: "Las entidades se empujan menos en espacios pequeños."
     impact: "Mucho ahorro en granjas con muchas entidades."
@@ -1472,12 +1501,8 @@ optimize:
     gameplay: "Cambios mínimos en el daño de explosiones."
     impact: "Menos lag en explosiones grandes."
     reason: "Optimiza el cálculo de explosiones."
-  paper-per-player-spawns:
-    gameplay: "Cada jugador tiene su propio cupo de mobs."
-    impact: "Reparto más justo de spawns."
-    reason: "Calcula los límites de mobs por jugador y no globalmente."
   paper-redstone:
-    gameplay: "El orden de actualización cambia: algunos diseños raros pueden fallar."
+    gameplay: "Cambia el comportamiento del polvo de redstone. Valida relojes, granjas y circuitos antes de aplicarlo."
     impact: "Redstone mucho más rápido."
     reason: "La implementación alternate_current reduce mucho el coste del redstone."
   simulation-distance:
@@ -1523,6 +1548,8 @@ player:
     sea: "<gray>Estás al nivel del mar (Y <white><y></white>)."
   dispose:
     destroyed: "<yellow>Se destruyeron <white><amount></white> objetos."
+  items:
+    returned-to-enderchest: "<yellow>Algunos objetos no pudieron soltarse y se guardaron en tu ender chest."
   ext:
     done: "<green>El fuego se ha apagado."
     other: "<green>Has apagado el fuego de <white><player></white>."
@@ -1554,6 +1581,7 @@ player:
   more:
     done: "<green>Pila completada: <white><amount></white> x <white><item></white>."
     unstackable: "<red>Ese objeto no se puede apilar."
+    full: "<yellow>La pila ya está en su máximo o lo supera; no se modificó ningún objeto."
   near:
     header: "<aqua>Jugadores a menos de <white><radius></white> bloques (<white><count></white>):"
     none: "<gray>No hay jugadores a menos de <white><radius></white> bloques."
@@ -1637,6 +1665,7 @@ server:
     clear: "<white>despejado</white>"
     environment: "<gray>Entorno: <white><environment> <dark_gray>| <gray>Dificultad: <white><difficulty>"
     header: "<gradient:#4facfe:#00f2fe><bold>Mundo <world></bold></gradient>"
+    none: "<red>No hay mundos cargados en el servidor.</red>"
     players: "<gray>Jugadores: <white><count>"
     rain: "<white>lluvia</white>"
     seed: "<gray>Semilla: <white><seed>"
@@ -1650,3 +1679,4 @@ system:
   first-start-hover: "<gray>Ejecuta <white>/sourcecore setup</white>"
   reload-failed: "<red>No se recargó nada porque hay errores: <white><errors></white>"
   reloaded: "<green>Configuración e idiomas recargados correctamente."
+  storage-restart-required: "<yellow>Los ajustes de almacenamiento cambiaron. Reinicia el servidor para aplicar la configuración SQLite nueva.</yellow>"

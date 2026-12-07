@@ -44,7 +44,7 @@ public final class PlayerInfoModule extends AbstractModule {
     private Component playerComponent(CommandSender viewer, String name) {
         Component comp = Component.text(name);
         if (viewer.hasPermission("sourcecore.whois")) {
-            comp = comp.clickEvent(ClickEvent.runCommand("/whois " + name))
+            comp = comp.clickEvent(ClickEvent.runCommand("/sourcecore:whois " + name))
                     .hoverEvent(HoverEvent.showText(plugin.messenger().component(viewer, "player.click-whois")));
         }
         return comp;
@@ -53,6 +53,27 @@ public final class PlayerInfoModule extends AbstractModule {
     private boolean afk(Player player) {
         AfkModule module = plugin.modules().active(AfkModule.class);
         return module != null && module.isAfk(player);
+    }
+
+    private Player onlinePlayer(String name) {
+        Player exact = Bukkit.getPlayerExact(name);
+        if (exact != null) {
+            return exact;
+        }
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (player.getName().equalsIgnoreCase(name)) {
+                return player;
+            }
+        }
+        return null;
+    }
+
+    private boolean canView(CommandSender sender, Player target) {
+        return !(sender instanceof Player viewer) || viewer.equals(target) || viewer.canSee(target);
+    }
+
+    private void hiddenPlayer(CommandSender sender, String name) {
+        plugin.messenger().error(sender, "errors.player-not-found", Messenger.p("player", name));
     }
 
     private static String date(long millis) {
@@ -113,8 +134,12 @@ public final class PlayerInfoModule extends AbstractModule {
                 return;
             }
             String name = args[0];
-            Player online = Bukkit.getPlayerExact(name);
-            if (online != null && (!(sender instanceof Player viewer) || viewer.canSee(online))) {
+            Player online = onlinePlayer(name);
+            if (online != null) {
+                if (!canView(sender, online)) {
+                    hiddenPlayer(sender, name);
+                    return;
+                }
                 PlayerData data = plugin.players().get(online.getUniqueId());
                 long first = data == null ? 0L : data.firstJoin();
                 plugin.messenger().send(sender, "player.seen.online", Messenger.p("player", online.getName()),
@@ -122,6 +147,17 @@ public final class PlayerInfoModule extends AbstractModule {
                 return;
             }
             plugin.players().findByName(name).whenComplete((result, error) -> sync(() -> {
+                Player nowOnline = onlinePlayer(name);
+                if (nowOnline != null) {
+                    if (!canView(sender, nowOnline)) {
+                        hiddenPlayer(sender, name);
+                        return;
+                    }
+                    PlayerData live = plugin.players().get(nowOnline.getUniqueId());
+                    plugin.messenger().send(sender, "player.seen.online", Messenger.p("player", nowOnline.getName()),
+                            Messenger.p("first", date(live == null ? 0L : live.firstJoin())));
+                    return;
+                }
                 if (error != null || result == null || result.isEmpty()) {
                     plugin.messenger().error(sender, "player.seen.never", Messenger.p("player", name));
                     return;
@@ -152,14 +188,28 @@ public final class PlayerInfoModule extends AbstractModule {
                     plugin.messenger().error(sender, "errors.no-permission");
                     return;
                 }
-                Player online = Bukkit.getPlayerExact(args[0]);
+                Player online = onlinePlayer(args[0]);
                 if (online != null) {
+                    if (!canView(sender, online)) {
+                        hiddenPlayer(sender, args[0]);
+                        return;
+                    }
                     plugin.messenger().send(sender, "player.playtime.other", Messenger.p("player", online.getName()),
                             Messenger.p("time", Durations.ticks(PlayerService.playtimeTicks(online))));
                     return;
                 }
                 String name = args[0];
                 plugin.players().findByName(name).whenComplete((result, error) -> sync(() -> {
+                    Player nowOnline = onlinePlayer(name);
+                    if (nowOnline != null) {
+                        if (!canView(sender, nowOnline)) {
+                            hiddenPlayer(sender, name);
+                            return;
+                        }
+                        plugin.messenger().send(sender, "player.playtime.other", Messenger.p("player", nowOnline.getName()),
+                                Messenger.p("time", Durations.ticks(PlayerService.playtimeTicks(nowOnline))));
+                        return;
+                    }
                     if (error != null || result == null || result.isEmpty()) {
                         plugin.messenger().error(sender, "player.seen.never", Messenger.p("player", name));
                     } else {
@@ -194,7 +244,7 @@ public final class PlayerInfoModule extends AbstractModule {
                 return;
             }
             int max = Math.max(10, cfgInt("player-info.near.max-radius", 500));
-            int radius = Math.min(max, cfgInt("player-info.near.default-radius", 100));
+            int radius = Math.max(1, Math.min(max, cfgInt("player-info.near.default-radius", 100)));
             if (args.length >= 1) {
                 int parsed = parseInt(args[0]);
                 if (parsed < 1 || parsed > max) {
@@ -313,13 +363,26 @@ public final class PlayerInfoModule extends AbstractModule {
                 usage(sender);
                 return;
             }
-            Player target = Bukkit.getPlayerExact(args[0]);
-            if (target != null && (!(sender instanceof Player viewer) || viewer.equals(target) || viewer.canSee(target))) {
+            Player target = onlinePlayer(args[0]);
+            if (target != null) {
+                if (!canView(sender, target)) {
+                    hiddenPlayer(sender, args[0]);
+                    return;
+                }
                 showOnline(sender, target);
                 return;
             }
             String name = args[0];
             plugin.players().findByName(name).whenComplete((result, error) -> sync(() -> {
+                Player nowOnline = onlinePlayer(name);
+                if (nowOnline != null) {
+                    if (!canView(sender, nowOnline)) {
+                        hiddenPlayer(sender, name);
+                        return;
+                    }
+                    showOnline(sender, nowOnline);
+                    return;
+                }
                 if (error != null || result == null || result.isEmpty()) {
                     plugin.messenger().error(sender, "player.seen.never", Messenger.p("player", name));
                     return;
@@ -348,7 +411,8 @@ public final class PlayerInfoModule extends AbstractModule {
                 m.sendRaw(sender, "player.whois.location", Messenger.p("world", l.getWorld().getName()),
                         Messenger.p("x", l.getBlockX()), Messenger.p("y", l.getBlockY()), Messenger.p("z", l.getBlockZ()));
             }
-            if (sender.hasPermission("sourcecore.whois.ip") && target.getAddress() != null) {
+            if (sender.hasPermission("sourcecore.whois.ip") && target.getAddress() != null
+                    && target.getAddress().getAddress() != null) {
                 m.sendRaw(sender, "player.whois.ip", Messenger.p("ip", target.getAddress().getAddress().getHostAddress()));
             }
             m.sendRaw(sender, "player.whois.first", Messenger.p("first", date(data == null ? 0L : data.firstJoin())));

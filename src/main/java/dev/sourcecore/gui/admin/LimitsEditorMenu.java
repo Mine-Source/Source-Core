@@ -2,12 +2,14 @@ package dev.sourcecore.gui.admin;
 
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.gui.ItemBuilder;
+import dev.sourcecore.gui.ConfirmMenu;
 import dev.sourcecore.gui.Menu;
 import dev.sourcecore.gui.MenuItem;
 import dev.sourcecore.gui.PagedMenu;
 import dev.sourcecore.gui.SelectorMenu;
 import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.util.EntityCategory;
+import dev.sourcecore.util.WorldKeys;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
@@ -38,6 +40,8 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
         ENTITY_WORLD("entity-limiter.per-world.worlds", "entity-limiter", Material.NETHERRACK),
         ENTITY_WORLD_TYPES("entity-limiter.per-world.types", "entity-limiter", Material.SPAWNER),
         BLOCKS("block-limiter.per-chunk", "block-limiter", Material.HOPPER),
+        BLOCK_AREA("block-limiter.per-area.limits", "block-limiter", Material.COMPASS),
+        BLOCK_WORLD("block-limiter.worlds", "block-limiter", Material.GRASS_BLOCK),
         REDSTONE("redstone-limiter.mechanisms", "redstone-limiter", Material.REDSTONE),
         REDSTONE_REGION("redstone-limiter.regions", "redstone-limiter", Material.REDSTONE_BLOCK);
 
@@ -92,8 +96,8 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
         super(plugin, viewer);
         this.kind = kind;
         this.world = world;
-        this.path = (kind == Kind.ENTITY_WORLD || kind == Kind.ENTITY_WORLD_TYPES) && world != null
-                ? kind.path + "." + world
+        this.path = (kind == Kind.ENTITY_WORLD || kind == Kind.ENTITY_WORLD_TYPES || kind == Kind.BLOCK_WORLD) && world != null
+                ? kind.path + "." + WorldKeys.encode(world)
                 : kind == Kind.REDSTONE_REGION && world != null ? kind.path + "." + world + ".mechanisms" : kind.path;
         this.back = back;
     }
@@ -140,9 +144,10 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
                 Material egg = Material.matchMaterial(key.toUpperCase(Locale.ROOT) + "_SPAWN_EGG");
                 yield egg == null ? Material.NAME_TAG : egg;
             }
-            case BLOCKS, REDSTONE, REDSTONE_REGION -> {
+            case BLOCKS, BLOCK_AREA, BLOCK_WORLD, REDSTONE, REDSTONE_REGION -> {
                 Material block = Material.matchMaterial(key.toUpperCase(Locale.ROOT));
-                yield block == null || !block.isItem() ? Material.BARRIER : block;
+                yield block == Material.REDSTONE_WIRE ? Material.REDSTONE
+                        : block == null || !block.isItem() ? Material.BARRIER : block;
             }
         };
         return styled(null, "entry", ItemBuilder.of(material)
@@ -154,8 +159,10 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
     @Override
     protected void onSelect(String key, MenuItem.MenuClick click) {
         if (click.isRight()) {
-            cfg().set(path + "." + key, null);
-            persist("gui.limits.removed", key);
+            new ConfirmMenu(plugin, viewer, "gui.limits.remove-confirm", () -> {
+                cfg().set(path + "." + key, null);
+                persist("gui.limits.removed", key);
+            }, this::open, Messenger.p("key", key)).open();
             return;
         }
         if ((kind == Kind.REDSTONE || kind == Kind.REDSTONE_REGION) && click.isShift()) {
@@ -191,7 +198,7 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
             plugin.modules().reloadActive();
             msg().ok(viewer, messageKey, Messenger.p("key", key));
         } catch (IOException ex) {
-            if (!plugin.configs().reload().isEmpty()) {
+            if (!plugin.configs().reloadFiles(List.of(FILE)).isEmpty()) {
                 plugin.getLogger().severe("No se pudo restaurar " + FILE + " en memoria después de un guardado fallido.");
             }
             msg().error(viewer, "errors.save-failed", Messenger.p("file", FILE));
@@ -245,8 +252,9 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
                 }
                 case ENTITY_TYPES, ENTITY_RADIUS_TYPES, ENTITY_WORLD_TYPES -> SelectorMenu.entityTypes(plugin, viewer, "gui.limits.pick-entity", back,
                         (EntityType type) -> add(type.name())).open();
-                case BLOCKS, REDSTONE, REDSTONE_REGION -> SelectorMenu.materials(plugin, viewer, "gui.limits.pick-block", true, back,
-                        (Material material) -> add(material.name())).open();
+                case BLOCKS, BLOCK_AREA, BLOCK_WORLD, REDSTONE, REDSTONE_REGION ->
+                        SelectorMenu.blockLimitMaterials(plugin, viewer, "gui.limits.pick-block", back,
+                                (Material material) -> add(material.name())).open();
             }
         });
         if (kind == Kind.REDSTONE) {

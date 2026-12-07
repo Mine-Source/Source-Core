@@ -6,10 +6,7 @@ a setup wizard and two complete languages.
 
 > Versión en español (guía completa para principiantes): [README.md](README.md)
 
-> **Honest status:** The published version has been **successfully compiled by GitHub Actions**, and its JAR passed the workflow's
-> structural checks. This confirms compilation and packaging (including resources and SQLite), but **does not replace
-> functional testing on a real Paper server**. This project has no automated tests: install it on a test server first
-> and follow the verification checklist in this guide.
+> **Honest status:** The published base release is **v1.0.7**; the pre-production branch prepares **v1.0.8**. GitHub Actions compiles with Java 21, validates YAML and ES/EN translations, verifies artifacts (including Linux ARM64/x86_64 SQLite native libraries), and boots a temporary Paper 1.21.11 server to run console smoke checks on x86_64. Native ARM64 startup still needs validation on the target host. There is no JUnit/Surefire suite or automated player/benchmark testing: the smoke test confirms plugin startup and console-command responses, but **does not replace functional acceptance on a real server with players**. Install on a test server and follow the verification checklist. Detailed manual acceptance plan: [PREPRODUCTION-TEST-PLAN.md](PREPRODUCTION-TEST-PLAN.md).
 
 ## Requirements and compatibility
 
@@ -49,13 +46,13 @@ module releases its commands, listeners, tasks and services.
 
 | Id | Default | Contents |
 |---|---|---|
-| `player-utilities` | on | `/craft /anvil /grindstone /loom /stonecutter /cartography /smithing /enderchest /dispose /hat /heal /feed /fly /speed /god /ext /repair /more` |
+| `player-utilities` | on | `/craft /anvil /grindstone /loom /stonecutter /cartography /smithing /enchanting /enderchest /dispose /hat /heal /feed /fly /speed /god /ext /repair /more` |
 | `player-info` | on | `/ping /seen /playtime /near /list /compass /depth /whois` |
 | `preferences` | on | `/ptime /pweather /preferences /language`: personal time and weather, visibility, sounds, notifications, per-player language |
 | `afk` | on | `/afk`; timestamp-based detection (no per-player tasks); enter/exit events |
-| `interactions` | on | Sit on stairs, slabs and extra configured blocks |
+| `interactions` | on | Sit on stairs, slabs and extra solid blocks; bounded safe-release search uses loaded chunks only and never teleports to a distant surface |
 | `server-utilities` | on | `/serverinfo /world /rules /help` |
-| `guide` | on | `/guide` GUI; pages configured in `menus.yml` |
+| `guide` | on | `/guide` GUI; page commands are configured in `menus.yml` and should use `sourcecore:<command>` to avoid command conflicts |
 | `performance` | on | Monitor (TPS, MSPT, memory, GC, CPU when the JVM provides it), dashboard, entity and chunk analyzers, diagnostics, alerts, optimization advisor |
 | `entity-limiter` | on | Per-chunk / per-radius / per-world limits on creature spawns |
 | `item-stacking` | on | Merges nearby dropped items without losing units |
@@ -100,6 +97,8 @@ manager and in-game translation editor.
 - Settings editor changes are **pending** until you press Save. Saving **validates** values, **creates a backup** and
   keeps the rest of the file. Limit editors apply instantly (also validated and backed up).
 - Backups: `backups.keep` (default 10 per file). Restore from Tools → Backups.
+- Invalid YAML is preserved as `*.broken-*` and restored from the bundled JAR. Config files and the backup directory reject symlinks; a reload with errors does not partially apply the remaining files.
+- Changes to `storage.yml` require a server restart. `/sourcecore reload` and the backup GUI detect this and warn; the live SQLite connection is never silently switched.
 
 ### Menu customization (`menus.yml`)
 
@@ -149,13 +148,15 @@ What `menus.yml` can and cannot change:
 
 `/sourcecore entities [world]` shows categories and the top 10 exact entity types per world. `/sourcecore chunks info [world] [x] [z]` displays category and exact type counts using tracker data only. In the hotspot menu, click opens diagnostics; Shift-click teleports only if the chunk is already loaded and never force-loads it.
 
+The monitor refreshes the global hotspot ranking at most once per minute; opening `/sourcecore chunks` requests a fresh view immediately.
+
 ### Limit and ItemStacking editors
 
 Tools exposes category and exact-type limits, per-world and radius scopes, plus BlockLimiter and RedstoneLimiter editors. The ItemStacking editor manages radius, maximum stack amount, minimum age, retry delay, whitelist, blacklist and disabled worlds. An empty whitelist allows all materials; once materials are added, only those are merged. BlockLimiter keeps up to 512 recent changes in memory, with material activity totals and safe navigation to coordinates only when their chunk is already loaded.
 
 ### Per-world exact type limits
 
-In addition to category limits, `entity-limiter.per-world.types.<world>` lets you set a cap for a specific entity type (for example `VILLAGER: 30`). An exact type limit takes priority over that world's category limit. Configure it in Tools → World and type limits. Per-type counters are maintained incrementally and each limit lookup is O(1); no entity scans are triggered.
+In addition to category limits, `entity-limiter.per-world.types.<world>` lets you set a cap for a specific entity type (for example `VILLAGER: 30`). World names containing `.`, `%`, or starting with `~sc~` use the `~sc~` key prefix; `.` is escaped as `%2E` and `%` as `%25`. An exact type limit takes priority over that world's category limit. Configure it in Tools → World and type limits. Per-type counters are maintained incrementally and each limit lookup is O(1); no entity scans are triggered.
 
 - **Player utilities:** `/fly` and `/speed` values are stored in vanilla player data, so SourceCore **restores them on
   quit** and when the module is disabled (flight is only removed in Survival/Adventure; Creative and Spectator keep
@@ -185,29 +186,29 @@ In addition to category limits, `entity-limiter.per-world.types.<world>` lets yo
   limits until initial population is complete**; creature spawns are allowed during that interval. This avoids
   synchronous chunk scans inside `CreatureSpawnEvent` and prevents decisions based on incomplete counters. Other
   plugins can check `entities().isTrackingComplete()` in the API.
-- **Per-radius limits:** counting is per chunk, not by exact entity distance. For a radius of R blocks around the spawn
-  point, chunks that fall entirely inside the circle are summed, plus always the spawn chunk. The spawn chunk can
-  include entities outside the configured radius, while other chunks that only intersect the circle's edge are omitted.
-  This is an approximation and can overcount or undercount compared with a true circular radius; radii under 16 only
-  count the spawn chunk.
-- **Item stacking:** merges nearby identical items, preserving every unit. Each spatial lookup examines at most 128 candidates; extremely dense chunks may defer some merges to later checks, but the budget never deletes or alters items.
-- **Redstone limiter:** `ALERT` by default; `LIMIT` cancels activations over the window threshold. No destructive actions.
+- **Per-radius limits:** counting is per chunk, not by exact entity distance. The spawn chunk is always included so a
+  small radius never silently disables the limit. Neighboring chunks are counted only when they fit entirely inside
+  the circle; chunks that merely intersect it are omitted. This approximation may include entities outside the exact
+  radius in the spawn chunk while undercounting neighboring chunks near the boundary. It is not an exact per-entity
+  distance check; increase the radius when you need to cover more chunks.
+- **Item stacking:** merges nearby identical items only after both stacks reach the configured minimum age; both entities must be settled, gravity-enabled and not burning. Their invulnerability, glow, silence, persistence, aging, pickup permissions, health, owner, thrower, pickup delay, lifetime and ItemStack contents must match. Persistent, non-aging, unlimited-lifetime, owner-bound, non-pickup or scoreboard-tagged items are never merged. SourceCore fires and respects Bukkit `ItemMergeEvent`, so plugins can cancel a merge. Age difference must be at most 200 ticks; the merged stack keeps the younger age within that tolerance. Every unit is preserved. Each spatial lookup examines at most 128 candidates and rotates its starting chunk to avoid starving neighboring chunks; extremely dense areas may defer some merges to later checks, but the budget never deletes or alters items.
+- **Redstone limiter:** `ALERT` by default; `LIMIT` cancels activations over the window threshold. No destructive actions. Counter memory is capped at 65,536 keys per scope; once full, new keys are treated as exceeded (`LIMIT` blocks them, `ALERT` raises the normal alert) until old counters expire.
 
 **3D redstone regions:** in addition to global per-block and per-chunk limits, `redstone-limiter.regions` supports up to 128 cuboid regions per world with inclusive X/Y/Z coordinates and per-mechanism thresholds. Regional limits apply alongside global limits; world, block and chunk exemptions take precedence. `piston-max-moved-blocks` optionally cancels piston extensions/retractions that move more than the configured threshold (0 = disabled). Create, edit and delete regions in Tools → Redstone regions; per-mechanism thresholds are edited from that menu. This does not force-load chunks or scan blocks.
-- **Block limiter:** off by default; denies placement above the limit. Bypass: `sourcecore.limits.bypass`.
-- **Cleanup:** preview + confirmation, `exclude-items` (diamond, netherite, elytra, totem, nether star, enchanted golden
-  apple, shulker boxes by default), protection radius around players, batch deletion. It is never automatic.
-- **Protection:** per-second action limits cancel the excess actions (nobody is kicked); ender pearl cooldown, endermite
+- **Block limiter:** off by default; denies placement above the limit. Supports per-chunk limits, square per-area limits (up to 3 chunks radius) and per-world per-chunk overrides, all editable in the GUI. It also checks player bucket empty/fill events and dispenser fluid placement for water, lava and powder snow; droppers that only eject buckets are not treated as fluid placement. It only inspects already-loaded chunks and never forces chunk loads; unloaded neighbors are excluded from area counts, so this is not an exact world-wide block total. The first count of a chunk and uncached chunks in an area are scanned synchronously on the main thread; radius 3 can inspect up to 49 loaded chunks during one placement. On busy servers, start with radius 0 or 1 and measure before increasing it. If WorldEdit or another plugin changes blocks without Bukkit events, run `/sourcecore reload` during low activity to invalidate cached counts; chunks are rescanned lazily when needed. Bypass: `sourcecore.limits.bypass`.
+- **Cleanup:** preview + explicit confirmation, protection radius around players, minimum item age and batched deletion; it is never automatic. `cleanup.protect-valuable-items` is on by default (including for older config files) and protects common stackable resources such as diamonds, emeralds, ingots and rare fragments. `exclude-items` is an additional custom material list. Oversized stacks, non-stackable items, ItemMeta-bearing items, named/PDC items, owner-bound, persistent, unlimited-lifetime, non-aging or non-pickup items and any item with a positive pickup delay are protected. Baby, boss, tamed, persistent, equipped, named, leashed, mounted, PDC-marked or scoreboard-tagged mobs are protected too; foxes with trusted players are treated as pets. Execution uses exactly the candidate UUIDs shown in the preview and rechecks protection before removal. A safe cap of 20,000 candidates applies per operation; narrow the selection or split larger cleanups. Preview scanning is synchronous and only inspects loaded entities, so use it during low activity.
+- **Protection:** per-second action limits cover block/entity interactions (including armor stands), inventory clicks and drags, commands, drops and block placement. Attempts are counted even when another plugin cancels the event; excess actions are cancelled (nobody is kicked). Also includes ender pearl cooldown, endermite
   blocking and pearl-disabled worlds; **oversized stacks are split** into valid stacks, handled on the next tick (never
-  inside the event), leftovers go to the inventory or, if full, to the ground next to the player. No unit is ever deleted.
+  inside the event), leftovers go to the inventory or, if full, to the ground next to the player. If another plugin cancels the item spawn, SourceCore falls back to the player's ender chest; if that is full too, it logs a critical recovery failure for manual intervention.
   Main inventory, armor, off hand and cursor are checked. Detected on join, inventory clicks and item pickups, logged and
   alerted. With `split-oversized: false` stacks are only detected (nothing is modified and it does not count as a split).
   Bypass: `sourcecore.protection.bypass`.
 - **Performance metrics:** TPS, MSPT, heap, GC time share and process CPU load. If the JVM does not provide CPU load the
   panel shows "-". Use **Spark** for deep profiling.
-- **Optimization advisor:** 17 rules (view/simulation distance, spawn ranges, tracking/activation ranges, hopper
-  settings, Paper options…). Each explains the reason, impact and gameplay change. Nothing is applied without
-  confirmation, and files are backed up first. Some changes need a restart.
+- **Optimization advisor:** 16 rules (view/simulation distance, spawn ranges, tracking/activation ranges, hopper check and Paper options…). Each
+  explains the reason, impact and gameplay change. Nothing is applied without individual confirmation, and files are
+  backed up first. Some changes need a restart. It deliberately never recommends disabling Paper's hopper move event,
+  because Paper warns that doing so breaks protection plugins and other listeners of InventoryMoveItemEvent.
 
 ## Languages
 
@@ -215,7 +216,7 @@ In addition to category limits, `entity-limiter.per-world.types.<world>` lets yo
 `es_ES` → `en_US`. Text is MiniMessage; `<placeholders>` between angle brackets are replaced at runtime, do not remove
 them. Language Manager: set default, enable/disable, edit, missing keys, compare, preview, duplicate, export, restore
 (bundled) or delete (custom). The Translation Editor has 13 categories: general, commands, errors, player, afk,
-performance, entities, protection, alerts, gui, confirm, notify, system.
+performance, entities, protection, alerts, gui, confirm, notify, system. If a language file contains invalid YAML, SourceCore preserves it with a `.broken-*` suffix; bundled `es_ES`/`en_US` files are restored from the JAR so the locale remains available. The `lang` directory and import/export operations reject symlinks that could escape the plugin data directory.
 
 ## Permissions
 
@@ -239,6 +240,11 @@ Identifier `sourcecore`. Only placeholders of **active modules** respond (otherw
 
 ```java
 SourceCoreApi api = Bukkit.getServicesManager().load(SourceCoreApi.class);
+api.preferences().setSounds(player, false);
+api.preferences().setNotifications(player, true);
+api.preferences().setActionBar(player, true);
+api.preferences().setHidePlayers(player, false);
+api.language().setLanguage(player, "en_US");
 ```
 
 Services: `modules()`, `players()`, `afk()`, `preferences()`, `language()`, `performance()`, `entities()`,
@@ -256,15 +262,18 @@ Paper API and PlaceholderAPI are `provided` and are not packaged.
 ## Build and releases (GitHub Actions)
 
 `.github/workflows/build.yml` runs on every push to `main` and on tags `v*`: Java 21, `mvn clean package` (no automated
-tests), JAR verification (plugin.yml, SQLite driver and services present, Paper API not packaged), artifact upload and
-**release creation** `vX.Y.Z` (version from `pom.xml`, or the tag name) with `SourceCore-x.x.x.jar` and
-`SourceCore-x.x.x-source.zip`. An existing release is never duplicated; bump the `pom.xml` version for a new one. It uses
-`GITHUB_TOKEN` with `contents: write`, which does not trigger new workflow runs.
+tests), YAML resource and ES/EN key/placeholder validation, JAR verification, and artifact upload. Pull requests receive read-only permissions and run the build only; they
+cannot publish releases. A separate job receives `contents: write` only on pushes/tags and creates the `vX.Y.Z`
+**release** with `SourceCore-x.x.x.jar` and `SourceCore-x.x.x-source.zip`. Existing releases are not duplicated; bump
+the `pom.xml` version for a new one. The workflow uses checkout v7, setup-java v6, and upload/download-artifact v6
+(Node.js 24).
 
 ## Known limitations
 
-- Not compiled or tested on a real server yet (GitHub Actions performs the first real compile).
-- The entity limiter only controls creature spawns; there is no mob stacking.
+- The candidate branch is compiled with Java 21 and checked through GitHub Actions. This version has not yet been validated on a real Paper server with players; it must not be considered production-ready until that test is completed.
+- The entity limiter only controls creature spawns; there is no mob stacking. Counts include loaded entities only;
+  SourceCore never forces chunk loads. Cross-world teleports are checked when the destination chunk is already loaded;
+  otherwise local chunk/radius limits are skipped and only the world limit is checked.
 - Per-chunk counts of moving entities are not instant, and per-radius limits are a chunk-based approximation.
 - Oversized stacks are checked once on join and then on inventory clicks and item pickups; no recurring inventory scans run.
 - Protection is not an anticheat and does not work at packet level.
