@@ -1476,10 +1476,6 @@ optimize:
     gameplay: "Los mobs aparecen más cerca del jugador."
     impact: "Menos chunks con aparición activa."
     reason: "Un rango de aparición menor concentra los spawns cerca del jugador."
-  paper-autosave:
-    gameplay: "Sin efecto en el juego."
-    impact: "Guardados más suaves."
-    reason: "Limitar los chunks guardados por tick evita picos de lag al guardar."
   paper-max-collisions:
     gameplay: "Las entidades se empujan menos en espacios pequeños."
     impact: "Mucho ahorro en granjas con muchas entidades."
