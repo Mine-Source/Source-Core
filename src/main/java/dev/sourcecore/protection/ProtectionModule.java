@@ -485,6 +485,9 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         }
         // Los sobrantes se entregan al inventario; si otro plugin cancela el drop, se usa el ender chest.
         Map<Integer, ItemStack> leftovers = inventory.addItem(extra.toArray(new ItemStack[0]));
+        boolean storedInEnderChest = false;
+        long unrecoveredAmount = 0L;
+        String unrecoveredType = null;
         for (ItemStack rest : leftovers.values()) {
             boolean dropped = false;
             try {
@@ -500,17 +503,26 @@ public final class ProtectionModule extends AbstractModule implements Listener {
             try {
                 Map<Integer, ItemStack> enderLeftovers = player.getEnderChest().addItem(rest);
                 if (enderLeftovers.isEmpty()) {
-                    plugin.messenger().send(player, "player.items.returned-to-enderchest");
+                    storedInEnderChest = true;
                 } else {
-                    plugin.getLogger().severe("No se pudieron devolver " + rest.getAmount() + " " + rest.getType()
-                            + " a " + player.getName() + ": inventario y ender chest llenos o spawn cancelado.");
-                    plugin.messenger().error(player, "errors.internal");
+                    for (ItemStack remaining : enderLeftovers.values()) {
+                        unrecoveredAmount += remaining.getAmount();
+                        if (unrecoveredType == null) unrecoveredType = remaining.getType().name();
+                    }
                 }
             } catch (RuntimeException ex) {
-                plugin.getLogger().log(Level.SEVERE, "Fallo al devolver un sobrante a " + player.getName()
-                        + "; posible pérdida de " + rest.getType(), ex);
-                plugin.messenger().error(player, "errors.internal");
+                unrecoveredAmount += rest.getAmount();
+                if (unrecoveredType == null) unrecoveredType = rest.getType().name();
+                plugin.getLogger().log(Level.SEVERE, "Fallo al devolver un sobrante a " + player.getName(), ex);
             }
+        }
+        if (storedInEnderChest) {
+            plugin.messenger().send(player, "player.items.returned-to-enderchest");
+        }
+        if (unrecoveredAmount > 0L) {
+            plugin.getLogger().severe("No se pudieron recuperar " + unrecoveredAmount + " objetos (" + unrecoveredType
+                    + ") de " + player.getName() + ": inventario y ender chest llenos o spawn cancelado.");
+            plugin.messenger().error(player, "errors.internal");
         }
     }
 
