@@ -366,12 +366,16 @@ public final class Localization {
 
     /** Importa lang/import/&lt;code&gt;.yml como idioma, tras validar que es YAML correcto. */
     public synchronized boolean importLanguage(String code) throws IOException {
-        if (!code.matches("[a-z]{2}_[A-Z]{2}")) {
-            return false;
+        if (!code.matches("[a-z]{2}_[A-Z]{2}") || languages.containsKey(code)) {
+            return false; // Importar nunca sobrescribe un idioma existente.
         }
-        Path importDir = langDir().resolve("import").toAbsolutePath().normalize();
+        Path langRoot = langDir().toAbsolutePath().normalize();
+        Path importDir = langRoot.resolve("import").normalize();
         Path source = importDir.resolve(code + ".yml").normalize();
-        if (!source.startsWith(importDir) || !Files.isRegularFile(source)) {
+        if (!source.startsWith(importDir) || Files.isSymbolicLink(importDir) || Files.isSymbolicLink(source)
+                || !Files.isRegularFile(source)
+                || !importDir.toRealPath().startsWith(langRoot.toRealPath())
+                || !source.toRealPath().startsWith(importDir.toRealPath())) {
             return false;
         }
         YamlConfiguration yaml = new YamlConfiguration();
