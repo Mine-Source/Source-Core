@@ -251,7 +251,7 @@ public final class LimitsEditorMenu extends PagedMenu<String> {
                         (EntityType type) -> add(type.name())).open();
                 case BLOCKS, BLOCK_AREA, BLOCK_WORLD -> SelectorMenu.materials(plugin, viewer, "gui.limits.pick-block", true, back,
                         (Material material) -> add(material.name())).open();
-                case REDSTONE, REDSTONE_REGION -> SelectorMenu.redstoneMaterials(plugin, viewer, "gui.limits.pick-block", back,
+                case REDSTONE, REDSTONE_REGION -> SelectorMenu.blockLimitMaterials(plugin, viewer, "gui.limits.pick-block", back,
                         (Material material) -> add(material.name())).open();
             }
         });
