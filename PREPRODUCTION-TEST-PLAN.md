@@ -44,6 +44,7 @@
 - [ ] AFK: esperar el umbral y comprobar entrada/salida.
 - [ ] Movimiento sub-bloque, giro, chat, comandos, inventarios, drag, cambio de mano, consumo, pesca, pickup/drop, animaciones e interacciones deben contar como actividad.
 - [ ] Repetir clicks en GUI de otros plugins que cancelen eventos; deben contar como actividad.
+- [ ] Intentar moverse, interactuar, romper y colocar en una región que cancele eventos; el intento también debe contar como actividad.
 - [ ] Teletransportarse entre mundos a las mismas coordenadas; debe reiniciar el temporizador AFK.
 - [ ] Confirmar que no hay tareas repetitivas individuales por jugador.
 
