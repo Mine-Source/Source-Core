@@ -105,6 +105,155 @@ jobs:
           unzip -l "$JAR" | grep -q "plugin.yml"
           unzip -l "$JAR" | grep -q "org/sqlite/JDBC.class"
           unzip -l "$JAR" | grep -q "META-INF/services/java.sql.Driver"
+          unzip -p "$JAR" META-INF/services/java.sql.Driver | grep -q '^org.sqlite.JDBC
+          if unzip -l "$JAR" | grep -q "io/papermc/paper/"; then echo "Paper API empaquetada"; exit 1; fi
+
+      - name: Preparar artefactos
+        run: |
+          VERSION="${{ steps.v.outputs.version }}"
+          git archive --format=zip --prefix="SourceCore-${VERSION}/" -o "SourceCore-${VERSION}-source.zip" HEAD
+          mkdir -p dist
+          cp "target/SourceCore-${VERSION}.jar" dist/
+          cp "SourceCore-${VERSION}-source.zip" dist/
+
+      - name: Subir artefactos
+        uses: actions/upload-artifact@v6
+        with:
+          name: SourceCore-${{ steps.v.outputs.version }}
+          path: dist/*
+          if-no-files-found: error
+
+  verify-artifact:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Descargar artefactos del build
+        uses: actions/download-artifact@v6
+        with:
+          name: SourceCore-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Verificar integridad de artefactos
+        run: |
+          VERSION="${{ needs.build.outputs.version }}"
+          test -s "dist/SourceCore-${VERSION}.jar"
+          test -s "dist/SourceCore-${VERSION}-source.zip"
+          unzip -t "dist/SourceCore-${VERSION}.jar" >/dev/null
+          unzip -t "dist/SourceCore-${VERSION}-source.zip" >/dev/null
+
+  release:
+    if: github.event_name != 'pull_request'
+    needs: [build, verify-artifact]
+    concurrency:
+      group: sourcecore-release-${{ needs.build.outputs.version }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Descargar artefactos verificados
+        uses: actions/download-artifact@v6
+        with:
+          name: SourceCore-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            TARGET_ARGS="--verify-tag"
+          else
+            TAG="v${VERSION}"
+            TARGET_ARGS="--target ${GITHUB_SHA}"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "La release $TAG ya existe; no se duplica."
+            exit 0
+          fi
+          gh release create "$TAG" $TARGET_ARGS --title "SourceCore ${VERSION}" --generate-notes \
+            "dist/SourceCore-${VERSION}.jar" "dist/SourceCore-${VERSION}-source.zip"
+
+          if unzip -l "$JAR" | grep -q "io/papermc/paper/"; then echo "Paper API empaquetada"; exit 1; fi
+
+      - name: Preparar artefactos
+        run: |
+          VERSION="${{ steps.v.outputs.version }}"
+          git archive --format=zip --prefix="SourceCore-${VERSION}/" -o "SourceCore-${VERSION}-source.zip" HEAD
+          mkdir -p dist
+          cp "target/SourceCore-${VERSION}.jar" dist/
+          cp "SourceCore-${VERSION}-source.zip" dist/
+
+      - name: Subir artefactos
+        uses: actions/upload-artifact@v6
+        with:
+          name: SourceCore-${{ steps.v.outputs.version }}
+          path: dist/*
+          if-no-files-found: error
+
+  verify-artifact:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Descargar artefactos del build
+        uses: actions/download-artifact@v6
+        with:
+          name: SourceCore-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Verificar integridad de artefactos
+        run: |
+          VERSION="${{ needs.build.outputs.version }}"
+          test -s "dist/SourceCore-${VERSION}.jar"
+          test -s "dist/SourceCore-${VERSION}-source.zip"
+          unzip -t "dist/SourceCore-${VERSION}.jar" >/dev/null
+          unzip -t "dist/SourceCore-${VERSION}-source.zip" >/dev/null
+
+  release:
+    if: github.event_name != 'pull_request'
+    needs: [build, verify-artifact]
+    concurrency:
+      group: sourcecore-release-${{ needs.build.outputs.version }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Descargar artefactos verificados
+        uses: actions/download-artifact@v6
+        with:
+          name: SourceCore-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            TARGET_ARGS="--verify-tag"
+          else
+            TAG="v${VERSION}"
+            TARGET_ARGS="--target ${GITHUB_SHA}"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "La release $TAG ya existe; no se duplica."
+            exit 0
+          fi
+          gh release create "$TAG" $TARGET_ARGS --title "SourceCore ${VERSION}" --generate-notes \
+            "dist/SourceCore-${VERSION}.jar" "dist/SourceCore-${VERSION}-source.zip"
+
           unzip -p "$JAR" META-INF/MANIFEST.MF | grep -Eiq '^Multi-Release:[[:space:]]*true'
           if unzip -l "$JAR" | grep -q "io/papermc/paper/"; then echo "Paper API empaquetada"; exit 1; fi
 
