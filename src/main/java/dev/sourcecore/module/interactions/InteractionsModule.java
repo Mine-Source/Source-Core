@@ -6,6 +6,8 @@ import dev.sourcecore.util.Chunks;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.Bisected;
@@ -54,12 +56,14 @@ public final class InteractionsModule extends AbstractModule implements Listener
             Material.FIRE, Material.SOUL_FIRE, Material.WITHER_ROSE, Material.SWEET_BERRY_BUSH,
             Material.POWDER_SNOW, Material.NETHER_PORTAL, Material.END_PORTAL, Material.END_GATEWAY);
 
+    private final NamespacedKey seatKey;
     private final Map<UUID, Seat> seats = new HashMap<>();
     private final Set<SeatPos> occupied = new HashSet<>();
     private final Set<Material> extra = new HashSet<>();
 
     public InteractionsModule(SourceCorePlugin plugin) {
         super(plugin, "interactions");
+        this.seatKey = new NamespacedKey(plugin, "seat");
     }
 
     @Override
@@ -199,6 +203,8 @@ public final class InteractionsModule extends AbstractModule implements Listener
             as.setInvulnerable(true);
             as.setPersistent(false);
             as.setSmall(true);
+            // Safe Cleanup debe reconocer este ArmorStand como entidad auxiliar del propio plugin.
+            as.getPersistentDataContainer().set(seatKey, PersistentDataType.BYTE, (byte) 1);
         });
         if (!stand.addPassenger(player)) {
             stand.remove();
