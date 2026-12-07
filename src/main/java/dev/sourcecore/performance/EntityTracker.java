@@ -206,13 +206,24 @@ public final class EntityTracker implements Listener {
             return false;
         }
         Set<Long> done = ensured.computeIfAbsent(world.getUID(), k -> new HashSet<>());
-        if (!done.add(Chunks.key(chunkX, chunkZ))) {
+        long key = Chunks.key(chunkX, chunkZ);
+        if (done.contains(key)) {
             return true;
         }
-        for (Entity entity : chunk.getEntities()) {
-            track(entity);
+        try {
+            for (Entity entity : chunk.getEntities()) {
+                track(entity);
+            }
+            done.add(key);
+            return true;
+        } catch (RuntimeException ex) {
+            if (!populationFailureLogged) {
+                populationFailureLogged = true;
+                plugin.getLogger().log(Level.WARNING,
+                        "No se pudo completar la indexación bajo demanda de un chunk; se podrá reintentar.", ex);
+            }
+            return false;
         }
-        return true;
     }
 
     private synchronized boolean isEnsured(World world, Chunk chunk) {
