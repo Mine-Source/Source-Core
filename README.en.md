@@ -46,7 +46,7 @@ module releases its commands, listeners, tasks and services.
 
 | Id | Default | Contents |
 |---|---|---|
-| `player-utilities` | on | `/craft /anvil /grindstone /loom /stonecutter /cartography /smithing /enderchest /dispose /hat /heal /feed /fly /speed /god /ext /repair /more` |
+| `player-utilities` | on | `/craft /anvil /grindstone /loom /stonecutter /cartography /smithing /enchanting /enderchest /dispose /hat /heal /feed /fly /speed /god /ext /repair /more` |
 | `player-info` | on | `/ping /seen /playtime /near /list /compass /depth /whois` |
 | `preferences` | on | `/ptime /pweather /preferences /language`: personal time and weather, visibility, sounds, notifications, per-player language |
 | `afk` | on | `/afk`; timestamp-based detection (no per-player tasks); enter/exit events |
