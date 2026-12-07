@@ -238,11 +238,11 @@ public final class ConfigManager {
     private Path safeBackupDir() throws IOException {
         Path data = plugin.getDataFolder().toPath().toAbsolutePath().normalize();
         Path directory = data.resolve("backups").normalize();
-        if (!directory.startsWith(data)) {
-            throw new IOException("La carpeta de backups está fuera de SourceCore.");
+        if (!directory.startsWith(data) || Files.isSymbolicLink(directory)) {
+            throw new IOException("La carpeta de backups está fuera de SourceCore o es un enlace simbólico.");
         }
         Files.createDirectories(directory);
-        if (!directory.toRealPath().startsWith(data.toRealPath())) {
+        if (Files.isSymbolicLink(directory) || !directory.toRealPath().startsWith(data.toRealPath())) {
             throw new IOException("La carpeta de backups resuelve fuera de SourceCore.");
         }
         return directory;
@@ -354,15 +354,15 @@ public final class ConfigManager {
     /** Copia el archivo actual a backups/. Devuelve la copia o null si no existía. */
     public Path backup(String file) throws IOException {
         requireAllowedFile(file);
-        Path data = plugin.getDataFolder().toPath().toAbsolutePath().normalize();
-        Path source = data.resolve(file).normalize();
-        if (!source.startsWith(data) || Files.isSymbolicLink(source)) {
+        Path source = safeConfigPath(file);
+        if (Files.isSymbolicLink(source)) {
             throw new IOException("El archivo de configuración no es una ruta local segura: " + file);
         }
-        if (!Files.exists(source)) {
+        if (!Files.exists(source, LinkOption.NOFOLLOW_LINKS)) {
             return null;
         }
-        if (!source.toRealPath().startsWith(data.toRealPath())) {
+        if (!Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)
+                || !source.toRealPath().startsWith(plugin.getDataFolder().toPath().toRealPath())) {
             throw new IOException("El archivo de configuración resuelve fuera de SourceCore: " + file);
         }
         Path directory = safeBackupDir();
@@ -389,10 +389,11 @@ public final class ConfigManager {
         if (!dir.startsWith(data)) {
             throw new IOException("La carpeta de backups está fuera de SourceCore.");
         }
-        if (!Files.exists(dir)) {
+        if (!Files.exists(dir, LinkOption.NOFOLLOW_LINKS)) {
             return List.of();
         }
-        if (Files.isSymbolicLink(dir) || !dir.toRealPath().startsWith(data.toRealPath())) {
+        if (Files.isSymbolicLink(dir) || !Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)
+                || !dir.toRealPath().startsWith(data.toRealPath())) {
             throw new IOException("La carpeta de backups resuelve fuera de SourceCore.");
         }
         try (Stream<Path> stream = Files.list(dir)) {
@@ -416,8 +417,8 @@ public final class ConfigManager {
         Path directory = safeBackupDir();
         Path restoreSource = Files.createTempFile(directory, "rollback-" + file + "-", ".source.tmp");
         Path dataRoot = plugin.getDataFolder().toPath().toAbsolutePath().normalize();
-        Path target = dataRoot.resolve(file).normalize();
-        if (!target.startsWith(dataRoot) || Files.isSymbolicLink(target)) {
+        Path target = safeConfigPath(file);
+        if (Files.isSymbolicLink(target)) {
             throw new IOException("La ruta de restauración no es segura: " + file);
         }
         Files.createDirectories(target.getParent());
@@ -459,8 +460,11 @@ public final class ConfigManager {
     /** Restaura el archivo completo a los valores incluidos en el JAR (con copia previa). */
     public void resetFile(String file) throws IOException, InvalidConfigurationException {
         requireAllowedFile(file);
+        Path target = safeConfigPath(file);
+        if (Files.isSymbolicLink(target)) {
+            throw new IOException("No se sobrescribirá un enlace simbólico de configuración: " + file);
+        }
         backup(file);
-        Path target = plugin.getDataFolder().toPath().resolve(file);
         Path temporary = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".reset.tmp");
         try {
             try (InputStream resource = plugin.getResource(file)) {
