@@ -49,7 +49,7 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
     private record FlightState(boolean allowFlight, boolean flying) {
     }
 
-    private record SpeedState(float walkSpeed, float flySpeed) {
+    private record SpeedState(float walkSpeed, float flySpeed, boolean walkChanged, boolean flyChanged) {
     }
 
     private final Set<UUID> god = new HashSet<>();
@@ -453,8 +453,12 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
         if (original == null) {
             return;
         }
-        player.setWalkSpeed(original.walkSpeed());
-        player.setFlySpeed(original.flySpeed());
+        if (original.walkChanged()) {
+            player.setWalkSpeed(original.walkSpeed());
+        }
+        if (original.flyChanged()) {
+            player.setFlySpeed(original.flySpeed());
+        }
     }
 
     private void restoreFlight(Player player) {
@@ -522,7 +526,13 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
                 plugin.messenger().error(sender, "player.speed.range", Messenger.p("max", max));
                 return;
             }
-            originalSpeeds.putIfAbsent(target.getUniqueId(), new SpeedState(target.getWalkSpeed(), target.getFlySpeed()));
+            UUID targetId = target.getUniqueId();
+            SpeedState original = originalSpeeds.get(targetId);
+            if (original == null) {
+                original = new SpeedState(target.getWalkSpeed(), target.getFlySpeed(), false, false);
+            }
+            originalSpeeds.put(targetId, new SpeedState(original.walkSpeed(), original.flySpeed(),
+                    original.walkChanged() || !fly, original.flyChanged() || fly));
             if (fly) {
                 target.setFlySpeed(0.1f + (level - 1) * 0.1f);
             } else {
