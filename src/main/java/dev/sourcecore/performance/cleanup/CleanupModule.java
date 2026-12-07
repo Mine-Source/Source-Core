@@ -183,8 +183,12 @@ public final class CleanupModule extends AbstractModule {
                 // Los objetos no apilables (armas, herramientas, armaduras, pociones, libros, etc.) se conservan.
                 || stack.getMaxStackSize() == 1
                 || !item.getPersistentDataContainer().getKeys().isEmpty()
+                || item.isPersistent()
                 || item.isUnlimitedLifetime()
-                // Owner/thrower y cualquier pickup delay indican un estado especial gestionado por el juego/plugin.
+                || !item.willAge()
+                || !item.canPlayerPickup()
+                || !item.canMobPickup()
+                // Owner y cualquier pickup delay indican un estado especial gestionado por el juego/plugin.
                 || item.getOwner() != null
                 || item.getPickupDelay() > 0
                 || excluded.contains(stack.getType());
