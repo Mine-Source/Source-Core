@@ -63,7 +63,6 @@ public final class OptimizationAdvisor {
         list.add(new Rule("tracking-animals", "spigot.yml", SPIGOT + "entity-tracking-range.animals", Direction.LOWER_IS_BETTER, 32, true));
         list.add(new Rule("tracking-monsters", "spigot.yml", SPIGOT + "entity-tracking-range.monsters", Direction.LOWER_IS_BETTER, 32, true));
         list.add(new Rule("hopper-check", "spigot.yml", SPIGOT + "ticks-per.hopper-check", Direction.HIGHER_IS_BETTER, 8, true));
-        list.add(new Rule("paper-autosave", "config/paper-world-defaults.yml", "chunks.max-auto-save-chunks-per-tick", Direction.LOWER_IS_BETTER, 8, true));
         list.add(new Rule("paper-optimize-explosions", "config/paper-world-defaults.yml", "environment.optimize-explosions", Direction.EQUALS, true, true));
         list.add(new Rule("paper-max-collisions", "config/paper-world-defaults.yml", "collisions.max-entity-collisions", Direction.LOWER_IS_BETTER, 2, true));
         list.add(new Rule("paper-per-player-spawns", "config/paper-world-defaults.yml", "entities.spawning.per-player-mob-spawns", Direction.EQUALS, true, true));
