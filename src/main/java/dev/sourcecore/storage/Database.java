@@ -122,11 +122,13 @@ public final class Database implements AutoCloseable {
         return supply(conn -> {
             boolean previous = conn.getAutoCommit();
             conn.setAutoCommit(false);
+            Throwable failure = null;
             try {
                 T result = function.apply(conn);
                 conn.commit();
                 return result;
             } catch (SQLException | RuntimeException | Error ex) {
+                failure = ex;
                 try {
                     conn.rollback();
                 } catch (SQLException rollbackFailure) {
@@ -134,7 +136,21 @@ public final class Database implements AutoCloseable {
                 }
                 throw ex;
             } finally {
-                conn.setAutoCommit(previous);
+                try {
+                    conn.setAutoCommit(previous);
+                } catch (SQLException restoreFailure) {
+                    // Una conexión que no puede restaurar su modo transaccional no debe reutilizarse.
+                    try {
+                        conn.close();
+                    } catch (SQLException closeFailure) {
+                        restoreFailure.addSuppressed(closeFailure);
+                    }
+                    if (failure != null) {
+                        failure.addSuppressed(restoreFailure);
+                    } else {
+                        throw restoreFailure;
+                    }
+                }
             }
         });
     }
