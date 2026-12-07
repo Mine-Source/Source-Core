@@ -182,6 +182,9 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                     plugin.getLogger().warning("limits.yml redstone-limiter: región '" + id + "' incompleta o inválida (id/world/bounds/mechanisms).");
                     continue;
                 }
+                if (!validRegionBounds(bounds, id)) {
+                    continue;
+                }
                 int minX = bounds.getInt("min-x");
                 int minY = bounds.getInt("min-y");
                 int minZ = bounds.getInt("min-z");
@@ -242,6 +245,33 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                 }
             }
         }
+    }
+
+    private boolean validRegionBounds(ConfigurationSection bounds, String id) {
+        String[] keys = {"min-x", "min-y", "min-z", "max-x", "max-y", "max-z"};
+        for (String key : keys) {
+            Object raw = bounds.get(key);
+            if (!(raw instanceof Number number)) {
+                plugin.getLogger().warning("limits.yml redstone-limiter: región '" + id
+                        + "' tiene bounds." + key + " no numérico; se ignora la región.");
+                return false;
+            }
+            double value = number.doubleValue();
+            if (!Double.isFinite(value) || value != Math.rint(value)
+                    || value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
+                plugin.getLogger().warning("limits.yml redstone-limiter: región '" + id
+                        + "' tiene bounds." + key + " fuera del rango entero; se ignora la región.");
+                return false;
+            }
+        }
+        if (bounds.getInt("min-x") > bounds.getInt("max-x")
+                || bounds.getInt("min-y") > bounds.getInt("max-y")
+                || bounds.getInt("min-z") > bounds.getInt("max-z")) {
+            plugin.getLogger().warning("limits.yml redstone-limiter: región '" + id
+                    + "' tiene bounds invertidos (min debe ser <= max); se ignora la región.");
+            return false;
+        }
+        return true;
     }
 
     private static int nowTicks() {
