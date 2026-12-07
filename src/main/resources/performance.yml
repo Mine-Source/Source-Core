@@ -46,14 +46,48 @@ cleanup:
   batch-size: 200
   # Materiales que la limpieza nunca elimina.
   exclude-items:
+    # Recursos y materiales valiosos: no se eliminan aunque la pila sea normal y no tenga metadata.
     - DIAMOND
+    - EMERALD
+    - LAPIS_LAZULI
+    - REDSTONE
+    - COAL
+    - RAW_IRON
+    - RAW_GOLD
+    - RAW_COPPER
+    - IRON_INGOT
+    - GOLD_INGOT
+    - COPPER_INGOT
+    - ANCIENT_DEBRIS
     - NETHERITE_INGOT
     - NETHERITE_SCRAP
+    - QUARTZ
+    - AMETHYST_SHARD
+    - PRISMARINE_SHARD
+    - PRISMARINE_CRYSTALS
+    - ECHO_SHARD
+    - HEART_OF_THE_SEA
+    - NAUTILUS_SHELL
+    - SHULKER_SHELL
+    - NETHERITE_BLOCK
+    - DIAMOND_BLOCK
+    - EMERALD_BLOCK
+    - GOLD_BLOCK
+    - IRON_BLOCK
+    - COPPER_BLOCK
     - ELYTRA
     - TOTEM_OF_UNDYING
     - NETHER_STAR
     - ENCHANTED_GOLDEN_APPLE
+    - GOLDEN_APPLE
     - SHULKER_BOX
+    - BEACON
+    - CONDUIT
+    - DRAGON_EGG
+    - DRAGON_HEAD
+    - WITHER_SKELETON_SKULL
+    - TRIAL_KEY
+    - OMINOUS_TRIAL_KEY
 
 optimization:
   # Distancias recomendadas por perfil para el Asesor de Optimización.
