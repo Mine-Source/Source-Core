@@ -122,7 +122,7 @@
 - [ ] Verificar que un dropper que expulsa un cubo no se trate como si colocara el fluido; agua en el Nether no debe generar un falso bloqueo.
 - [ ] Cambiar materiales vigilados y recargar; caché invalidada y conteo nuevo.
 - [ ] Modificar bloques con WorldEdit u otro plugin sin eventos Bukkit; ejecutar `/sourcecore reload` en baja actividad y comprobar recuentos.
-- [ ] Medir radio 0, 1 y 3; radio 3 puede inspeccionar hasta 49 chunks cargados sincrónicamente.
+- [ ] Medir radio 0, 1 y 3; radio 3 puede inspeccionar hasta 49 chunks cargados sincrónicamente. Al activar radio 2/3 con límites de área, comprobar que aparece una advertencia de coste una sola vez por valor configurado y que reload no la repite sin necesidad.
 - [ ] Confirmar que vecinos descargados no se cargan ni cuentan.
 
 ## 10. Safe Cleanup (solo con objetos prescindibles)
