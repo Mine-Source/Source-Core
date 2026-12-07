@@ -69,7 +69,16 @@ public final class ModuleManager {
         for (Module module : modules.values()) {
             boolean wanted = isConfiguredEnabled(module.id());
             if (wanted && !isActive(module.id())) {
-                enable(module.id());
+                if (!enable(module.id())) {
+                    // No dejes modules.yml afirmando que el módulo está activo si su arranque falló.
+                    plugin.configs().get("modules.yml").set("modules." + module.id(), false);
+                    try {
+                        plugin.configs().save("modules.yml");
+                    } catch (java.io.IOException ex) {
+                        plugin.getLogger().log(Level.SEVERE, "El módulo " + module.id()
+                                + " falló al iniciar y no se pudo persistir su desactivación; revisa modules.yml.", ex);
+                    }
+                }
             } else if (!wanted && isActive(module.id())) {
                 disable(module.id());
             }
