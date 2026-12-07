@@ -258,6 +258,7 @@ gui:
     none: "<red>No hay copias de <white><file></white>."
     restored: "<green><white><file></white> restaurado desde su copia."
     reload-failed: "<red>La copia de <white><file></white> se restauró en disco, pero la recarga falló. Revisa la consola; los ajustes activos no cambiaron.</red>"
+    restart-required: "<yellow><white><file></white> se restauró, pero los ajustes SQLite solo se aplican al reiniciar el servidor.</yellow>"
     title: "<dark_aqua>Copias de seguridad"
   redstone-settings:
     title: "<dark_aqua>Opciones de redstone"
