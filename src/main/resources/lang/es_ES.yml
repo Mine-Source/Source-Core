@@ -1009,6 +1009,9 @@ gui:
     cleanup-min-age:
       desc: "<gray>Qué hace: Los objetos más recientes que esto nunca se limpian.\n<gray>Consecuencias: Protege lo que un jugador acaba de soltar."
       name: "<aqua>Edad mínima de objetos a limpiar (s)"
+    cleanup-protect-valuables:
+      desc: "<gray>Qué hace: Protege recursos valiosos apilables aunque no tengan metadata.\n<gray>Consecuencias: Desactívalo solo si aceptas que la limpieza pueda eliminarlos."
+      name: "<aqua>Proteger recursos valiosos"
     cleanup-protect:
       desc: "<gray>Qué hace: Objetos y mobs a esta distancia de un jugador no se limpian.\n<gray>Consecuencias: 0 desactiva la protección."
       name: "<aqua>Radio protegido junto a jugadores"
