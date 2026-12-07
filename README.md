@@ -1017,9 +1017,16 @@ api.language();     // idiomas
 api.performance();  // último snapshot de rendimiento
 api.entities();     // entidades seguidas
 api.utilities();    // formatDuration, isGod
+
+// Preferencias del jugador (se persisten en SQLite)
+api.preferences().setSounds(player, false);
+api.preferences().setNotifications(player, true);
+api.preferences().setActionBar(player, true);
+api.preferences().setHidePlayers(player, false);
+api.language().setLanguage(player, "en_US");
 ```
 
-Todos los servicios son seguros si el módulo correspondiente está apagado (devuelven valores vacíos/por defecto).
+Todos los servicios son seguros si el módulo correspondiente está apagado (devuelven valores vacíos/por defecto; los setters no hacen cambios).
 
 **Eventos** (paquete `dev.sourcecore.api.event`): `AfkEnterEvent`, `AfkExitEvent`, `PreferenceChangedEvent`,
 `LanguageChangedEvent`, `PerformanceAlertEvent`, `ModuleStateChangedEvent`.
