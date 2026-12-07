@@ -138,7 +138,11 @@ public final class SourceCorePlugin extends JavaPlugin {
 
         if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
             papiHook = new PapiHook(this);
-            papiHook.register();
+            if (papiHook.register()) {
+                papiHook.startSnapshots();
+            } else {
+                papiHook = null;
+            }
         }
 
         for (String error : errors) {
@@ -152,7 +156,7 @@ public final class SourceCorePlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (papiHook != null) {
-            papiHook.unregister();
+            papiHook.shutdown();
             papiHook = null;
         }
         getServer().getServicesManager().unregisterAll(this);
