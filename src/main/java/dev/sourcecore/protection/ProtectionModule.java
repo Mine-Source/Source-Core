@@ -168,16 +168,19 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void onInteractRateLimit(PlayerInteractEvent event) {
+        if (event.getAction() != Action.PHYSICAL && limited(event.getPlayer(), RateAction.INTERACT)) {
+            event.setCancelled(true);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInteract(PlayerInteractEvent event) {
         if (event.getAction() == Action.PHYSICAL) {
             return;
         }
         Player player = event.getPlayer();
-        if (limited(player, RateAction.INTERACT)) {
-            event.setCancelled(true);
-            return;
-        }
         ItemStack item = event.getItem();
         if (oversizeEnabled() && !player.hasPermission(BYPASS) && isOversized(item)) {
             scheduleSanitize(player);
@@ -190,13 +193,16 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void onEntityInteractRateLimit(PlayerInteractEntityEvent event) {
+        if (limited(event.getPlayer(), RateAction.INTERACT)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEntityInteract(PlayerInteractEntityEvent event) {
         Player player = event.getPlayer();
-        if (limited(player, RateAction.INTERACT)) {
-            event.setCancelled(true);
-            return;
-        }
         if (oversizeEnabled() && !player.hasPermission(BYPASS)
                 && (isOversized(player.getInventory().getItemInMainHand())
                 || isOversized(player.getInventory().getItemInOffHand()))) {
@@ -222,13 +228,17 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void onClickRateLimit(InventoryClickEvent event) {
+        if (event.getWhoClicked() instanceof Player player
+                && limited(player, RateAction.INVENTORY_CLICK)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) {
-            return;
-        }
-        if (limited(player, RateAction.INVENTORY_CLICK)) {
-            event.setCancelled(true);
             return;
         }
         if (oversizeEnabled() && !player.hasPermission(BYPASS)
@@ -238,13 +248,16 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void onDropRateLimit(PlayerDropItemEvent event) {
+        if (limited(event.getPlayer(), RateAction.DROP)) {
+            event.setCancelled(true);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDrop(PlayerDropItemEvent event) {
         Player player = event.getPlayer();
-        if (limited(player, RateAction.DROP)) {
-            event.setCancelled(true);
-            return;
-        }
         // Una pila anómala no debe salir al mundo antes de que el inventario pueda sanearse.
         ItemStack dropped = event.getItemDrop().getItemStack();
         if (oversizeEnabled() && !player.hasPermission(BYPASS) && isOversized(dropped)) {
@@ -257,7 +270,7 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void onDragLimit(InventoryDragEvent event) {
         if (event.getWhoClicked() instanceof Player player && limited(player, RateAction.INVENTORY_CLICK)) {
             event.setCancelled(true);
@@ -276,14 +289,14 @@ public final class ProtectionModule extends AbstractModule implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void onCommand(PlayerCommandPreprocessEvent event) {
         if (limited(event.getPlayer(), RateAction.COMMAND)) {
             event.setCancelled(true);
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void onPlace(BlockPlaceEvent event) {
         if (limited(event.getPlayer(), RateAction.BLOCK_PLACE)) {
             event.setCancelled(true);
