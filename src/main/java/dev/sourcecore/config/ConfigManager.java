@@ -88,6 +88,35 @@ public final class ConfigManager {
         return errors;
     }
 
+    /**
+     * Recupera únicamente los archivos afectados por una escritura fallida. Los archivos inválidos
+     * vuelven a sus valores incluidos en el JAR, sin que un YAML ajeno impida restaurar los demás.
+     */
+    public List<String> reloadFiles(Collection<String> files) {
+        List<String> errors = new ArrayList<>();
+        Map<String, YamlConfiguration> fresh = new LinkedHashMap<>();
+        for (String name : new LinkedHashSet<>(files)) {
+            if (!FILES.contains(name)) {
+                errors.add("Archivo de configuración no permitido: " + name);
+                continue;
+            }
+            try {
+                File file = new File(plugin.getDataFolder(), name);
+                if (!file.exists()) {
+                    plugin.saveResource(name, false);
+                }
+                fresh.put(name, loadFile(name));
+            } catch (IOException | InvalidConfigurationException ex) {
+                errors.add(name + ": " + ex.getMessage());
+                YamlConfiguration fallback = loadBundled(name);
+                fallback.setDefaults(loadBundled(name));
+                fresh.put(name, fallback);
+            }
+        }
+        configs.putAll(fresh);
+        return errors;
+    }
+
     private YamlConfiguration loadFile(String name) throws IOException, InvalidConfigurationException {
         YamlConfiguration cfg = new YamlConfiguration();
         cfg.load(new File(plugin.getDataFolder(), name));
