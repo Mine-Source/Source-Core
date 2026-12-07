@@ -271,7 +271,9 @@ tests), JAR verification (plugin.yml, SQLite driver and services present, Paper 
 ## Known limitations
 
 - The candidate branch is compiled with Java 21 and checked through GitHub Actions. This version has not yet been validated on a real Paper server with players; it must not be considered production-ready until that test is completed.
-- The entity limiter only controls creature spawns; there is no mob stacking.
+- The entity limiter only controls creature spawns; there is no mob stacking. Counts include loaded entities only;
+  SourceCore never forces chunk loads. Cross-world teleports are checked when the destination chunk is already loaded;
+  otherwise local chunk/radius limits are skipped and only the world limit is checked.
 - Per-chunk counts of moving entities are not instant, and per-radius limits are a chunk-based approximation.
 - Oversized stacks are checked once on join and then on inventory clicks and item pickups; no recurring inventory scans run.
 - Protection is not an anticheat and does not work at packet level.
