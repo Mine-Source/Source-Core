@@ -9,6 +9,7 @@
 #   decorations:              elementos decorativos en huecos libres: [{slot: 0, material: BLACK_STAINED_GLASS_PANE}]
 #                             (opcional name: clave de idioma con .name y .lore)
 #   items.<elemento>:         slot, material, visible, glow, lang (otra clave de idioma base: <lang>.name / <lang>.lore)
+#   Un slot fuera de rango o en conflicto vuelve al slot original si está libre; si no, el botón se omite y se registra un aviso.
 #
 # El <elemento> es la clave de idioma del botón sin "gui." y con guiones: gui.tools.cleanup = tools-cleanup.
 # Un botón oculto (visible: false) no se muestra ni se puede pulsar. Los botones de navegación comunes
