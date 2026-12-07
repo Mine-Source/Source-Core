@@ -202,8 +202,8 @@ public final class SourceCoreCommand extends SimpleCommand {
                 try {
                     plugin.configs().save("modules.yml");
                 } catch (IOException ex) {
-                    if (!plugin.configs().reload().isEmpty()) {
-                        plugin.getLogger().severe("No se pudo restaurar modules.yml después de un guardado fallido.");
+                    if (!plugin.configs().reloadFiles(List.of("modules.yml")).isEmpty()) {
+                        plugin.getLogger().severe("No se pudo restaurar modules.yml en memoria después de un guardado fallido.");
                     }
                     msg().error(sender, "errors.save-failed", Messenger.p("file", "modules.yml"));
                     return;
