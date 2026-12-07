@@ -374,9 +374,9 @@ public final class CleanupModule extends AbstractModule {
                         continue;
                     }
                     // Se revalida justo antes de eliminar: el estado pudo cambiar desde la vista previa.
-                    boolean safe = entity instanceof Item item
+                    boolean safe = selectedNow(entity, selection) && (entity instanceof Item item
                             ? !protectedItem(item, excluded, minAge)
-                            : entity instanceof LivingEntity mob && !protectedMob(mob, near);
+                            : entity instanceof LivingEntity mob && !protectedMob(mob, near));
                     if (safe) {
                         entity.remove();
                         removed[entity instanceof Item ? 0 : 1]++;
