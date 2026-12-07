@@ -169,6 +169,9 @@
 - [ ] Desde un plugin de prueba, obtener `SourceCoreApi` por ServicesManager y probar setters de sonidos, notificaciones, actionbar, visibilidad e idioma; al desactivar Preferences, los setters deben ser no-op seguros.
 
 ## 13. Rendimiento y aceptación
+- [ ] En una copia del servidor, aplicar una recomendación de optimización; comprobar que se crea primero una copia previa exacta y que el archivo cambia solo después.
+- [ ] Forzar un fallo de escritura/aplicación; el archivo original debe restaurarse desde la copia previa y esa copia no debe sobrescribirse con el valor nuevo.
+- [ ] Con 20 copias previas existentes, aplicar con éxito una recomendación; debe conservarse la nueva copia y depurarse solo el exceso antiguo. Si falla la depuración, el cambio aplicado y la copia nueva deben mantenerse.
 
 - [ ] Medir 10 minutos sin jugadores y 10 minutos con carga habitual.
 - [ ] Abrir dashboard/diagnóstico repetidamente; el ranking de hotspots no debe recalcularse en cada muestra.
