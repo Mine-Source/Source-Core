@@ -615,6 +615,9 @@ la nueva criatura** (nunca mata ni elimina las existentes). Es deliberadamente c
   Spawners, crianza, huevos, comandos, golems, raids, etc. **no se tocan** salvo que los añadas tú.
 - Los límites por defecto son altos (hostiles 80, animales 80, agua 40, ambientales 20, otros 80 por chunk).
 - Los jefes (`Boss`) nunca se limitan.
+- Los contadores solo incluyen entidades cargadas; SourceCore nunca fuerza carga de chunks. Los teleports entre mundos
+  se validan si el chunk de destino ya está cargado; si no lo está, se omiten los límites locales de chunk/radio y
+  solo se comprueba el límite del mundo.
 
 ```yaml
 entity-limiter:
