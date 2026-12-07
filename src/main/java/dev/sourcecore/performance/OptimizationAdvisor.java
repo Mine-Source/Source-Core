@@ -65,7 +65,6 @@ public final class OptimizationAdvisor {
         list.add(new Rule("paper-optimize-explosions", "config/paper-world-defaults.yml", "environment.optimize-explosions", Direction.EQUALS, true, true));
         list.add(new Rule("paper-max-collisions", "config/paper-world-defaults.yml", "collisions.max-entity-collisions", Direction.LOWER_IS_BETTER, 2, true));
         list.add(new Rule("paper-per-player-spawns", "config/paper-world-defaults.yml", "entities.spawning.per-player-mob-spawns", Direction.EQUALS, true, true));
-        list.add(new Rule("paper-hopper-move-event", "config/paper-world-defaults.yml", "hopper.disable-move-event", Direction.EQUALS, true, true));
         list.add(new Rule("paper-redstone", "config/paper-world-defaults.yml", "misc.redstone-implementation", Direction.EQUALS, "alternate_current", true));
         return list;
     }
