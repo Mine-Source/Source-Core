@@ -59,6 +59,7 @@
 - [ ] AFK: esperar el umbral y comprobar entrada/salida.
 - [ ] Probar movimiento sub-bloque, rotación, chat, comandos, inventario, interacción con entidades, animaciones y pesca como actividad.
 - [ ] Cancelar un `PlayerMoveEvent` desde otro plugin; ese intento no debe reiniciar el temporizador AFK, ya que el jugador no se desplazó.
+- [ ] Escuchar `AfkExitEvent`; debe dispararse también cuando un jugador AFK sale del servidor o cuando se desactiva el módulo.
 - [ ] Movimiento sub-bloque, giro, chat, comandos, inventarios, drag, cambio de mano, consumo, pesca, pickup/drop, animaciones e interacciones deben contar como actividad.
 - [ ] Repetir clicks en GUI de otros plugins que cancelen eventos; deben contar como actividad.
 - [ ] Intentar moverse, interactuar, romper y colocar en una región que cancele eventos; el intento también debe contar como actividad.
