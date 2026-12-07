@@ -466,7 +466,9 @@ public final class ProtectionModule extends AbstractModule implements Listener {
             }
             try {
                 Map<Integer, ItemStack> enderLeftovers = player.getEnderChest().addItem(rest);
-                if (!enderLeftovers.isEmpty()) {
+                if (enderLeftovers.isEmpty()) {
+                    plugin.messenger().send(player, "player.items.returned-to-enderchest");
+                } else {
                     plugin.getLogger().severe("No se pudieron devolver " + rest.getAmount() + " " + rest.getType()
                             + " a " + player.getName() + ": inventario y ender chest llenos o spawn cancelado.");
                     plugin.messenger().error(player, "errors.internal");
