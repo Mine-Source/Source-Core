@@ -193,8 +193,10 @@ public final class CleanupModule extends AbstractModule {
     /** Recorre las entidades cargadas una sola vez; llamar solo bajo petición de un administrador. */
     public Preview preview(Selection selection) {
         Set<Material> excluded = excludedItems();
-        int minAge = Math.max(0, cfg().getInt("cleanup.item-min-age-seconds", 60)) * 20;
-        double near = cfg().getDouble("cleanup.protect-near-players-radius", 32.0);
+        int minAge = (int) Math.min(365L * 24 * 60 * 60 * 20,
+                Math.max(0L, (long) cfg().getInt("cleanup.item-min-age-seconds", 60)) * 20L);
+        double configuredNear = cfg().getDouble("cleanup.protect-near-players-radius", 32.0);
+        double near = Double.isFinite(configuredNear) ? Math.max(0.0, Math.min(256.0, configuredNear)) : 32.0;
         int items = 0;
         int itemsProtected = 0;
         Map<EntityCategory, Integer> mobs = new EnumMap<>(EntityCategory.class);
@@ -343,9 +345,11 @@ public final class CleanupModule extends AbstractModule {
             return;
         }
         Set<Material> excluded = excludedItems();
-        int minAge = Math.max(0, cfg().getInt("cleanup.item-min-age-seconds", 60)) * 20;
-        double near = cfg().getDouble("cleanup.protect-near-players-radius", 32.0);
-        int batch = Math.max(10, cfg().getInt("cleanup.batch-size", 200));
+        int minAge = (int) Math.min(365L * 24 * 60 * 60 * 20,
+                Math.max(0L, (long) cfg().getInt("cleanup.item-min-age-seconds", 60)) * 20L);
+        double configuredNear = cfg().getDouble("cleanup.protect-near-players-radius", 32.0);
+        double near = Double.isFinite(configuredNear) ? Math.max(0.0, Math.min(256.0, configuredNear)) : 32.0;
+        int batch = Math.max(10, Math.min(5_000, cfg().getInt("cleanup.batch-size", 200)));
 
         List<Entity> candidates = new ArrayList<>(candidateIds.size());
         for (UUID id : candidateIds) {
