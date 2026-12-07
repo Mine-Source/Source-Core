@@ -39,6 +39,7 @@ import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.sql.SQLException;
+import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.io.IOException;
@@ -86,6 +87,20 @@ public final class SourceCorePlugin extends JavaPlugin {
             getLogger().severe("Ruta SQLite inválida en storage.yml; se utilizará data.db dentro de SourceCore: " + ex.getMessage());
             databaseFile = dataDirectory.resolve("data.db");
         }
+        try {
+            Files.createDirectories(databaseFile.getParent());
+            Path realDataDirectory = dataDirectory.toRealPath();
+            if (Files.isSymbolicLink(databaseFile)
+                    || !databaseFile.getParent().toRealPath().startsWith(realDataDirectory)
+                    || (Files.exists(databaseFile) && !databaseFile.toRealPath().startsWith(realDataDirectory))) {
+                throw new IOException("La ruta SQLite atraviesa un enlace simbólico o resuelve fuera de la carpeta del plugin");
+            }
+        } catch (IOException ex) {
+            getLogger().log(Level.SEVERE, "Ruta SQLite no segura en storage.yml. SourceCore se desactiva para evitar escribir fuera de su carpeta.", ex);
+            Bukkit.getPluginManager().disablePlugin(this);
+            return;
+        }
+
         database = new Database(
                 databaseFile,
                 storage.getBoolean("sqlite.wal", true),
