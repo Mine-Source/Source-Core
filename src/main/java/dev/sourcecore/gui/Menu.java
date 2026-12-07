@@ -405,8 +405,15 @@ public abstract class Menu implements InventoryHolder {
                 finalMaterial = custom;
             }
             String lang = element.getString("lang", "");
-            if (!lang.isBlank() && plugin.localization().raw(msg().language(viewer), lang + ".name") != null) {
-                finalKey = lang;
+            if (!lang.isBlank()) {
+                String locale = msg().language(viewer);
+                boolean complete = plugin.localization().raw(locale, lang + ".name") != null;
+                if (complete && plugin.localization().raw(locale, finalKey + ".lore") != null) {
+                    complete = plugin.localization().raw(locale, lang + ".lore") != null;
+                }
+                if (complete) {
+                    finalKey = lang;
+                }
             }
             if (element.isBoolean("glow")) {
                 finalGlow = element.getBoolean("glow");
