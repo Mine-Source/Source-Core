@@ -713,9 +713,6 @@ gui:
     title: "<dark_aqua>Modules"
   optimize:
     applied: "<green><white><count></white> changes applied. Backups in <white><backup></white>."
-    apply-all:
-      lore: "<gray>Recommendations: <white><count>\n<gray>Asks for confirmation before writing."
-      name: "<green>Apply all"
     apply-hint: "<yellow>Click to apply (with confirmation and backup)"
     confirm-all:
       info:
