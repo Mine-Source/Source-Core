@@ -713,9 +713,6 @@ gui:
     title: "<dark_aqua>Módulos"
   optimize:
     applied: "<green>Se aplicaron <white><count></white> cambios. Copias en <white><backup></white>."
-    apply-all:
-      lore: "<gray>Recomendaciones: <white><count>\n<gray>Pide confirmación antes de escribir."
-      name: "<green>Aplicar todas"
     apply-hint: "<yellow>Clic para aplicar (con confirmación y copia)"
     confirm-all:
       info:
