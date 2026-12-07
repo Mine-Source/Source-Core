@@ -16,14 +16,15 @@ public final class MenuListener implements Listener {
         return inventory != null && inventory.getHolder() instanceof Menu menu ? menu : null;
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onClick(InventoryClickEvent event) {
         Menu menu = menuOf(event.getView().getTopInventory());
         if (menu == null) {
             return;
         }
         event.setCancelled(true);
-        if (!(event.getWhoClicked() instanceof Player player)) {
+        if (!(event.getWhoClicked() instanceof Player player)
+                || !player.getUniqueId().equals(menu.viewer().getUniqueId())) {
             return;
         }
         int raw = event.getRawSlot();
