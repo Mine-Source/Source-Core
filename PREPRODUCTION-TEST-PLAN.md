@@ -108,7 +108,8 @@
 - [ ] Protección por radio funciona para ítems y mobs.
 - [ ] Acercar un jugador después de la vista previa; la confirmación debe volver a proteger el ítem/mob.
 - [ ] Probar protección de bebés, bosses, domesticados, persistentes, equipados, nombrados, con leash, pasajeros, vehículo o PDC.
-- [ ] Probar ítems con cualquier ItemMeta: encantamientos, lore, custom model data, nombre, PDC, duración ilimitada y pickup delay especial; ninguno debe borrarse.
+- [ ] Probar ítems con cualquier ItemMeta: encantamientos, lore, custom model data, nombre, PDC y duración ilimitada; ninguno debe borrarse.
+- [ ] Probar pilas por encima del máximo, ítems con owner/thrower y cualquier pickup delay positivo; Safe Cleanup debe protegerlos incluso tras confirmar.
 - [ ] Cambiar mundo/categoría/estado tras la vista previa; debe revalidarse y omitirse.
 - [ ] Más de 20.000 candidatos debe rechazarse.
 - [ ] Confirmar que solo opera sobre entidades cargadas y por lotes.
