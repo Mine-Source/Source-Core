@@ -112,7 +112,8 @@ public final class SelectorMenu<T> extends PagedMenu<T> {
         }
         list.sort(Comparator.comparing(Material::name));
         return new SelectorMenu<>(plugin, viewer, titleKey, list,
-                material -> entry(plugin, viewer, material, material.name()),
+                material -> entry(plugin, viewer,
+                        material == Material.REDSTONE_WIRE ? Material.REDSTONE : material, material.name()),
                 material -> material.name(), onPick, parent);
     }
 
