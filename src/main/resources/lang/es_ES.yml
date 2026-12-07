@@ -1484,10 +1484,6 @@ optimize:
     gameplay: "Cambios mínimos en el daño de explosiones."
     impact: "Menos lag en explosiones grandes."
     reason: "Optimiza el cálculo de explosiones."
-  paper-per-player-spawns:
-    gameplay: "Cada jugador tiene su propio cupo de mobs."
-    impact: "Reparto más justo de spawns."
-    reason: "Calcula los límites de mobs por jugador y no globalmente."
   paper-redstone:
     gameplay: "Cambia el comportamiento del polvo de redstone. Valida relojes, granjas y circuitos antes de aplicarlo."
     impact: "Redstone mucho más rápido."
