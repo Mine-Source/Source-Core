@@ -181,6 +181,8 @@ public final class OptimizationAdvisor {
 
         Path temporary = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".sourcecore.tmp");
         try {
+            // Conserva los atributos/permisos del archivo original antes de escribir el temporal.
+            Files.copy(target, temporary, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
             if (rec.rule().file().endsWith(".properties")) {
                 List<String> lines = new ArrayList<>(Files.readAllLines(target, StandardCharsets.UTF_8));
                 boolean replaced = false;
@@ -210,8 +212,34 @@ public final class OptimizationAdvisor {
             } catch (AtomicMoveNotSupportedException ex) {
                 Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
             }
+        } catch (IOException failure) {
+            Path restore = null;
+            try {
+                restore = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".restore.tmp");
+                Files.copy(backup, restore, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+                try {
+                    Files.move(restore, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } catch (AtomicMoveNotSupportedException ex) {
+                    Files.move(restore, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } catch (IOException rollbackFailure) {
+                failure.addSuppressed(rollbackFailure);
+            } finally {
+                if (restore != null) {
+                    try {
+                        Files.deleteIfExists(restore);
+                    } catch (IOException cleanupFailure) {
+                        failure.addSuppressed(cleanupFailure);
+                    }
+                }
+            }
+            throw failure;
         } finally {
-            Files.deleteIfExists(temporary);
+            try {
+                Files.deleteIfExists(temporary);
+            } catch (IOException cleanupFailure) {
+                plugin.getLogger().warning("No se pudo eliminar el temporal de optimización: " + cleanupFailure.getMessage());
+            }
         }
         return backup;
     }
