@@ -78,6 +78,9 @@ jobs:
   release:
     if: github.event_name != 'pull_request'
     needs: build
+    concurrency:
+      group: sourcecore-release-${{ needs.build.outputs.version }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: write
