@@ -55,7 +55,9 @@ public final class GuideModule extends AbstractModule implements Listener {
             return;
         }
         PlayerData data = plugin.players().get(player.getUniqueId());
-        if (data == null || data.firstJoin() <= 0L || System.currentTimeMillis() - data.firstJoin() > 10_000L
+        long now = System.currentTimeMillis();
+        long firstJoin = data == null ? 0L : data.firstJoin();
+        if (firstJoin <= 0L || now < firstJoin || now - firstJoin > 10_000L
                 || player.getPersistentDataContainer().has(guideSeenKey, PersistentDataType.BYTE)) {
             return;
         }
