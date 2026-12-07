@@ -157,13 +157,13 @@ public final class ServerUtilitiesModule extends AbstractModule {
                 SimpleCommand command = visible.get(i);
                 Component line = m.component(sender, "server.help.entry", Messenger.p("command", command.getName()),
                         Messenger.c("description", m.component(sender, command.descriptionKey())))
-                        .clickEvent(ClickEvent.suggestCommand("/" + command.getName() + " "))
+                        .clickEvent(ClickEvent.suggestCommand("/sourcecore:" + command.getName() + " "))
                         .hoverEvent(HoverEvent.showText(m.component(sender, command.usageKey())));
                 sender.sendMessage(line);
             }
             if (pages > 1) {
-                Component prev = m.component(sender, "server.help.prev").clickEvent(ClickEvent.runCommand("/help " + (page - 1)));
-                Component next = m.component(sender, "server.help.next").clickEvent(ClickEvent.runCommand("/help " + (page + 1)));
+                Component prev = m.component(sender, "server.help.prev").clickEvent(ClickEvent.runCommand("/sourcecore:help " + (page - 1)));
+                Component next = m.component(sender, "server.help.next").clickEvent(ClickEvent.runCommand("/sourcecore:help " + (page + 1)));
                 sender.sendMessage(page > 1 ? prev.append(Component.text("  ")).append(next) : next);
             }
         }
