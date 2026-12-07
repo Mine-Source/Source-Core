@@ -1562,6 +1562,7 @@ player:
   more:
     done: "<green>Stack filled: <white><amount></white> x <white><item></white>."
     unstackable: "<red>That item can't be stacked."
+    full: "<yellow>This stack is already full or oversized; no items were changed."
   near:
     header: "<aqua>Players within <white><radius></white> blocks (<white><count></white>):"
     none: "<gray>No players within <white><radius></white> blocks."
