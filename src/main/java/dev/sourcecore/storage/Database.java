@@ -36,6 +36,7 @@ public final class Database implements AutoCloseable {
     private Connection connection;
     private volatile SQLException connectionFailure;
     private final Object submissionLock = new Object();
+    private boolean openRequested;
     private volatile boolean closed;
 
     public Database(Path file, boolean wal, int busyTimeoutMs, Logger logger) {
@@ -53,8 +54,19 @@ public final class Database implements AutoCloseable {
 
     /** Abre la conexión y aplica las migraciones. Bloquea; llamar solo durante el arranque. */
     public void open() throws SQLException {
-        try {
-            executor.submit(() -> {
+        final java.util.concurrent.Future<?> opening;
+        synchronized (submissionLock) {
+            if (closed) {
+                throw new SQLException("La base de datos ya está cerrada.");
+            }
+            if (openRequested) {
+                throw new SQLException("La conexión SQLite ya fue abierta o está en proceso de apertura.");
+            }
+            // La apertura también forma parte del ciclo de vida serializado: impide dobles conexiones
+            // y evita que una apertura tardía quede detrás de la tarea de cierre.
+            openRequested = true;
+            try {
+                opening = executor.submit(() -> {
                 Files.createDirectories(file.toAbsolutePath().getParent());
                 // El driver va incluido en el JAR (Shade). Se carga con el ClassLoader del plugin para que su bloque
                 // estático lo registre en DriverManager aunque el ServiceLoader del sistema no vea las clases del plugin.
@@ -75,7 +87,13 @@ public final class Database implements AutoCloseable {
                 }
                 Migrations.apply(connection);
                 return null;
-            }).get();
+                });
+            } catch (RejectedExecutionException ex) {
+                throw new SQLException("No se pudo programar la apertura de SQLite porque el executor está cerrado.", ex);
+            }
+        }
+        try {
+            opening.get();
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             throw new SQLException("Interrumpido al abrir la base de datos", ex);
