@@ -314,16 +314,6 @@ public final class CleanupModule extends AbstractModule {
         execute(sender, p.selection(), p.candidateIds());
     }
 
-    /** Ejecuta la limpieza en lotes. Solo debe invocarse tras una confirmación explícita. */
-    public void execute(CommandSender sender, Selection selection) {
-        Preview preview = preview(selection);
-        if (preview.exceedsSafeCandidateLimit()) {
-            plugin.messenger().error(sender, "cleanup.too-many", Messenger.p("limit", MAX_PREVIEW_CANDIDATES));
-            return;
-        }
-        execute(sender, selection, preview.candidateIds());
-    }
-
     private boolean selectedNow(Entity entity, Selection selection) {
         if (selection.world != null && !selection.world.equals(entity.getWorld().getUID())) {
             return false;
@@ -336,7 +326,7 @@ public final class CleanupModule extends AbstractModule {
     }
 
     /** Ejecuta exclusivamente los UUID incluidos en la vista previa confirmada. */
-    public void execute(CommandSender sender, Selection selection, List<UUID> candidateIds) {
+    private void execute(CommandSender sender, Selection selection, List<UUID> candidateIds) {
         if (running != null) {
             plugin.messenger().error(sender, "cleanup.busy");
             return;
