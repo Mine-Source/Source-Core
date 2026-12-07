@@ -147,6 +147,17 @@ public final class PlayerInfoModule extends AbstractModule {
                 return;
             }
             plugin.players().findByName(name).whenComplete((result, error) -> sync(() -> {
+                Player nowOnline = onlinePlayer(name);
+                if (nowOnline != null) {
+                    if (!canView(sender, nowOnline)) {
+                        hiddenPlayer(sender, name);
+                        return;
+                    }
+                    PlayerData live = plugin.players().get(nowOnline.getUniqueId());
+                    plugin.messenger().send(sender, "player.seen.online", Messenger.p("player", nowOnline.getName()),
+                            Messenger.p("first", date(live == null ? 0L : live.firstJoin())));
+                    return;
+                }
                 if (error != null || result == null || result.isEmpty()) {
                     plugin.messenger().error(sender, "player.seen.never", Messenger.p("player", name));
                     return;
@@ -189,6 +200,16 @@ public final class PlayerInfoModule extends AbstractModule {
                 }
                 String name = args[0];
                 plugin.players().findByName(name).whenComplete((result, error) -> sync(() -> {
+                    Player nowOnline = onlinePlayer(name);
+                    if (nowOnline != null) {
+                        if (!canView(sender, nowOnline)) {
+                            hiddenPlayer(sender, name);
+                            return;
+                        }
+                        plugin.messenger().send(sender, "player.playtime.other", Messenger.p("player", nowOnline.getName()),
+                                Messenger.p("time", Durations.ticks(PlayerService.playtimeTicks(nowOnline))));
+                        return;
+                    }
                     if (error != null || result == null || result.isEmpty()) {
                         plugin.messenger().error(sender, "player.seen.never", Messenger.p("player", name));
                     } else {
@@ -353,6 +374,15 @@ public final class PlayerInfoModule extends AbstractModule {
             }
             String name = args[0];
             plugin.players().findByName(name).whenComplete((result, error) -> sync(() -> {
+                Player nowOnline = onlinePlayer(name);
+                if (nowOnline != null) {
+                    if (!canView(sender, nowOnline)) {
+                        hiddenPlayer(sender, name);
+                        return;
+                    }
+                    showOnline(sender, nowOnline);
+                    return;
+                }
                 if (error != null || result == null || result.isEmpty()) {
                     plugin.messenger().error(sender, "player.seen.never", Messenger.p("player", name));
                     return;
