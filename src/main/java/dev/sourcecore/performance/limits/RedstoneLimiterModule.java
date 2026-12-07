@@ -51,7 +51,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
 
     private static final class Counter {
         int windowStartTick;
-        int count;
+        long count;
     }
 
     private static final int MAX_COUNTERS_PER_SCOPE = 65_536;
@@ -264,15 +264,15 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
         boolean over = false;
         String alertScope = null;
         if (global != null) {
-            int blockCount = bump(blocks, blockCounter, now);
-            int chunkCount = bump(chunks, chunkCounter, now);
+            long blockCount = bump(blocks, blockCounter, now);
+            long chunkCount = bump(chunks, chunkCounter, now);
             boolean globalOver = (global.perBlock() > 0 && blockCount > global.perBlock())
                     || (global.perChunk() > 0 && chunkCount > global.perChunk());
             if (globalOver) {
                 over = true;
-                boolean first = blockCount == Integer.MAX_VALUE || chunkCount == Integer.MAX_VALUE
-                        || (global.perBlock() > 0 && blockCount == global.perBlock() + 1)
-                        || (global.perChunk() > 0 && chunkCount == global.perChunk() + 1);
+                boolean first = blockCount == Long.MAX_VALUE || chunkCount == Long.MAX_VALUE
+                        || (global.perBlock() > 0 && blockCount == (long) global.perBlock() + 1L)
+                        || (global.perChunk() > 0 && chunkCount == (long) global.perChunk() + 1L);
                 if (first && alertScope == null) alertScope = "global";
             }
         }
@@ -282,16 +282,16 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
             if (regional == null) continue;
             RegionKey regionBlock = new RegionKey(region.id(), world, blockKey.pos(), material);
             RegionKey regionChunk = new RegionKey(region.id(), world, chunkKey, material);
-            int blockCount = bump(regionBlocks, regionBlock, now);
-            int chunkCount = bump(regionChunks, regionChunk, now);
+            long blockCount = bump(regionBlocks, regionBlock, now);
+            long chunkCount = bump(regionChunks, regionChunk, now);
             boolean regionalOver = (regional.perBlock() > 0 && blockCount > regional.perBlock())
                     || (regional.perChunk() > 0 && chunkCount > regional.perChunk());
             if (regionalOver) {
                 over = true;
                 if (limitMode) blockedByRegion.computeIfAbsent(region.id(), key -> new LongAdder()).increment();
                 boolean first = blockCount == Integer.MAX_VALUE || chunkCount == Integer.MAX_VALUE
-                        || (regional.perBlock() > 0 && blockCount == regional.perBlock() + 1)
-                        || (regional.perChunk() > 0 && chunkCount == regional.perChunk() + 1);
+                        || (regional.perBlock() > 0 && blockCount == (long) regional.perBlock() + 1L)
+                        || (regional.perChunk() > 0 && chunkCount == (long) regional.perChunk() + 1L);
                 if (first && alertScope == null) alertScope = region.id();
             }
         }
@@ -329,7 +329,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                 Messenger.p("mode", limitMode ? "LIMIT" : "ALERT"));
     }
 
-    private <K> int bump(Map<K, Counter> map, K key, int now) {
+    private <K> long bump(Map<K, Counter> map, K key, int now) {
         Counter counter = map.get(key);
         if (counter == null) {
             if (map.size() >= MAX_COUNTERS_PER_SCOPE) {
@@ -339,7 +339,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
                             + " contadores en un ámbito; las nuevas activaciones se tratarán como excedidas hasta liberar contadores antiguos.");
                 }
                 // Fallo seguro: en modo LIMIT bloquea nuevos mecanismos; en ALERT genera la alerta habitual.
-                return Integer.MAX_VALUE;
+                return Long.MAX_VALUE;
             }
             counter = new Counter();
             map.put(key, counter);
