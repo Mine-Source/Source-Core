@@ -224,6 +224,11 @@ public final class ConfigManager {
                     failure.addSuppressed(rollbackFailure);
                 }
             }
+            for (Throwable rollbackFailure : failure.getSuppressed()) {
+                plugin.getLogger().log(Level.SEVERE,
+                        "Falló la restauración transaccional de un archivo de configuración; revisa el estado en disco.",
+                        rollbackFailure);
+            }
             throw failure;
         } finally {
             for (Path temporary : temporaries.values()) {
