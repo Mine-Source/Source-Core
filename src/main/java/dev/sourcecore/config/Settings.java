@@ -94,6 +94,7 @@ public final class Settings {
         add(Setting.editor("entity-radius-types", "entities", LIM, "ENTITY_RADIUS_TYPES"));
         add(Setting.editor("entity-world-default", "entities", LIM, "ENTITY_WORLD_DEFAULT"));
         add(Setting.editor("entity-world-override", "entities", LIM, "ENTITY_WORLD"));
+        add(Setting.editor("entity-world-types", "entities", LIM, "ENTITY_WORLD_TYPES"));
         add(Setting.list("entity-reasons", "entities", LIM, "entity-limiter.limited-spawn-reasons", "SPAWN_REASON"));
         add(Setting.list("entity-exempt", "entities", LIM, "entity-limiter.exempt-types", "ENTITY_TYPE"));
         add(Setting.list("entity-worlds", "entities", LIM, "entity-limiter.disabled-worlds", "WORLD"));
@@ -115,6 +116,9 @@ public final class Settings {
 
         // Bloques
         add(Setting.editor("block-limits", "blocks", LIM, "BLOCKS"));
+        add(Setting.integer("block-area-radius", "blocks", LIM, "block-limiter.per-area.radius-chunks", 0, 3, 1));
+        add(Setting.editor("block-area-limits", "blocks", LIM, "BLOCK_AREA"));
+        add(Setting.editor("block-world-limits", "blocks", LIM, "BLOCK_WORLD"));
         add(Setting.integer("block-cache", "blocks", LIM, "block-limiter.cache-max-chunks", 128, 16384, 128));
         add(Setting.integer("block-rescan", "blocks", LIM, "block-limiter.rescan-interval-seconds", 60, 86400, 60));
         add(Setting.list("block-worlds", "blocks", LIM, "block-limiter.disabled-worlds", "WORLD"));
