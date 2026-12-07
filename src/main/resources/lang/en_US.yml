@@ -244,6 +244,7 @@ gui:
         lore: "<gray>This cannot be undone."
         name: "<yellow>Delete all alerts"
       title: "<dark_red>Clear history?"
+    initializing: "<yellow>The tracker is initializing (<percent>%). Hotspots will appear when it finishes."
     entry:
       name: "<yellow><time> <gray>[<category>]"
     title: "<dark_aqua>Alerts"
