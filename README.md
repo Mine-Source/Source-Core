@@ -920,6 +920,7 @@ reemplaza al mostrar el mensaje. **No los borres ni cambies su nombre**, o saldr
   recarga los módulos afectados.
 - Si algo va mal con un archivo editado a mano, restaura la última copia desde ese mismo menú.
 - Los ajustes también pueden **restaurarse a los valores por defecto** desde el editor de configuración.
+- Si un YAML está dañado, SourceCore conserva el original como `*.broken-*` y restaura el recurso del JAR. Los archivos de configuración y la carpeta de backups rechazan enlaces simbólicos; una recarga con errores no aplica parcialmente los demás archivos.
 
 ---
 
