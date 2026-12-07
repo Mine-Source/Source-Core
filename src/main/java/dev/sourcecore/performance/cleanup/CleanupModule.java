@@ -71,7 +71,7 @@ public final class CleanupModule extends AbstractModule {
         }
     }
 
-    private record Pending(Selection selection, long expiresAt, List<UUID> candidateIds) {
+    private record Pending(Selection selection, long expiresAtNanos, List<UUID> candidateIds) {
     }
 
     private static final String CONSOLE = "console";
@@ -267,8 +267,8 @@ public final class CleanupModule extends AbstractModule {
 
     /** Guarda la selección pendiente de confirmación explícita. */
     public void request(CommandSender sender, Selection selection) {
-        long now = System.currentTimeMillis();
-        pending.entrySet().removeIf(entry -> entry.getValue().expiresAt() <= now);
+        long now = System.nanoTime();
+        pending.entrySet().removeIf(entry -> entry.getValue().expiresAtNanos() - now <= 0L);
         Preview preview = preview(selection);
         sendPreview(sender, selection, preview);
         if (preview.exceedsSafeCandidateLimit()) {
@@ -281,15 +281,16 @@ public final class CleanupModule extends AbstractModule {
                 pending.remove(iterator.next());
             }
         }
-        long timeout = Math.max(10, cfg().getInt("cleanup.confirm-timeout-seconds", 60)) * 1000L;
-        pending.put(key, new Pending(selection.copy(), now + timeout, preview.candidateIds()));
-        plugin.messenger().sendRaw(sender, "cleanup.pending", Messenger.p("seconds", timeout / 1000L));
+        long timeoutSeconds = Math.max(10, Math.min(600, cfg().getInt("cleanup.confirm-timeout-seconds", 60)));
+        long timeoutNanos = java.util.concurrent.TimeUnit.SECONDS.toNanos(timeoutSeconds);
+        pending.put(key, new Pending(selection.copy(), now + timeoutNanos, preview.candidateIds()));
+        plugin.messenger().sendRaw(sender, "cleanup.pending", Messenger.p("seconds", timeoutSeconds));
     }
 
     public Selection pendingSelection(CommandSender sender) {
         String key = keyOf(sender);
         Pending p = pending.get(key);
-        if (p != null && p.expiresAt() < System.currentTimeMillis()) {
+        if (p != null && p.expiresAtNanos() - System.nanoTime() <= 0L) {
             pending.remove(key);
             return null;
         }
@@ -303,7 +304,7 @@ public final class CleanupModule extends AbstractModule {
             plugin.messenger().error(sender, "cleanup.none-pending");
             return;
         }
-        if (p.expiresAt() < System.currentTimeMillis()) {
+        if (p.expiresAtNanos() - System.nanoTime() <= 0L) {
             plugin.messenger().error(sender, "cleanup.expired");
             return;
         }
