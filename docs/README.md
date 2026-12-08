@@ -14,6 +14,8 @@ Bienvenido a la documentación de SourceCore. Está escrita para quien administr
 
 ## Documentos complementarios
 
+- [Compatibilidad del ecosistema](ECOSYSTEM-COMPATIBILITY.md): propiedad de funciones, independencia y coexistencia con los demás plugins Source.
+
 - [README principal](../README.md): resumen del proyecto y acceso rápido.
 - [README en inglés](../README.en.md).
 - [Plan de validación de preproducción](../PREPRODUCTION-TEST-PLAN.md): pruebas manuales que debe ejecutar el administrador.
