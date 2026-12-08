@@ -70,3 +70,6 @@ No uses `/reload` para instalar o actualizar el plugin. Haz siempre una copia de
 - [README en inglés](README.en.md)
 - [Plan de validación](PREPRODUCTION-TEST-PLAN.md)
 
+
+
+An automated ecosystem-boundary test verifies that SourceCore has no Source plugin dependencies and does not claim economy, chat or teleport commands.
