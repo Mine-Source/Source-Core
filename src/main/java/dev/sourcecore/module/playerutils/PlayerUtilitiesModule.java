@@ -363,6 +363,14 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
 
     // ---- Comandos con objetivo ----
 
+    private boolean blockedByActiveGame(CommandSender sender, Player target) {
+        if (target.hasMetadata("sourcegames:active-session")) {
+            plugin.messenger().error(sender, "errors.player-in-game");
+            return true;
+        }
+        return false;
+    }
+
     private abstract class TargetCommand extends SimpleCommand {
         private final String base;
 
@@ -373,14 +381,17 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
 
         /** Jugador objetivo en args[index] o el propio remitente. null si hubo un error ya notificado. */
         protected Player target(CommandSender sender, String[] args, int index) {
+            Player target;
             if (args.length > index) {
                 if (!sender.hasPermission(base + ".others")) {
                     plugin.messenger().error(sender, "errors.no-permission");
                     return null;
                 }
-                return findOnline(sender, args[index]);
+                target = findOnline(sender, args[index]);
+            } else {
+                target = requirePlayer(sender);
             }
-            return requirePlayer(sender);
+            return target != null && blockedByActiveGame(sender, target) ? null : target;
         }
 
         @Override
@@ -571,7 +582,7 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
             } else {
                 target = requirePlayer(sender);
             }
-            if (target == null) {
+            if (target == null || blockedByActiveGame(sender, target)) {
                 return;
             }
             boolean fly = flyMode != null ? flyMode : target.isFlying();
