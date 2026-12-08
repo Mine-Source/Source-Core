@@ -232,6 +232,7 @@ errors:
   out-of-range: "<red>El valor debe estar entre <white><min></white> y <white><max></white>."
   player-not-found: "<red>El jugador <white><player></white> no está conectado."
   player-only: "<red>Este comando solo puede usarlo un jugador."
+  player-in-game: "<red>Ese jugador está inscrito o participando en un minijuego; espera a que termine antes de cambiar su estado."
   save-failed: "<red>No se pudo guardar <white><file></white>. Revisa la consola."
   usage: "<red>Uso: <gray><usage>"
 general:
