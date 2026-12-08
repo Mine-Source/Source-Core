@@ -43,3 +43,8 @@ Instala cada plugin por separado y comprueba su arranque sin los demás. Despué
 
 
 La prueba de frontera del plugin descriptor cubre la ausencia de dependencias entre SourceCore y sus cinco plugins pares, además de impedir que SourceCore reclame comandos de economía, chat o teletransporte.
+
+
+### SourceGames active-session snapshot contract
+
+SourceCore has no dependency on SourceGames. Its targeted player utility commands (`heal`, `feed`, `ext`, `god`, `fly` and `speed`) respect the optional Bukkit metadata marker `sourcegames:active-session`. This prevents administrative commands from changing a participant's state while SourceGames owns the match snapshot. SourceGames still controls which commands ordinary participants may execute through its own match allowlist.
