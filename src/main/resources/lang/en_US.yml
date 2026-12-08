@@ -232,6 +232,7 @@ errors:
   out-of-range: "<red>The value must be between <white><min></white> and <white><max></white>."
   player-not-found: "<red>Player <white><player></white> is not online."
   player-only: "<red>Only players can use this command."
+  player-in-game: "<red>That player is enrolled in or playing a minigame; wait until it ends before changing their state."
   save-failed: "<red>Could not save <white><file></white>. Check the console."
   usage: "<red>Usage: <gray><usage>"
 general:
