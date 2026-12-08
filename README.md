@@ -26,6 +26,7 @@ La guía principal está organizada por tareas. No necesitas leer el código ni 
 | [Módulos y funciones](docs/MODULES.md) | Qué hace cada módulo, cuándo usarlo y precauciones |
 | [Administración diaria](docs/ADMINISTRATION.md) | Comandos, permisos, idiomas, respaldos y mantenimiento |
 | [Solución de problemas](docs/TROUBLESHOOTING.md) | Diagnóstico y recuperación segura |
+| [Compatibilidad del ecosistema](docs/ECOSYSTEM-COMPATIBILITY.md) | Propiedad de funciones, independencia y coexistencia con los plugins Source |
 | [Índice de documentación](docs/README.md) | Todas las guías y referencias |
 
 ## Funciones principales
