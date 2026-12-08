@@ -40,3 +40,6 @@ SourceGames mantiene el control automático de hora/clima desactivado por defect
 ## Verificación antes de producción
 
 Instala cada plugin por separado y comprueba su arranque sin los demás. Después instala el conjunto y verifica los comandos propietarios, los módulos activados y los mundos de arena. Una integración opcional ausente debe degradarse sin impedir que los módulos nativos sigan funcionando.
+
+
+La prueba de frontera del plugin descriptor cubre la ausencia de dependencias entre SourceCore y sus cinco plugins pares, además de impedir que SourceCore reclame comandos de economía, chat o teletransporte.
