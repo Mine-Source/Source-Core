@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -17,8 +18,10 @@ class DatabaseTest {
     Path tempDir;
 
     private Database database() {
-        return new Database(tempDir.resolve("data.db"), true, 5_000,
-                Logger.getLogger("SourceCore-DatabaseTest"));
+        Logger logger = Logger.getLogger("SourceCore-DatabaseTest");
+        // Estas pruebas provocan excepciones deliberadas; no convertirlas en ruido de WARNING en CI.
+        logger.setLevel(Level.OFF);
+        return new Database(tempDir.resolve("data.db"), true, 5_000, logger);
     }
 
     @Test
