@@ -136,7 +136,7 @@ jobs:
           cp "SourceCore-${VERSION}-source.zip" dist/
 
       - name: Subir artefactos
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: SourceCore-${{ steps.v.outputs.version }}
           path: dist/*
@@ -150,7 +150,7 @@ jobs:
       contents: read
     steps:
       - name: Descargar artefactos del build
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: SourceCore-${{ needs.build.outputs.version }}
           path: dist
@@ -178,7 +178,7 @@ jobs:
           java-version: '21'
 
       - name: Descargar JAR de SourceCore
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: SourceCore-${{ needs.build.outputs.version }}
           path: dist
@@ -302,7 +302,7 @@ jobs:
       contents: write
     steps:
       - name: Descargar artefactos verificados
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: SourceCore-${{ needs.build.outputs.version }}
           path: dist
