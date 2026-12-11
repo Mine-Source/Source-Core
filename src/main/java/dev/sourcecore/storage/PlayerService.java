@@ -62,9 +62,18 @@ public final class PlayerService {
             long now = System.nanoTime();
             pendingLoads.entrySet().removeIf(entry ->
                     now - entry.getValue().loadedAtNanos() > PENDING_LOAD_TTL_NANOS);
+            // Otro plugin puede rechazar la conexión después de este pre-login (por ejemplo,
+            // mantenimiento, whitelist o permisos). En ese caso no habrá PlayerJoinEvent que
+            // consuma la carga pendiente. Reutilizarla hace el pre-login idempotente y evita
+            // bloquear al jugador hasta que expire el TTL.
+            PendingLoad existing = pendingLoads.get(uuid);
+            if (existing != null) {
+                existing.data().name(name);
+                return true;
+            }
             // La reserva ocurre ANTES de consultar SQLite. El total incluye tanto lecturas en vuelo
             // como resultados pendientes de promoción, de modo que una avalancha no llene el executor.
-            if (pendingLoads.containsKey(uuid) || !loadAdmission.tryBegin(uuid, pendingLoads.size())) {
+            if (!loadAdmission.tryBegin(uuid, pendingLoads.size())) {
                 plugin.getLogger().warning("Admisión de pre-login llena o duplicada; se rechaza temporalmente la conexión de "
                         + name + " para proteger la memoria y la cola SQLite.");
                 return false;
