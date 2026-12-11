@@ -5,6 +5,8 @@ afk:
   list-marker: "<gray>[AFK]</gray> "
   no-longer-afk: "<gray><player> <green>is no longer AFK."
   now-afk: "<gray><player> <yellow>is now AFK."
+  self-no-longer-afk: "<green>You are no longer AFK."
+  self-now-afk: "<yellow>You are now AFK."
   tab-prefix: "<gray>[AFK] </gray>"
 alerts:
   block-limit: "<gray>Limit for <white><block></white> (<limit>) reached at <white><world> [<x>, <z>]</white>."
