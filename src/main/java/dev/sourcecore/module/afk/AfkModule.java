@@ -157,14 +157,14 @@ public final class AfkModule extends AbstractModule implements Listener {
                 }
                 afkSince.put(id, System.nanoTime());
                 applyVisual(player);
-                announce(player, "afk.now-afk");
+                announce(player, "afk.now-afk", "afk.self-now-afk");
             } else {
                 Long since = afkSince.remove(id);
                 lastActivity.put(id, System.nanoTime());
                 clearVisual(player);
                 Bukkit.getPluginManager().callEvent(new AfkExitEvent(player,
                         since == null ? 0L : Math.max(0L, (System.nanoTime() - since) / 1_000_000L)));
-                announce(player, "afk.no-longer-afk");
+                announce(player, "afk.no-longer-afk", "afk.self-no-longer-afk");
             }
             return true;
         } finally {
@@ -172,19 +172,24 @@ public final class AfkModule extends AbstractModule implements Listener {
         }
     }
 
-    private void announce(Player player, String key) {
+    private void announce(Player player, String publicKey, String privateKey) {
+        // El jugador afectado recibe siempre su confirmación en privado; nunca se duplica
+        // su propio cambio de estado como si fuera un anuncio dirigido a los demás.
+        plugin.messenger().sendRaw(player, privateKey, Messenger.p("player", player.getName()));
         if (!cfgBool("afk.broadcast", true)) {
             return;
         }
         for (Player other : Bukkit.getOnlinePlayers()) {
-            var data = plugin.players().get(other.getUniqueId());
-            boolean muted = data != null && !data.notifications();
-            if (muted && !other.equals(player)) {
+            if (other.equals(player)) {
                 continue;
             }
-            plugin.messenger().sendRaw(other, key, Messenger.p("player", player.getName()));
+            var data = plugin.players().get(other.getUniqueId());
+            if (data != null && !data.notifications()) {
+                continue;
+            }
+            plugin.messenger().sendRaw(other, publicKey, Messenger.p("player", player.getName()));
         }
-        Bukkit.getConsoleSender().sendMessage(plugin.messenger().component(Bukkit.getConsoleSender(), key,
+        Bukkit.getConsoleSender().sendMessage(plugin.messenger().component(Bukkit.getConsoleSender(), publicKey,
                 Messenger.p("player", player.getName())));
     }
 
