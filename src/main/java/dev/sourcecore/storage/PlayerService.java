@@ -28,7 +28,7 @@ public final class PlayerService {
     private final PlayerRepository repository;
     private static final int MAX_PENDING_LOADS = 2048;
     private static final long PENDING_LOAD_TTL_NANOS = java.util.concurrent.TimeUnit.MINUTES.toNanos(5);
-    private record PendingLoad(PlayerData data, long loadedAtNanos) {
+    record PendingLoad(PlayerData data, long loadedAtNanos) {
     }
 
     private final Map<UUID, PlayerData> cache = new ConcurrentHashMap<>();
@@ -48,6 +48,15 @@ public final class PlayerService {
         return repository;
     }
 
+    /** Reutiliza una carga válida cuando otro plugin rechazó el intento anterior antes de PlayerJoinEvent. */
+    static boolean reusePendingLoad(PendingLoad pending, UUID uuid, String name) {
+        if (pending == null || !pending.data().uuid().equals(uuid)) {
+            return false;
+        }
+        pending.data().name(name);
+        return true;
+    }
+
     /** Datos en caché o null si el jugador no está conectado. */
     public PlayerData get(UUID uuid) {
         return cache.get(uuid);
@@ -64,7 +73,7 @@ public final class PlayerService {
                     now - entry.getValue().loadedAtNanos() > PENDING_LOAD_TTL_NANOS);
             // La reserva ocurre ANTES de consultar SQLite. El total incluye tanto lecturas en vuelo
             // como resultados pendientes de promoción, de modo que una avalancha no llene el executor.
-            if (pendingLoads.containsKey(uuid) || !loadAdmission.tryBegin(uuid, pendingLoads.size())) {
+            if (!loadAdmission.tryBegin(uuid, pendingLoads.size())) {
                 plugin.getLogger().warning("Admisión de pre-login llena o duplicada; se rechaza temporalmente la conexión de "
                         + name + " para proteger la memoria y la cola SQLite.");
                 return false;
