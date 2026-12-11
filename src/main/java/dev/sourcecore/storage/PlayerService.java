@@ -34,6 +34,8 @@ public final class PlayerService {
     private final Map<UUID, PlayerData> cache = new ConcurrentHashMap<>();
     /** Datos leídos durante pre-login que solo se promueven a la caché al entrar realmente. */
     private final Map<UUID, PendingLoad> pendingLoads = new ConcurrentHashMap<>();
+    /** Una sola lectura SQLite por UUID: los intentos simultáneos esperan el mismo resultado. */
+    private final Map<UUID, CompletableFuture<Boolean>> inFlightLoads = new ConcurrentHashMap<>();
     /** Reserva cupos ANTES de encolar consultas SQLite; limita también los pre-login aún en vuelo. */
     private final LoadAdmission loadAdmission = new LoadAdmission(MAX_PENDING_LOADS);
     private BukkitTask pendingCleanup;
@@ -64,6 +66,8 @@ public final class PlayerService {
 
     /** Carga bloqueante: usar solo desde hilos asíncronos (AsyncPlayerPreLoginEvent). */
     public boolean loadBlocking(UUID uuid, String name) {
+        CompletableFuture<Boolean> loadFuture;
+        boolean ownsLoad = false;
         synchronized (this) {
             if (shuttingDown || !plugin.isEnabled()) {
                 return false;
@@ -71,23 +75,43 @@ public final class PlayerService {
             long now = System.nanoTime();
             pendingLoads.entrySet().removeIf(entry ->
                     now - entry.getValue().loadedAtNanos() > PENDING_LOAD_TTL_NANOS);
-            // Otro plugin puede rechazar la conexión después de este pre-login (por ejemplo,
-            // mantenimiento, whitelist o permisos). En ese caso no habrá PlayerJoinEvent que
-            // consuma la carga pendiente. Reutilizarla hace el pre-login idempotente y evita
-            // bloquear al jugador hasta que expire el TTL.
+            // Si otro plugin denegó el intento anterior después de nuestro pre-login,
+            // no habrá PlayerJoinEvent: reutilizamos los datos ya leídos.
             PendingLoad existing = pendingLoads.get(uuid);
             if (reusePendingLoad(existing, uuid, name)) {
                 return true;
             }
-            // La reserva ocurre ANTES de consultar SQLite. El total incluye tanto lecturas en vuelo
-            // como resultados pendientes de promoción, de modo que una avalancha no llene el executor.
-            if (!loadAdmission.tryBegin(uuid, pendingLoads.size())) {
-                plugin.getLogger().warning("Admisión de pre-login llena o duplicada; se rechaza temporalmente la conexión de "
-                        + name + " para proteger la memoria y la cola SQLite.");
+
+            // Dos handshakes simultáneos del mismo UUID no deben competir ni provocar
+            // una falsa detección de duplicado. El segundo espera la misma lectura SQLite.
+            loadFuture = inFlightLoads.get(uuid);
+            if (loadFuture == null) {
+                // La reserva ocurre ANTES de encolar SQLite. pending + in-flight nunca
+                // puede superar MAX_PENDING_LOADS.
+                if (!loadAdmission.tryBegin(uuid, pendingLoads.size())) {
+                    plugin.getLogger().warning("Capacidad de admisión de pre-login agotada; se rechaza temporalmente la conexión de "
+                            + name + " (pendientes=" + pendingLoads.size()
+                            + ", en vuelo=" + loadAdmission.inFlightCount()
+                            + ", máximo=" + MAX_PENDING_LOADS + ").");
+                    return false;
+                }
+                loadFuture = new CompletableFuture<>();
+                inFlightLoads.put(uuid, loadFuture);
+                ownsLoad = true;
+            }
+        }
+
+        if (!ownsLoad) {
+            try {
+                return loadFuture.join();
+            } catch (RuntimeException ex) {
+                plugin.getLogger().log(Level.WARNING,
+                        "Falló la carga de pre-login compartida para " + name, ex);
                 return false;
             }
         }
 
+        boolean loaded = false;
         try {
             PlayerData data = repository.load(uuid).join().orElse(null);
             if (data == null) {
@@ -96,19 +120,19 @@ public final class PlayerService {
             data.name(name);
             long now = System.nanoTime();
             synchronized (this) {
-                loadAdmission.finish(uuid);
                 if (shuttingDown || !plugin.isEnabled()) {
                     return false;
                 }
-                // El cupo reservado se convierte atómicamente en un resultado pendiente.
                 pendingLoads.entrySet().removeIf(entry ->
                         now - entry.getValue().loadedAtNanos() > PENDING_LOAD_TTL_NANOS);
                 if (pendingLoads.size() >= MAX_PENDING_LOADS) {
-                    plugin.getLogger().warning("La cola de promoción de pre-login está llena; se rechaza " + name + ".");
+                    plugin.getLogger().warning("La cola de promoción de pre-login está llena; se rechaza " + name
+                            + " (pendientes=" + pendingLoads.size() + ", máximo=" + MAX_PENDING_LOADS + ").");
                     return false;
                 }
                 pendingLoads.put(uuid, new PendingLoad(data, now));
                 schedulePendingCleanup();
+                loaded = true;
             }
             return true;
         } catch (RuntimeException ex) {
@@ -118,7 +142,10 @@ public final class PlayerService {
         } finally {
             synchronized (this) {
                 loadAdmission.finish(uuid);
+                inFlightLoads.remove(uuid, loadFuture);
             }
+            // Despierta todos los handshakes simultáneos con el mismo resultado.
+            loadFuture.complete(loaded);
         }
     }
 
