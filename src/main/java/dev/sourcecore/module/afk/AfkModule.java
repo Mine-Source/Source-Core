@@ -172,6 +172,7 @@ public final class AfkModule extends AbstractModule implements Listener {
         }
     }
 
+    /** Public game announcement: visible to online players, never mirrored into the server console. */
     private void announce(Player player, String key) {
         if (!cfgBool("afk.broadcast", true)) {
             return;
@@ -184,8 +185,6 @@ public final class AfkModule extends AbstractModule implements Listener {
             }
             plugin.messenger().sendRaw(other, key, Messenger.p("player", player.getName()));
         }
-        Bukkit.getConsoleSender().sendMessage(plugin.messenger().component(Bukkit.getConsoleSender(), key,
-                Messenger.p("player", player.getName())));
     }
 
     private void applyVisual(Player player) {
