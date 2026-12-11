@@ -28,7 +28,7 @@ public final class PlayerService {
     private final PlayerRepository repository;
     private static final int MAX_PENDING_LOADS = 2048;
     private static final long PENDING_LOAD_TTL_NANOS = java.util.concurrent.TimeUnit.MINUTES.toNanos(5);
-    private record PendingLoad(PlayerData data, long loadedAtNanos) {
+    record PendingLoad(PlayerData data, long loadedAtNanos) {
     }
 
     private final Map<UUID, PlayerData> cache = new ConcurrentHashMap<>();
@@ -46,6 +46,15 @@ public final class PlayerService {
 
     public PlayerRepository repository() {
         return repository;
+    }
+
+    /** Reutiliza una carga válida cuando otro plugin rechazó el intento anterior antes de PlayerJoinEvent. */
+    static boolean reusePendingLoad(PendingLoad pending, UUID uuid, String name) {
+        if (pending == null || !pending.data().uuid().equals(uuid)) {
+            return false;
+        }
+        pending.data().name(name);
+        return true;
     }
 
     /** Datos en caché o null si el jugador no está conectado. */
@@ -67,8 +76,7 @@ public final class PlayerService {
             // consuma la carga pendiente. Reutilizarla hace el pre-login idempotente y evita
             // bloquear al jugador hasta que expire el TTL.
             PendingLoad existing = pendingLoads.get(uuid);
-            if (existing != null) {
-                existing.data().name(name);
+            if (reusePendingLoad(existing, uuid, name)) {
                 return true;
             }
             // La reserva ocurre ANTES de consultar SQLite. El total incluye tanto lecturas en vuelo
