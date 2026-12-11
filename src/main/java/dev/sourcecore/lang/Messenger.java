@@ -129,10 +129,7 @@ public final class Messenger {
         player.playSound(player.getLocation(), sound, volume, pitch);
     }
 
-    /**
-     * Envía un mensaje a todos los jugadores con el permiso indicado (y a la consola),
-     * cada uno en su idioma y respetando su preferencia de notificaciones.
-     */
+    /** Envía una notificación privada a cada miembro del staff autorizado; nunca la publica en el chat global ni en consola. */
     public void notifyStaff(String permission, String key, TagResolver... resolvers) {
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (!player.hasPermission(permission)) {
@@ -144,10 +141,9 @@ public final class Messenger {
             }
             send(player, key, resolvers);
         }
-        Bukkit.getConsoleSender().sendMessage(prefixed(Bukkit.getConsoleSender(), key, resolvers));
     }
 
-    /** Variante con Component ya construido (por ejemplo, con click/hover). */
+    /** Variante privada para staff con Component ya construido (por ejemplo, con click/hover). */
     public void notifyStaffComponent(String permission, java.util.function.Function<CommandSender, Component> factory) {
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (!player.hasPermission(permission)) {
@@ -159,6 +155,5 @@ public final class Messenger {
             }
             player.sendMessage(factory.apply(player));
         }
-        Bukkit.getConsoleSender().sendMessage(factory.apply(Bukkit.getConsoleSender()));
     }
 }
