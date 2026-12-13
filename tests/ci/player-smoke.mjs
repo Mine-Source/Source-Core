@@ -110,6 +110,24 @@ async function main() {
   }
   console.log('PASS: /list response stays private to the command sender.');
 
+  // Additional informational commands must also answer only their sender.
+  async function assertPrivateCommand(command, description) {
+    logs.get(first.username).length = 0;
+    logs.get(second.username).length = 0;
+    first.chat(command);
+    await waitFor(first.username, message => message.trim().length > 0, description);
+    await sleep(500);
+    if ((logs.get(second.username) ?? []).length > 0) {
+      throw new Error(`${command} leaked a private response to the other player: ${JSON.stringify(logs.get(second.username))}`);
+    }
+    console.log(`PASS: ${command} responds privately to its sender.`);
+  }
+
+  await assertPrivateCommand('/near', 'nearby players response');
+  await assertPrivateCommand('/compass', 'compass response');
+  await assertPrivateCommand('/depth', 'depth response');
+  await assertPrivateCommand('/ping', 'ping response');
+
   // GUI smoke checks: open real server inventories through player commands and
   // verify the expected menu size before closing them cleanly.
   async function openMenu(command, minimumSlots, description) {
