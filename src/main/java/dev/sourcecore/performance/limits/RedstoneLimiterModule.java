@@ -276,7 +276,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
     }
 
     private static int nowTicks() {
-        return Platform.currentTick();
+        return (int) Platform.currentTick();
     }
 
     /** Registra una activación global y en cada región 3D coincidente. */
