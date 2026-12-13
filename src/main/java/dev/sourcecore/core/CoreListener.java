@@ -26,7 +26,10 @@ public final class CoreListener implements Listener {
         if (event.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) {
             return;
         }
-        if (!plugin.players().loadBlocking(event.getUniqueId(), event.getName())) {
+        boolean loaded = plugin.players().loadBlocking(event.getUniqueId(), event.getName());
+        plugin.getLogger().info("[CI-DIAG] Pre-login " + event.getName() + " (" + event.getUniqueId()
+                + "): loaded=" + loaded + ", result=" + event.getLoginResult());
+        if (!loaded) {
             event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER,
                     Component.text("SourceCore no pudo cargar tus datos. Inténtalo de nuevo en unos minutos."));
         }
@@ -36,7 +39,8 @@ public final class CoreListener implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         if (plugin.players().ensure(player) == null) {
-            plugin.getLogger().severe("No hay una carga de datos válida para " + player.getName()
+            plugin.getLogger().severe("[CI-DIAG] No hay una carga de datos válida para " + player.getName()
+                    + " (" + player.getUniqueId() + "); cache=" + (plugin.players().get(player.getUniqueId()) != null)
                     + "; se rechaza la sesión para evitar sobrescribir preferencias persistentes.");
             player.kick(Component.text("SourceCore no pudo validar tus datos. Vuelve a conectarte."));
             return;
