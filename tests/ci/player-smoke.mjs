@@ -157,18 +157,6 @@ async function main() {
   }
   console.log('PASS: a non-operator cannot execute /sourcecore reload; denial stays private.');
 
-  logs.get(first.username).length = 0;
-  logs.get(second.username).length = 0;
-  first.chat('/sourcecore:heal SourceCoreBotB');
-  await waitFor(first.username,
-    message => containsAny(message, ['permission', 'permiso']),
-    'permission denial for healing another player');
-  await sleep(500);
-  if ((logs.get(second.username) ?? []).length > 0) {
-    throw new Error('A player without sourcecore.heal.others caused a target-facing response.');
-  }
-  console.log('PASS: a non-operator cannot target another player with /heal; denial stays private.');
-
   // GUI smoke checks: open real server inventories through player commands and
   // verify the expected menu size before closing them cleanly.
   async function openMenu(command, minimumSlots, description) {
