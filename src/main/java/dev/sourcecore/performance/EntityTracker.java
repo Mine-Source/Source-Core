@@ -1,7 +1,10 @@
 package dev.sourcecore.performance;
 
-import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
-import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
+import org.bukkit.event.entity.EntitySpawnEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.ItemDespawnEvent;
+import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.event.world.ChunkUnloadEvent;
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.util.Platform;
 import dev.sourcecore.util.Chunks;
@@ -332,14 +335,39 @@ public final class EntityTracker implements Listener {
         }, 1L, 1L);
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onAdd(EntityAddToWorldEvent event) {
+    /*
+     * Bukkit does not expose Paper's add/remove-from-world events. Spawn/death and
+     * chunk lifecycle events provide a portable approximation without scanning or
+     * forcing unloaded chunks. Chunk-load reconciliation also catches entities
+     * restored from persistent chunk data.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onSpawn(EntitySpawnEvent event) {
         track(event.getEntity());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void onRemove(EntityRemoveFromWorldEvent event) {
+    public void onDeath(EntityDeathEvent event) {
         untrack(event.getEntity().getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onItemDespawn(ItemDespawnEvent event) {
+        untrack(event.getEntity().getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onChunkLoad(ChunkLoadEvent event) {
+        for (Entity entity : event.getChunk().getEntities()) {
+            track(entity);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onChunkUnload(ChunkUnloadEvent event) {
+        for (Entity entity : event.getChunk().getEntities()) {
+            untrack(entity.getUniqueId());
+        }
     }
 
     /** Los teletransportes (no de jugadores) actualizan el índice al instante. */
