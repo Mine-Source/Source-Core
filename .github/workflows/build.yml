@@ -171,11 +171,22 @@ jobs:
       actions: read
       contents: read
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
       - name: Java 21
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
+
+      - name: Node.js para clientes Minecraft simulados
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Instalar cliente de prueba
+        run: npm install --no-save mineflayer
 
       - name: Descargar JAR de SourceCore
         uses: actions/download-artifact@v6
@@ -379,6 +390,7 @@ jobs:
           done
           if [ "$READY" != true ]; then tail -n 120 server.log; exit 1; fi
           sleep 8
+          node ../tests/ci/player-smoke.mjs
           for command in \
             "sourcecore info" \
             "sourcecore modules list" \
