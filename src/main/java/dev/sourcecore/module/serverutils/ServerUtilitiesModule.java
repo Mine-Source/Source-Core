@@ -46,7 +46,7 @@ public final class ServerUtilitiesModule extends AbstractModule {
             double tps = Platform.tps();
             m.sendRaw(sender, "server.info.header");
             m.sendRaw(sender, "server.info.software", Messenger.p("name", Bukkit.getName()),
-                    Messenger.p("version", Bukkit.getMinecraftVersion()));
+                    Messenger.p("version", Bukkit.getBukkitVersion()));
             m.sendRaw(sender, "server.info.build", Messenger.p("build", Bukkit.getVersion()));
             m.sendRaw(sender, "server.info.players", Messenger.p("online", Bukkit.getOnlinePlayers().size()),
                     Messenger.p("max", Bukkit.getMaxPlayers()));
@@ -92,9 +92,9 @@ public final class ServerUtilitiesModule extends AbstractModule {
                     Messenger.p("day", world.getFullTime() / 24000L));
             m.sendRaw(sender, "server.world.weather", Messenger.c("weather", m.component(sender,
                     world.hasStorm() ? (world.isThundering() ? "server.world.storm" : "server.world.rain") : "server.world.clear")));
-            m.sendRaw(sender, "server.world.players", Messenger.p("count", world.getPlayerCount()));
-            m.sendRaw(sender, "server.world.chunks", Messenger.p("chunks", world.getChunkCount()),
-                    Messenger.p("entities", world.getEntityCount()), Messenger.p("tiles", world.getTileEntityCount()));
+            m.sendRaw(sender, "server.world.players", Messenger.p("count", Platform.playerCount(world)));
+            m.sendRaw(sender, "server.world.chunks", Messenger.p("chunks", Platform.loadedChunkCount(world)),
+                    Messenger.p("entities", Platform.loadedEntityCount(world)), Messenger.p("tiles", Platform.loadedTileEntityCount(world)));
             m.sendRaw(sender, "server.world.border", Messenger.p("size", (long) world.getWorldBorder().getSize()));
             m.sendRaw(sender, "server.world.spawn", Messenger.p("x", world.getSpawnLocation().getBlockX()),
                     Messenger.p("y", world.getSpawnLocation().getBlockY()), Messenger.p("z", world.getSpawnLocation().getBlockZ()));
