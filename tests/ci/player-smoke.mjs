@@ -22,6 +22,22 @@ function createTestBot(username) {
   });
   const messages = [];
   logs.set(username, messages);
+  bot.__sourceCoreExpectedDisconnect = false;
+  bot.__sourceCoreUnexpectedError = null;
+  bot.on('error', error => {
+    if (bot.__sourceCoreExpectedDisconnect && ['EPIPE', 'ECONNRESET'].includes(error?.code)) {
+      return;
+    }
+    bot.__sourceCoreUnexpectedError = error;
+    console.error(`Unexpected Mineflayer error for ${username}:`, error);
+  });
+  bot._client?.on('error', error => {
+    if (bot.__sourceCoreExpectedDisconnect && ['EPIPE', 'ECONNRESET'].includes(error?.code)) {
+      return;
+    }
+    bot.__sourceCoreUnexpectedError = error;
+    console.error(`Unexpected Minecraft protocol error for ${username}:`, error);
+  });
   bot.on('messagestr', (message, position) => {
     messages.push({ message: String(message), position: String(position ?? '') });
   });
@@ -187,10 +203,17 @@ async function main() {
     previousSecond.once('end', resolve);
     setTimeout(resolve, 2_000);
   });
+  previousSecond.__sourceCoreExpectedDisconnect = true;
   previousSecond.quit('Reconnect to verify persisted SourceCore preference');
   await disconnected;
+  if (previousSecond.__sourceCoreUnexpectedError) {
+    throw previousSecond.__sourceCoreUnexpectedError;
+  }
   second = await createTestBot('SourceCoreBotB');
   await sleep(1_000);
+  if (second.__sourceCoreUnexpectedError) {
+    throw second.__sourceCoreUnexpectedError;
+  }
   console.log('PASS: player notification preference survives disconnect/reconnect.');
 
   logs.get(first.username).length = 0;
