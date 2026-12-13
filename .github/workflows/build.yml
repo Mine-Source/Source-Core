@@ -437,6 +437,28 @@ jobs:
           echo "SourceCore integration smoke passed: ${SERVER} / ${{ matrix.arch }}"
           tail -n 80 server.log
 
+  spigot-compile-audit:
+    name: Spigot API compile audit (diagnostic only)
+    # This probe exposes Paper-only compile dependencies; it does not claim runtime compatibility.
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Compile against Spigot API
+        run: mvn -B -ntp -Pspigot-audit clean compile
+
   release:
     if: github.event_name != 'pull_request'
     needs: [build, verify-artifact, paper-smoke]
