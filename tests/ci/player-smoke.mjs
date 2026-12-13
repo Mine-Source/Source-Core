@@ -128,6 +128,19 @@ async function main() {
   await assertPrivateCommand('/depth', 'depth response');
   await assertPrivateCommand('/ping', 'ping response');
 
+  // A regular player may use public commands but must not execute admin actions.
+  logs.get(first.username).length = 0;
+  logs.get(second.username).length = 0;
+  first.chat('/sourcecore reload');
+  await waitFor(first.username,
+    message => containsAny(message, ['permission', 'permiso']),
+    'permission denial for non-operator admin command');
+  await sleep(500);
+  if ((logs.get(second.username) ?? []).length > 0) {
+    throw new Error('The admin permission denial was unexpectedly broadcast to another player.');
+  }
+  console.log('PASS: a non-operator cannot execute /sourcecore reload; denial stays private.');
+
   // GUI smoke checks: open real server inventories through player commands and
   // verify the expected menu size before closing them cleanly.
   async function openMenu(command, minimumSlots, description) {
