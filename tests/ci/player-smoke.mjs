@@ -99,7 +99,7 @@ async function main() {
   // /list is informational and must be returned only to the command sender.
   logs.get(first.username).length = 0;
   logs.get(second.username).length = 0;
-  first.chat('/list');
+  first.chat('/sourcecore:list');
   await waitFor(first.username,
     message => message.toLowerCase().includes('players') || message.toLowerCase().includes('jugadores')
       || message.includes('SourceCoreBotA'),
