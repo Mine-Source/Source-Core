@@ -2,6 +2,7 @@ package dev.sourcecore.performance.limits;
 
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.core.AbstractModule;
+import dev.sourcecore.util.Platform;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
@@ -140,7 +141,7 @@ public final class ItemStackingModule extends AbstractModule implements Listener
         }
         UUID id = item.getUniqueId();
         long first = Math.max(1, minAgeTicks);
-        int now = Bukkit.getCurrentTick();
+        int now = (int) Platform.currentTick();
         pendingChecks.add(new PendingCheck(id, now + (int) first));
         if (recheckTicks > 0 && pendingChecks.size() < MAX_PENDING_CHECKS) {
             pendingChecks.add(new PendingCheck(id, now + (int) (first + (long) recheckTicks)));
@@ -152,14 +153,14 @@ public final class ItemStackingModule extends AbstractModule implements Listener
         if (queueScheduled || pendingChecks.isEmpty() || !isActive()) {
             return;
         }
-        int remaining = pendingChecks.peek().dueTick() - Bukkit.getCurrentTick();
+        int remaining = pendingChecks.peek().dueTick() - (int) Platform.currentTick();
         queueScheduled = true;
         later(this::processQueue, Math.max(1, remaining));
     }
 
     private void processQueue() {
         queueScheduled = false;
-        int now = Bukkit.getCurrentTick();
+        int now = (int) Platform.currentTick();
         int processed = 0;
         try {
             while (!pendingChecks.isEmpty() && now - pendingChecks.peek().dueTick() >= 0
