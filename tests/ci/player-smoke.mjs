@@ -159,7 +159,7 @@ async function main() {
 
   logs.get(first.username).length = 0;
   logs.get(second.username).length = 0;
-  first.chat('/feed SourceCoreBotB');
+  first.chat('/sourcecore:feed SourceCoreBotB');
   await waitFor(first.username,
     message => containsAny(message, ['permission', 'permiso']),
     'permission denial for feeding another player');
