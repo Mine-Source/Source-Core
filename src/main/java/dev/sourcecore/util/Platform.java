@@ -1,6 +1,10 @@
 package dev.sourcecore.util;
 
 import org.bukkit.Bukkit;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
 
 import java.lang.reflect.Method;
 
@@ -44,6 +48,82 @@ public final class Platform {
             return true;
         } catch (ClassNotFoundException ex) {
             return false;
+        }
+    }
+
+
+    public static int playerCount(World world) {
+        return world.getPlayers().size();
+    }
+
+    public static int loadedChunkCount(World world) {
+        return world.getLoadedChunks().length;
+    }
+
+    public static int loadedEntityCount(World world) {
+        return world.getEntities().size();
+    }
+
+    public static int loadedTileEntityCount(World world) {
+        int total = 0;
+        for (org.bukkit.Chunk chunk : world.getLoadedChunks()) {
+            total += chunk.getTileEntities().length;
+        }
+        return total;
+    }
+
+    public static double x(Entity entity) {
+        return entity.getLocation().getX();
+    }
+
+    public static double y(Entity entity) {
+        return entity.getLocation().getY();
+    }
+
+    public static double z(Entity entity) {
+        return entity.getLocation().getZ();
+    }
+
+    public static boolean hasCustomName(Entity entity) {
+        return entity.getCustomName() != null;
+    }
+
+    public static boolean itemWillAge(Item item) {
+        return booleanMethod(item, "willAge", true);
+    }
+
+    public static boolean itemCanPlayerPickup(Item item) {
+        return booleanMethod(item, "canPlayerPickup", true);
+    }
+
+    public static boolean itemCanMobPickup(Item item) {
+        return booleanMethod(item, "canMobPickup", true);
+    }
+
+    public static boolean itemUnlimitedLifetime(Item item) {
+        return booleanMethod(item, "isUnlimitedLifetime", false);
+    }
+
+    public static double itemHealth(Item item) {
+        Object value = invoke(item, "getHealth");
+        return value instanceof Number number ? number.doubleValue() : 5.0;
+    }
+
+    public static boolean isSolid(Block block) {
+        return block.getType().isSolid();
+    }
+
+    private static boolean booleanMethod(Object target, String name, boolean fallback) {
+        Object value = invoke(target, name);
+        return value instanceof Boolean result ? result : fallback;
+    }
+
+    private static Object invoke(Object target, String methodName) {
+        try {
+            Method method = target.getClass().getMethod(methodName);
+            return method.invoke(target);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ex) {
+            return null;
         }
     }
 
