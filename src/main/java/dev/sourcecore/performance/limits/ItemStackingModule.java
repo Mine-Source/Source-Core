@@ -121,11 +121,11 @@ public final class ItemStackingModule extends AbstractModule implements Listener
             return false;
         }
         // Entidades gestionadas por otros plugins (hologramas de objetos, decoración): no se tocan.
-        return item.customName() == null && !item.isCustomNameVisible() && item.hasGravity()
+        return !Platform.hasCustomName(item) && !item.isCustomNameVisible() && item.hasGravity()
                 && item.getPersistentDataContainer().getKeys().isEmpty() && item.getScoreboardTags().isEmpty()
                 // Entidades especiales o persistentes pertenecen al plugin que las creó; no se fusionan.
-                && !item.isPersistent() && item.willAge() && !item.isUnlimitedLifetime()
-                && item.canPlayerPickup() && item.canMobPickup() && item.getOwner() == null
+                && !item.isPersistent() && Platform.itemWillAge(item) && !Platform.itemUnlimitedLifetime(item)
+                && Platform.itemCanPlayerPickup(item) && Platform.itemCanMobPickup(item) && item.getOwner() == null
                 && item.getPickupDelay() != SPECIAL_PICKUP_DELAY;
     }
 
@@ -205,15 +205,15 @@ public final class ItemStackingModule extends AbstractModule implements Listener
                 && a.isGlowing() == b.isGlowing()
                 && a.isSilent() == b.isSilent()
                 && a.isPersistent() == b.isPersistent()
-                && a.willAge() == b.willAge()
-                && a.canPlayerPickup() == b.canPlayerPickup()
-                && a.canMobPickup() == b.canMobPickup()
-                && a.getHealth() == b.getHealth()
+                && Platform.itemWillAge(a) == Platform.itemWillAge(b)
+                && Platform.itemCanPlayerPickup(a) == Platform.itemCanPlayerPickup(b)
+                && Platform.itemCanMobPickup(a) == Platform.itemCanMobPickup(b)
+                && Platform.itemHealth(a) == Platform.itemHealth(b)
                 && Math.abs((long) a.getTicksLived() - b.getTicksLived()) <= MAX_AGE_DIFFERENCE_TICKS
                 && Objects.equals(a.getOwner(), b.getOwner())
                 && Objects.equals(a.getThrower(), b.getThrower())
                 && a.getPickupDelay() == b.getPickupDelay()
-                && a.isUnlimitedLifetime() == b.isUnlimitedLifetime()
+                && Platform.itemUnlimitedLifetime(a) == Platform.itemUnlimitedLifetime(b)
                 && a.getItemStack().isSimilar(b.getItemStack());
     }
 
