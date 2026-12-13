@@ -3,6 +3,7 @@ package dev.sourcecore.performance;
 import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.util.Platform;
 import dev.sourcecore.util.Chunks;
 import dev.sourcecore.util.EntityCategory;
 import org.bukkit.Bukkit;
@@ -352,7 +353,7 @@ public final class EntityTracker implements Listener {
     }
 
     private static long chunkOf(Entity entity) {
-        return Chunks.keyOfBlock((int) Math.floor(entity.getX()), (int) Math.floor(entity.getZ()));
+        return Chunks.keyOfBlock((int) Math.floor(Platform.x(entity)), (int) Math.floor(Platform.z(entity)));
     }
 
     private synchronized void track(Entity entity) {
@@ -741,9 +742,9 @@ public final class EntityTracker implements Listener {
                     if (!(entity instanceof Item item) || !item.isValid() || !item.getWorld().equals(world)) {
                         continue;
                     }
-                    double dx = item.getX() - location.getX();
-                    double dy = item.getY() - location.getY();
-                    double dz = item.getZ() - location.getZ();
+                    double dx = Platform.x(item) - location.getX();
+                    double dy = Platform.y(item) - location.getY();
+                    double dz = Platform.z(item) - location.getZ();
                     if (dx * dx + dy * dy + dz * dz <= r2) {
                         out.add(item);
                     }
