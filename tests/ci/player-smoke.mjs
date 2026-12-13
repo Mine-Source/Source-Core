@@ -38,6 +38,12 @@ function createTestBot(username) {
     bot.__sourceCoreUnexpectedError = error;
     console.error(`Unexpected Minecraft protocol error for ${username}:`, error);
   });
+  bot.on('kicked', reason => {
+    console.error(`Minecraft server kicked ${username}: ${JSON.stringify(reason)}`);
+  });
+  bot.on('end', reason => {
+    console.error(`Minecraft connection ended for ${username}: ${String(reason ?? 'no reason supplied')}`);
+  });
   bot.on('messagestr', (message, position) => {
     messages.push({ message: String(message), position: String(position ?? '') });
   });
