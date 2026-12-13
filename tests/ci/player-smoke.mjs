@@ -1,0 +1,128 @@
+import mineflayer from 'mineflayer';
+
+const HOST = process.env.MC_HOST ?? '127.0.0.1';
+const PORT = Number(process.env.MC_PORT ?? 25565);
+const VERSION = process.env.MC_VERSION ?? '1.21.11';
+
+const bots = [];
+const logs = new Map();
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function createTestBot(username) {
+  const bot = mineflayer.createBot({
+    host: HOST,
+    port: PORT,
+    username,
+    version: VERSION,
+    auth: 'offline',
+    hideErrors: false,
+  });
+  const messages = [];
+  logs.set(username, messages);
+  bot.on('messagestr', (message, position) => {
+    messages.push({ message: String(message), position: String(position ?? '') });
+  });
+  bots.push(bot);
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${username} did not spawn in 30 seconds`)), 30_000);
+    bot.once('spawn', () => {
+      clearTimeout(timer);
+      resolve(bot);
+    });
+    bot.once('error', error => {
+      clearTimeout(timer);
+      reject(error);
+    });
+  });
+}
+
+async function waitFor(username, predicate, description, timeout = 10_000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    const found = (logs.get(username) ?? []).find(entry => predicate(entry.message));
+    if (found) return found.message;
+    await sleep(100);
+  }
+  const recent = (logs.get(username) ?? []).slice(-20).map(entry => entry.message);
+  throw new Error(`Timeout waiting for ${description} on ${username}. Recent messages: ${JSON.stringify(recent)}`);
+}
+
+function containsAny(text, alternatives) {
+  return alternatives.some(value => text.toLowerCase().includes(value.toLowerCase()));
+}
+
+async function main() {
+  const [first, second] = await Promise.all([
+    createTestBot('SourceCoreBotA'),
+    createTestBot('SourceCoreBotB'),
+  ]);
+  await sleep(1_500);
+
+  // /afk: the affected player receives a private confirmation, while other players
+  // receive the public announcement. The affected player must not receive both.
+  logs.get(first.username).length = 0;
+  logs.get(second.username).length = 0;
+  first.chat('/afk');
+
+  const selfAfk = await waitFor(first.username,
+    message => containsAny(message, ['You are now AFK', 'Ahora estás AFK']),
+    'private AFK confirmation');
+  const publicAfk = await waitFor(second.username,
+    message => message.includes(first.username) && containsAny(message, ['now AFK', 'está ahora AFK']),
+    'public AFK announcement');
+
+  if (containsAny(selfAfk, ['now AFK', 'está ahora AFK']) && selfAfk.includes(first.username)) {
+    throw new Error('The affected player received the public AFK announcement instead of a private confirmation.');
+  }
+  console.log('PASS: AFK enter routes private confirmation and public announcement separately.');
+  console.log(`  private: ${selfAfk}`);
+  console.log(`  public:  ${publicAfk}`);
+
+  // /afk again: verify the same routing for leaving AFK.
+  logs.get(first.username).length = 0;
+  logs.get(second.username).length = 0;
+  first.chat('/afk');
+
+  const selfExit = await waitFor(first.username,
+    message => containsAny(message, ['You are no longer AFK', 'Ya no estás AFK']),
+    'private AFK exit confirmation');
+  const publicExit = await waitFor(second.username,
+    message => message.includes(first.username) && containsAny(message, ['no longer AFK', 'ya no está AFK']),
+    'public AFK exit announcement');
+  console.log('PASS: AFK exit routes private confirmation and public announcement separately.');
+  console.log(`  private: ${selfExit}`);
+  console.log(`  public:  ${publicExit}`);
+
+  // /list is informational and must be returned only to the command sender.
+  logs.get(first.username).length = 0;
+  logs.get(second.username).length = 0;
+  first.chat('/list');
+  await waitFor(first.username,
+    message => message.toLowerCase().includes('players') || message.toLowerCase().includes('jugadores')
+      || message.includes('SourceCoreBotA'),
+    'private /list response');
+  await sleep(1_000);
+  if ((logs.get(second.username) ?? []).length > 0) {
+    throw new Error(`/list leaked a private response to the other player: ${JSON.stringify(logs.get(second.username))}`);
+  }
+  console.log('PASS: /list response stays private to the command sender.');
+
+  console.log('PASS: two simulated Minecraft clients completed player-facing integration checks.');
+}
+
+try {
+  await main();
+} catch (error) {
+  console.error(error);
+  process.exitCode = 1;
+} finally {
+  await Promise.all(bots.map(bot => new Promise(resolve => {
+    if (!bot || bot.ended) return resolve();
+    bot.once('end', resolve);
+    bot.quit('SourceCore CI test complete');
+    setTimeout(resolve, 2_000);
+  })));
+}
