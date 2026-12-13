@@ -133,6 +133,57 @@ async function main() {
   await openMenu('/preferences', 27, 'player preferences menu');
   await openMenu('/guide', 36, 'interactive guide menu');
 
+  // Exercise a real preference click: disabling notifications must suppress
+  // AFK broadcasts to that viewer without suppressing the affected player's reply.
+  const notificationsMenu = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Timed out opening the second player preferences menu')), 10_000);
+    second.once('windowOpen', window => {
+      clearTimeout(timer);
+      resolve(window);
+    });
+  });
+  second.chat('/preferences');
+  const secondMenu = await notificationsMenu;
+  await second.clickWindow(11, 0, 0);
+  await sleep(500);
+  second.closeWindow(secondMenu);
+
+  logs.get(first.username).length = 0;
+  logs.get(second.username).length = 0;
+  first.chat('/afk');
+  await waitFor(first.username,
+    message => containsAny(message, ['You are now AFK', 'Ahora estás AFK']),
+    'private AFK confirmation with viewer notifications disabled');
+  await sleep(1_000);
+  if ((logs.get(second.username) ?? []).some(entry => entry.message.includes(first.username)
+      && containsAny(entry.message, ['now AFK', 'está ahora AFK']))) {
+    throw new Error('AFK broadcast was not suppressed for a viewer with notifications disabled.');
+  }
+  first.chat('/afk');
+  await waitFor(first.username,
+    message => containsAny(message, ['You are no longer AFK', 'Ya no estás AFK']),
+    'private AFK exit confirmation with viewer notifications disabled');
+  await sleep(1_000);
+  if ((logs.get(second.username) ?? []).some(entry => entry.message.includes(first.username)
+      && containsAny(entry.message, ['no longer AFK', 'ya no está AFK']))) {
+    throw new Error('AFK exit broadcast was not suppressed for a viewer with notifications disabled.');
+  }
+  console.log('PASS: disabling notifications in the preferences GUI suppresses AFK broadcasts for that viewer.');
+
+  // Restore the default so this test does not leave a changed preference behind.
+  const restoreMenu = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Timed out reopening preferences to restore notifications')), 10_000);
+    second.once('windowOpen', window => {
+      clearTimeout(timer);
+      resolve(window);
+    });
+  });
+  second.chat('/preferences');
+  const restoreWindow = await restoreMenu;
+  await second.clickWindow(11, 0, 0);
+  await sleep(500);
+  second.closeWindow(restoreWindow);
+
   console.log('PASS: two simulated Minecraft clients completed player-facing integration checks.');
 }
 
