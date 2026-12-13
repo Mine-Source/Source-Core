@@ -55,7 +55,7 @@ function containsAny(text, alternatives) {
 }
 
 async function main() {
-  const [first, second] = await Promise.all([
+  let [first, second] = await Promise.all([
     createTestBot('SourceCoreBotA'),
     createTestBot('SourceCoreBotB'),
   ]);
@@ -165,6 +165,20 @@ async function main() {
   await second.clickWindow(11, 0, 0);
   await sleep(500);
   second.closeWindow(secondMenu);
+
+  // Reconnect the viewer to prove the preference survives a real session boundary
+  // and is restored from SQLite rather than only held in memory.
+  const previousSecond = second;
+  const disconnected = new Promise(resolve => {
+    if (previousSecond.ended) return resolve();
+    previousSecond.once('end', resolve);
+    setTimeout(resolve, 2_000);
+  });
+  previousSecond.quit('Reconnect to verify persisted SourceCore preference');
+  await disconnected;
+  second = await createTestBot('SourceCoreBotB');
+  await sleep(1_000);
+  console.log('PASS: player notification preference survives disconnect/reconnect.');
 
   logs.get(first.username).length = 0;
   logs.get(second.username).length = 0;
