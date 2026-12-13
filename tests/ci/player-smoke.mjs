@@ -110,6 +110,29 @@ async function main() {
   }
   console.log('PASS: /list response stays private to the command sender.');
 
+  // GUI smoke checks: open real server inventories through player commands and
+  // verify the expected menu size before closing them cleanly.
+  async function openMenu(command, minimumSlots, description) {
+    const opened = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`Timed out opening ${description} with ${command}`)), 10_000);
+      first.once('windowOpen', window => {
+        clearTimeout(timer);
+        resolve(window);
+      });
+    });
+    first.chat(command);
+    const window = await opened;
+    if (!window || !Array.isArray(window.slots) || window.slots.length < minimumSlots) {
+      throw new Error(`${description} opened with an unexpected inventory size.`);
+    }
+    first.closeWindow(window);
+    await sleep(300);
+    console.log(`PASS: ${description} opens a ${window.slots.length}-slot GUI.`);
+  }
+
+  await openMenu('/preferences', 27, 'player preferences menu');
+  await openMenu('/guide', 36, 'interactive guide menu');
+
   console.log('PASS: two simulated Minecraft clients completed player-facing integration checks.');
 }
 
