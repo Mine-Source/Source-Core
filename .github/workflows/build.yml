@@ -354,7 +354,7 @@ jobs:
           mkdir -p test-server/plugins
           cp "dist/SourceCore-${VERSION}.jar" test-server/plugins/SourceCore.jar
           cp server.jar test-server/server.jar
-          printf 'eula=true\\nonline-mode=false\\nserver-port=25565\\nmax-players=4\\nview-distance=3\\nsimulation-distance=3\\nspawn-protection=0\\ndifficulty=peaceful\\ngamemode=creative\\nlevel-type=minecraft:flat\\ngenerate-structures=false\\n' > test-server/server.properties
+          printf 'eula=true\nonline-mode=false\nserver-port=25565\nmax-players=4\nview-distance=3\nsimulation-distance=3\nspawn-protection=0\ndifficulty=peaceful\ngamemode=creative\nlevel-type=minecraft:flat\ngenerate-structures=false\n' > test-server/server.properties
           cd test-server
           mkfifo server.stdin
           timeout 420s java -Xms1G -Xmx2G -jar server.jar --nogui < server.stdin > server.log 2>&1 &
@@ -362,7 +362,7 @@ jobs:
           exec 3>server.stdin
           cleanup() {
             if kill -0 "$SERVER_PID" 2>/dev/null; then
-              printf 'stop\\n' >&3 2>/dev/null || true
+              printf 'stop\n' >&3 2>/dev/null || true
               exec 3>&- 2>/dev/null || true
               wait "$SERVER_PID" 2>/dev/null || true
             fi
@@ -392,10 +392,10 @@ jobs:
             "sourcecore optimize list" \
             "sourcecore reload" \
             "sourcecore info"; do
-            printf '%s\\n' "$command" >&3
+            printf '%s\n' "$command" >&3
             sleep 2
           done
-          printf 'stop\\n' >&3
+          printf 'stop\n' >&3
           exec 3>&-
           wait "$SERVER_PID"
           trap - EXIT
