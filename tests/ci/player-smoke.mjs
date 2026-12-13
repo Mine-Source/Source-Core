@@ -159,15 +159,15 @@ async function main() {
 
   logs.get(first.username).length = 0;
   logs.get(second.username).length = 0;
-  first.chat('/sourcecore:feed SourceCoreBotB');
+  first.chat('/sourcecore:heal SourceCoreBotB');
   await waitFor(first.username,
     message => containsAny(message, ['permission', 'permiso']),
-    'permission denial for feeding another player');
+    'permission denial for healing another player');
   await sleep(500);
   if ((logs.get(second.username) ?? []).length > 0) {
-    throw new Error('A player without sourcecore.feed.others caused a target-facing response.');
+    throw new Error('A player without sourcecore.heal.others caused a target-facing response.');
   }
-  console.log('PASS: a non-operator cannot target another player with /feed; denial stays private.');
+  console.log('PASS: a non-operator cannot target another player with /heal; denial stays private.');
 
   // GUI smoke checks: open real server inventories through player commands and
   // verify the expected menu size before closing them cleanly.
