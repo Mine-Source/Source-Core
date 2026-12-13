@@ -402,7 +402,11 @@ jobs:
           done
           if [ "$READY" != true ]; then tail -n 120 server.log; exit 1; fi
           sleep 8
-          node ../tests/ci/player-smoke.mjs
+          if ! node ../tests/ci/player-smoke.mjs; then
+            echo "Player integration test failed; server log follows for diagnosis." >&2
+            tail -n 200 server.log
+            exit 1
+          fi
           for command in \
             "sourcecore info" \
             "sourcecore modules list" \
