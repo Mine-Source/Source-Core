@@ -6,7 +6,7 @@ import dev.sourcecore.api.event.AfkExitEvent;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.AbstractModule;
 import dev.sourcecore.lang.Messenger;
-import io.papermc.paper.event.player.AsyncChatEvent;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -288,7 +288,7 @@ public final class AfkModule extends AbstractModule implements Listener {
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void onChat(AsyncChatEvent event) {
+    public void onChat(AsyncPlayerChatEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         lastActivity.put(id, System.nanoTime());
         if (afkSince.containsKey(id)) {
