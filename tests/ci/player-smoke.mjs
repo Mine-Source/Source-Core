@@ -263,6 +263,9 @@ try {
 } finally {
   await Promise.all(bots.map(bot => new Promise(resolve => {
     if (!bot || bot.ended) return resolve();
+    // CI shutdown is intentional: suppress socket errors emitted while Mineflayer
+    // flushes its final packets after the server closes the connection.
+    bot.__sourceCoreExpectedDisconnect = true;
     bot.once('end', resolve);
     bot.quit('SourceCore CI test complete');
     setTimeout(resolve, 2_000);
