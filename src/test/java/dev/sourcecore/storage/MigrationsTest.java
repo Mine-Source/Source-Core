@@ -28,6 +28,24 @@ class MigrationsTest {
     }
 
     @Test
+    void failedMigrationRollsBackItsDdlAndVersionMarker() throws Exception {
+        try (var connection = DriverManager.getConnection("jdbc:sqlite::memory:");
+             Statement statement = connection.createStatement()) {
+            // Simulate a damaged/partially hand-edited legacy schema that makes v1's index creation fail.
+            statement.execute("CREATE TABLE player_data(uuid TEXT PRIMARY KEY)");
+            assertTrue(connection.getAutoCommit());
+
+            assertThrows(SQLException.class, () -> Migrations.apply(connection));
+
+            assertTrue(connection.getAutoCommit(), "Migration must restore the connection's original autoCommit state.");
+            assertFalse(indexExists(statement, "idx_player_name_lower"),
+                    "A failed migration must not leave part of its DDL behind.");
+            assertEquals(0, Migrations.currentVersion(connection),
+                    "A failed migration must not advance schema_version.");
+        }
+    }
+
+    @Test
     void refusesToDowngradeDatabaseWithNewerSchema() throws Exception {
         try (var connection = DriverManager.getConnection("jdbc:sqlite::memory:");
              Statement statement = connection.createStatement()) {
