@@ -351,7 +351,7 @@ public final class EntityTracker implements Listener {
         untrack(event.getEntity().getUniqueId());
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onItemDespawn(ItemDespawnEvent event) {
         untrack(event.getEntity().getUniqueId());
     }
