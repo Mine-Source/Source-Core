@@ -457,7 +457,7 @@ jobs:
           cache: maven
 
       - name: Compile against Spigot API
-        run: mvn -B -ntp -Pspigot-audit clean compile
+        run: mvn -B -ntp -Pspigot-audit compile
 
   release:
     if: github.event_name != 'pull_request'
