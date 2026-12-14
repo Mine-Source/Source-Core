@@ -210,7 +210,7 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
 
     @Override
     public String version() {
-        return plugin.getPluginMeta().getVersion();
+        return plugin.getDescription().getVersion();
     }
 
     @Override
