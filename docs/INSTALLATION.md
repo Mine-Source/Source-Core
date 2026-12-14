@@ -6,13 +6,13 @@ Comprueba estos requisitos:
 
 | Requisito | Recomendación |
 |---|---|
-| Servidor | Paper 1.21.11 |
+| Servidor | Paper, Spigot o Purpur 1.21.11 |
 | Java | Java 21 |
 | Acceso | Consola del servidor y carpeta `plugins/` |
 | Almacenamiento | Espacio libre y permisos de escritura en `plugins/SourceCore/` |
 | Complementos opcionales | PlaceholderAPI y spark |
 
-SourceCore utiliza APIs de Paper. No lo instales en Spigot o Bukkit puro esperando compatibilidad. Folia tampoco está certificada.
+La matriz automatizada de SourceCore cubre Paper y Purpur 1.21.11 en x86_64 y ARM64, además de integración de runtime en Spigot 1.21.11 x86_64. Folia y Bukkit puro no están soportados. La validación automatizada no sustituye pruebas de aceptación con jugadores reales.
 
 ## 2. Descarga el archivo correcto
 
