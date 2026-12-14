@@ -1,18 +1,17 @@
 # SourceCore
 
-Modular utilities plugin for **Paper 1.21.11** (Java 21): player utilities, player information, AFK, personal
+Modular utilities plugin for **Paper, Spigot and Purpur 1.21.11** (Java 21): player utilities, player information, AFK, personal
 preferences, server tools, a performance module (**SourcePerformance**), basic protections, a GUI-first admin panel,
 a setup wizard and two complete languages.
 
 > Versión en español (guía completa para principiantes): [README.md](README.md)
 
 
-> **Pre-production status:** The pre-production branch prepares **SourceCore 1.0.8**. It is still a draft pull request and has not been merged into `main` or published as a Release. GitHub Actions run #546 passed Java 21 compilation, 36 JUnit tests, YAML and ES/EN localization checks, artifact integrity checks, and a headless Paper 1.21.11 smoke test on x86_64. SQLite native resources for Linux ARM64 and x86_64 are packaged, but native startup on the target ARM64 host has not yet been verified. **No real-player acceptance testing or reproducible live-load benchmarks have been completed.** Follow the [manual pre-production test plan](PREPRODUCTION-TEST-PLAN.md) before production. Spanish-language end-user guides are available in [docs/](docs/README.md).
+> **Pre-production status:** The pre-production branch prepares **SourceCore 1.0.8**. It is still a draft pull request and has not been merged into `main` or published as a Release. [GitHub Actions run #49250582704](https://github.com/Mine-Source/Source-Core/actions/runs/49250582704) passed Java 21 compilation, 37 JUnit tests, artifact integrity checks, Paper/Purpur 1.21.11 jobs on x86_64 and ARM64, and a Spigot 1.21.11 x86_64 runtime integration test. The server integration smoke checks use two simulated Minecraft clients; they are not real-player acceptance tests. **No real-player acceptance testing or reproducible live-load benchmarks have been completed.** Follow the [manual pre-production test plan](PREPRODUCTION-TEST-PLAN.md) before production. Spanish-language end-user guides are available in [docs/](docs/README.md).
 
 ## Requirements and compatibility
 
-- **Paper 1.21.11 only**, **Java 21**. SourceCore uses Paper-specific APIs (e.g. `EntityAddToWorldEvent`); it is
-  **not compatible with Spigot or plain Bukkit**. No NMS, no CraftBukkit internals, no fragile reflection.
+- **Paper, Spigot and Purpur 1.21.11**, **Java 21**. These three server implementations are covered by the automated compatibility matrix; Spigot runtime integration is currently x86_64. **Folia and plain Bukkit are not supported.** SourceCore avoids a direct NMS dependency; compatibility-sensitive server operations are isolated behind a platform layer.
 - Optional: **PlaceholderAPI** (placeholders) and **Spark** (detected and recommended for profiling; SourceCore does
   not duplicate it).
 - No database to install: the **SQLite driver is bundled in the JAR** (Maven Shade, JDBC services preserved).
@@ -257,16 +256,11 @@ disable. Events (`dev.sourcecore.api.event`): `AfkEnterEvent`, `AfkExitEvent`, `
 SQLite (`data.db`): versioned migrations, prepared statements, transactions, WAL mode, and **every operation on a single
 dedicated async thread** (never the main thread). The driver is bundled by Maven Shade with
 `ServicesResourceTransformer` and registered through the plugin class loader (`Class.forName("org.sqlite.JDBC")`).
-Paper API and PlaceholderAPI are `provided` and are not packaged.
+Paper/Spigot server APIs and PlaceholderAPI are `provided` and are not packaged.
 
 ## Build and releases (GitHub Actions)
 
-`.github/workflows/build.yml` runs on every push to `main` and on tags `v*`: Java 21, `mvn clean package` (no automated
-tests), YAML resource and ES/EN key/placeholder validation, JAR verification, and artifact upload. Pull requests receive read-only permissions and run the build only; they
-cannot publish releases. A separate job receives `contents: write` only on pushes/tags and creates the `vX.Y.Z`
-**release** with `SourceCore-x.x.x.jar` and `SourceCore-x.x.x-source.zip`. Existing releases are not duplicated; bump
-the `pom.xml` version for a new one. The workflow uses checkout v7, setup-java v6, and upload/download-artifact v6
-(Node.js 24).
+`.github/workflows/build.yml` runs Java 21 compilation, JUnit tests, YAML and ES/EN localization checks, JAR verification, Paper/Purpur x86_64 and ARM64 server jobs, Spigot x86_64 runtime integration, and simulated-client smoke checks. Pull requests receive read-only permissions and cannot publish releases. A separate job receives `contents: write` only on pushes/tags and creates the `vX.Y.Z` **release** with the plugin JAR and source ZIP. The workflow uses checkout v7, setup-java v6, upload-artifact v7 and download-artifact v8.
 
 ## Known limitations
 
@@ -277,7 +271,7 @@ the `pom.xml` version for a new one. The workflow uses checkout v7, setup-java v
 - Per-chunk counts of moving entities are not instant, and per-radius limits are a chunk-based approximation.
 - Oversized stacks are checked once on join and then on inventory clicks and item pickups; no recurring inventory scans run.
 - Protection is not an anticheat and does not work at packet level.
-- Paper-only.
+- Folia and plain Bukkit are not supported; the supported server targets are Paper, Spigot and Purpur 1.21.11.
 
 ## License
 
