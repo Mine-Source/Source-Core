@@ -310,7 +310,7 @@ public final class SettingsMenu extends PagedMenu<Setting> {
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (viewer.isOnline() && !(viewer.getOpenInventory().getTopInventory().getHolder() instanceof Menu)
                     && !plugin.menus().input().isWaiting(viewer) && !pending().isEmpty()) {
-                viewer.sendMessage(plugin.messenger().component(viewer, "general.prefix")
+                dev.sourcecore.util.Platform.send(viewer, plugin.messenger().component(viewer, "general.prefix")
                         .append(plugin.messenger().component(viewer, "gui.settings.pending-warning",
                                 Messenger.p("count", pending().size())))
                         .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/sourcecore settings"))
