@@ -31,9 +31,36 @@ public final class CommandRegistry {
         this.plugin = plugin;
     }
 
+
+    private static CommandMap commandMap() {
+        try {
+            return (CommandMap) Bukkit.getServer().getClass().getMethod("getCommandMap").invoke(Bukkit.getServer());
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException("El servidor no expone CommandMap", ex);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Command> knownCommands(CommandMap map) {
+        Class<?> type = map.getClass();
+        while (type != null) {
+            try {
+                var field = type.getDeclaredField("knownCommands");
+                field.setAccessible(true);
+                return (Map<String, Command>) field.get(map);
+            } catch (NoSuchFieldException ex) {
+                type = type.getSuperclass();
+            } catch (ReflectiveOperationException | RuntimeException ex) {
+                break;
+            }
+        }
+        // El registro por prefijo sigue funcionando aunque un fork oculte su mapa interno.
+        return new HashMap<>();
+    }
+
     public void register(String owner, SimpleCommand... commands) {
-        CommandMap map = Bukkit.getCommandMap();
-        Map<String, Command> known = map.getKnownCommands();
+        CommandMap map = commandMap();
+        Map<String, Command> known = knownCommands(map);
         boolean override = plugin.configs().get("config.yml").getBoolean("commands.override-builtin", false);
         for (SimpleCommand command : commands) {
             Map<String, Command> saved = new HashMap<>();
