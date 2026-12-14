@@ -102,8 +102,8 @@ public final class CommandRegistry {
         if (commands == null) {
             return;
         }
-        CommandMap map = Bukkit.getCommandMap();
-        Map<String, Command> known = map.getKnownCommands();
+        CommandMap map = commandMap();
+        Map<String, Command> known = knownCommands(map);
         for (SimpleCommand command : commands) {
             command.unregister(map);
             known.values().removeIf(value -> value == command);
