@@ -2,12 +2,15 @@ package dev.sourcecore.util;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.md_5.bungee.api.ChatMessageType;
+import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.Player;
 
 import java.lang.reflect.Method;
 
@@ -26,6 +29,14 @@ public final class Platform {
 
     public static void send(CommandSender sender, Component component) {
         sender.sendMessage(legacy(component));
+    }
+
+    /** Envía un componente en la barra de acción usando la API Spigot disponible en Paper y Purpur. */
+    public static void actionBar(Player player, Component component) {
+        if (player == null || component == null) {
+            return;
+        }
+        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(legacy(component)));
     }
 
     private Platform() {
