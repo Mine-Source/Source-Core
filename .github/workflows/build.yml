@@ -306,11 +306,14 @@ jobs:
     name: ${{ matrix.server }} / ${{ matrix.arch }}
     needs: [build, verify-artifact]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
         include:
+          - server: spigot
+            arch: x86_64
+            runner: ubuntu-24.04
           - server: paper
             arch: x86_64
             runner: ubuntu-24.04
@@ -349,6 +352,15 @@ jobs:
         with:
           name: SourceCore-${{ needs.build.outputs.version }}
           path: dist
+
+      - name: Construir Spigot estable con BuildTools
+        if: matrix.server == 'spigot'
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar" -o BuildTools.jar
+          java -jar BuildTools.jar --rev 1.21.11 --compile SPIGOT
+          test -s spigot-1.21.11.jar
+          cp spigot-1.21.11.jar server.jar
 
       - name: Descargar Paper estable
         if: matrix.server == 'paper'
@@ -438,9 +450,8 @@ jobs:
           tail -n 80 server.log
 
   spigot-compile-audit:
-    name: Spigot API compile audit (diagnostic only)
-    # This probe exposes Paper-only compile dependencies; it does not claim runtime compatibility.
-    continue-on-error: true
+    name: Spigot API compile audit
+    # Runtime certification is handled by the Spigot server-compatibility matrix.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
