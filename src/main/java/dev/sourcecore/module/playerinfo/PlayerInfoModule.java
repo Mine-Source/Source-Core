@@ -311,7 +311,7 @@ public final class PlayerInfoModule extends AbstractModule {
                     line = line.append(Component.text(", "));
                 }
             }
-            sender.sendMessage(line);
+            dev.sourcecore.util.Platform.send(sender, line);
         }
     }
 
