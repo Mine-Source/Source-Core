@@ -429,17 +429,18 @@ public final class ConfigManager {
             throw new IOException("El backup seleccionado no es un archivo local seguro: " + selectedBackup.getFileName());
         }
         Path restoreSource = Files.createTempFile(directory, "rollback-" + file + "-", ".source.tmp");
-        Path dataRoot = plugin.getDataFolder().toPath().toAbsolutePath().normalize();
-        Path target = safeConfigPath(file);
-        if (Files.isSymbolicLink(target)) {
-            throw new IOException("La ruta de restauración no es segura: " + file);
-        }
-        Files.createDirectories(target.getParent());
-        if (!target.getParent().toRealPath().startsWith(dataRoot.toRealPath())) {
-            throw new IOException("La ruta de restauración resuelve fuera de SourceCore: " + file);
-        }
         Path temporary = null;
         try {
+            Path dataRoot = plugin.getDataFolder().toPath().toAbsolutePath().normalize();
+            Path target = safeConfigPath(file);
+            if (Files.isSymbolicLink(target)) {
+                throw new IOException("La ruta de restauración no es segura: " + file);
+            }
+            Files.createDirectories(target.getParent());
+            if (!target.getParent().toRealPath().startsWith(dataRoot.toRealPath())) {
+                throw new IOException("La ruta de restauración resuelve fuera de SourceCore: " + file);
+            }
+
             // Preserva el backup elegido antes de crear una copia de seguridad del archivo actual:
             // el pruning podría eliminar el backup seleccionado cuando backups.keep sea 1.
             Files.copy(selectedBackup, restoreSource, StandardCopyOption.REPLACE_EXISTING);
