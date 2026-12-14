@@ -163,7 +163,7 @@ public abstract class Menu implements InventoryHolder {
         if (inventory == null) {
             return;
         }
-        inventory = Bukkit.createInventory(this, rows * 9, resolvedTitle());
+        inventory = Bukkit.createInventory(this, rows * 9, Platform.legacy(resolvedTitle()));
         render();
         viewer.openInventory(inventory);
     }
