@@ -1,6 +1,6 @@
 # Plan de validación manual de preproducción — SourceCore 1.0.8
 
-**Este plan de aceptación manual no está ejecutado.** CI ya cubre Paper/Purpur 1.21.11 en x86_64 y ARM64 y Spigot 1.21.11 en x86_64, con clientes simulados para flujos de jugador. Eso no sustituye la aceptación con jugadores reales ni pruebas de carga de producción.
+**Este plan de aceptación manual no está ejecutado.** CI ya cubre Paper, Spigot y Purpur 1.21.11 en x86_64 y ARM64, con arranque real de cada servidor y clientes simulados para flujos de jugador. Eso no sustituye la aceptación con jugadores reales ni pruebas de carga de producción.
 
 ## 1. Preparación
 
