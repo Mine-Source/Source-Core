@@ -81,4 +81,27 @@ class SettingTest {
             assertNotNull(setting.type());
         }
     }
+
+    @Test
+    void everySimpleSettingHasAValidBundledDefault() throws Exception {
+        java.util.Map<String, org.bukkit.configuration.file.YamlConfiguration> defaults = new java.util.HashMap<>();
+        for (Setting setting : Settings.all()) {
+            if (!setting.simple()) {
+                continue;
+            }
+            var config = defaults.get(setting.file());
+            if (config == null) {
+                try (var input = Settings.class.getClassLoader().getResourceAsStream(setting.file())) {
+                    assertNotNull(input, "Missing bundled resource: " + setting.file());
+                    config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+                            new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8));
+                    defaults.put(setting.file(), config);
+                }
+            }
+            Object value = config.get(setting.path());
+            assertNotNull(value, () -> "Missing default for " + setting.file() + " -> " + setting.path());
+            assertNotNull(setting.coerce(value),
+                    () -> "Bundled default is invalid for " + setting.id() + ": " + value);
+        }
+    }
 }
