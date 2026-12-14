@@ -28,7 +28,7 @@ public final class CoreListener implements Listener {
         }
         if (!plugin.players().loadBlocking(event.getUniqueId(), event.getName())) {
             event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER,
-                    Component.text("SourceCore no pudo cargar tus datos. Inténtalo de nuevo en unos minutos."));
+                    "SourceCore no pudo cargar tus datos. Inténtalo de nuevo en unos minutos.");
         }
     }
 
@@ -38,7 +38,7 @@ public final class CoreListener implements Listener {
         if (plugin.players().ensure(player) == null) {
             plugin.getLogger().severe("No hay una carga de datos válida para " + player.getName()
                     + "; se rechaza la sesión para evitar sobrescribir preferencias persistentes.");
-            player.kick(Component.text("SourceCore no pudo validar tus datos. Vuelve a conectarte."));
+            player.kickPlayer("SourceCore no pudo validar tus datos. Vuelve a conectarte.");
             return;
         }
         if (player.hasPermission("sourcecore.setup")
@@ -47,7 +47,7 @@ public final class CoreListener implements Listener {
                     .append(plugin.messenger().component(player, "system.first-start"))
                     .clickEvent(ClickEvent.runCommand("/sourcecore setup"))
                     .hoverEvent(HoverEvent.showText(plugin.messenger().component(player, "system.first-start-hover")));
-            player.sendMessage(message);
+            dev.sourcecore.util.Platform.send(player, message);
         }
     }
 
