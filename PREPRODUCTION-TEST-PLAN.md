@@ -1,6 +1,6 @@
 # Plan de validación manual de preproducción — SourceCore 1.0.8
 
-**Este plan de aceptación manual no está ejecutado.** La ejecución [CI #49268417681](https://github.com/Mine-Source/Source-Core/actions/runs/49268417681), sobre el HEAD exacto `172a452009b5c968928c9e9097f729560271d19d`, aprobó 56 pruebas JUnit (0 fallos), auditoría Spigot, verificación del artefacto, Paper smoke y la matriz completa Paper/Spigot/Purpur 1.21.11 en x86_64 y ARM64. Las pruebas de integración con dos clientes simulados verificaron flujos AFK, privacidad de comandos, permisos, menús y persistencia tras reconexión. El JAR también pasó comprobaciones de SQLite/controladores nativos y empaquetado de JSpecify. Eso no sustituye la aceptación con jugadores reales, pruebas prolongadas ni carga de producción.
+**Este plan de aceptación manual no está ejecutado.** La ejecución [CI #49281761429](https://github.com/Mine-Source/Source-Core/actions/runs/49281761429), sobre el HEAD exacto `d7c4d41c51aa9da6d0db2a93be0dee051ba4b029`, aprobó 60 pruebas JUnit (0 fallos), auditoría de compilación de API Spigot, validación YAML y traducciones ES/EN, verificación de integridad del artefacto, Paper smoke y la matriz completa Paper/Spigot/Purpur 1.21.11 en x86_64 y ARM64. Las pruebas de integración con dos clientes simulados verificaron flujos AFK, privacidad de comandos, permisos, menús y persistencia de preferencias tras reconexión. Eso no sustituye la aceptación con jugadores reales, pruebas prolongadas ni carga de producción.
 
 ## 1. Preparación
 
