@@ -1,26 +1,33 @@
 name: Release
 
+# A version tag is an explicit release request. Publish only after the full Build
+# workflow (unit tests, Paper smoke test, Spigot audit and 6-way server matrix) succeeds.
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_run:
+    workflows: ["Build"]
+    types: [completed]
 
-# Building a tagged release is read-only; only the final publishing job can write releases.
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 
 jobs:
   build:
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      startsWith(github.event.workflow_run.head_branch, 'v')
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - name: Checkout
+      - name: Checkout exact tested commit
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -31,17 +38,19 @@ jobs:
 
       - name: Validate tag against Maven version
         shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.workflow_run.head_branch }}
         run: |
           set -euo pipefail
           VERSION="$(mvn -B -ntp -q -DforceStdout help:evaluate -Dexpression=project.version)"
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          TAG_VERSION="${RELEASE_TAG#v}"
           if [ "$TAG_VERSION" != "$VERSION" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} does not match pom.xml version ${VERSION}."
+            echo "::error::Tag ${RELEASE_TAG} does not match pom.xml version ${VERSION}."
             exit 1
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
-      - name: Build and test
+      - name: Build and test exact tested commit
         run: mvn -B -ntp clean verify
 
       - name: Verify release JAR
@@ -61,7 +70,7 @@ jobs:
       - name: Upload verified release files
         uses: actions/upload-artifact@v4
         with:
-          name: SourceCore-${{ github.ref_name }}
+          name: SourceCore-${{ github.event.workflow_run.head_branch }}
           path: dist/*
           if-no-files-found: error
           retention-days: 30
@@ -76,11 +85,13 @@ jobs:
       - name: Download verified release files
         uses: actions/download-artifact@v4
         with:
-          name: SourceCore-${{ github.ref_name }}
+          name: SourceCore-${{ github.event.workflow_run.head_branch }}
           path: dist
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event.workflow_run.head_branch }}
+          target_commitish: ${{ github.event.workflow_run.head_sha }}
           files: dist/*
           generate_release_notes: true
