@@ -9,7 +9,7 @@ SourceCore reúne funciones esenciales para administrar un servidor sin converti
 
 La rama de preproducción prepara **SourceCore 1.0.8**. El PR de preproducción todavía no está integrado en `main` ni publicado como Release.
 
-La ejecución [CI #49261021423](https://github.com/Mine-Source/Source-Core/actions/runs/49261021423), sobre el HEAD actual, aprobó compilación, **54 pruebas JUnit**, auditoría de API Spigot, verificación del JAR, smoke test con clientes simulados y las seis combinaciones de Paper, Spigot y Purpur 1.21.11 en x86_64 y ARM64. La suite incluye pruebas de rollback, rutas de backup y aislamiento de symlinks de configuración. El job de publicación fue omitido porque el cambio sigue en una PR abierta. Estas pruebas no sustituyen la aceptación con jugadores reales ni una prueba prolongada de carga.
+La ejecución [CI #49264393514](https://github.com/Mine-Source/Source-Core/actions/runs/49264393514), sobre el HEAD `b65e164`, aprobó compilación, **55 pruebas JUnit (0 fallos)**, auditoría de API Spigot, verificación del JAR, smoke test con clientes simulados y las seis combinaciones de Paper, Spigot y Purpur 1.21.11 en x86_64 y ARM64. Los smoke tests de integración en servidores temporales también pasaron con dos clientes simulados. El job de publicación fue omitido porque el cambio sigue en una PR abierta. Estas pruebas no sustituyen la aceptación con jugadores reales ni una prueba prolongada de carga.
 
 **No se han completado pruebas de aceptación con jugadores reales ni benchmarks comparativos de rendimiento.** Antes de producción, instala en un servidor de pruebas y completa el [plan de validación manual](PREPRODUCTION-TEST-PLAN.md).
 
