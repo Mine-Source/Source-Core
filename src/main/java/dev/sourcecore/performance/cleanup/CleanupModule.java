@@ -395,7 +395,7 @@ public final class CleanupModule extends AbstractModule {
     }
 
     private boolean selectedNow(Entity entity, Selection selection) {
-        if (selection.world != null && !selection.world.equals(entity.getWorld().getUID())) {
+        if (selection.world != null && !selection.world.equals(entity.getWorld().getName())) {
             return false;
         }
         if (entity instanceof Item) {
