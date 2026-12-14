@@ -103,7 +103,7 @@ La limpieza no es automática. No confirmes una vista previa cuyo resultado no e
 Abre un issue en el repositorio e incluye:
 
 - Versión exacta de SourceCore.
-- Versión de Paper y Java.
+- Implementación del servidor (Paper, Spigot o Purpur), versión y Java.
 - Sistema operativo y arquitectura (por ejemplo, Linux x86_64 o ARM64).
 - Lista de plugins y versiones relacionadas.
 - Mensaje completo del error de consola, con stack trace.
