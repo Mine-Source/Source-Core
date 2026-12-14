@@ -394,8 +394,12 @@ public final class CleanupModule extends AbstractModule {
         execute(sender, p.selection(), p.candidateIds());
     }
 
+    static boolean matchesWorld(String selectedWorld, String entityWorldName) {
+        return selectedWorld == null || selectedWorld.equals(entityWorldName);
+    }
+
     private boolean selectedNow(Entity entity, Selection selection) {
-        if (selection.world != null && !selection.world.equals(entity.getWorld().getName())) {
+        if (!matchesWorld(selection.world, entity.getWorld().getName())) {
             return false;
         }
         if (entity instanceof Item) {
