@@ -165,7 +165,7 @@ public final class ServerUtilitiesModule extends AbstractModule {
                         Messenger.c("description", m.component(sender, command.descriptionKey())))
                         .clickEvent(ClickEvent.suggestCommand("/sourcecore:" + command.getName() + " "))
                         .hoverEvent(HoverEvent.showText(m.component(sender, command.usageKey())));
-                sender.sendMessage(line);
+                dev.sourcecore.util.Platform.send(sender, line);
             }
             if (pages > 1) {
                 Component prev = m.component(sender, "server.help.prev").clickEvent(ClickEvent.runCommand("/sourcecore:help " + (page - 1)));
