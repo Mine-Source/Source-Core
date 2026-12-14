@@ -377,6 +377,19 @@ jobs:
           </settings>
           XML
 
+      - name: Preparar Maven para BuildTools
+        if: matrix.server == 'spigot'
+        run: |
+          set -euo pipefail
+          MAVEN_VERSION=3.9.6
+          MAVEN_ZIP="apache-maven-${MAVEN_VERSION}-bin.zip"
+          curl --retry 5 --retry-all-errors --retry-delay 3 -fsSL \
+            "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/${MAVEN_ZIP}" \
+            -o "${MAVEN_ZIP}"
+          unzip -q -o "${MAVEN_ZIP}" -d .
+          test -x "apache-maven-${MAVEN_VERSION}/bin/mvn"
+          rm "${MAVEN_ZIP}"
+
       - name: Construir Spigot estable con BuildTools
         if: matrix.server == 'spigot'
         run: |
