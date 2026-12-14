@@ -65,7 +65,7 @@ jobs:
             echo "::error::Release tag ${RELEASE_TAG} does not exist in origin."
             exit 1
           fi
-          TAG_SHA="$(printf '%s\\n' "$TAG_REFS" | awk -v ref="refs/tags/${RELEASE_TAG}" '$2 == ref "^{}" { peeled=$1 } $2 == ref { direct=$1 } END { print peeled != "" ? peeled : direct }')"
+          TAG_SHA="$(printf '%s\n' "$TAG_REFS" | awk -v ref="refs/tags/${RELEASE_TAG}" '$2 == ref "^{}" { peeled=$1 } $2 == ref { direct=$1 } END { print peeled != "" ? peeled : direct }')"
           if [ "$TAG_SHA" != "$EXPECTED_SHA" ]; then
             echo "::error::Release tag ${RELEASE_TAG} points to ${TAG_SHA}, not tested SHA ${EXPECTED_SHA}."
             exit 1
