@@ -198,7 +198,7 @@
 6. Sin degradación de MSPT atribuible a tareas periódicas de SourceCore bajo carga habitual.
 7. Módulos, comandos, permisos, menús e idiomas funcionan.
 
-Registra fecha, build/JAR, Paper, Java, plugins, jugadores, pasos, resultado esperado/real, logs y MSPT antes/después. **No marques como aprobada una prueba que solo compiló: debe ejecutarse en el servidor.**
+Registra fecha, build/JAR, implementación (Paper, Spigot o Purpur), versión, Java, plugins, jugadores, pasos, resultado esperado/real, logs y MSPT antes/después. **No marques como aprobada una prueba que solo compiló: debe ejecutarse en el servidor.**
 
 
 ## Protección — pruebas automatizadas de limitación de tasa
