@@ -208,8 +208,8 @@ public final class AfkModule extends AbstractModule implements Listener {
 
     /** Restaura el nombre de lista anterior solo si nadie más lo cambió mientras estaba AFK. */
     private void clearVisual(Player player) {
-        Component applied = appliedListName.remove(player.getUniqueId());
-        Component before = previousListName.remove(player.getUniqueId());
+        String applied = appliedListName.remove(player.getUniqueId());
+        String before = previousListName.remove(player.getUniqueId());
         if (applied == null) {
             return;
         }
