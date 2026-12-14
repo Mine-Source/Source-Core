@@ -83,7 +83,7 @@ class ConfigManagerTest {
 
     @Test
     void reloadQuarantinesConfigSymlinkWithoutTouchingExternalTarget() throws Exception {
-        Path external = dataFolder.getParent().resolve("external-modules.yml");
+        Path external = dataFolder.getParent().resolve("external-modules-" + java.util.UUID.randomUUID() + ".yml");
         Files.writeString(external, "external.marker: untouched\\n");
         Path local = dataFolder.resolve("modules.yml");
         Files.deleteIfExists(local);
@@ -100,8 +100,11 @@ class ConfigManagerTest {
         assertTrue(Files.isRegularFile(local), "The bundled configuration should be restored locally.");
         assertEquals("external.marker: untouched\\n", Files.readString(external),
                 "The external target must never be modified.");
-        assertTrue(Files.list(dataFolder).anyMatch(p -> p.getFileName().toString().startsWith("modules.yml.broken-")),
-                "The rejected symlink should be preserved as a quarantined entry.");
+        try (var entries = Files.list(dataFolder)) {
+            assertTrue(entries.anyMatch(p -> p.getFileName().toString().startsWith("modules.yml.broken-")),
+                    "The rejected symlink should be preserved as a quarantined entry.");
+        }
+        Files.deleteIfExists(external);
     }
 
     @Test
