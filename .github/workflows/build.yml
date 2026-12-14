@@ -475,7 +475,7 @@ jobs:
 
   release:
     if: github.event_name != 'pull_request'
-    needs: [build, verify-artifact, paper-smoke]
+    needs: [build, verify-artifact, paper-smoke, server-compatibility, spigot-compile-audit]
     concurrency:
       group: sourcecore-release-${{ needs.build.outputs.version }}
       cancel-in-progress: false
