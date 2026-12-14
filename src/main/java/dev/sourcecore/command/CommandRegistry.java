@@ -41,7 +41,7 @@ public final class CommandRegistry {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<String, Command> knownCommands(CommandMap map) {
+    static Map<String, Command> knownCommands(CommandMap map) {
         Class<?> type = map.getClass();
         while (type != null) {
             try {
