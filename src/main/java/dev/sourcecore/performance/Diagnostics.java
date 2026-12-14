@@ -30,7 +30,7 @@ public final class Diagnostics {
     }
 
     public static boolean sparkAvailable() {
-        return Bukkit.getCommandMap().getCommand("spark") != null || Bukkit.getPluginManager().isPluginEnabled("spark");
+        return Bukkit.getPluginManager().isPluginEnabled("spark");
     }
 
     public static List<Finding> run(SourceCorePlugin plugin) {
