@@ -177,7 +177,7 @@ public final class LanguageDetailMenu extends Menu {
     private void preview() {
         viewer.closeInventory();
         for (String key : new String[]{"general.prefix", "player.heal.done", "system.reloaded", "errors.no-permission"}) {
-            viewer.sendMessage(plugin.localization().component(code, key));
+            dev.sourcecore.util.Platform.send(viewer, plugin.localization().component(code, key));
         }
     }
 }
