@@ -82,6 +82,29 @@ class ConfigManagerTest {
     }
 
     @Test
+    void reloadQuarantinesConfigSymlinkWithoutTouchingExternalTarget() throws Exception {
+        Path external = dataFolder.getParent().resolve("external-modules.yml");
+        Files.writeString(external, "external.marker: untouched\\n");
+        Path local = dataFolder.resolve("modules.yml");
+        Files.deleteIfExists(local);
+        try {
+            Files.createSymbolicLink(local, external);
+        } catch (UnsupportedOperationException | java.nio.file.FileSystemException ex) {
+            org.junit.jupiter.api.Assumptions.abort("Symbolic links are unavailable in this test environment: " + ex);
+        }
+
+        var errors = configs.reloadFiles(List.of("modules.yml"));
+
+        assertFalse(errors.isEmpty(), "A symbolic-link configuration must be rejected.");
+        assertFalse(Files.isSymbolicLink(local), "The symlink itself should be quarantined.");
+        assertTrue(Files.isRegularFile(local), "The bundled configuration should be restored locally.");
+        assertEquals("external.marker: untouched\\n", Files.readString(external),
+                "The external target must never be modified.");
+        assertTrue(Files.list(dataFolder).anyMatch(p -> p.getFileName().toString().startsWith("modules.yml.broken-")),
+                "The rejected symlink should be preserved as a quarantined entry.");
+    }
+
+    @Test
     void backupListingRejectsUnapprovedPaths() {
         assertThrows(java.io.IOException.class, () -> configs.listBackups("../outside.yml"));
     }
