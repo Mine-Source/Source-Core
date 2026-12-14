@@ -361,7 +361,7 @@ public final class SourceCoreCommand extends SimpleCommand {
             if (finding.command() != null) {
                 line = line.clickEvent(ClickEvent.suggestCommand(finding.command()));
             }
-            sender.sendMessage(line);
+            dev.sourcecore.util.Platform.send(sender, line);
         }
     }
 
