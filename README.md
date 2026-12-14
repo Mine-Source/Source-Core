@@ -9,7 +9,7 @@ SourceCore reúne funciones esenciales para administrar un servidor sin converti
 
 La rama de preproducción prepara **SourceCore 1.0.8**. El PR de preproducción todavía no está integrado en `main` ni publicado como Release.
 
-La ejecución [CI #49250582704](https://github.com/Mine-Source/Source-Core/actions/runs/49250582704) aprobó compilación Java 21, 37 pruebas JUnit, integridad del JAR y la matriz de servidores Paper, Spigot y Purpur 1.21.11 en x86_64 y ARM64. Las pruebas de integración usan dos clientes Minecraft simulados para validar funciones de jugador; no son jugadores reales.
+La ejecución [CI #49253113788](https://github.com/Mine-Source/Source-Core/actions/runs/49253113788) aprobó compilación Java 21, 37 pruebas JUnit, integridad del JAR e integración de Paper, Spigot y Purpur 1.21.11 (Spigot x86_64; Paper/Purpur x86_64 y ARM64). Esta revisión amplía la suite a 48 pruebas JUnit y añade Spigot ARM64 a la matriz; esa validación está pendiente. Las pruebas de integración usan dos clientes Minecraft simulados, no jugadores reales.
 
 **No se han completado pruebas de aceptación con jugadores reales ni benchmarks comparativos de rendimiento.** Antes de producción, instala en un servidor de pruebas y completa el [plan de validación manual](PREPRODUCTION-TEST-PLAN.md).
 
