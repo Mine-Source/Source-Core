@@ -48,7 +48,8 @@ class ConfigManagerTest {
         assertEquals(1, configs.listBackups("config.yml").size());
         assertEquals("new", configs.get("config.yml").getString("test.marker"));
 
-        Thread.sleep(10); // Ensure the backup created by rollback sorts after the selected backup.\n        assertTrue(configs.rollback("config.yml"));
+        Thread.sleep(10); // Ensure the backup created by rollback sorts after the selected backup.
+        assertTrue(configs.rollback("config.yml"));
 
         assertEquals("old", configs.get("config.yml").getString("test.marker"));
         assertEquals("old", org.bukkit.configuration.file.YamlConfiguration
