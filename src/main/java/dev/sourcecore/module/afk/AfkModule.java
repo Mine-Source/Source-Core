@@ -6,6 +6,7 @@ import dev.sourcecore.api.event.AfkExitEvent;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.AbstractModule;
 import dev.sourcecore.lang.Messenger;
+import dev.sourcecore.util.Platform;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -51,8 +52,8 @@ public final class AfkModule extends AbstractModule implements Listener {
     private final Map<UUID, Long> afkSince = new ConcurrentHashMap<>();
     private final java.util.Set<UUID> transitioning = ConcurrentHashMap.newKeySet();
     /** Nombre de lista que había antes de aplicar el prefijo y el que se aplicó (para no pisar a otros plugins). */
-    private final Map<UUID, Component> previousListName = new ConcurrentHashMap<>();
-    private final Map<UUID, Component> appliedListName = new ConcurrentHashMap<>();
+    private final Map<UUID, String> previousListName = new ConcurrentHashMap<>();
+    private final Map<UUID, String> appliedListName = new ConcurrentHashMap<>();
     private BukkitTask checkTask;
 
     public AfkModule(SourceCorePlugin plugin) {
@@ -189,19 +190,19 @@ public final class AfkModule extends AbstractModule implements Listener {
             }
             plugin.messenger().sendRaw(other, publicKey, Messenger.p("player", player.getName()));
         }
-        Bukkit.getConsoleSender().sendMessage(plugin.messenger().component(Bukkit.getConsoleSender(), publicKey,
+        Platform.send(Bukkit.getConsoleSender(), plugin.messenger().component(Bukkit.getConsoleSender(), publicKey,
                 Messenger.p("player", player.getName())));
     }
 
     private void applyVisual(Player player) {
         if (cfgBool("afk.visual.tab-prefix", true)) {
-            Component before = player.playerListName();
-            Component base = before == null ? Component.text(player.getName()) : before;
-            Component applied = plugin.messenger().component(player, "afk.tab-prefix").append(base);
+            String before = player.getPlayerListName();
+            String base = before == null ? player.getName() : before;
+            String applied = Platform.legacy(plugin.messenger().component(player, "afk.tab-prefix")) + base;
             // ConcurrentHashMap no admite null; el componente por defecto se traduce a null al restaurar.
             previousListName.put(player.getUniqueId(), base);
             appliedListName.put(player.getUniqueId(), applied);
-            player.playerListName(applied);
+            player.setPlayerListName(applied);
         }
     }
 
@@ -212,8 +213,8 @@ public final class AfkModule extends AbstractModule implements Listener {
         if (applied == null) {
             return;
         }
-        if (applied.equals(player.playerListName())) {
-            player.playerListName(before == null || before.equals(Component.text(player.getName())) ? null : before);
+        if (applied.equals(player.getPlayerListName())) {
+            player.setPlayerListName(before);
         }
     }
 
