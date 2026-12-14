@@ -2,6 +2,7 @@ package dev.sourcecore.lang;
 
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.storage.PlayerData;
+import dev.sourcecore.util.Platform;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
@@ -87,11 +88,11 @@ public final class Messenger {
     }
 
     public void send(CommandSender sender, String key, TagResolver... resolvers) {
-        sender.sendMessage(prefixed(sender, key, resolvers));
+        Platform.send(sender, prefixed(sender, key, resolvers));
     }
 
     public void sendRaw(CommandSender sender, String key, TagResolver... resolvers) {
-        sender.sendMessage(component(sender, key, resolvers));
+        Platform.send(sender, component(sender, key, resolvers));
     }
 
     public void ok(CommandSender sender, String key, TagResolver... resolvers) {
@@ -108,7 +109,7 @@ public final class Messenger {
         PlayerData data = plugin.players().get(player.getUniqueId());
         boolean pref = data == null || data.actionbar();
         if (pref && plugin.configs().get("config.yml").getBoolean("messages.actionbar", true)) {
-            player.sendActionBar(component(player, key, resolvers));
+            player.sendMessage(Platform.legacy(component(player, key, resolvers)));
         } else {
             send(player, key, resolvers);
         }
@@ -144,7 +145,7 @@ public final class Messenger {
             }
             send(player, key, resolvers);
         }
-        Bukkit.getConsoleSender().sendMessage(prefixed(Bukkit.getConsoleSender(), key, resolvers));
+        Platform.send(Bukkit.getConsoleSender(), prefixed(Bukkit.getConsoleSender(), key, resolvers));
     }
 
     /** Variante con Component ya construido (por ejemplo, con click/hover). */
@@ -157,8 +158,8 @@ public final class Messenger {
             if (data != null && !data.notifications()) {
                 continue;
             }
-            player.sendMessage(factory.apply(player));
+            Platform.send(player, factory.apply(player));
         }
-        Bukkit.getConsoleSender().sendMessage(factory.apply(Bukkit.getConsoleSender()));
+        Platform.send(Bukkit.getConsoleSender(), factory.apply(Bukkit.getConsoleSender()));
     }
 }
