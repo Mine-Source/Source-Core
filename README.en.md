@@ -11,7 +11,7 @@ a setup wizard and two complete languages.
 
 ## Requirements and compatibility
 
-- **Paper, Spigot and Purpur 1.21.11**, **Java 21**. These three server implementations are covered by the automated compatibility matrix; Spigot runtime integration is currently x86_64. **Folia and plain Bukkit are not supported.** SourceCore avoids a direct NMS dependency; compatibility-sensitive server operations are isolated behind a platform layer.
+- **Paper, Spigot and Purpur 1.21.11**, **Java 21**. These three server implementations are covered by the automated compatibility matrix on x86_64 and ARM64. **Folia and plain Bukkit are not supported.** SourceCore avoids a direct NMS dependency; compatibility-sensitive server operations are isolated behind a platform layer.
 - Optional: **PlaceholderAPI** (placeholders) and **Spark** (detected and recommended for profiling; SourceCore does
   not duplicate it).
 - No database to install: the **SQLite driver is bundled in the JAR** (Maven Shade, JDBC services preserved).
@@ -260,7 +260,7 @@ Paper/Spigot server APIs and PlaceholderAPI are `provided` and are not packaged.
 
 ## Build and releases (GitHub Actions)
 
-`.github/workflows/build.yml` runs Java 21 compilation, JUnit tests, YAML and ES/EN localization checks, JAR verification, Paper/Purpur x86_64 and ARM64 server jobs, Spigot x86_64 runtime integration, and simulated-client smoke checks. Pull requests receive read-only permissions and cannot publish releases. A separate job receives `contents: write` only on pushes/tags and creates the `vX.Y.Z` **release** with the plugin JAR and source ZIP. The workflow uses checkout v7, setup-java v6, upload-artifact v7 and download-artifact v8.
+`.github/workflows/build.yml` runs Java 21 compilation, JUnit tests, YAML and ES/EN localization checks, JAR verification, Paper, Spigot and Purpur x86_64 and ARM64 server jobs, and simulated-client smoke checks. Pull requests receive read-only permissions and cannot publish releases. A separate job receives `contents: write` only on pushes/tags and creates the `vX.Y.Z` **release** with the plugin JAR and source ZIP. The workflow uses checkout v7, setup-java v6, upload-artifact v7 and download-artifact v8.
 
 ## Known limitations
 
