@@ -54,8 +54,11 @@ public final class CommandRegistry {
                 break;
             }
         }
-        // El registro por prefijo sigue funcionando aunque un fork oculte su mapa interno.
-        return new HashMap<>();
+        // Sin el mapa mutable no es posible garantizar unregisterAll() ni restaurar comandos
+        // integrados reemplazados. Fallar explícitamente evita dejar comandos huérfanos al
+        // desactivar módulos o apagar el plugin en forks con internals incompatibles.
+        throw new IllegalStateException("El servidor no permite acceder de forma segura al registro de comandos; "
+                + "se cancela el registro para evitar comandos que no puedan desregistrarse.");
     }
 
     public void register(String owner, SimpleCommand... commands) {
