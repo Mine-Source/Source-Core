@@ -83,7 +83,7 @@
                 </dependency>
             </dependencies>
         </profile>
-        <!-- Compile-only compatibility probe. This profile is not a supported runtime target yet. -->
+        <!-- Spigot API compile probe; runtime compatibility is exercised by the BuildTools server matrix in CI. -->
         <profile>
             <id>spigot-audit</id>
             <repositories>
