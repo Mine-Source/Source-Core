@@ -1,11 +1,12 @@
 # Plan de validación manual de preproducción — SourceCore 1.0.8
 
-**Este plan no está ejecutado.** La compilación y las verificaciones de CI no sustituyen las pruebas en un servidor Paper real.
+**Este plan de aceptación manual no está ejecutado.** CI ya cubre Paper/Purpur 1.21.11 en x86_64 y ARM64 y Spigot 1.21.11 en x86_64, con clientes simulados para flujos de jugador. Eso no sustituye la aceptación con jugadores reales ni pruebas de carga de producción.
 
 ## 1. Preparación
 
 - [ ] Servidor de pruebas aislado, no el servidor principal.
-- [ ] Paper 1.21.11 y Java 21 confirmados.
+- [ ] Paper, Spigot o Purpur 1.21.11 y Java 21 confirmados.
+- [ ] Repetir la validación en cada implementación compatible que vaya a utilizarse; no extrapolar el resultado de Paper a Spigot o Purpur.
 - [ ] Copia de seguridad de `plugins/SourceCore/`, especialmente `data.db`.
 - [ ] Registrar plugins, CPU/RAM, jugadores simultáneos, view-distance, simulation-distance y MSPT inicial.
 - [ ] Instalar `SourceCore-1.0.8.jar`; arrancar con consola visible.
