@@ -39,10 +39,12 @@ import java.util.UUID;
 import java.util.logging.Level;
 
 /**
- * Seguimiento incremental de entidades basado en eventos de Paper (añadir/quitar del mundo y teletransporte).
+ * Seguimiento incremental y portable de entidades mediante eventos Bukkit de aparición, muerte y ciclo de chunks.
  * <p>
- * El cambio de chunk de las entidades que se mueven se reconcilia en lotes por tick (cola circular, sin escanear
- * todo el servidor ni cargar chunks). El objetivo es completar una vuelta en {@code analyzer.tracker-cycle-ticks},
+ * Bukkit/Spigot no ofrece los eventos Paper de alta granularidad para todas las transiciones de entidades; por eso
+ * el tracker combina eventos de ciclo de vida con una reconciliación periódica de entidades ya cargadas. El cambio
+ * de chunk de las entidades que se mueven se reconcilia en lotes por tick (cola circular, sin escanear todo el
+ * servidor ni cargar chunks). El objetivo es completar una vuelta en {@code analyzer.tracker-cycle-ticks},
  * pero el trabajo de cada tick tiene un presupuesto de tiempo ({@code analyzer.tracker-budget-micros}): si el
  * servidor tiene tantas entidades que no cabe, la vuelta real se alarga en lugar de saturar el tick
  * ({@link #effectiveCycleTicks()} lo indica).
