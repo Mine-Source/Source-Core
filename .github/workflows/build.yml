@@ -356,12 +356,31 @@ jobs:
           name: SourceCore-${{ needs.build.outputs.version }}
           path: dist
 
+      - name: Configurar mirror Maven para BuildTools
+        if: matrix.server == 'spigot'
+        run: |
+          mkdir -p "$HOME/.m2"
+          cat > "$HOME/.m2/settings.xml" <<'XML'
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+            <mirrors>
+              <mirror>
+                <id>google-maven-central</id>
+                <name>Google-hosted Maven Central mirror</name>
+                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          XML
+
       - name: Construir Spigot estable con BuildTools
         if: matrix.server == 'spigot'
         run: |
           set -euo pipefail
-          curl -fsSL "https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar" -o BuildTools.jar
-          java -jar BuildTools.jar --rev 1.21.11 --compile SPIGOT
+          curl --retry 5 --retry-all-errors --retry-delay 3 -fsSL "https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar" -o BuildTools.jar
+          java -Dmaven.wagon.httpconnectionManager.ttlSeconds=25 -jar BuildTools.jar --rev 1.21.11 --compile SPIGOT
           test -s spigot-1.21.11.jar
           cp spigot-1.21.11.jar server.jar
 
