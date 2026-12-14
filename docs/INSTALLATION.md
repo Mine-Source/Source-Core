@@ -12,7 +12,7 @@ Comprueba estos requisitos:
 | Almacenamiento | Espacio libre y permisos de escritura en `plugins/SourceCore/` |
 | Complementos opcionales | PlaceholderAPI y spark |
 
-La matriz automatizada de SourceCore cubre Paper y Purpur 1.21.11 en x86_64 y ARM64, además de integración de runtime en Spigot 1.21.11 x86_64. Folia y Bukkit puro no están soportados. La validación automatizada no sustituye pruebas de aceptación con jugadores reales.
+La matriz automatizada de SourceCore cubre Paper, Spigot y Purpur 1.21.11 en x86_64 y ARM64. Folia y Bukkit puro no están soportados. La validación automatizada no sustituye pruebas de aceptación con jugadores reales.
 
 ## 2. Descarga el archivo correcto
 
