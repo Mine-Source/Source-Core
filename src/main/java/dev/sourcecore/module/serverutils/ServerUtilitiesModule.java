@@ -122,7 +122,7 @@ public final class ServerUtilitiesModule extends AbstractModule {
             Messenger m = plugin.messenger();
             m.sendRaw(sender, "server.rules.header");
             for (String line : plugin.localization().lines(m.language(sender), "server.rules.lines")) {
-                sender.sendMessage(plugin.localization().parse(line));
+                dev.sourcecore.util.Platform.send(sender, plugin.localization().parse(line));
             }
         }
     }
@@ -170,7 +170,7 @@ public final class ServerUtilitiesModule extends AbstractModule {
             if (pages > 1) {
                 Component prev = m.component(sender, "server.help.prev").clickEvent(ClickEvent.runCommand("/sourcecore:help " + (page - 1)));
                 Component next = m.component(sender, "server.help.next").clickEvent(ClickEvent.runCommand("/sourcecore:help " + (page + 1)));
-                sender.sendMessage(page > 1 ? prev.append(Component.text("  ")).append(next) : next);
+                dev.sourcecore.util.Platform.send(sender, page > 1 ? prev.append(Component.text("  ")).append(next) : next);
             }
         }
 
