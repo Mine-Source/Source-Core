@@ -6,7 +6,7 @@ Esta guía prioriza conservar datos y recuperar el servidor sin realizar cambios
 
 1. Confirma que el archivo JAR está dentro de `plugins/`.
 2. Comprueba que descargaste el JAR de Release/artefacto, no el ZIP del código fuente.
-3. Confirma Paper 1.21.11 y Java 21.
+3. Confirma Paper, Spigot o Purpur 1.21.11 y Java 21.
 4. Revisa la consola desde el inicio; busca el primer error relacionado con SourceCore.
 5. Comprueba que no hay dos JAR de SourceCore instalados.
 
@@ -14,7 +14,7 @@ No intentes solucionarlo usando `/reload`.
 
 ## 2. Error de versión o API
 
-SourceCore está dirigido a Paper 1.21.11. Si el servidor utiliza otra versión o una implementación distinta, no asumas compatibilidad. Reproduce el problema en un servidor Paper limpio con la versión objetivo.
+SourceCore está probado automáticamente en Paper, Spigot y Purpur 1.21.11. Folia y Bukkit puro no están soportados. Reproduce el problema primero en una instalación limpia de la implementación afectada y conserva el log completo.
 
 ## 3. El comando no existe
 
