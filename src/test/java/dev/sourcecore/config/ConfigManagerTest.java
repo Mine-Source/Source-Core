@@ -48,7 +48,7 @@ class ConfigManagerTest {
         assertEquals(1, configs.listBackups("config.yml").size());
         assertEquals("new", configs.get("config.yml").getString("test.marker"));
 
-        assertTrue(configs.rollback("config.yml"));
+        Thread.sleep(10); // Ensure the backup created by rollback sorts after the selected backup.\n        assertTrue(configs.rollback("config.yml"));
 
         assertEquals("old", configs.get("config.yml").getString("test.marker"));
         assertEquals("old", org.bukkit.configuration.file.YamlConfiguration
@@ -86,9 +86,12 @@ class ConfigManagerTest {
     }
 
     private boolean noRollbackTemporariesRemain() throws Exception {
-        try (var files = Files.list(configs.backupDir())) {
-            return files.noneMatch(path -> path.getFileName().toString().startsWith("rollback-")
+        try (var backups = Files.list(configs.backupDir());
+             var data = Files.list(dataFolder)) {
+            boolean noSource = backups.noneMatch(path -> path.getFileName().toString().startsWith("rollback-")
                     && path.getFileName().toString().endsWith(".source.tmp"));
+            boolean noTarget = data.noneMatch(path -> path.getFileName().toString().endsWith(".rollback.tmp"));
+            return noSource && noTarget;
         }
     }
 }
