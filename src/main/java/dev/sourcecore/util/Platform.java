@@ -2,8 +2,9 @@ package dev.sourcecore.util;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.kyori.adventure.text.serializer.bungeecord.BungeeComponentSerializer;
 import net.md_5.bungee.api.ChatMessageType;
-import net.md_5.bungee.api.chat.TextComponent;
+import net.md_5.bungee.api.chat.BaseComponent;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.World;
@@ -27,8 +28,14 @@ public final class Platform {
         return component == null ? "" : LEGACY.serialize(component);
     }
 
+    static BaseComponent[] bungee(Component component) {
+        return BungeeComponentSerializer.get().serialize(component == null ? Component.empty() : component);
+    }
+
     public static void send(CommandSender sender, Component component) {
-        sender.sendMessage(legacy(component));
+        if (sender != null && component != null) {
+            sender.spigot().sendMessage(bungee(component));
+        }
     }
 
     /** Envía un componente en la barra de acción usando la API Spigot disponible en Paper y Purpur. */
@@ -36,7 +43,7 @@ public final class Platform {
         if (player == null || component == null) {
             return;
         }
-        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(legacy(component)));
+        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, bungee(component));
     }
 
     private Platform() {
