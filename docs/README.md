@@ -25,7 +25,7 @@ Bienvenido a la documentación de SourceCore. Está escrita para quien administr
 
 ## Alcance y compatibilidad
 
-- Plataformas cubiertas por CI: **Paper, Spigot y Purpur 1.21.11** (Java 21). Paper/Purpur se prueban en x86_64 y ARM64; Spigot cuenta con integración de runtime en x86_64.
+- Plataformas cubiertas por CI: **Paper, Spigot y Purpur 1.21.11** (Java 21). Paper, Spigot y Purpur se prueban en x86_64 y ARM64.
 - Java: **21**.
 - PlaceholderAPI: opcional, para placeholders.
 - spark: opcional, recomendado para perfilar problemas de rendimiento.
