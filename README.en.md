@@ -264,7 +264,7 @@ Paper/Spigot server APIs and PlaceholderAPI are `provided` and are not packaged.
 
 ## Known limitations
 
-- The candidate branch is compiled with Java 21 and checked through GitHub Actions. This version has not yet been validated on a real Paper server with players; it must not be considered production-ready until that test is completed.
+- The candidate branch is compiled with Java 21 and checked through GitHub Actions. This version has not yet completed acceptance testing with real players on a production-like compatible server; simulated CI clients do not replace that test.
 - The entity limiter only controls creature spawns; there is no mob stacking. Counts include loaded entities only;
   SourceCore never forces chunk loads. Cross-world teleports are checked when the destination chunk is already loaded;
   otherwise local chunk/radius limits are skipped and only the world limit is checked.
