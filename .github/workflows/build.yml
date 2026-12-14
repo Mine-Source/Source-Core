@@ -42,6 +42,8 @@ jobs:
           ruby - <<'RUBY'
           require 'yaml'
 
+          YAML.parse_file('.github/workflows/build.yml')
+          YAML.parse_file('.github/workflows/release.yml')
           Dir.glob('src/main/resources/**/*.yml').sort.each do |file|
             YAML.load_file(file, aliases: true)
           end
