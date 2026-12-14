@@ -269,7 +269,7 @@ public final class PlayerInfoModule extends AbstractModule {
             plugin.messenger().send(player, "player.near.header", Messenger.p("radius", radius), Messenger.p("count", nearby.size()));
             for (Player other : nearby) {
                 int distance = (int) Math.round(other.getLocation().distance(here));
-                player.sendMessage(playerComponent(player, other.getName())
+                dev.sourcecore.util.Platform.send(player, playerComponent(player, other.getName())
                         .append(Component.text(" - " + distance + "m")));
             }
         }
