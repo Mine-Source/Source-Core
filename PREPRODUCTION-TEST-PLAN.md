@@ -175,7 +175,7 @@
 - [ ] Desde un plugin de prueba, obtener `SourceCoreApi` por ServicesManager y probar setters de sonidos, notificaciones, actionbar, visibilidad e idioma; al desactivar Preferences, los setters deben ser no-op seguros.
 
 ## 13. Rendimiento y aceptación
-- [ ] Verificar que el JAR contiene las bibliotecas SQLite nativas de Linux `aarch64` y `x86_64`; el smoke test CI arranca en x86_64, por lo que debe confirmarse también el arranque real en ARM64 antes de producción en ese host.
+- [ ] Verificar que el JAR contiene las bibliotecas SQLite nativas de Linux `aarch64` y `x86_64`; CI ya arranca Paper, Spigot y Purpur en ambas arquitecturas. Antes de producción, repetir la comprobación en el host ARM64 concreto y con su sistema operativo.
 - [ ] En una copia del servidor, aplicar una recomendación de optimización; comprobar que se crea primero una copia previa exacta y que el archivo cambia solo después.
 - [ ] Forzar un fallo de escritura/aplicación; el archivo original debe restaurarse desde la copia previa y esa copia no debe sobrescribirse con el valor nuevo.
 - [ ] Abrir la confirmación de una recomendación y cambiar manualmente el valor del archivo antes de confirmar; SourceCore debe detectar que la recomendación quedó obsoleta, rechazarla y no sobrescribir el cambio manual.
