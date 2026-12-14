@@ -260,7 +260,7 @@ Paper/Spigot server APIs and PlaceholderAPI are `provided` and are not packaged.
 
 ## Build and releases (GitHub Actions)
 
-`.github/workflows/build.yml` runs Java 21 compilation, JUnit tests, YAML and ES/EN localization checks, JAR verification, Paper, Spigot and Purpur x86_64 and ARM64 server jobs, and simulated-client smoke checks. Pull requests receive read-only permissions and cannot publish releases. A separate job receives `contents: write` only on pushes/tags and creates the `vX.Y.Z` **release** with the plugin JAR and source ZIP. The workflow uses checkout v7, setup-java v6, upload-artifact v7 and download-artifact v8.
+`.github/workflows/build.yml` runs Java 21 compilation, JUnit tests, workflow/resource YAML and ES/EN localization checks, JAR verification, Paper, Spigot and Purpur x86_64 and ARM64 server jobs, and simulated-client smoke checks. Build and pull-request validation use read-only permissions and never publish a release. Publishing requires an explicit `vX.Y.Z` tag and waits for the entire `Build` workflow—including all six server/architecture combinations—to succeed. `.github/workflows/release.yml` then rebuilds and tests the exact validated commit, checks that the tag matches the Maven version, verifies the JAR and publishes its SHA-256 checksum. Only the final publish job receives `contents: write`.
 
 ## Known limitations
 
