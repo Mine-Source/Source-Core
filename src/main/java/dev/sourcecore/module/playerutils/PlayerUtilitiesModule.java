@@ -207,7 +207,7 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
                 // Sin location: es una estación virtual portátil, no está vinculada a un bloque del mundo.
                 .checkReachable(false)
                 .build(player);
-        view.open();
+        player.openInventory(view.getTopInventory());
         return view;
     }
 
