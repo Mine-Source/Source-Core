@@ -1,6 +1,6 @@
 # SourceCore
 
-**Utilidades modulares, protección básica y herramientas de rendimiento para servidores Paper.**
+**Utilidades modulares, protección básica y herramientas de rendimiento para servidores Paper, Spigot y Purpur.**
 
 SourceCore reúne funciones esenciales para administrar un servidor sin convertir el plugin en un paquete que intente reemplazar todos los plugins especializados. Puedes activar solo los módulos que necesitas y administrar la mayoría de ajustes desde menús dentro del juego.
 
@@ -9,7 +9,7 @@ SourceCore reúne funciones esenciales para administrar un servidor sin converti
 
 La rama de preproducción prepara **SourceCore 1.0.8**. El PR de preproducción todavía no está integrado en `main` ni publicado como Release.
 
-La ejecución CI #546 aprobó compilación Java 21, 36 pruebas JUnit, verificaciones de YAML y paridad de traducciones, integridad del JAR y un smoke test headless de Paper 1.21.11 en x86_64. El artefacto de Actions incluye recursos SQLite nativos para Linux ARM64 y x86_64, pero el arranque nativo ARM64 en el host objetivo todavía no está validado.
+La ejecución [CI #49250582704](https://github.com/Mine-Source/Source-Core/actions/runs/49250582704) aprobó compilación Java 21, 37 pruebas JUnit, integridad del JAR y la matriz de servidores Paper/Purpur 1.21.11 en x86_64 y ARM64, además de integración de runtime en Spigot 1.21.11 x86_64. Las pruebas de integración usan dos clientes Minecraft simulados para validar funciones de jugador; no son jugadores reales.
 
 **No se han completado pruebas de aceptación con jugadores reales ni benchmarks comparativos de rendimiento.** Antes de producción, instala en un servidor de pruebas y completa el [plan de validación manual](PREPRODUCTION-TEST-PLAN.md).
 
@@ -43,18 +43,18 @@ SourceCore no es un anticheat, no sustituye herramientas especializadas y no pro
 
 ## Compatibilidad
 
-- **Servidor objetivo:** Paper 1.21.11.
+- **Servidores compatibles probados en CI:** Paper, Spigot y Purpur 1.21.11 (Java 21).
 - **Java:** 21.
 - **PlaceholderAPI:** opcional.
 - **spark:** opcional y recomendado para perfilar problemas.
 - **SQLite:** incluido en el plugin.
-- **Spigot/Bukkit puro/Folia:** no declarados como compatibles/certificados.
+- **Folia y Bukkit puro:** no están soportados ni incluidos en la matriz de compatibilidad.
 
 ## Inicio rápido
 
 1. Descarga el JAR desde [Releases](https://github.com/Mine-Source/Source-Core/releases) cuando la versión esté publicada.
 2. Detén el servidor y copia el JAR a `plugins/`.
-3. Inicia Paper y revisa la consola.
+3. Inicia Paper, Spigot o Purpur y revisa la consola.
 4. Ejecuta `/sourcecore setup` con una cuenta administradora.
 5. Abre `/sourcecore`, revisa módulos y diagnóstico.
 6. Completa las pruebas de [preproducción](PREPRODUCTION-TEST-PLAN.md) antes de abrir el servidor a jugadores.
