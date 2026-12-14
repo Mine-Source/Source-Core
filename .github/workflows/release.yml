@@ -50,6 +50,28 @@ jobs:
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
+      # workflow_run exposes the source ref name, but push events can represent
+      # either a branch or a tag. Require an actual tag pointing at this exact SHA
+      # so a branch named v* can never trigger publication.
+      - name: Verify release tag points to tested commit
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.workflow_run.head_branch }}
+          EXPECTED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          TAG_REFS="$(git ls-remote origin "refs/tags/${RELEASE_TAG}" "refs/tags/${RELEASE_TAG}^{}")"
+          if [ -z "$TAG_REFS" ]; then
+            echo "::error::Release tag ${RELEASE_TAG} does not exist in origin."
+            exit 1
+          fi
+          TAG_SHA="$(printf '%s\\n' "$TAG_REFS" | awk -v ref="refs/tags/${RELEASE_TAG}" '$2 == ref "^{}" { peeled=$1 } $2 == ref { direct=$1 } END { print peeled != "" ? peeled : direct }')"
+          if [ "$TAG_SHA" != "$EXPECTED_SHA" ]; then
+            echo "::error::Release tag ${RELEASE_TAG} points to ${TAG_SHA}, not tested SHA ${EXPECTED_SHA}."
+            exit 1
+          fi
+          echo "Verified ${RELEASE_TAG} -> ${EXPECTED_SHA}."
+
       - name: Build and test exact tested commit
         run: mvn -B -ntp clean verify
 
