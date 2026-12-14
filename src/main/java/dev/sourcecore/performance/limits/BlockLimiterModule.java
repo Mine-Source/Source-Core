@@ -720,7 +720,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         }
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onChunkUnload(ChunkUnloadEvent event) {
         if (cache != null) {
             cache.remove(new Key(event.getWorld().getUID(), Chunks.key(event.getChunk())));
