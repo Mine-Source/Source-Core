@@ -83,6 +83,28 @@ class SettingTest {
     }
 
     @Test
+    void everyRegisteredSettingHasSpanishAndEnglishGuiText() throws Exception {
+        var locales = new java.util.HashMap<String, org.bukkit.configuration.file.YamlConfiguration>();
+        for (String locale : List.of("es_ES", "en_US")) {
+            try (var input = Settings.class.getClassLoader().getResourceAsStream("lang/" + locale + ".yml")) {
+                assertNotNull(input, "Missing bundled locale: " + locale);
+                locales.put(locale, org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+                        new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8)));
+            }
+        }
+
+        for (Setting setting : Settings.all()) {
+            for (String locale : List.of("es_ES", "en_US")) {
+                var messages = locales.get(locale);
+                assertNotNull(messages.get(setting.nameKey()),
+                        () -> "Missing setting name in " + locale + ": " + setting.nameKey());
+                assertNotNull(messages.get(setting.descKey()),
+                        () -> "Missing setting description in " + locale + ": " + setting.descKey());
+            }
+        }
+    }
+
+    @Test
     void everySimpleSettingHasAValidBundledDefault() throws Exception {
         java.util.Map<String, org.bukkit.configuration.file.YamlConfiguration> defaults = new java.util.HashMap<>();
         for (Setting setting : Settings.all()) {
