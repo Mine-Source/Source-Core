@@ -1,6 +1,9 @@
 package dev.sourcecore.util;
 
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
+import org.bukkit.command.CommandSender;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
@@ -13,6 +16,17 @@ import java.lang.reflect.Method;
  * exclusivos de Paper, por lo que la clase también puede cargarse en Spigot.
  */
 public final class Platform {
+
+    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
+
+    /** Convierte componentes Adventure al formato Bukkit clásico compatible con Spigot. */
+    public static String legacy(Component component) {
+        return component == null ? "" : LEGACY.serialize(component);
+    }
+
+    public static void send(CommandSender sender, Component component) {
+        sender.sendMessage(legacy(component));
+    }
 
     private Platform() {
     }
