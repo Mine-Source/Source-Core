@@ -1,6 +1,7 @@
 package dev.sourcecore.gui;
 
 import net.kyori.adventure.text.Component;
+import dev.sourcecore.util.Platform;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
@@ -65,14 +66,15 @@ public final class ItemBuilder {
             return stack;
         }
         if (name != null) {
-            meta.displayName(name);
+            meta.setDisplayName(Platform.legacy(name));
         }
         if (!lore.isEmpty()) {
-            meta.lore(new ArrayList<>(lore));
+            meta.setLore(lore.stream().map(Platform::legacy).toList());
         }
-        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS, ItemFlag.HIDE_STORED_ENCHANTS);
+        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS);
         if (glow) {
-            meta.setEnchantmentGlintOverride(true);
+            meta.addEnchant(org.bukkit.enchantments.Enchantment.DURABILITY, 1, true);
+            meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
         }
         stack.setItemMeta(meta);
         return stack;
