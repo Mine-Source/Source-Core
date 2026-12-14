@@ -5,16 +5,19 @@ on:
     tags:
       - 'v*'
 
+# Building a tagged release is read-only; only the final publishing job can write releases.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -26,26 +29,58 @@ jobs:
           java-version: '21'
           cache: maven
 
-      - name: Build plugin
-        run: mvn -B -ntp clean verify
-
-      - name: Collect release JAR
+      - name: Validate tag against Maven version
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist
-          while IFS= read -r -d '' jar; do cp "$jar" dist/; done < <(
-            find target -maxdepth 1 -type f -name '*.jar' \
-              ! -name 'original-*' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -print0
-          )
-          if ! find dist -maxdepth 1 -type f -name '*.jar' -print -quit | grep -q .; then
-            echo "::error::Maven did not produce a release JAR in target/."
+          VERSION="$(mvn -B -ntp -q -DforceStdout help:evaluate -Dexpression=project.version)"
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$TAG_VERSION" != "$VERSION" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match pom.xml version ${VERSION}."
             exit 1
           fi
-          ls -lh dist/
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Build and test
+        run: mvn -B -ntp clean verify
+
+      - name: Verify release JAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          JAR="target/SourceCore-${VERSION}.jar"
+          test -s "$JAR"
+          unzip -t "$JAR" >/dev/null
+          unzip -l "$JAR" | grep -q 'plugin.yml'
+          unzip -l "$JAR" | grep -q 'org/sqlite/JDBC.class'
+          mkdir -p dist
+          cp "$JAR" dist/
+          sha256sum "dist/SourceCore-${VERSION}.jar" > dist/SHA256SUMS.txt
+          cat dist/SHA256SUMS.txt
+
+      - name: Upload verified release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: SourceCore-${{ github.ref_name }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Download verified release files
+        uses: actions/download-artifact@v4
+        with:
+          name: SourceCore-${{ github.ref_name }}
+          path: dist
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.jar
+          files: dist/*
           generate_release_notes: true
