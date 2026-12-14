@@ -1,6 +1,6 @@
 # Plan de validación manual de preproducción — SourceCore 1.0.8
 
-**Este plan de aceptación manual no está ejecutado.** CI ya cubre Paper, Spigot y Purpur 1.21.11 en x86_64 y ARM64, con arranque real de cada servidor y clientes simulados para flujos de jugador. Eso no sustituye la aceptación con jugadores reales ni pruebas de carga de producción.
+**Este plan de aceptación manual no está ejecutado.** La ejecución [CI #49261021423](https://github.com/Mine-Source/Source-Core/actions/runs/49261021423) aprobó 54 pruebas JUnit, auditoría Spigot, verificación del artefacto, smoke test con clientes simulados y arranque/integración de Paper, Spigot y Purpur 1.21.11 en x86_64 y ARM64. La suite automatizada cubre rollback, validación de rutas de backup y aislamiento de symlinks en configuración. Eso no sustituye la aceptación con jugadores reales, pruebas prolongadas ni carga de producción.
 
 ## 1. Preparación
 
