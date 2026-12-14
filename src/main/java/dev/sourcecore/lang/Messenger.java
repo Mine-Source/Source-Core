@@ -109,7 +109,7 @@ public final class Messenger {
         PlayerData data = plugin.players().get(player.getUniqueId());
         boolean pref = data == null || data.actionbar();
         if (pref && plugin.configs().get("config.yml").getBoolean("messages.actionbar", true)) {
-            player.sendMessage(Platform.legacy(component(player, key, resolvers)));
+            Platform.actionBar(player, component(player, key, resolvers));
         } else {
             send(player, key, resolvers);
         }
