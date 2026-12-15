@@ -115,7 +115,7 @@ jobs:
           mkfifo server.stdin
           timeout 300s java -Xms1G -Xmx2G -jar paper.jar --nogui < server.stdin > server.log 2>&1 &
           SERVER_PID=$!
-          exec 3>server.stdin
+          exec 3<>server.stdin
           cleanup() {
             if kill -0 "${SERVER_PID}" 2>/dev/null; then
               printf 'stop\n' >&3 2>/dev/null || true
@@ -186,7 +186,7 @@ jobs:
           mkfifo server.stdin
           timeout 300s java -Xms1G -Xmx2G -jar purpur.jar --nogui < server.stdin > server.log 2>&1 &
           SERVER_PID=$!
-          exec 3>server.stdin
+          exec 3<>server.stdin
           cleanup() {
             if kill -0 "${SERVER_PID}" 2>/dev/null; then
               printf 'stop\n' >&3 2>/dev/null || true
@@ -305,7 +305,7 @@ jobs:
           mkfifo server.stdin
           timeout 300s java -Xms1G -Xmx2G -jar paper.jar --nogui < server.stdin > server.log 2>&1 &
           SERVER_PID=$!
-          exec 3>server.stdin
+          exec 3<>server.stdin
           cleanup() {
             if kill -0 "${SERVER_PID}" 2>/dev/null; then
               printf 'stop\n' >&3 2>/dev/null || true
