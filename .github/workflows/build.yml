@@ -48,6 +48,83 @@ jobs:
           unzip -l "$JAR" | grep -q 'org/sqlite/native/Linux/x86_64/libsqlitejdbc.so'
           unzip -p "$JAR" META-INF/services/java.sql.Driver | grep -q 'org.sqlite.JDBC'
 
+      - name: Paper 1.21.11 runtime smoke test
+        timeout-minutes: 8
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PAPER_USER_AGENT: MineSource-SourceCore-CI/1.0 (https://github.com/Mine-Source/Source-Core)
+        run: |
+          set -euo pipefail
+          curl -fsSL -H "User-Agent: ${PAPER_USER_AGENT}" \
+            "https://fill.papermc.io/v3/projects/paper/versions/1.21.11/builds" -o paper-builds.json
+          PAPER_URL="$(jq -r 'first(.[] | select(.channel == "STABLE") | .downloads["server:default"].url) // empty' paper-builds.json)"
+          PAPER_SHA="$(jq -r 'first(.[] | select(.channel == "STABLE") | .downloads["server:default"].checksums.sha256) // empty' paper-builds.json)"
+          test -n "${PAPER_URL}"
+          test -n "${PAPER_SHA}"
+          curl -fsSL -H "User-Agent: ${PAPER_USER_AGENT}" "${PAPER_URL}" -o paper.jar
+          echo "${PAPER_SHA}  paper.jar" | sha256sum -c -
+          mkdir -p smoke/plugins
+          cp "target/SourceCore-${VERSION}.jar" smoke/plugins/SourceCore.jar
+          printf 'eula=true\\n' > smoke/eula.txt
+          cat > smoke/server.properties <<'PROPERTIES'
+          online-mode=false
+          server-port=25565
+          enable-rcon=false
+          enable-query=false
+          motd=SourceCore CI smoke test
+          max-players=4
+          view-distance=3
+          simulation-distance=3
+          spawn-protection=0
+          difficulty=peaceful
+          gamemode=creative
+          level-type=minecraft:flat
+          generate-structures=false
+          PROPERTIES
+          cp paper.jar smoke/paper.jar
+          cd smoke
+          mkfifo server.stdin
+          timeout 300s java -Xms1G -Xmx2G -jar paper.jar --nogui < server.stdin > server.log 2>&1 &
+          SERVER_PID=$!
+          exec 3>server.stdin
+          cleanup() {
+            if kill -0 "${SERVER_PID}" 2>/dev/null; then
+              printf 'stop\\n' >&3 2>/dev/null || true
+              exec 3>&- 2>/dev/null || true
+              wait "${SERVER_PID}" 2>/dev/null || true
+            fi
+          }
+          trap cleanup EXIT
+          READY=false
+          for attempt in $(seq 1 240); do
+            if grep -q 'Done (' server.log 2>/dev/null; then READY=true; break; fi
+            if ! kill -0 "${SERVER_PID}" 2>/dev/null; then
+              tail -n 120 server.log
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "${READY}" != true ]; then
+            echo "Paper did not finish startup within 240 seconds." >&2
+            tail -n 120 server.log
+            exit 1
+          fi
+          for command in "sourcecore info" "sourcecore modules list" "sourcecore diagnose text" "sourcecore reload" "sourcecore info"; do
+            printf '%s\\n' "${command}" >&3
+            sleep 2
+          done
+          printf 'stop\\n' >&3
+          exec 3>&-
+          wait "${SERVER_PID}"
+          trap - EXIT
+          grep -q "Enabling SourceCore v${VERSION}" server.log
+          grep -q 'Done (' server.log
+          grep -q 'Stopping server' server.log
+          if grep -Eiq "Could not load.*SourceCore|Error occurred while enabling SourceCore|Exception in server tick loop|NoClassDefFoundError|Unknown or incomplete command|Unknown command|Unhandled exception executing command|Exception executing command|ERROR.*SourceCore|SourceCore.*ERROR" server.log; then
+            tail -n 160 server.log
+            exit 1
+          fi
+
       - name: Prepare release files
         env:
           VERSION: ${{ steps.version.outputs.version }}
