@@ -403,11 +403,17 @@ jobs:
               exit 1
             fi
             unzip -q -o "${MAVEN_ZIP}" -d .
+            echo "$PWD/apache-maven-${MAVEN_VERSION}/bin" >> "$GITHUB_PATH"
             rm "${MAVEN_ZIP}"
           else
             echo "El runner ya dispone de Maven."
           fi
-          test -x "apache-maven-${MAVEN_VERSION}/bin/mvn" || command -v mvn >/dev/null
+          if [[ -x "apache-maven-${MAVEN_VERSION}/bin/mvn" ]]; then
+            echo "$PWD/apache-maven-${MAVEN_VERSION}/bin" >> "$GITHUB_PATH"
+          elif ! command -v mvn >/dev/null 2>&1; then
+            echo "::error::Maven is not available after setup."
+            exit 1
+          fi
           test -x "apache-maven-${MAVEN_VERSION}/bin/mvn"
           rm "${MAVEN_ZIP}"
 
