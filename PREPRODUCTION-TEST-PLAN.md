@@ -1,6 +1,6 @@
 # Plan de validación de preproducción — SourceCore 1.0.9
 
-**Este plan de aceptación manual no está ejecutado.** La ejecución [CI #49315410384](https://github.com/Mine-Source/Source-Core/actions/runs/49315410384), sobre el HEAD exacto `2ea2d0b3cf756f354f6a37512142f2d0bb9542b1`, terminó con **10/10 jobs aprobados**: 60 pruebas JUnit, auditoría de compilación de API Spigot, validación de workflows/YAML y traducciones ES/EN, verificación del artefacto, Paper smoke y las seis combinaciones Paper/Spigot/Purpur 1.21.11 en x86_64 y ARM64. Dos clientes simulados verificaron flujos AFK, privacidad de comandos, permisos, menús y persistencia de preferencias tras reconexión. El artefacto `SourceCore-1.0.8` fue generado y verificado. Esto no sustituye la aceptación con jugadores reales, pruebas prolongadas ni carga de producción.
+**Este plan de aceptación manual no está ejecutado.** La CI actual valida Java 21, ejecuta 63 pruebas automatizadas, compila también contra la API Spigot 1.21.11 y arranca Paper 1.21.11 para comprobar el enable del plugin, comandos administrativos, recarga y apagado. El smoke de Paper y la compilación Spigot ya han pasado en GitHub Actions. **Todavía no hay smoke de ejecución en Spigot ni Purpur, ni arranque nativo ARM64 ni pruebas prolongadas de carga.** No marques como aceptada una plataforma o escenario que no se haya ejecutado.
 
 ## 1. Preparación
 
