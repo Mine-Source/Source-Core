@@ -25,8 +25,8 @@ jobs:
       contents: read
     outputs:
       release_requested: ${{ steps.gate.outputs.release_requested }}
-      version: ${{ steps.version.outputs.version }}
-      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.gate.outputs.version }}
+      tag: ${{ steps.gate.outputs.tag }}
     steps:
       - name: Checkout exact tested commit
         uses: actions/checkout@v7
@@ -73,7 +73,7 @@ jobs:
         run: |
           set -euo pipefail
           mvn -B -ntp clean verify
-          JAR="target/SourceCore-${{ steps.version.outputs.version }}.jar"
+          JAR="target/SourceCore-${{ steps.gate.outputs.version }}.jar"
           test -s "$JAR"
           unzip -t "$JAR" >/dev/null
           unzip -l "$JAR" | grep -q 'plugin.yml'
@@ -82,14 +82,14 @@ jobs:
           unzip -l "$JAR" | grep -q 'org/sqlite/native/Linux/x86_64/libsqlitejdbc.so'
           mkdir -p dist
           cp "$JAR" dist/
-          git archive --format=zip --prefix="SourceCore-${{ steps.version.outputs.version }}/" -o "dist/SourceCore-${{ steps.version.outputs.version }}-source.zip" HEAD
-          (cd dist && sha256sum "SourceCore-${{ steps.version.outputs.version }}.jar" > SHA256SUMS.txt)
+          git archive --format=zip --prefix="SourceCore-${{ steps.gate.outputs.version }}/" -o "dist/SourceCore-${{ steps.gate.outputs.version }}-source.zip" HEAD
+          (cd dist && sha256sum "SourceCore-${{ steps.gate.outputs.version }}.jar" > SHA256SUMS.txt)
 
       - name: Upload verified release files
         if: steps.gate.outputs.release_requested == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: SourceCore-${{ steps.version.outputs.tag }}
+          name: SourceCore-${{ steps.gate.outputs.tag }}
           path: dist/*
           if-no-files-found: error
           retention-days: 30
