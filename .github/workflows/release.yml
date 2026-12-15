@@ -19,12 +19,12 @@ jobs:
     if: >-
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      startsWith(github.event.workflow_run.head_commit.message, 'chore(release): publish Source-Core v')
+      github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
     outputs:
+      release_requested: ${{ steps.gate.outputs.release_requested }}
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
     steps:
@@ -41,29 +41,35 @@ jobs:
           java-version: '21'
           cache: maven
 
-      - name: Validate release version and tag
-        id: version
+      - name: Gate explicit release request and validate tag
+        id: gate
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_SHA: ${{ github.event.workflow_run.head_sha }}
-          RELEASE_MESSAGE: ${{ github.event.workflow_run.head_commit.message }}
         run: |
           set -euo pipefail
           VERSION="$(mvn -B -ntp -q -DforceStdout help:evaluate -Dexpression=project.version)"
+          MESSAGE="$(git log -1 --format=%s)"
+          if [ "$MESSAGE" != "chore(release): publish Source-Core v${VERSION}" ]; then
+            echo "release_requested=false" >> "$GITHUB_OUTPUT"
+            echo "Ordinary main build; no release requested."
+            exit 0
+          fi
           TAG="v${VERSION}"
-          test "$RELEASE_MESSAGE" = "chore(release): publish Source-Core v${VERSION}"
           TAG_DATA="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}")"
           TAG_SHA="$(jq -r '.object.sha' <<<"$TAG_DATA")"
           if [ "$TAG_SHA" != "$EXPECTED_SHA" ]; then
             echo "::error::Tag ${TAG} points to ${TAG_SHA}, expected tested commit ${EXPECTED_SHA}."
             exit 1
           fi
+          echo "release_requested=true" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "Verified ${TAG} -> ${EXPECTED_SHA}."
 
       - name: Rebuild and verify release JAR
+        if: steps.gate.outputs.release_requested == 'true'
         run: |
           set -euo pipefail
           mvn -B -ntp clean verify
@@ -80,6 +86,7 @@ jobs:
           (cd dist && sha256sum "SourceCore-${{ steps.version.outputs.version }}.jar" > SHA256SUMS.txt)
 
       - name: Upload verified release files
+        if: steps.gate.outputs.release_requested == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: SourceCore-${{ steps.version.outputs.tag }}
@@ -89,6 +96,7 @@ jobs:
 
   publish:
     needs: build
+    if: needs.build.outputs.release_requested == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
