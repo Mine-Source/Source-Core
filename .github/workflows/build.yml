@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: sourcecore-${{ github.ref }}
@@ -16,6 +16,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -150,6 +154,77 @@ jobs:
             exit 1
           fi
 
+      - name: Purpur 1.21.11 runtime smoke test
+        timeout-minutes: 8
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://api.purpurmc.org/v2/purpur/1.21.11/latest/download" -o purpur.jar
+          test -s purpur.jar
+          unzip -t purpur.jar >/dev/null
+          mkdir -p purpur-smoke/plugins
+          cp "target/SourceCore-${VERSION}.jar" purpur-smoke/plugins/SourceCore.jar
+          printf 'eula=true\n' > purpur-smoke/eula.txt
+          cat > purpur-smoke/server.properties <<'PROPERTIES'
+          online-mode=false
+          server-port=25566
+          enable-rcon=false
+          enable-query=false
+          motd=SourceCore Purpur CI smoke test
+          max-players=4
+          view-distance=3
+          simulation-distance=3
+          spawn-protection=0
+          difficulty=peaceful
+          gamemode=creative
+          level-type=minecraft:flat
+          generate-structures=false
+          PROPERTIES
+          cp purpur.jar purpur-smoke/purpur.jar
+          cd purpur-smoke
+          mkfifo server.stdin
+          timeout 300s java -Xms1G -Xmx2G -jar purpur.jar --nogui < server.stdin > server.log 2>&1 &
+          SERVER_PID=$!
+          exec 3>server.stdin
+          cleanup() {
+            if kill -0 "${SERVER_PID}" 2>/dev/null; then
+              printf 'stop\n' >&3 2>/dev/null || true
+              exec 3>&- 2>/dev/null || true
+              wait "${SERVER_PID}" 2>/dev/null || true
+            fi
+          }
+          trap cleanup EXIT
+          READY=false
+          for attempt in $(seq 1 240); do
+            if grep -q 'Done (' server.log 2>/dev/null; then READY=true; break; fi
+            if ! kill -0 "${SERVER_PID}" 2>/dev/null; then
+              tail -n 120 server.log
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "${READY}" != true ]; then
+            echo "Purpur did not finish startup within 240 seconds." >&2
+            tail -n 120 server.log
+            exit 1
+          fi
+          for command in "sourcecore info" "sourcecore modules list" "sourcecore diagnose text" "sourcecore reload" "sourcecore info"; do
+            printf '%s\n' "${command}" >&3
+            sleep 2
+          done
+          printf 'stop\n' >&3
+          exec 3>&-
+          wait "${SERVER_PID}"
+          trap - EXIT
+          grep -q "Enabling SourceCore v${VERSION}" server.log
+          grep -q 'Done (' server.log
+          grep -q 'Stopping server' server.log
+          if grep -Eiq "Could not load.*SourceCore|Error occurred while enabling SourceCore|Exception in server tick loop|NoClassDefFoundError|Unknown or incomplete command|Unknown command|Unhandled exception executing command|Exception executing command|ERROR.*SourceCore|SourceCore.*ERROR" server.log; then
+            tail -n 160 server.log
+            exit 1
+          fi
+
       - name: Prepare release files
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -160,11 +235,31 @@ jobs:
           git archive --format=zip --prefix="SourceCore-${VERSION}/" -o "dist/SourceCore-${VERSION}-source.zip" HEAD
           (cd dist && sha256sum "SourceCore-${VERSION}.jar" "SourceCore-${VERSION}-source.zip" > SHA256SUMS.txt)
 
+      - name: Upload verified release files
+        uses: actions/upload-artifact@v6
+        with:
+          name: SourceCore-${{ steps.version.outputs.version }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download verified release files
+        uses: actions/download-artifact@v6
+        with:
+          name: SourceCore-${{ needs.build.outputs.version }}
+          path: dist
+
       - name: Publish GitHub Release
-        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
