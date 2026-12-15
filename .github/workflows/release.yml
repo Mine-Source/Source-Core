@@ -1,7 +1,7 @@
 name: Release
 
-# A version tag is an explicit release request. Publish only after the full Build
-# workflow (unit tests, Paper smoke test, Spigot audit and 6-way server matrix) succeeds.
+# A release is published only for an explicitly marked main-branch commit,
+# and only after the complete Build workflow (including server matrix) succeeds.
 on:
   workflow_run:
     workflows: ["Build"]
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.event.workflow_run.head_branch }}
+  group: sourcecore-release-${{ github.event.workflow_run.head_sha }}
   cancel-in-progress: false
 
 jobs:
@@ -19,15 +19,20 @@ jobs:
     if: >-
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.conclusion == 'success' &&
-      startsWith(github.event.workflow_run.head_branch, 'v')
+      github.event.workflow_run.head_branch == 'main' &&
+      startsWith(github.event.workflow_run.head_commit.message, 'chore(release): publish Source-Core v')
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - name: Checkout exact tested commit
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
 
       - name: Set up Java 21
         uses: actions/setup-java@v6
@@ -36,63 +41,48 @@ jobs:
           java-version: '21'
           cache: maven
 
-      - name: Validate tag against Maven version
+      - name: Validate release version and tag
+        id: version
         shell: bash
         env:
-          RELEASE_TAG: ${{ github.event.workflow_run.head_branch }}
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ github.event.workflow_run.head_sha }}
+          RELEASE_MESSAGE: ${{ github.event.workflow_run.head_commit.message }}
         run: |
           set -euo pipefail
           VERSION="$(mvn -B -ntp -q -DforceStdout help:evaluate -Dexpression=project.version)"
-          TAG_VERSION="${RELEASE_TAG#v}"
-          if [ "$TAG_VERSION" != "$VERSION" ]; then
-            echo "::error::Tag ${RELEASE_TAG} does not match pom.xml version ${VERSION}."
-            exit 1
-          fi
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-
-      # workflow_run exposes the source ref name, but push events can represent
-      # either a branch or a tag. Require an actual tag pointing at this exact SHA
-      # so a branch named v* can never trigger publication.
-      - name: Verify release tag points to tested commit
-        shell: bash
-        env:
-          RELEASE_TAG: ${{ github.event.workflow_run.head_branch }}
-          EXPECTED_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          set -euo pipefail
-          TAG_REFS="$(git ls-remote origin "refs/tags/${RELEASE_TAG}" "refs/tags/${RELEASE_TAG}^{}")"
-          if [ -z "$TAG_REFS" ]; then
-            echo "::error::Release tag ${RELEASE_TAG} does not exist in origin."
-            exit 1
-          fi
-          TAG_SHA="$(printf '%s\n' "$TAG_REFS" | awk -v ref="refs/tags/${RELEASE_TAG}" '$2 == ref "^{}" { peeled=$1 } $2 == ref { direct=$1 } END { print peeled != "" ? peeled : direct }')"
+          TAG="v${VERSION}"
+          test "$RELEASE_MESSAGE" = "chore(release): publish Source-Core v${VERSION}"
+          TAG_DATA="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}")"
+          TAG_SHA="$(jq -r '.object.sha' <<<"$TAG_DATA")"
           if [ "$TAG_SHA" != "$EXPECTED_SHA" ]; then
-            echo "::error::Release tag ${RELEASE_TAG} points to ${TAG_SHA}, not tested SHA ${EXPECTED_SHA}."
+            echo "::error::Tag ${TAG} points to ${TAG_SHA}, expected tested commit ${EXPECTED_SHA}."
             exit 1
           fi
-          echo "Verified ${RELEASE_TAG} -> ${EXPECTED_SHA}."
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Verified ${TAG} -> ${EXPECTED_SHA}."
 
-      - name: Build and test exact tested commit
-        run: mvn -B -ntp clean verify
-
-      - name: Verify release JAR
-        shell: bash
+      - name: Rebuild and verify release JAR
         run: |
           set -euo pipefail
-          JAR="target/SourceCore-${VERSION}.jar"
+          mvn -B -ntp clean verify
+          JAR="target/SourceCore-${{ steps.version.outputs.version }}.jar"
           test -s "$JAR"
           unzip -t "$JAR" >/dev/null
           unzip -l "$JAR" | grep -q 'plugin.yml'
           unzip -l "$JAR" | grep -q 'org/sqlite/JDBC.class'
+          unzip -l "$JAR" | grep -q 'org/sqlite/native/Linux/aarch64/libsqlitejdbc.so'
+          unzip -l "$JAR" | grep -q 'org/sqlite/native/Linux/x86_64/libsqlitejdbc.so'
           mkdir -p dist
           cp "$JAR" dist/
-          sha256sum "dist/SourceCore-${VERSION}.jar" > dist/SHA256SUMS.txt
-          cat dist/SHA256SUMS.txt
+          git archive --format=zip --prefix="SourceCore-${{ steps.version.outputs.version }}/" -o "dist/SourceCore-${{ steps.version.outputs.version }}-source.zip" HEAD
+          (cd dist && sha256sum "SourceCore-${{ steps.version.outputs.version }}.jar" > SHA256SUMS.txt)
 
       - name: Upload verified release files
         uses: actions/upload-artifact@v7
         with:
-          name: SourceCore-${{ github.event.workflow_run.head_branch }}
+          name: SourceCore-${{ steps.version.outputs.tag }}
           path: dist/*
           if-no-files-found: error
           retention-days: 30
@@ -107,13 +97,14 @@ jobs:
       - name: Download verified release files
         uses: actions/download-artifact@v8
         with:
-          name: SourceCore-${{ github.event.workflow_run.head_branch }}
+          name: SourceCore-${{ needs.build.outputs.tag }}
           path: dist
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.workflow_run.head_branch }}
+          tag_name: ${{ needs.build.outputs.tag }}
           target_commitish: ${{ github.event.workflow_run.head_sha }}
+          name: Source-Core ${{ needs.build.outputs.tag }}
           files: dist/*
           generate_release_notes: true
