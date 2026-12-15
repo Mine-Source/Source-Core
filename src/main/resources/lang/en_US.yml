@@ -233,6 +233,7 @@ errors:
   no-permission: "<red>You don't have permission to do that."
   out-of-range: "<red>The value must be between <white><min></white> and <white><max></white>."
   player-not-found: "<red>Player <white><player></white> is not online."
+  player-in-game: "<red>You cannot modify a player while they are participating in a match."
   player-only: "<red>Only players can use this command."
   save-failed: "<red>Could not save <white><file></white>. Check the console."
   usage: "<red>Usage: <gray><usage>"

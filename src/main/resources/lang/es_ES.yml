@@ -233,6 +233,7 @@ errors:
   no-permission: "<red>No tienes permiso para hacer eso."
   out-of-range: "<red>El valor debe estar entre <white><min></white> y <white><max></white>."
   player-not-found: "<red>El jugador <white><player></white> no está conectado."
+  player-in-game: "<red>No puedes modificar a un jugador mientras participa en una partida."
   player-only: "<red>Este comando solo puede usarlo un jugador."
   save-failed: "<red>No se pudo guardar <white><file></white>. Revisa la consola."
   usage: "<red>Uso: <gray><usage>"
