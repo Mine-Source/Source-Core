@@ -1,4 +1,5 @@
 name: Publish Source-Core v1.0.9
+# One-time publication helper for the already fully validated v1.0.9 commit.
 
 on:
   push:
