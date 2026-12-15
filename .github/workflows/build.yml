@@ -61,6 +61,18 @@ jobs:
           unzip -l "$JAR" | grep -q 'org/sqlite/native/Linux/x86_64/libsqlitejdbc.so'
           unzip -p "$JAR" META-INF/services/java.sql.Driver | grep -q 'org.sqlite.JDBC'
 
+      - name: Spigot 1.21.11 API compatibility compile
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if mvn -B -ntp -Pspigot-audit -DskipTests -Dmaven.compiler.useIncrementalCompilation=false compile; then exit 0; fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Spigot API compile failed (attempt $attempt/3); retrying..." >&2
+              sleep $((attempt * 15))
+            fi
+          done
+          exit 1
+
       - name: Paper 1.21.11 runtime smoke test
         timeout-minutes: 8
         env:
