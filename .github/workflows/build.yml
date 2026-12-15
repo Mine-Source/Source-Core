@@ -506,3 +506,47 @@ jobs:
 
       - name: Compile against Spigot API
         run: mvn -B -ntp -Pspigot-audit compile
+
+
+  # Only a commit explicitly marked for release can create a version tag.
+  # This job runs after the complete automated compatibility matrix succeeds.
+  release-tag:
+    name: Create release tag after full CI
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      startsWith(github.event.head_commit.message, 'chore(release): publish Source-Core v')
+    needs: [build, verify-artifact, paper-smoke, server-compatibility, spigot-compile-audit]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Set up GitHub CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="${{ needs.build.outputs.version }}"
+          TAG="v${VERSION}"
+          if [[ "${GITHUB_EVENT_PATH}" == "" ]]; then
+            echo "::error::GitHub event payload is unavailable."
+            exit 1
+          fi
+          MESSAGE="$(jq -r '.head_commit.message' "$GITHUB_EVENT_PATH")"
+          if [[ "$MESSAGE" != "chore(release): publish Source-Core v${VERSION}" ]]; then
+            echo "::error::Release commit message does not match pom.xml version ${VERSION}."
+            exit 1
+          fi
+          if EXISTING="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" 2>/dev/null)"; then
+            EXISTING_SHA="$(jq -r '.object.sha' <<<"$EXISTING")"
+            if [[ "$EXISTING_SHA" != "$GITHUB_SHA" ]]; then
+              echo "::error::Tag ${TAG} already exists at ${EXISTING_SHA}; refusing to move it."
+              exit 1
+            fi
+            echo "Tag ${TAG} already points to the tested commit."
+          else
+            gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+              -f "ref=refs/tags/${TAG}" \
+              -f "sha=${GITHUB_SHA}"
+            echo "Created ${TAG} at ${GITHUB_SHA} after all CI jobs passed."
+          fi
