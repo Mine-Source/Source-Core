@@ -7,9 +7,9 @@ SourceCore reúne funciones esenciales para administrar un servidor sin converti
 <details>
 <summary>Estado de la versión — leer antes de instalar</summary>
 
-La versión estable preparada es **SourceCore 1.0.10**. La CI ejecuta 63 pruebas automatizadas, compila contra la API Spigot 1.21.11, verifica el JAR y arranca servidores Paper y Purpur 1.21.11 para probar la activación del plugin, comandos administrativos, recarga y apagado. También comprueba que el JAR incluye los controladores SQLite nativos Linux x86_64 y ARM64.
+La versión estable publicada es **SourceCore 1.0.10**. La CI ejecuta 63 pruebas automatizadas, compila contra la API Spigot 1.21.11, verifica el JAR y arranca servidores Paper y Purpur 1.21.11 para probar la activación del plugin, comandos administrativos, recarga y apagado. También comprueba que el JAR incluye los controladores SQLite nativos Linux x86_64 y ARM64.
 
-**Límites de validación:** Spigot cuenta con auditoría de compilación, pero aún no con smoke test de servidor; tampoco se ha ejecutado un arranque nativo ARM64, aceptación con jugadores reales ni benchmark prolongado de carga. No interpretes la CI como certificación de rendimiento bajo carga. Consulta el [plan de validación](PREPRODUCTION-TEST-PLAN.md) y realiza una copia de seguridad antes de actualizar un servidor existente.
+**Límites de validación:** Spigot cuenta con auditoría de compilación, pero aún no con smoke test de servidor. Paper sí pasó el arranque en x86_64 y ARM64; Paper y Purpur pasaron en x86_64. Aún faltan aceptación con jugadores reales y benchmark prolongado de carga. No interpretes la CI como certificación de rendimiento bajo carga. Consulta el [plan de validación](PREPRODUCTION-TEST-PLAN.md) y realiza una copia de seguridad antes de actualizar un servidor existente.
 
 </details>
 

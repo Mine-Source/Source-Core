@@ -7,7 +7,7 @@ a setup wizard and two complete languages.
 > Versión en español (guía completa para principiantes): [README.md](README.md)
 
 
-> **Stable candidate:** **SourceCore 1.0.10**. CI runs 63 automated tests, compiles against the Spigot 1.21.11 API, verifies the JAR, and boots Paper and Purpur 1.21.11 servers to check plugin enable, administrative commands, reload, and shutdown. It also verifies the bundled Linux x86_64 and ARM64 SQLite native libraries. **Validation limits:** Spigot has a compile audit but no server smoke test yet; native ARM64 startup, real-player acceptance, and sustained load benchmarks have not been completed. CI is not a performance-under-load certification. Review the [validation plan](PREPRODUCTION-TEST-PLAN.md) and back up existing server data before upgrading. Spanish-language end-user guides are available in [docs/](docs/README.md).
+> **Current stable release:** **SourceCore 1.0.10**. CI runs 63 automated tests, compiles against the Spigot 1.21.11 API, verifies the JAR, and boots Paper and Purpur 1.21.11 servers to check plugin enable, administrative commands, reload, and shutdown. It also verifies the bundled Linux x86_64 and ARM64 SQLite native libraries. **Validation limits:** Spigot has a compile audit but no server smoke test yet. Paper passed startup on x86_64 and ARM64; Paper and Purpur passed on x86_64. Real-player acceptance and sustained load benchmarks remain outstanding. CI is not a performance-under-load certification. Review the [validation plan](PREPRODUCTION-TEST-PLAN.md) and back up existing server data before upgrading. Spanish-language end-user guides are available in [docs/](docs/README.md).
 
 ## Requirements and compatibility
 

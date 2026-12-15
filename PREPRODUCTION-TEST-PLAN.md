@@ -1,12 +1,12 @@
 # Plan de validación de preproducción — SourceCore 1.0.10
 
-**Este plan de aceptación manual no está ejecutado.** La CI actual ejecuta 63 pruebas automatizadas, compila contra la API Spigot 1.21.11 y arranca Paper y Purpur 1.21.11 para comprobar activación, comandos administrativos, recarga y apagado. También verifica la presencia de las bibliotecas SQLite nativas x86_64 y ARM64. **Todavía no hay smoke test de servidor Spigot, arranque nativo ARM64, aceptación con jugadores reales ni pruebas prolongadas de carga.** No marques como aceptada una plataforma o escenario que no se haya ejecutado.
+**Este plan de aceptación manual no está ejecutado.** La CI ejecuta 63 pruebas automatizadas, compila contra la API Spigot 1.21.11 y arranca Paper y Purpur 1.21.11 en x86_64 para comprobar activación, comandos administrativos, recarga y apagado. Paper también pasó el arranque en ARM64 y cargó SQLite nativo. **Todavía no hay smoke test de servidor Spigot, aceptación con jugadores reales ni pruebas prolongadas de carga.** No marques como aceptada una plataforma o escenario que no se haya ejecutado.
 
 ## 1. Preparación
 
 - [ ] Servidor de pruebas aislado, no el servidor principal.
 - [ ] Paper, Spigot o Purpur 1.21.11 y Java 21 confirmados.
-- [ ] Repetir la validación en cada implementación compatible que vaya a utilizarse; no extrapolar el resultado de Paper a Spigot o Purpur.
+- [ ] Paper y Purpur tienen smoke test automatizado; Spigot solo tiene auditoría de compilación. Completar la aceptación en cada implementación que vaya a utilizarse.
 - [ ] Copia de seguridad de `plugins/SourceCore/`, especialmente `data.db`.
 - [ ] Registrar plugins, CPU/RAM, jugadores simultáneos, view-distance, simulation-distance y MSPT inicial.
 - [ ] Instalar `SourceCore-1.0.10.jar`; arrancar con consola visible.
@@ -175,7 +175,7 @@
 - [ ] Desde un plugin de prueba, obtener `SourceCoreApi` por ServicesManager y probar setters de sonidos, notificaciones, actionbar, visibilidad e idioma; al desactivar Preferences, los setters deben ser no-op seguros.
 
 ## 13. Rendimiento y aceptación
-- [ ] Verificar que el JAR contiene las bibliotecas SQLite nativas de Linux `aarch64` y `x86_64` (el flujo CI comprueba su presencia). La CI arranca Paper y Purpur en x86_64, pero no ejecuta un servidor Spigot ni un arranque nativo ARM64; valida esos entornos antes de declarar compatibilidad de ejecución.
+- [ ] Verificar que el JAR contiene las bibliotecas SQLite nativas de Linux `aarch64` y `x86_64` (el flujo CI comprueba su presencia). La CI arranca Paper y Purpur en x86_64 y Paper en ARM64; Spigot no tiene todavía smoke test de servidor.
 - [ ] En una copia del servidor, aplicar una recomendación de optimización; comprobar que se crea primero una copia previa exacta y que el archivo cambia solo después.
 - [ ] Forzar un fallo de escritura/aplicación; el archivo original debe restaurarse desde la copia previa y esa copia no debe sobrescribirse con el valor nuevo.
 - [ ] Abrir la confirmación de una recomendación y cambiar manualmente el valor del archivo antes de confirmar; SourceCore debe detectar que la recomendación quedó obsoleta, rechazarla y no sobrescribir el cambio manual.
