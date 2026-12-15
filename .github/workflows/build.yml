@@ -188,7 +188,7 @@ jobs:
           node-version: '22'
 
       - name: Instalar cliente de prueba
-        run: npm install --no-save mineflayer
+        run: npm install --no-save --package-lock=false mineflayer@4.39.1
 
       - name: Descargar JAR de SourceCore
         uses: actions/download-artifact@v8
@@ -350,7 +350,7 @@ jobs:
           node-version: '22'
 
       - name: Instalar cliente de prueba
-        run: npm install --no-save mineflayer
+        run: npm install --no-save --package-lock=false mineflayer@4.39.1
 
       - name: Descargar JAR de SourceCore
         uses: actions/download-artifact@v8
