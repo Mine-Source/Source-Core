@@ -99,7 +99,7 @@
                 </dependency>
             </dependencies>
         </profile>
-        <!-- Spigot API compile probe; runtime compatibility is exercised by the BuildTools server matrix in CI. -->
+        <!-- Spigot API compile probe; keep Paper-only capabilities behind reflection or platform adapters. -->
         <profile>
             <id>spigot-audit</id>
             <repositories>
