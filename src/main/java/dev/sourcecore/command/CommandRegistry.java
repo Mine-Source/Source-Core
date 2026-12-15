@@ -31,9 +31,39 @@ public final class CommandRegistry {
         this.plugin = plugin;
     }
 
+
+    private static CommandMap commandMap() {
+        try {
+            return (CommandMap) Bukkit.getServer().getClass().getMethod("getCommandMap").invoke(Bukkit.getServer());
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException("El servidor no expone CommandMap", ex);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    static Map<String, Command> knownCommands(CommandMap map) {
+        Class<?> type = map.getClass();
+        while (type != null) {
+            try {
+                var field = type.getDeclaredField("knownCommands");
+                field.setAccessible(true);
+                return (Map<String, Command>) field.get(map);
+            } catch (NoSuchFieldException ex) {
+                type = type.getSuperclass();
+            } catch (ReflectiveOperationException | RuntimeException ex) {
+                break;
+            }
+        }
+        // Sin el mapa mutable no es posible garantizar unregisterAll() ni restaurar comandos
+        // integrados reemplazados. Fallar explícitamente evita dejar comandos huérfanos al
+        // desactivar módulos o apagar el plugin en forks con internals incompatibles.
+        throw new IllegalStateException("El servidor no permite acceder de forma segura al registro de comandos; "
+                + "se cancela el registro para evitar comandos que no puedan desregistrarse.");
+    }
+
     public void register(String owner, SimpleCommand... commands) {
-        CommandMap map = Bukkit.getCommandMap();
-        Map<String, Command> known = map.getKnownCommands();
+        CommandMap map = commandMap();
+        Map<String, Command> known = knownCommands(map);
         boolean override = plugin.configs().get("config.yml").getBoolean("commands.override-builtin", false);
         for (SimpleCommand command : commands) {
             Map<String, Command> saved = new HashMap<>();
@@ -75,8 +105,8 @@ public final class CommandRegistry {
         if (commands == null) {
             return;
         }
-        CommandMap map = Bukkit.getCommandMap();
-        Map<String, Command> known = map.getKnownCommands();
+        CommandMap map = commandMap();
+        Map<String, Command> known = knownCommands(map);
         for (SimpleCommand command : commands) {
             command.unregister(map);
             known.values().removeIf(value -> value == command);

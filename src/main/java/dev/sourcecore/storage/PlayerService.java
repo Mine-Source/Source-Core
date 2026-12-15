@@ -165,7 +165,9 @@ public final class PlayerService {
 
     public CompletableFuture<Void> handleQuit(Player player) {
         UUID uuid = player.getUniqueId();
-        pendingLoads.remove(uuid);
+        // No eliminar pendingLoads aquí: una reconexión rápida puede completar su pre-login
+        // antes de que el servidor procese el PlayerQuitEvent de la sesión anterior.
+        // La carga nueva pertenece a la próxima sesión y debe sobrevivir a este quit tardío.
         PlayerData data = cache.get(uuid);
         if (data == null) {
             return CompletableFuture.completedFuture(null);

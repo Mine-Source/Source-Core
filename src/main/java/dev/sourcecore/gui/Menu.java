@@ -2,6 +2,7 @@ package dev.sourcecore.gui;
 
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.lang.Messenger;
+import dev.sourcecore.util.Platform;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Bukkit;
@@ -139,7 +140,7 @@ public abstract class Menu implements InventoryHolder {
     }
 
     public void open() {
-        inventory = Bukkit.createInventory(this, rows * 9, resolvedTitle());
+        inventory = Bukkit.createInventory(this, rows * 9, Platform.legacy(resolvedTitle()));
         render();
         viewer.openInventory(inventory);
         msg().sound(viewer, Sound.UI_BUTTON_CLICK, 0.4f, 1.3f);
@@ -162,7 +163,7 @@ public abstract class Menu implements InventoryHolder {
         if (inventory == null) {
             return;
         }
-        inventory = Bukkit.createInventory(this, rows * 9, resolvedTitle());
+        inventory = Bukkit.createInventory(this, rows * 9, Platform.legacy(resolvedTitle()));
         render();
         viewer.openInventory(inventory);
     }

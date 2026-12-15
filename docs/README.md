@@ -25,12 +25,12 @@ Bienvenido a la documentación de SourceCore. Está escrita para quien administr
 
 ## Alcance y compatibilidad
 
-- Plataforma objetivo: **Paper 1.21.11**.
+- Plataformas cubiertas por CI: **Paper, Spigot y Purpur 1.21.11** (Java 21). Paper, Spigot y Purpur se prueban en x86_64 y ARM64.
 - Java: **21**.
 - PlaceholderAPI: opcional, para placeholders.
 - spark: opcional, recomendado para perfilar problemas de rendimiento.
 - Almacenamiento integrado: SQLite; no requiere instalar un servidor SQL externo.
-- No se declara compatibilidad certificada con Spigot, Bukkit puro o Folia.
+- Folia y Bukkit puro no están soportados. Las pruebas con clientes simulados no equivalen a aceptación con jugadores reales.
 - SourceCore no es un anticheat ni reemplaza un sistema especializado de protección contra exploits.
 
 Si encuentras una diferencia entre esta guía y el comportamiento de la versión instalada, registra la versión exacta, el mensaje de consola y los pasos para reproducirla antes de cambiar más ajustes.

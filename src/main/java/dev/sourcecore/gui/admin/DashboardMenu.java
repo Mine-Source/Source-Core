@@ -96,7 +96,7 @@ public final class DashboardMenu extends Menu {
         boolean healthy = snap == null || snap.tps() < 0 || snap.tps() >= plugin.configs().get("performance.yml")
                 .getDouble("alerts.tps-warn", 17.0);
         return iconGlow(healthy ? Material.LIME_DYE : Material.ORANGE_DYE, true, "gui.dashboard.status",
-                Messenger.p("version", plugin.getPluginMeta().getVersion()), Messenger.p("tps", tps), Messenger.p("mspt", mspt),
+                Messenger.p("version", plugin.getDescription().getVersion()), Messenger.p("tps", tps), Messenger.p("mspt", mspt),
                 Messenger.p("heap", heap), Messenger.p("players", plugin.getServer().getOnlinePlayers().size()),
                 Messenger.p("modules", active + "/" + plugin.modules().all().size()));
     }

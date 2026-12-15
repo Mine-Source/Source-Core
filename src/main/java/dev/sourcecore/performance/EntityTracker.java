@@ -1,8 +1,12 @@
 package dev.sourcecore.performance;
 
-import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
-import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
+import org.bukkit.event.entity.EntitySpawnEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.ItemDespawnEvent;
+import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.event.world.ChunkUnloadEvent;
 import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.util.Platform;
 import dev.sourcecore.util.Chunks;
 import dev.sourcecore.util.EntityCategory;
 import org.bukkit.Bukkit;
@@ -35,10 +39,12 @@ import java.util.UUID;
 import java.util.logging.Level;
 
 /**
- * Seguimiento incremental de entidades basado en eventos de Paper (añadir/quitar del mundo y teletransporte).
+ * Seguimiento incremental y portable de entidades mediante eventos Bukkit de aparición, muerte y ciclo de chunks.
  * <p>
- * El cambio de chunk de las entidades que se mueven se reconcilia en lotes por tick (cola circular, sin escanear
- * todo el servidor ni cargar chunks). El objetivo es completar una vuelta en {@code analyzer.tracker-cycle-ticks},
+ * Bukkit/Spigot no ofrece los eventos Paper de alta granularidad para todas las transiciones de entidades; por eso
+ * el tracker combina eventos de ciclo de vida con una reconciliación periódica de entidades ya cargadas. El cambio
+ * de chunk de las entidades que se mueven se reconcilia en lotes por tick (cola circular, sin escanear todo el
+ * servidor ni cargar chunks). El objetivo es completar una vuelta en {@code analyzer.tracker-cycle-ticks},
  * pero el trabajo de cada tick tiene un presupuesto de tiempo ({@code analyzer.tracker-budget-micros}): si el
  * servidor tiene tantas entidades que no cabe, la vuelta real se alarga en lugar de saturar el tick
  * ({@link #effectiveCycleTicks()} lo indica).
@@ -331,14 +337,39 @@ public final class EntityTracker implements Listener {
         }, 1L, 1L);
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onAdd(EntityAddToWorldEvent event) {
+    /*
+     * Bukkit does not expose Paper's add/remove-from-world events. Spawn/death and
+     * chunk lifecycle events provide a portable approximation without scanning or
+     * forcing unloaded chunks. Chunk-load reconciliation also catches entities
+     * restored from persistent chunk data.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onSpawn(EntitySpawnEvent event) {
         track(event.getEntity());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void onRemove(EntityRemoveFromWorldEvent event) {
+    public void onDeath(EntityDeathEvent event) {
         untrack(event.getEntity().getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onItemDespawn(ItemDespawnEvent event) {
+        untrack(event.getEntity().getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onChunkLoad(ChunkLoadEvent event) {
+        for (Entity entity : event.getChunk().getEntities()) {
+            track(entity);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onChunkUnload(ChunkUnloadEvent event) {
+        for (Entity entity : event.getChunk().getEntities()) {
+            untrack(entity.getUniqueId());
+        }
     }
 
     /** Los teletransportes (no de jugadores) actualizan el índice al instante. */
@@ -352,7 +383,7 @@ public final class EntityTracker implements Listener {
     }
 
     private static long chunkOf(Entity entity) {
-        return Chunks.keyOfBlock((int) Math.floor(entity.getX()), (int) Math.floor(entity.getZ()));
+        return Chunks.keyOfBlock((int) Math.floor(Platform.x(entity)), (int) Math.floor(Platform.z(entity)));
     }
 
     private synchronized void track(Entity entity) {
@@ -741,9 +772,9 @@ public final class EntityTracker implements Listener {
                     if (!(entity instanceof Item item) || !item.isValid() || !item.getWorld().equals(world)) {
                         continue;
                     }
-                    double dx = item.getX() - location.getX();
-                    double dy = item.getY() - location.getY();
-                    double dz = item.getZ() - location.getZ();
+                    double dx = Platform.x(item) - location.getX();
+                    double dy = Platform.y(item) - location.getY();
+                    double dz = Platform.z(item) - location.getZ();
                     if (dx * dx + dy * dy + dz * dz <= r2) {
                         out.add(item);
                     }

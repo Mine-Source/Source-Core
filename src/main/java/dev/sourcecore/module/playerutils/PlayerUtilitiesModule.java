@@ -207,7 +207,7 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
                 // Sin location: es una estación virtual portátil, no está vinculada a un bloque del mundo.
                 .checkReachable(false)
                 .build(player);
-        view.open();
+        player.openInventory(view.getTopInventory());
         return view;
     }
 
@@ -270,7 +270,7 @@ public final class PlayerUtilitiesModule extends AbstractModule implements Liste
             }
             DisposeHolder holder = new DisposeHolder();
             Component title = plugin.messenger().component(player, "gui.dispose.title");
-            Inventory inventory = Bukkit.createInventory(holder, 54, title);
+            Inventory inventory = Bukkit.createInventory(holder, 54, dev.sourcecore.util.Platform.legacy(title));
             holder.inventory = inventory;
             player.openInventory(inventory);
         }

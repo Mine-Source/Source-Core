@@ -2,8 +2,7 @@ package dev.sourcecore.gui;
 
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.lang.Messenger;
-import io.papermc.paper.event.player.AsyncChatEvent;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -74,14 +73,14 @@ public final class InputManager implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onChat(AsyncChatEvent event) {
+    public void onChat(AsyncPlayerChatEvent event) {
         Prompt prompt = pending.remove(event.getPlayer().getUniqueId());
         if (prompt == null) {
             return;
         }
         event.setCancelled(true);
         prompt.timeout().cancel();
-        String text = PlainTextComponentSerializer.plainText().serialize(event.message()).trim();
+        String text = event.getMessage().trim();
         Player player = event.getPlayer();
         try {
             Bukkit.getScheduler().runTask(plugin, () -> {

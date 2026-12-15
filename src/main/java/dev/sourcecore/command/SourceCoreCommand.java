@@ -139,10 +139,10 @@ public final class SourceCoreCommand extends SimpleCommand {
                 active++;
             }
         }
-        msg().sendRaw(sender, "commands.sourcecore.info", Messenger.p("version", plugin.getPluginMeta().getVersion()),
+        msg().sendRaw(sender, "commands.sourcecore.info", Messenger.p("version", plugin.getDescription().getVersion()),
                 Messenger.p("modules", active + "/" + plugin.modules().all().size()),
                 Messenger.p("language", plugin.localization().defaultLanguage()),
-                Messenger.p("server", Bukkit.getName() + " " + Bukkit.getMinecraftVersion()),
+                Messenger.p("server", Bukkit.getName() + " " + Bukkit.getBukkitVersion()),
                 Messenger.p("spark", msg().plain(sender, Diagnostics.sparkAvailable() ? "gui.common.yes" : "gui.common.no")),
                 Messenger.p("papi", msg().plain(sender, plugin.getServer().getPluginManager().isPluginEnabled("PlaceholderAPI")
                         ? "gui.common.yes" : "gui.common.no")));
@@ -361,7 +361,7 @@ public final class SourceCoreCommand extends SimpleCommand {
             if (finding.command() != null) {
                 line = line.clickEvent(ClickEvent.suggestCommand(finding.command()));
             }
-            sender.sendMessage(line);
+            dev.sourcecore.util.Platform.send(sender, line);
         }
     }
 

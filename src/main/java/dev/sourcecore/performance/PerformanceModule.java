@@ -179,8 +179,8 @@ public final class PerformanceModule extends AbstractModule {
         int chunks = 0;
         int entities = 0;
         for (World world : Bukkit.getWorlds()) {
-            WorldStats ws = new WorldStats(world.getUID(), world.getName(), world.getPlayerCount(),
-                    world.getChunkCount(), world.getEntityCount(), world.getTileEntityCount());
+            WorldStats ws = new WorldStats(world.getUID(), world.getName(), Platform.playerCount(world),
+                    Platform.loadedChunkCount(world), Platform.loadedEntityCount(world), Platform.loadedTileEntityCount(world));
             stats.add(ws);
             chunks += ws.chunks();
             entities += ws.entities();

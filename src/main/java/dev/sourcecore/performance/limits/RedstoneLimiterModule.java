@@ -5,6 +5,7 @@ import dev.sourcecore.core.AbstractModule;
 import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.performance.AlertService.Severity;
 import dev.sourcecore.util.Chunks;
+import dev.sourcecore.util.Platform;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.ConfigurationSection;
@@ -275,7 +276,7 @@ public final class RedstoneLimiterModule extends AbstractModule implements Liste
     }
 
     private static int nowTicks() {
-        return org.bukkit.Bukkit.getCurrentTick();
+        return (int) Platform.currentTick();
     }
 
     /** Registra una activación global y en cada región 3D coincidente. */

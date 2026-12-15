@@ -1,23 +1,33 @@
 name: Release
 
+# A version tag is an explicit release request. Publish only after the full Build
+# workflow (unit tests, Paper smoke test, Spigot audit and 6-way server matrix) succeeds.
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_run:
+    workflows: ["Build"]
+    types: [completed]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 
 jobs:
-  release:
+  build:
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      startsWith(github.event.workflow_run.head_branch, 'v')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - name: Checkout
+      - name: Checkout exact tested commit
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -26,26 +36,84 @@ jobs:
           java-version: '21'
           cache: maven
 
-      - name: Build plugin
+      - name: Validate tag against Maven version
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          VERSION="$(mvn -B -ntp -q -DforceStdout help:evaluate -Dexpression=project.version)"
+          TAG_VERSION="${RELEASE_TAG#v}"
+          if [ "$TAG_VERSION" != "$VERSION" ]; then
+            echo "::error::Tag ${RELEASE_TAG} does not match pom.xml version ${VERSION}."
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      # workflow_run exposes the source ref name, but push events can represent
+      # either a branch or a tag. Require an actual tag pointing at this exact SHA
+      # so a branch named v* can never trigger publication.
+      - name: Verify release tag points to tested commit
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.workflow_run.head_branch }}
+          EXPECTED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          TAG_REFS="$(git ls-remote origin "refs/tags/${RELEASE_TAG}" "refs/tags/${RELEASE_TAG}^{}")"
+          if [ -z "$TAG_REFS" ]; then
+            echo "::error::Release tag ${RELEASE_TAG} does not exist in origin."
+            exit 1
+          fi
+          TAG_SHA="$(printf '%s\n' "$TAG_REFS" | awk -v ref="refs/tags/${RELEASE_TAG}" '$2 == ref "^{}" { peeled=$1 } $2 == ref { direct=$1 } END { print peeled != "" ? peeled : direct }')"
+          if [ "$TAG_SHA" != "$EXPECTED_SHA" ]; then
+            echo "::error::Release tag ${RELEASE_TAG} points to ${TAG_SHA}, not tested SHA ${EXPECTED_SHA}."
+            exit 1
+          fi
+          echo "Verified ${RELEASE_TAG} -> ${EXPECTED_SHA}."
+
+      - name: Build and test exact tested commit
         run: mvn -B -ntp clean verify
 
-      - name: Collect release JAR
+      - name: Verify release JAR
         shell: bash
         run: |
           set -euo pipefail
+          JAR="target/SourceCore-${VERSION}.jar"
+          test -s "$JAR"
+          unzip -t "$JAR" >/dev/null
+          unzip -l "$JAR" | grep -q 'plugin.yml'
+          unzip -l "$JAR" | grep -q 'org/sqlite/JDBC.class'
           mkdir -p dist
-          while IFS= read -r -d '' jar; do cp "$jar" dist/; done < <(
-            find target -maxdepth 1 -type f -name '*.jar' \
-              ! -name 'original-*' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -print0
-          )
-          if ! find dist -maxdepth 1 -type f -name '*.jar' -print -quit | grep -q .; then
-            echo "::error::Maven did not produce a release JAR in target/."
-            exit 1
-          fi
-          ls -lh dist/
+          cp "$JAR" dist/
+          sha256sum "dist/SourceCore-${VERSION}.jar" > dist/SHA256SUMS.txt
+          cat dist/SHA256SUMS.txt
+
+      - name: Upload verified release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: SourceCore-${{ github.event.workflow_run.head_branch }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Download verified release files
+        uses: actions/download-artifact@v4
+        with:
+          name: SourceCore-${{ github.event.workflow_run.head_branch }}
+          path: dist
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.jar
+          tag_name: ${{ github.event.workflow_run.head_branch }}
+          target_commitish: ${{ github.event.workflow_run.head_sha }}
+          files: dist/*
           generate_release_notes: true

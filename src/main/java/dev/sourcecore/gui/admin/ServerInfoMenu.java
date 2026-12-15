@@ -28,7 +28,7 @@ public final class ServerInfoMenu extends Menu {
         fillEmpty();
         long uptime = ManagementFactory.getRuntimeMXBean().getUptime();
         set(10, icon(Material.GRASS_BLOCK, "gui.server.software", Messenger.p("name", Bukkit.getName()),
-                Messenger.p("version", Bukkit.getVersion()), Messenger.p("minecraft", Bukkit.getMinecraftVersion())));
+                Messenger.p("version", Bukkit.getVersion()), Messenger.p("minecraft", Bukkit.getBukkitVersion())));
         set(11, icon(Material.COAL, "gui.server.java", Messenger.p("version", System.getProperty("java.version")),
                 Messenger.p("vendor", String.valueOf(System.getProperty("java.vendor")))));
         set(12, icon(Material.CLOCK, "gui.server.uptime", Messenger.p("uptime", Durations.format(uptime / 1000L))));
@@ -36,7 +36,7 @@ public final class ServerInfoMenu extends Menu {
                 Messenger.p("max", Bukkit.getMaxPlayers())));
         set(14, icon(Material.FILLED_MAP, "gui.server.worlds", Messenger.p("count", Bukkit.getWorlds().size())));
         set(15, icon(Material.BOOKSHELF, "gui.server.plugins", Messenger.p("count", Bukkit.getPluginManager().getPlugins().length)));
-        set(16, icon(Material.REDSTONE_TORCH, "gui.server.sourcecore", Messenger.p("version", plugin.getPluginMeta().getVersion()),
+        set(16, icon(Material.REDSTONE_TORCH, "gui.server.sourcecore", Messenger.p("version", plugin.getDescription().getVersion()),
                 Messenger.p("language", plugin.localization().defaultLanguage())));
         backButton(27, () -> new DashboardMenu(plugin, viewer));
         closeButton(31);

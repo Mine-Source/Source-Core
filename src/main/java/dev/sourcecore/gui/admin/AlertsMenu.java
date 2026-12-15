@@ -80,7 +80,7 @@ public final class AlertsMenu extends PagedMenu<AlertRecord> {
     @Override
     protected void onSelect(AlertRecord record, MenuItem.MenuClick click) {
         viewer.closeInventory();
-        viewer.sendMessage(Component.text(TIME.format(Instant.ofEpochMilli(record.createdAt())) + " [" + record.severity() + "/"
+        dev.sourcecore.util.Platform.send(viewer, Component.text(TIME.format(Instant.ofEpochMilli(record.createdAt())) + " [" + record.severity() + "/"
                 + record.category() + "] " + record.message()));
     }
 

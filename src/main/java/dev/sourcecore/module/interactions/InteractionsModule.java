@@ -3,6 +3,7 @@ package dev.sourcecore.module.interactions;
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.core.AbstractModule;
 import dev.sourcecore.util.Chunks;
+import dev.sourcecore.util.Platform;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -147,7 +148,7 @@ public final class InteractionsModule extends AbstractModule implements Listener
     }
 
     private static boolean safeFloor(Block block) {
-        return block.isSolid() && !block.isLiquid() && !UNSAFE_FLOORS.contains(block.getType());
+        return Platform.isSolid(block) && !block.isLiquid() && !UNSAFE_FLOORS.contains(block.getType());
     }
 
     private static boolean hasRoom(Block seat) {
@@ -164,7 +165,7 @@ public final class InteractionsModule extends AbstractModule implements Listener
         if (data instanceof Slab slab && cfgBool("interactions.sit.slabs", true)) {
             return slab.getType() == Slab.Type.BOTTOM;
         }
-        return extra.contains(block.getType()) && block.isSolid() && !UNSAFE_FLOORS.contains(block.getType());
+        return extra.contains(block.getType()) && Platform.isSolid(block) && !UNSAFE_FLOORS.contains(block.getType());
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

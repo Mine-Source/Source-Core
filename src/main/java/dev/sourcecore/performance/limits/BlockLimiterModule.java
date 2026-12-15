@@ -6,6 +6,7 @@ import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.performance.AlertService.Severity;
 import dev.sourcecore.util.WorldKeys;
 import dev.sourcecore.util.Chunks;
+import dev.sourcecore.util.Platform;
 import org.bukkit.Chunk;
 import org.bukkit.ChunkSnapshot;
 import org.bukkit.Bukkit;
@@ -151,7 +152,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
     private synchronized void recordChange(String action, Block block, Material material, Player player) {
         if (!tracked.contains(material)) return;
         history.addLast(new BlockChange(action, block.getWorld().getName(), block.getX(), block.getY(), block.getZ(),
-                material, player == null ? "" : player.getName(), org.bukkit.Bukkit.getCurrentTick()));
+                material, player == null ? "" : player.getName(), Platform.currentTick()));
         while (history.size() > HISTORY_LIMIT) history.removeFirst();
         (action.equals("place") ? placed : removed).computeIfAbsent(material, key -> new LongAdder()).increment();
     }
@@ -719,7 +720,7 @@ public final class BlockLimiterModule extends AbstractModule implements Listener
         }
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onChunkUnload(ChunkUnloadEvent event) {
         if (cache != null) {
             cache.remove(new Key(event.getWorld().getUID(), Chunks.key(event.getChunk())));

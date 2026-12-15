@@ -1,6 +1,7 @@
 package dev.sourcecore.performance.cleanup;
 
 import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.util.Platform;
 import dev.sourcecore.core.AbstractModule;
 import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.util.EntityCategory;
@@ -168,9 +169,9 @@ public final class CleanupModule extends AbstractModule {
             return false;
         }
         double r2 = radius * radius;
-        double x = entity.getX();
-        double y = entity.getY();
-        double z = entity.getZ();
+        double x = Platform.x(entity);
+        double y = Platform.y(entity);
+        double z = Platform.z(entity);
         for (Location position : positions) {
             double dx = position.getX() - x;
             double dy = position.getY() - y;
@@ -185,7 +186,7 @@ public final class CleanupModule extends AbstractModule {
     private boolean protectedItem(Item item, Set<Material> excluded, int minAgeTicks) {
         ItemStack stack = item.getItemStack();
         return item.getTicksLived() < minAgeTicks
-                || item.customName() != null
+                || Platform.hasCustomName(item)
                 || stack.hasItemMeta()
                 // Una pila fuera del máximo puede contener unidades valiosas; jamás debe borrarse automáticamente.
                 || stack.getAmount() > stack.getMaxStackSize()
@@ -195,9 +196,9 @@ public final class CleanupModule extends AbstractModule {
                 || !item.getScoreboardTags().isEmpty()
                 || item.isPersistent()
                 || item.isUnlimitedLifetime()
-                || !item.willAge()
-                || !item.canPlayerPickup()
-                || !item.canMobPickup()
+                || !Platform.itemWillAge(item)
+                || !Platform.itemCanPlayerPickup(item)
+                || !Platform.itemCanMobPickup(item)
                 // Owner y cualquier pickup delay indican un estado especial gestionado por el juego/plugin.
                 || item.getOwner() != null
                 || item.getPickupDelay() > 0
@@ -205,7 +206,7 @@ public final class CleanupModule extends AbstractModule {
     }
 
     private boolean protectedMob(LivingEntity mob, double nearRadius, Map<UUID, List<Location>> playerLocations) {
-        if (mob instanceof Player || mob instanceof Boss || mob.customName() != null
+        if (mob instanceof Player || mob instanceof Boss || Platform.hasCustomName(mob)
                 || (mob instanceof Ageable ageable && !ageable.isAdult())
                 || mob.isLeashed() || !mob.getPassengers().isEmpty() || mob.isInsideVehicle()
                 || !mob.getPersistentDataContainer().getKeys().isEmpty()
@@ -393,8 +394,12 @@ public final class CleanupModule extends AbstractModule {
         execute(sender, p.selection(), p.candidateIds());
     }
 
+    static boolean matchesWorld(UUID selectedWorld, UUID entityWorldId) {
+        return selectedWorld == null || selectedWorld.equals(entityWorldId);
+    }
+
     private boolean selectedNow(Entity entity, Selection selection) {
-        if (selection.world != null && !selection.world.equals(entity.getWorld().getUID())) {
+        if (!matchesWorld(selection.world, entity.getWorld().getUID())) {
             return false;
         }
         if (entity instanceof Item) {

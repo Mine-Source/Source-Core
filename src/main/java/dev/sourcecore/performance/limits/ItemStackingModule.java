@@ -2,6 +2,7 @@ package dev.sourcecore.performance.limits;
 
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.core.AbstractModule;
+import dev.sourcecore.util.Platform;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
@@ -120,11 +121,11 @@ public final class ItemStackingModule extends AbstractModule implements Listener
             return false;
         }
         // Entidades gestionadas por otros plugins (hologramas de objetos, decoración): no se tocan.
-        return item.customName() == null && !item.isCustomNameVisible() && item.hasGravity()
+        return !Platform.hasCustomName(item) && !item.isCustomNameVisible() && item.hasGravity()
                 && item.getPersistentDataContainer().getKeys().isEmpty() && item.getScoreboardTags().isEmpty()
                 // Entidades especiales o persistentes pertenecen al plugin que las creó; no se fusionan.
-                && !item.isPersistent() && item.willAge() && !item.isUnlimitedLifetime()
-                && item.canPlayerPickup() && item.canMobPickup() && item.getOwner() == null
+                && !item.isPersistent() && Platform.itemWillAge(item) && !Platform.itemUnlimitedLifetime(item)
+                && Platform.itemCanPlayerPickup(item) && Platform.itemCanMobPickup(item) && item.getOwner() == null
                 && item.getPickupDelay() != SPECIAL_PICKUP_DELAY;
     }
 
@@ -140,7 +141,7 @@ public final class ItemStackingModule extends AbstractModule implements Listener
         }
         UUID id = item.getUniqueId();
         long first = Math.max(1, minAgeTicks);
-        int now = Bukkit.getCurrentTick();
+        int now = (int) Platform.currentTick();
         pendingChecks.add(new PendingCheck(id, now + (int) first));
         if (recheckTicks > 0 && pendingChecks.size() < MAX_PENDING_CHECKS) {
             pendingChecks.add(new PendingCheck(id, now + (int) (first + (long) recheckTicks)));
@@ -152,14 +153,14 @@ public final class ItemStackingModule extends AbstractModule implements Listener
         if (queueScheduled || pendingChecks.isEmpty() || !isActive()) {
             return;
         }
-        int remaining = pendingChecks.peek().dueTick() - Bukkit.getCurrentTick();
+        int remaining = pendingChecks.peek().dueTick() - (int) Platform.currentTick();
         queueScheduled = true;
         later(this::processQueue, Math.max(1, remaining));
     }
 
     private void processQueue() {
         queueScheduled = false;
-        int now = Bukkit.getCurrentTick();
+        int now = (int) Platform.currentTick();
         int processed = 0;
         try {
             while (!pendingChecks.isEmpty() && now - pendingChecks.peek().dueTick() >= 0
@@ -204,15 +205,15 @@ public final class ItemStackingModule extends AbstractModule implements Listener
                 && a.isGlowing() == b.isGlowing()
                 && a.isSilent() == b.isSilent()
                 && a.isPersistent() == b.isPersistent()
-                && a.willAge() == b.willAge()
-                && a.canPlayerPickup() == b.canPlayerPickup()
-                && a.canMobPickup() == b.canMobPickup()
-                && a.getHealth() == b.getHealth()
+                && Platform.itemWillAge(a) == Platform.itemWillAge(b)
+                && Platform.itemCanPlayerPickup(a) == Platform.itemCanPlayerPickup(b)
+                && Platform.itemCanMobPickup(a) == Platform.itemCanMobPickup(b)
+                && Platform.itemHealth(a) == Platform.itemHealth(b)
                 && Math.abs((long) a.getTicksLived() - b.getTicksLived()) <= MAX_AGE_DIFFERENCE_TICKS
                 && Objects.equals(a.getOwner(), b.getOwner())
                 && Objects.equals(a.getThrower(), b.getThrower())
                 && a.getPickupDelay() == b.getPickupDelay()
-                && a.isUnlimitedLifetime() == b.isUnlimitedLifetime()
+                && Platform.itemUnlimitedLifetime(a) == Platform.itemUnlimitedLifetime(b)
                 && a.getItemStack().isSimilar(b.getItemStack());
     }
 
