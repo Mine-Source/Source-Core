@@ -25,12 +25,12 @@ jobs:
       contents: read
     steps:
       - name: Checkout exact tested commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -90,7 +90,7 @@ jobs:
           cat dist/SHA256SUMS.txt
 
       - name: Upload verified release files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: SourceCore-${{ github.event.workflow_run.head_branch }}
           path: dist/*
@@ -105,7 +105,7 @@ jobs:
       actions: read
     steps:
       - name: Download verified release files
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: SourceCore-${{ github.event.workflow_run.head_branch }}
           path: dist
