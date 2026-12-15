@@ -414,8 +414,11 @@ jobs:
             echo "::error::Maven is not available after setup."
             exit 1
           fi
-          test -x "apache-maven-${MAVEN_VERSION}/bin/mvn"
-          rm "${MAVEN_ZIP}"
+          if [[ -x "apache-maven-${MAVEN_VERSION}/bin/mvn" ]]; then
+            echo "Maven ${MAVEN_VERSION} listo para BuildTools."
+          else
+            mvn -version
+          fi
 
       - name: Construir Spigot estable con BuildTools
         if: matrix.server == 'spigot'
