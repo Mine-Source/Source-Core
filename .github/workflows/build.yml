@@ -378,10 +378,24 @@ jobs:
         timeout-minutes: 25
         env:
           SHELL: /usr/bin/bash
+          MAVEN_OPTS: -Dmaven.wagon.http.retryHandler.count=5
         run: |
           set -euo pipefail
           git config --global --unset core.autocrlf || true
-          mkdir -p buildtools spigot-server
+          mkdir -p "$HOME/.m2" buildtools spigot-server
+          cat > "$HOME/.m2/settings.xml" <<'SETTINGS'
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+            <mirrors>
+              <mirror>
+                <id>google-central-mirror</id>
+                <mirrorOf>central</mirrorOf>
+                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+              </mirror>
+            </mirrors>
+          </settings>
+          SETTINGS
           cd buildtools
           curl -fsSL --retry 3 --retry-delay 5 \
             "https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar" \
