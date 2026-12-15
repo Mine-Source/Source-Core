@@ -17,7 +17,8 @@ concurrency:
 jobs:
   build:
     if: >-
-      github.event.workflow_run.event == 'push' &&
+      (github.event.workflow_run.event == 'push' ||
+       github.event.workflow_run.event == 'workflow_dispatch') &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
@@ -50,11 +51,16 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="$(mvn -B -ntp -q -DforceStdout help:evaluate -Dexpression=project.version)"
+          EVENT="${{ github.event.workflow_run.event }}"
           MESSAGE="$(git log -1 --format=%s)"
-          if [ "$MESSAGE" != "chore(release): publish Source-Core v${VERSION}" ]; then
+          if [ "$EVENT" = "push" ] && [ "$MESSAGE" != "chore(release): publish Source-Core v${VERSION}" ]; then
             echo "release_requested=false" >> "$GITHUB_OUTPUT"
             echo "Ordinary main build; no release requested."
             exit 0
+          fi
+          if [ "$EVENT" != "push" ] && [ "$EVENT" != "workflow_dispatch" ]; then
+            echo "::error::Unsupported Build event: $EVENT"
+            exit 1
           fi
           TAG="v${VERSION}"
           TAG_DATA="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}")"
