@@ -5,13 +5,11 @@
 SourceCore reúne funciones esenciales para administrar un servidor sin convertir el plugin en un paquete que intente reemplazar todos los plugins especializados. Puedes activar solo los módulos que necesitas y administrar la mayoría de ajustes desde menús dentro del juego.
 
 <details>
-<summary>Estado de preproducción — leer antes de instalar</summary>
+<summary>Estado de la versión — leer antes de instalar</summary>
 
-La rama de preproducción prepara **SourceCore 1.0.8**. El PR de preproducción todavía no está integrado en `main` ni publicado como Release.
+La versión publicada actualmente es **SourceCore 1.0.9**. La compilación y las pruebas automatizadas de Maven finalizaron correctamente en GitHub Actions para el commit `b32e4d73557d7650216dc8af1f7318cc4993fd38`. El flujo actual verifica además la integridad del JAR, el descriptor del plugin, el controlador SQLite y sus bibliotecas nativas Linux x86_64/ARM64.
 
-La ejecución [CI #49315410384](https://github.com/Mine-Source/Source-Core/actions/runs/49315410384), sobre el HEAD exacto `2ea2d0b3cf756f354f6a37512142f2d0bb9542b1`, aprobó los **10/10 jobs**: compilación Java 21, **60 pruebas JUnit (0 fallos)**, auditoría de compilación de API Spigot, validación YAML y traducciones ES/EN, verificación de integridad del JAR, Paper smoke y las seis combinaciones de Paper, Spigot y Purpur 1.21.11 en x86_64 y ARM64. Los smoke tests de integración en servidores temporales pasaron con dos clientes simulados, verificando privacidad de mensajes, permisos, menús y preferencias persistidas tras reconexión. El artefacto `SourceCore-1.0.8` fue generado y verificado. No se publicó ninguna release. Estas pruebas no sustituyen la aceptación con jugadores reales ni una prueba prolongada de carga.
-
-**No se han completado pruebas de aceptación con jugadores reales ni benchmarks comparativos de rendimiento.** Antes de producción, instala en un servidor de pruebas y completa el [plan de validación manual](PREPRODUCTION-TEST-PLAN.md).
+**Alcance de validación:** el flujo actual no ejecuta una matriz de arranque en servidores Paper, Spigot y Purpur ni pruebas prolongadas de carga. Por tanto, el éxito de compilación no debe interpretarse como certificación de compatibilidad en ejecución o de rendimiento bajo carga. Consulta el [plan de validación](PREPRODUCTION-TEST-PLAN.md) y realiza una copia de seguridad antes de actualizar un servidor existente.
 
 </details>
 
@@ -43,7 +41,7 @@ SourceCore no es un anticheat, no sustituye herramientas especializadas y no pro
 
 ## Compatibilidad
 
-- **Servidores compatibles probados en CI:** Paper, Spigot y Purpur 1.21.11 (Java 21).
+- **Compatibilidad objetivo:** Paper, Spigot y Purpur 1.21.11 (Java 21). El flujo CI actual compila y prueba el proyecto, pero no arranca actualmente las tres implementaciones.
 - **Java:** 21.
 - **PlaceholderAPI:** opcional.
 - **spark:** opcional y recomendado para perfilar problemas.
@@ -52,7 +50,7 @@ SourceCore no es un anticheat, no sustituye herramientas especializadas y no pro
 
 ## Inicio rápido
 
-1. Descarga el JAR desde [Releases](https://github.com/Mine-Source/Source-Core/releases) cuando la versión esté publicada.
+1. Descarga el JAR publicado desde [Releases](https://github.com/Mine-Source/Source-Core/releases).
 2. Detén el servidor y copia el JAR a `plugins/`.
 3. Inicia Paper, Spigot o Purpur y revisa la consola.
 4. Ejecuta `/sourcecore setup` con una cuenta administradora.
