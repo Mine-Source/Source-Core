@@ -65,7 +65,7 @@ jobs:
           echo "${PAPER_SHA}  paper.jar" | sha256sum -c -
           mkdir -p smoke/plugins
           cp "target/SourceCore-${VERSION}.jar" smoke/plugins/SourceCore.jar
-          printf 'eula=true\\n' > smoke/eula.txt
+          printf 'eula=true\n' > smoke/eula.txt
           cat > smoke/server.properties <<'PROPERTIES'
           online-mode=false
           server-port=25565
@@ -89,7 +89,7 @@ jobs:
           exec 3>server.stdin
           cleanup() {
             if kill -0 "${SERVER_PID}" 2>/dev/null; then
-              printf 'stop\\n' >&3 2>/dev/null || true
+              printf 'stop\n' >&3 2>/dev/null || true
               exec 3>&- 2>/dev/null || true
               wait "${SERVER_PID}" 2>/dev/null || true
             fi
@@ -110,10 +110,10 @@ jobs:
             exit 1
           fi
           for command in "sourcecore info" "sourcecore modules list" "sourcecore diagnose text" "sourcecore reload" "sourcecore info"; do
-            printf '%s\\n' "${command}" >&3
+            printf '%s\n' "${command}" >&3
             sleep 2
           done
-          printf 'stop\\n' >&3
+          printf 'stop\n' >&3
           exec 3>&-
           wait "${SERVER_PID}"
           trap - EXIT
