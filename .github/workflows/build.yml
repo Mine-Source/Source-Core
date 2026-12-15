@@ -384,10 +384,30 @@ jobs:
           set -euo pipefail
           MAVEN_VERSION=3.9.6
           MAVEN_ZIP="apache-maven-${MAVEN_VERSION}-bin.zip"
-          curl --retry 5 --retry-all-errors --retry-delay 3 -fsSL \
-            "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/${MAVEN_ZIP}" \
-            -o "${MAVEN_ZIP}"
-          unzip -q -o "${MAVEN_ZIP}" -d .
+          if ! command -v mvn >/dev/null 2>&1 || [[ "$(mvn -version | head -n 1)" != *"${MAVEN_VERSION}"* ]]; then
+            URLS=(
+              "https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/${MAVEN_ZIP}"
+              "https://dlcdn.apache.org/maven/maven-3/${MAVEN_VERSION}/binaries/${MAVEN_ZIP}"
+              "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/${MAVEN_ZIP}"
+            )
+            DOWNLOADED=false
+            for URL in "${URLS[@]}"; do
+              echo "Intentando descargar Maven desde ${URL}"
+              if curl --retry 2 --retry-all-errors --retry-delay 2 -fsSL "${URL}" -o "${MAVEN_ZIP}"; then
+                DOWNLOADED=true
+                break
+              fi
+            done
+            if [[ "${DOWNLOADED}" != true ]]; then
+              echo "::error::No se pudo descargar Maven ${MAVEN_VERSION} desde los mirrors disponibles."
+              exit 1
+            fi
+            unzip -q -o "${MAVEN_ZIP}" -d .
+            rm "${MAVEN_ZIP}"
+          else
+            echo "El runner ya dispone de Maven."
+          fi
+          test -x "apache-maven-${MAVEN_VERSION}/bin/mvn" || command -v mvn >/dev/null
           test -x "apache-maven-${MAVEN_VERSION}/bin/mvn"
           rm "${MAVEN_ZIP}"
 
@@ -514,9 +534,10 @@ jobs:
   release-tag:
     name: Create release tag after full CI
     if: >-
-      github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
-      startsWith(github.event.head_commit.message, 'chore(release): publish Source-Core v')
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' &&
+        startsWith(github.event.head_commit.message, 'chore(release): publish Source-Core v')))
     needs: [build, verify-artifact, paper-smoke, server-compatibility, spigot-compile-audit]
     runs-on: ubuntu-latest
     permissions:
@@ -533,9 +554,14 @@ jobs:
             echo "::error::GitHub event payload is unavailable."
             exit 1
           fi
-          MESSAGE="$(jq -r '.head_commit.message' "$GITHUB_EVENT_PATH")"
-          if [[ "$MESSAGE" != "chore(release): publish Source-Core v${VERSION}" ]]; then
-            echo "::error::Release commit message does not match pom.xml version ${VERSION}."
+          if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
+            MESSAGE="$(jq -r '.head_commit.message' "$GITHUB_EVENT_PATH")"
+            if [[ "$MESSAGE" != "chore(release): publish Source-Core v${VERSION}" ]]; then
+              echo "::error::Release commit message does not match pom.xml version ${VERSION}."
+              exit 1
+            fi
+          elif [[ "${GITHUB_EVENT_NAME}" != "workflow_dispatch" || "${GITHUB_REF}" != "refs/heads/main" ]]; then
+            echo "::error::Manual releases are allowed only from main."
             exit 1
           fi
           if EXISTING="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" 2>/dev/null)"; then
