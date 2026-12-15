@@ -354,9 +354,113 @@ jobs:
             exit 1
           fi
 
+  spigot-smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Download verified SourceCore JAR
+        uses: actions/download-artifact@v6
+        with:
+          name: SourceCore-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Build official Spigot 1.21.11 with BuildTools
+        timeout-minutes: 25
+        env:
+          SHELL: /usr/bin/bash
+        run: |
+          set -euo pipefail
+          git config --global --unset core.autocrlf || true
+          mkdir -p buildtools spigot-server
+          cd buildtools
+          curl -fsSL --retry 3 --retry-delay 5 \
+            "https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar" \
+            -o BuildTools.jar
+          test -s BuildTools.jar
+          timeout 1200s java -Xmx3G -jar BuildTools.jar --rev 1.21.11 --output-dir ../spigot-server
+          test -s ../spigot-server/spigot-1.21.11.jar
+
+      - name: Boot Spigot and exercise SourceCore
+        timeout-minutes: 8
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p spigot-smoke/plugins
+          cp "dist/SourceCore-${VERSION}.jar" spigot-smoke/plugins/SourceCore.jar
+          cp spigot-server/spigot-1.21.11.jar spigot-smoke/spigot.jar
+          printf 'eula=true\n' > spigot-smoke/eula.txt
+          cat > spigot-smoke/server.properties <<'PROPERTIES'
+          online-mode=false
+          server-port=25568
+          enable-rcon=false
+          enable-query=false
+          motd=SourceCore Spigot CI smoke test
+          max-players=4
+          view-distance=3
+          simulation-distance=3
+          spawn-protection=0
+          difficulty=peaceful
+          gamemode=creative
+          level-type=minecraft:flat
+          generate-structures=false
+          PROPERTIES
+          cd spigot-smoke
+          mkfifo server.stdin
+          timeout 300s java -Xms1G -Xmx2G -jar spigot.jar --nogui < server.stdin > server.log 2>&1 &
+          SERVER_PID=$!
+          exec 3<>server.stdin
+          cleanup() {
+            if kill -0 "${SERVER_PID}" 2>/dev/null; then
+              printf 'stop\n' >&3 2>/dev/null || true
+              exec 3>&- 2>/dev/null || true
+              wait "${SERVER_PID}" 2>/dev/null || true
+            fi
+          }
+          trap cleanup EXIT
+          READY=false
+          for attempt in $(seq 1 240); do
+            if grep -q 'Done (' server.log 2>/dev/null; then READY=true; break; fi
+            if ! kill -0 "${SERVER_PID}" 2>/dev/null; then
+              tail -n 120 server.log
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "${READY}" != true ]; then
+            echo "Spigot did not finish startup within 240 seconds." >&2
+            tail -n 120 server.log
+            exit 1
+          fi
+          for command in "sourcecore info" "sourcecore modules list" "sourcecore diagnose text" "sourcecore reload" "sourcecore info"; do
+            printf '%s\n' "${command}" >&3
+            sleep 2
+          done
+          printf 'stop\n' >&3
+          exec 3>&-
+          wait "${SERVER_PID}"
+          trap - EXIT
+          grep -q "Enabling SourceCore v${VERSION}" server.log
+          grep -q 'Done (' server.log
+          grep -q 'Stopping server' server.log
+          if grep -Eiq "Could not load.*SourceCore|Error occurred while enabling SourceCore|Exception in server tick loop|NoClassDefFoundError|Unknown or incomplete command|Unknown command|Unhandled exception executing command|Exception executing command|ERROR.*SourceCore|SourceCore.*ERROR" server.log; then
+            tail -n 160 server.log
+            exit 1
+          fi
+
   release:
     if: github.event_name != 'pull_request'
-    needs: [build, arm64-smoke]
+    needs: [build, arm64-smoke, spigot-smoke]
     runs-on: ubuntu-latest
     permissions:
       actions: read
