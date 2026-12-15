@@ -183,26 +183,42 @@ public final class SourceCorePlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        if (papiHook != null) {
-            papiHook.shutdown();
-            papiHook = null;
+        PapiHook hook = papiHook;
+        papiHook = null;
+        if (hook != null) {
+            cleanupOnDisable("PlaceholderAPI", hook::shutdown);
         }
-        getServer().getServicesManager().unregisterAll(this);
+        cleanupOnDisable("servicios", () -> getServer().getServicesManager().unregisterAll(this));
         if (modules != null) {
-            modules.disableAll();
+            cleanupOnDisable("módulos", modules::disableAll);
         }
         if (commands != null) {
-            commands.unregisterEverything();
-            commands.syncPlayers();
+            cleanupOnDisable("comandos", () -> {
+                commands.unregisterEverything();
+                commands.syncPlayers();
+            });
         }
         if (menus != null) {
-            menus.shutdown();
+            cleanupOnDisable("menús", menus::shutdown);
         }
         if (players != null) {
-            players.flushAll();
+            cleanupOnDisable("persistencia de jugadores", players::flushAll);
         }
         if (database != null) {
-            database.close();
+            cleanupOnDisable("SQLite", database::close);
+        }
+    }
+
+    /**
+     * Un fallo aislado durante el apagado no debe impedir liberar los demás recursos,
+     * especialmente persistencia y conexión SQLite.
+     */
+    private void cleanupOnDisable(String component, Runnable cleanup) {
+        try {
+            cleanup.run();
+        } catch (RuntimeException ex) {
+            getLogger().log(Level.SEVERE, "Error durante el apagado de " + component
+                    + "; se continuará liberando el resto de recursos.", ex);
         }
     }
 
