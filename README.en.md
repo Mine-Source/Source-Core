@@ -7,11 +7,11 @@ a setup wizard and two complete languages.
 > Versión en español (guía completa para principiantes): [README.md](README.md)
 
 
-> **Current release:** **SourceCore 1.0.9** is published. Maven compilation and automated tests passed in GitHub Actions for commit `b32e4d73557d7650216dc8af1f7318cc4993fd38`. The current workflow also verifies the JAR, plugin descriptor, SQLite JDBC driver, and Linux x86_64/ARM64 native libraries. **Validation scope:** the current workflow does not boot Paper, Spigot, and Purpur server instances or run sustained load tests. A successful build is not a runtime compatibility or performance certification. Review the [validation plan](PREPRODUCTION-TEST-PLAN.md) and back up existing server data before upgrading. Spanish-language end-user guides are available in [docs/](docs/README.md).
+> **Stable candidate:** **SourceCore 1.0.10**. CI runs 63 automated tests, compiles against the Spigot 1.21.11 API, verifies the JAR, and boots Paper and Purpur 1.21.11 servers to check plugin enable, administrative commands, reload, and shutdown. It also verifies the bundled Linux x86_64 and ARM64 SQLite native libraries. **Validation limits:** Spigot has a compile audit but no server smoke test yet; native ARM64 startup, real-player acceptance, and sustained load benchmarks have not been completed. CI is not a performance-under-load certification. Review the [validation plan](PREPRODUCTION-TEST-PLAN.md) and back up existing server data before upgrading. Spanish-language end-user guides are available in [docs/](docs/README.md).
 
 ## Requirements and compatibility
 
-- **Paper, Spigot and Purpur 1.21.11**, **Java 21**. These are the supported target implementations; the current workflow does not run a server startup matrix. **Folia and plain Bukkit are not supported.** SourceCore avoids a direct NMS dependency; compatibility-sensitive server operations are isolated behind a platform layer.
+- **Paper, Spigot and Purpur 1.21.11**, **Java 21**. Paper and Purpur receive automated server startup smoke tests; Spigot receives an API compile audit only. **Folia and plain Bukkit are not supported.** SourceCore avoids a direct NMS dependency; compatibility-sensitive server operations are isolated behind a platform layer.
 - Optional: **PlaceholderAPI** (placeholders) and **Spark** (detected and recommended for profiling; SourceCore does
   not duplicate it).
 - No database to install: the **SQLite driver is bundled in the JAR** (Maven Shade, JDBC services preserved).
