@@ -1,4 +1,4 @@
-# Plan de validación manual de preproducción — SourceCore 1.0.8
+# Plan de validación de preproducción — SourceCore 1.0.9
 
 **Este plan de aceptación manual no está ejecutado.** La ejecución [CI #49315410384](https://github.com/Mine-Source/Source-Core/actions/runs/49315410384), sobre el HEAD exacto `2ea2d0b3cf756f354f6a37512142f2d0bb9542b1`, terminó con **10/10 jobs aprobados**: 60 pruebas JUnit, auditoría de compilación de API Spigot, validación de workflows/YAML y traducciones ES/EN, verificación del artefacto, Paper smoke y las seis combinaciones Paper/Spigot/Purpur 1.21.11 en x86_64 y ARM64. Dos clientes simulados verificaron flujos AFK, privacidad de comandos, permisos, menús y persistencia de preferencias tras reconexión. El artefacto `SourceCore-1.0.8` fue generado y verificado. Esto no sustituye la aceptación con jugadores reales, pruebas prolongadas ni carga de producción.
 
@@ -9,7 +9,7 @@
 - [ ] Repetir la validación en cada implementación compatible que vaya a utilizarse; no extrapolar el resultado de Paper a Spigot o Purpur.
 - [ ] Copia de seguridad de `plugins/SourceCore/`, especialmente `data.db`.
 - [ ] Registrar plugins, CPU/RAM, jugadores simultáneos, view-distance, simulation-distance y MSPT inicial.
-- [ ] Instalar `SourceCore-1.0.8.jar`; arrancar con consola visible.
+- [ ] Instalar `SourceCore-1.0.9.jar`; arrancar con consola visible.
 - [ ] Mantener BlockLimiter apagado hasta su sección de prueba.
 - [ ] Preparar dos cuentas; para carga, usar la concurrencia habitual. Spark recomendado.
 
@@ -175,7 +175,7 @@
 - [ ] Desde un plugin de prueba, obtener `SourceCoreApi` por ServicesManager y probar setters de sonidos, notificaciones, actionbar, visibilidad e idioma; al desactivar Preferences, los setters deben ser no-op seguros.
 
 ## 13. Rendimiento y aceptación
-- [ ] Verificar que el JAR contiene las bibliotecas SQLite nativas de Linux `aarch64` y `x86_64`; CI ya arranca Paper, Spigot y Purpur en ambas arquitecturas. Antes de producción, repetir la comprobación en el host ARM64 concreto y con su sistema operativo.
+- [ ] Verificar que el JAR contiene las bibliotecas SQLite nativas de Linux `aarch64` y `x86_64` (el flujo CI comprueba su presencia). La CI actual no arranca servidores Spigot/Purpur ni ejecuta la matriz ARM64; validar esos entornos antes de declarar compatibilidad de ejecución.
 - [ ] En una copia del servidor, aplicar una recomendación de optimización; comprobar que se crea primero una copia previa exacta y que el archivo cambia solo después.
 - [ ] Forzar un fallo de escritura/aplicación; el archivo original debe restaurarse desde la copia previa y esa copia no debe sobrescribirse con el valor nuevo.
 - [ ] Abrir la confirmación de una recomendación y cambiar manualmente el valor del archivo antes de confirmar; SourceCore debe detectar que la recomendación quedó obsoleta, rechazarla y no sobrescribir el cambio manual.
