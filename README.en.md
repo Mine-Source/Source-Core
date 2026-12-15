@@ -7,11 +7,11 @@ a setup wizard and two complete languages.
 > Versión en español (guía completa para principiantes): [README.md](README.md)
 
 
-> **Current stable release:** **SourceCore 1.0.10**. CI runs 63 automated tests, compiles against the Spigot 1.21.11 API, verifies the JAR, and boots Paper and Purpur 1.21.11 servers to check plugin enable, administrative commands, reload, and shutdown. It also verifies the bundled Linux x86_64 and ARM64 SQLite native libraries. **Validation limits:** Spigot has a compile audit but no server smoke test yet. Paper passed startup on x86_64 and ARM64; Paper and Purpur passed on x86_64. Real-player acceptance and sustained load benchmarks remain outstanding. CI is not a performance-under-load certification. Review the [validation plan](PREPRODUCTION-TEST-PLAN.md) and back up existing server data before upgrading. Spanish-language end-user guides are available in [docs/](docs/README.md).
+> **Current stable release:** **SourceCore 1.0.10**. CI runs 63 automated tests, compiles against the Spigot 1.21.11 API, builds official Spigot with BuildTools, and boots Paper, Spigot, and Purpur 1.21.11 servers to check plugin enable, administrative commands, reload, and shutdown. Paper also boots on ARM64 and loads native SQLite; the JAR includes Linux x86_64 and ARM64 native libraries. **Validation limits:** Paper, Spigot, and Purpur passed server smoke tests on x86_64; Paper also passed on ARM64. Real-player acceptance and sustained load benchmarks remain outstanding. CI is not a performance-under-load certification. Review the [validation plan](PREPRODUCTION-TEST-PLAN.md) and back up existing server data before upgrading. Spanish-language end-user guides are available in [docs/](docs/README.md).
 
 ## Requirements and compatibility
 
-- **Paper, Spigot and Purpur 1.21.11**, **Java 21**. Paper and Purpur receive automated server startup smoke tests; Spigot receives an API compile audit only. **Folia and plain Bukkit are not supported.** SourceCore avoids a direct NMS dependency; compatibility-sensitive server operations are isolated behind a platform layer.
+- **Paper, Spigot and Purpur 1.21.11**, **Java 21**. Paper, Spigot, and Purpur receive automated server startup smoke tests; Paper also receives an ARM64 startup test. **Folia and plain Bukkit are not supported.** SourceCore avoids a direct NMS dependency; compatibility-sensitive server operations are isolated behind a platform layer.
 - Optional: **PlaceholderAPI** (placeholders) and **Spark** (detected and recommended for profiling; SourceCore does
   not duplicate it).
 - No database to install: the **SQLite driver is bundled in the JAR** (Maven Shade, JDBC services preserved).

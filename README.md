@@ -7,9 +7,9 @@ SourceCore reúne funciones esenciales para administrar un servidor sin converti
 <details>
 <summary>Estado de la versión — leer antes de instalar</summary>
 
-La versión estable publicada es **SourceCore 1.0.10**. La CI ejecuta 63 pruebas automatizadas, compila contra la API Spigot 1.21.11, verifica el JAR y arranca servidores Paper y Purpur 1.21.11 para probar la activación del plugin, comandos administrativos, recarga y apagado. También comprueba que el JAR incluye los controladores SQLite nativos Linux x86_64 y ARM64.
+La versión estable publicada es **SourceCore 1.0.10**. La CI ejecuta 63 pruebas automatizadas, compila contra la API Spigot 1.21.11, construye Spigot oficial con BuildTools y arranca servidores Paper, Spigot y Purpur 1.21.11 para probar activación, comandos administrativos, recarga y apagado. Paper también arranca en ARM64 y carga SQLite nativo; el JAR incluye bibliotecas nativas Linux x86_64 y ARM64.
 
-**Límites de validación:** Spigot cuenta con auditoría de compilación, pero aún no con smoke test de servidor. Paper sí pasó el arranque en x86_64 y ARM64; Paper y Purpur pasaron en x86_64. Aún faltan aceptación con jugadores reales y benchmark prolongado de carga. No interpretes la CI como certificación de rendimiento bajo carga. Consulta el [plan de validación](PREPRODUCTION-TEST-PLAN.md) y realiza una copia de seguridad antes de actualizar un servidor existente.
+**Límites de validación:** Paper, Spigot y Purpur pasaron smoke tests de servidor en x86_64; Paper también pasó en ARM64. Aún faltan aceptación con jugadores reales y benchmark prolongado de carga. No interpretes la CI como certificación de rendimiento bajo carga. Consulta el [plan de validación](PREPRODUCTION-TEST-PLAN.md) y realiza una copia de seguridad antes de actualizar un servidor existente.
 
 </details>
 
@@ -41,7 +41,7 @@ SourceCore no es un anticheat, no sustituye herramientas especializadas y no pro
 
 ## Compatibilidad
 
-- **Compatibilidad objetivo:** Paper, Spigot y Purpur 1.21.11 (Java 21). CI arranca Paper y Purpur; para Spigot ejecuta una auditoría de compilación, no un smoke test de servidor.
+- **Compatibilidad objetivo:** Paper, Spigot y Purpur 1.21.11 (Java 21). CI ejecuta smoke tests de arranque en Paper, Spigot y Purpur; Paper también está validado en ARM64.
 - **Java:** 21.
 - **PlaceholderAPI:** opcional.
 - **spark:** opcional y recomendado para perfilar problemas.
