@@ -269,7 +269,7 @@ async function dispatchCommands(commands, descriptor, namespace) {
   }
 }
 
-const safeNavigation = /\b(back|return|next|previous|page|close|cancel|help|info|details|modules|players|settings|performance|diagnostics|configuration|worlds|módulos|jugadores|ajustes|rendimiento|diagnóstico|configuración|mundos|volver|regresar|siguiente|anterior|cerrar|cancelar|ayuda|informaci[oó]n)\b/i;
+const safeNavigation = /\b(back|return|next|previous|page|close|cancel|help|info|details|modules|players|settings|performance|diagnostics|diagnose|configuration|worlds|entities|chunks|alerts|setup|server|tools|language|protection|general|player|afk|interactions|preferences|items|redstone|blocks|storage|pending|módulos|jugadores|ajustes|rendimiento|diagnóstico|diagnosticar|configuración|mundos|entidades|alertas|asistente|servidor|herramientas|idioma|protección|proteccion|general|jugador|interacciones|preferencias|objetos|bloques|almacenamiento|pendientes|volver|regresar|siguiente|anterior|cerrar|cancelar|ayuda|informaci[oó]n)\b/i;
 const unsafeAction = /\b(buy|purchase|sell|delete|remove|confirm|claim|withdraw|deposit|transfer|pay|accept|reject|approve|ban|mute|kick|warn|punish|start|stop|enable|disable|reload|give|take|reset|clear|set|add|create|edit|toggle|equip|unequip|collect|redeem|upgrade|craft|reward|join|leave|teleport|buy|comprar|vender|borrar|eliminar|confirmar|reclamar|retirar|depositar|transferir|pagar|aceptar|rechazar|aprobar|expulsar|silenciar|advertir|castigar|iniciar|detener|activar|desactivar|recargar|dar|quitar|reiniciar|limpiar|establecer|agregar|crear|editar|alternar|equipar|desequipar|recoger|canjear|mejorar|fabricar|recompensa|unirse|salir|teletransportar)\b/i;
 
 async function crawlSafeNavigation(bot, window) {
@@ -365,6 +365,23 @@ async function sweepGuiRoot(bot, probe, coverage) {
         exhausted = true;
         break;
       }
+      const fixture = (probe.buttonFixtures || []).find(value => {
+        try { return new RegExp(value.labelPattern, "i").test(candidate.label); } catch { return false; }
+      });
+      const explicitlySafeNavigation = safeNavigation.test(candidate.label) && !unsafeAction.test(candidate.label);
+      if (!fixture && !explicitlySafeNavigation) {
+        check("gui-button-fixture-required:" + probe.id + ":" + candidate.slot, false,
+          "Unclassified GUI action was not clicked. Add a fixture with preconditions, observable postcondition and cleanup: " + candidate.label);
+        report.interactions.push({
+          id: probe.id,
+          kind: "gui-button-not-executed",
+          path: node.path,
+          slot: candidate.slot,
+          label: candidate.label,
+          reason: "No explicit fixture and not recognized as a navigation-only control."
+        });
+        continue;
+      }
       const state = await openGuiPath(bot, probe.command, node.path);
       const item = state?.slots?.[candidate.slot];
       if (!state || !item) {
@@ -377,23 +394,6 @@ async function sweepGuiRoot(bot, probe, coverage) {
       check("gui-button-identity-stable:" + probe.id + ":" + candidate.slot, sameButton,
         "Expected " + candidate.label + " (" + candidate.itemName + ") but found " + label + " (" + item.name + ")");
       if (!sameButton) continue;
-      const fixture = (probe.buttonFixtures || []).find(value => {
-        try { return new RegExp(value.labelPattern, "i").test(label); } catch { return false; }
-      });
-      const explicitlySafeNavigation = safeNavigation.test(label) && !unsafeAction.test(label);
-      if (!fixture && !explicitlySafeNavigation) {
-        check("gui-button-fixture-required:" + probe.id + ":" + candidate.slot, false,
-          "Unclassified GUI action was not clicked. Add a fixture with preconditions, observable postcondition and cleanup: " + label);
-        report.interactions.push({
-          id: probe.id,
-          kind: "gui-button-not-executed",
-          path: node.path,
-          slot: candidate.slot,
-          label,
-          reason: "No explicit fixture and not recognized as a navigation-only control."
-        });
-        continue;
-      }
       const beforeMessages = bot.qaMessages.length;
       const preCommandResults = [];
       if (fixture) {
@@ -734,14 +734,17 @@ async function soak(runtime) {
 
 async function stopServer() {
   if (rcon) {
-    try { await rcon.send("save-all flush"); } catch {}
-    try { await rcon.send("stop"); } catch {}
-    try { await rcon.end(); } catch {}
+    const connection = rcon;
     rcon = null;
+    try { await Promise.race([connection.send("save-all flush"), sleep(5000)]); } catch {}
+    try { await Promise.race([connection.send("stop"), sleep(3000)]); } catch {}
+    try { await Promise.race([connection.end(), sleep(2000)]); } catch {}
   }
   if (serverProcess) {
     const process = serverProcess;
-    await Promise.race([new Promise(resolve => process.once("close", resolve)), sleep(30000)]);
+    if (process.exitCode === null && process.signalCode === null) {
+      await Promise.race([new Promise(resolve => process.once("close", resolve)), sleep(30000)]);
+    }
     if (process.exitCode === null && process.signalCode === null) {
       process.kill("SIGTERM");
       await sleep(1500);
