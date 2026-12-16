@@ -195,7 +195,7 @@ async function dispatchCommands(commands, descriptor, namespace) {
 }
 
 const safeNavigation = /\b(back|return|next|previous|page|close|cancel|help|info|details|volver|regresar|siguiente|anterior|cerrar|cancelar|ayuda|informaci[oó]n)\b/i;
-const unsafeAction = /\b(buy|purchase|sell|delete|remove|confirm|claim|withdraw|deposit|ban|mute|kick|start|stop|enable|disable|comprar|vender|borrar|eliminar|confirmar|reclamar|retirar|depositar|expulsar|silenciar|activar|desactivar)\b/i;
+const unsafeAction = /\b(buy|purchase|sell|delete|remove|confirm|claim|withdraw|deposit|transfer|pay|accept|reject|approve|ban|mute|kick|warn|punish|start|stop|enable|disable|reload|give|take|reset|clear|set|add|create|edit|toggle|equip|unequip|collect|redeem|upgrade|craft|reward|join|leave|teleport|buy|comprar|vender|borrar|eliminar|confirmar|reclamar|retirar|depositar|transferir|pagar|aceptar|rechazar|aprobar|expulsar|silenciar|advertir|castigar|iniciar|detener|activar|desactivar|recargar|dar|quitar|reiniciar|limpiar|establecer|agregar|crear|editar|alternar|equipar|desequipar|recoger|canjear|mejorar|fabricar|recompensa|unirse|salir|teletransportar)\b/i;
 
 async function crawlSafeNavigation(bot, window) {
   if (!window) return 0;
