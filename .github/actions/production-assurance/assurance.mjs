@@ -573,6 +573,16 @@ async function runScenarios(scenarios) {
             Boolean(target && new RegExp(step.expectedTargetMessagePattern, "i").test(targetTranscript)),
             targetTranscript.slice(-5000));
         }
+
+        if (Number.isFinite(Number(step.expectedActorDistanceToTargetMax))) {
+          const actorPosition = bot.entity?.position;
+          const targetPosition = target?.entity?.position;
+          const distance = actorPosition && targetPosition ? actorPosition.distanceTo(targetPosition) : Number.POSITIVE_INFINITY;
+          check("scenario-actor-distance:" + stepId,
+            distance <= Number(step.expectedActorDistanceToTargetMax),
+            "distance=" + distance + ", max=" + step.expectedActorDistanceToTargetMax);
+          scenarioEvidence.steps.push({ id: stepId, actorDistanceToTarget: distance });
+        }
         if (step.expectedWindowPattern) {
           check("scenario-window:" + stepId,
             Boolean(result.window && new RegExp(step.expectedWindowPattern, "i").test(String(result.window.title || ""))),
@@ -603,6 +613,28 @@ async function runScenarios(scenarios) {
             !/unknown command|error|failed|exception/i.test(output), output);
         } catch (error) {
           check("scenario-cleanup:" + scenario.id + ":exception", false, error?.message || String(error));
+        }
+      }
+      for (const step of scenario.cleanupSteps || []) {
+        const actorName = step.actor === "guest" ? "SourceQAGuest" : "SourceQAAdmin";
+        const bot = actors.get(actorName);
+        if (!bot || !step.command) {
+          check("scenario-cleanup-step-actor:" + scenario.id, false, actorName);
+          continue;
+        }
+        try {
+          const command = replaceScenarioTokens(step.command);
+          const result = await invoke(bot, command, Math.max(200, Math.min(3000, Number(step.waitMs || 350))));
+          scenarioEvidence.cleanup.push({
+            actor: actorName,
+            command,
+            messages: result.messages.slice(0, 40)
+          });
+          check("scenario-cleanup-step-known:" + scenario.id + ":" + scenarioEvidence.cleanup.length,
+            !result.messages.some(message => /unknown command|unknown or incomplete command/i.test(message)),
+            result.messages.slice(-6).join(" | "));
+        } catch (error) {
+          check("scenario-cleanup-step:" + scenario.id + ":exception", false, error?.message || String(error));
         }
       }
     }
@@ -753,6 +785,17 @@ async function validateStatic(manifest) {
     check("feature-has-executable-probe:" + feature.id, Array.isArray(feature.probes) && feature.probes.length > 0 && feature.probes.every(id => ids.has(id)), JSON.stringify(feature.probes));
   }
   check("runtime-load-settings", Number(manifest.runtime?.bots || 0) >= 2 && Number(manifest.runtime?.durationSeconds || 0) >= 30, "at least two clients and 30 seconds required");
+  const scenarioIds = new Set();
+  for (const scenario of manifest.scenarios || []) {
+    check("scenario-id-unique:" + scenario.id, Boolean(scenario.id) && !scenarioIds.has(scenario.id), scenario.id);
+    scenarioIds.add(scenario.id);
+    check("scenario-has-steps:" + scenario.id, Array.isArray(scenario.steps) && scenario.steps.length > 0, "scenario needs steps");
+    if (scenario.stateChanges === true) {
+      check("scenario-has-cleanup:" + scenario.id,
+        (scenario.cleanupCommands || []).length + (scenario.cleanupSteps || []).length > 0,
+        "State-changing scenarios must declare RCON cleanupCommands or player cleanupSteps.");
+    }
+  }
   return { descriptor, commands };
 }
 
