@@ -2,9 +2,11 @@ package dev.sourcecore.util;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
-import net.kyori.adventure.text.serializer.bungeecord.BungeeComponentSerializer;
+import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.api.chat.BaseComponent;
+import net.md_5.bungee.api.chat.TextComponent;
+import net.md_5.bungee.chat.ComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.World;
@@ -28,13 +30,124 @@ public final class Platform {
         return component == null ? "" : LEGACY.serialize(component);
     }
 
-    static BaseComponent[] bungee(Component component) {
-        return BungeeComponentSerializer.get().serialize(component == null ? Component.empty() : component);
+    /**
+     * Converts Adventure JSON to Bukkit/Spigot chat components without invoking
+     * Bungee's static Gson parser, which is not binary-compatible with every server Gson.
+     */
+    static BaseComponent[] spigotComponents(Component component) {
+        Component safe = component == null ? Component.empty() : component;
+        try {
+            com.google.gson.JsonElement json = GsonComponentSerializer.gson().serializeToTree(safe);
+            BaseComponent[] converted = convertSpigotComponent(json);
+            return converted.length == 0
+                    ? TextComponent.fromLegacyText(LEGACY.serialize(safe))
+                    : converted;
+        } catch (LinkageError | RuntimeException ex) {
+            // Preserve readable output if a server exposes an incompatible component runtime.
+            return TextComponent.fromLegacyText(LEGACY.serialize(safe));
+        }
+    }
+
+    private static BaseComponent[] convertSpigotComponent(com.google.gson.JsonElement element) {
+        if (element == null || element.isJsonNull()) {
+            return new BaseComponent[0];
+        }
+        if (element.isJsonArray()) {
+            java.util.List<BaseComponent> result = new java.util.ArrayList<>();
+            for (com.google.gson.JsonElement child : element.getAsJsonArray()) {
+                java.util.Collections.addAll(result, convertSpigotComponent(child));
+            }
+            return result.toArray(BaseComponent[]::new);
+        }
+        if (element.isJsonPrimitive()) {
+            return TextComponent.fromLegacyText(element.getAsString());
+        }
+        if (!element.isJsonObject()) {
+            return new BaseComponent[0];
+        }
+
+        com.google.gson.JsonObject object = element.getAsJsonObject();
+        String text = object.has("text") && object.get("text").isJsonPrimitive()
+                ? object.get("text").getAsString()
+                : object.has("translate") ? object.get("translate").getAsString()
+                : object.has("keybind") ? object.get("keybind").getAsString()
+                : object.has("selector") ? object.get("selector").getAsString() : "";
+        TextComponent converted = new TextComponent(text);
+
+        if (object.has("color") && object.get("color").isJsonPrimitive()) {
+            String color = object.get("color").getAsString();
+            try {
+                converted.setColor(color.startsWith("#")
+                        ? net.md_5.bungee.api.ChatColor.of(color)
+                        : net.md_5.bungee.api.ChatColor.valueOf(color.toUpperCase(java.util.Locale.ROOT)));
+            } catch (IllegalArgumentException ignored) {
+                // Unknown/custom color names are omitted; text and supported formatting remain.
+            }
+        }
+        if (object.has("bold")) converted.setBold(object.get("bold").getAsBoolean());
+        if (object.has("italic")) converted.setItalic(object.get("italic").getAsBoolean());
+        if (object.has("underlined")) converted.setUnderlined(object.get("underlined").getAsBoolean());
+        if (object.has("strikethrough")) converted.setStrikethrough(object.get("strikethrough").getAsBoolean());
+        if (object.has("obfuscated")) converted.setObfuscated(object.get("obfuscated").getAsBoolean());
+        if (object.has("insertion")) converted.setInsertion(object.get("insertion").getAsString());
+
+        com.google.gson.JsonElement clickElement = object.has("click_event")
+                ? object.get("click_event") : object.get("clickEvent");
+        if (clickElement != null && clickElement.isJsonObject()) {
+            com.google.gson.JsonObject event = clickElement.getAsJsonObject();
+            String action = event.has("action") ? event.get("action").getAsString() : "";
+            String valueKey = event.has("command") ? "command"
+                    : event.has("url") ? "url"
+                    : event.has("page") ? "page"
+                    : event.has("value") ? "value" : null;
+            if (valueKey != null) {
+                net.md_5.bungee.api.chat.ClickEvent.Action mapped = switch (action) {
+                    case "open_url" -> net.md_5.bungee.api.chat.ClickEvent.Action.OPEN_URL;
+                    case "open_file" -> net.md_5.bungee.api.chat.ClickEvent.Action.OPEN_FILE;
+                    case "run_command" -> net.md_5.bungee.api.chat.ClickEvent.Action.RUN_COMMAND;
+                    case "suggest_command" -> net.md_5.bungee.api.chat.ClickEvent.Action.SUGGEST_COMMAND;
+                    case "change_page" -> net.md_5.bungee.api.chat.ClickEvent.Action.CHANGE_PAGE;
+                    case "copy_to_clipboard" -> net.md_5.bungee.api.chat.ClickEvent.Action.COPY_TO_CLIPBOARD;
+                    default -> null;
+                };
+                if (mapped != null) {
+                    converted.setClickEvent(new net.md_5.bungee.api.chat.ClickEvent(
+                            mapped, event.get(valueKey).getAsString()));
+                }
+            }
+        }
+
+        com.google.gson.JsonElement hoverElement = object.has("hover_event")
+                ? object.get("hover_event") : object.get("hoverEvent");
+        if (hoverElement != null && hoverElement.isJsonObject()) {
+            com.google.gson.JsonObject event = hoverElement.getAsJsonObject();
+            String action = event.has("action") ? event.get("action").getAsString() : "";
+            if ("show_text".equals(action)) {
+                com.google.gson.JsonElement value = event.has("contents")
+                        ? event.get("contents") : event.get("value");
+                if (value != null && !value.isJsonNull()) {
+                    BaseComponent[] hover = convertSpigotComponent(value);
+                    if (hover.length > 0) {
+                        converted.setHoverEvent(new net.md_5.bungee.api.chat.HoverEvent(
+                                net.md_5.bungee.api.chat.HoverEvent.Action.SHOW_TEXT, hover));
+                    }
+                }
+            }
+        }
+
+        if (object.has("extra") && object.get("extra").isJsonArray()) {
+            for (com.google.gson.JsonElement child : object.getAsJsonArray("extra")) {
+                for (BaseComponent extra : convertSpigotComponent(child)) {
+                    converted.addExtra(extra);
+                }
+            }
+        }
+        return new BaseComponent[]{converted};
     }
 
     public static void send(CommandSender sender, Component component) {
         if (sender != null && component != null) {
-            sender.spigot().sendMessage(bungee(component));
+            sender.spigot().sendMessage(spigotComponents(component));
         }
     }
 
@@ -43,7 +156,7 @@ public final class Platform {
         if (player == null || component == null) {
             return;
         }
-        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, bungee(component));
+        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, spigotComponents(component));
     }
 
     private Platform() {

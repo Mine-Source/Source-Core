@@ -88,6 +88,16 @@ try {
   fs.writeSync(consoleFd, 'op LoadBot00\n');
   await sleep(2_000);
   const admin = active[0];
+  const commandMessages = [];
+  admin.on('message', message => commandMessages.push(message.toString()));
+  for (const command of ['/help', '/list']) {
+    const before = commandMessages.length;
+    admin.chat(command);
+    await sleep(2_000);
+    if (commandMessages.length === before) {
+      failures.push(`Player command produced no response: ${command}`);
+    }
+  }
   for (const command of ['/sourcecore info', '/sourcecore modules list', '/sourcecore diagnose text', '/sourcecore reload']) {
     admin.chat(command);
     await sleep(1_500);

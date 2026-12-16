@@ -6,7 +6,7 @@
 
     <groupId>dev.sourcecore</groupId>
     <artifactId>SourceCore</artifactId>
-    <version>1.0.10</version>
+    <version>1.0.11</version>
     <packaging>jar</packaging>
     <name>SourceCore</name>
     <description>SourceCore - The essentials, perfected.</description>
@@ -50,8 +50,8 @@
         </dependency>
         <dependency>
             <groupId>net.kyori</groupId>
-            <artifactId>adventure-text-serializer-bungeecord</artifactId>
-            <version>4.4.1</version>
+            <artifactId>adventure-text-serializer-gson</artifactId>
+            <version>4.25.0</version>
         </dependency>
         <dependency>
             <groupId>org.jspecify</groupId>

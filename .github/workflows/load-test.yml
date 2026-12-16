@@ -57,7 +57,12 @@ jobs:
           npm install --no-save --no-audit --no-fund mineflayer@4.39.1
 
       - name: Build production JAR
-        run: mvn -B -ntp clean package
+        run: |
+          set -euo pipefail
+          mvn -B -ntp clean package
+          VERSION="$(python3 -c 'import xml.etree.ElementTree as ET; r=ET.parse("pom.xml").getroot(); n={"m":"http://maven.apache.org/POM/4.0.0"}; print(r.find("m:version", n).text)')"
+          test -n "$VERSION"
+          echo "SOURCECORE_VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Download and verify Paper 1.21.11
         env:
@@ -184,7 +189,7 @@ jobs:
           printf 'sourcecore info\nstop\n' > server.stdin
           wait "$SERVER_PID"
           trap - EXIT
-          grep -q 'Enabling SourceCore v1.0.10' restart.log
+          grep -q "Enabling SourceCore v${SOURCECORE_VERSION}" restart.log
           grep -q 'Stopping server' restart.log
           if grep -Eiq 'Error occurred while enabling SourceCore|NoClassDefFoundError|OutOfMemoryError|SourceCore.*(ERROR|SEVERE)|Error SQL:' restart.log; then
             tail -n 160 restart.log
