@@ -158,9 +158,11 @@ jobs:
           assert not connection.execute("PRAGMA foreign_key_check").fetchall(), "SQLite foreign key violations found"
           version = connection.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
           players = connection.execute("SELECT COUNT(*) FROM player_data").fetchone()[0]
+          preference_rows = connection.execute("SELECT COUNT(*) FROM player_data WHERE ptime=13000 AND pweather='DOWNFALL' AND language='en_US'").fetchone()[0]
           assert version == 2, f"Expected schema version 2, got {version}"
           assert players >= 30, f"Expected at least 30 persisted simulated players, got {players}"
-          print(f"SQLite OK: schema={version}, persisted_players={players}, bytes={db.stat().st_size}")
+          assert preference_rows >= 30, f"Expected at least 30 players with all concurrent preferences persisted, got {preference_rows}"
+          print(f"SQLite OK: schema={version}, persisted_players={players}, preference_rows={preference_rows}, bytes={db.stat().st_size}")
           connection.close()
           PY
 
@@ -203,9 +205,10 @@ jobs:
           integrity = connection.execute("PRAGMA integrity_check").fetchone()[0]
           version = connection.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
           players = connection.execute("SELECT COUNT(*) FROM player_data").fetchone()[0]
+          preference_rows = connection.execute("SELECT COUNT(*) FROM player_data WHERE ptime=13000 AND pweather='DOWNFALL' AND language='en_US'").fetchone()[0]
           assert integrity == "ok", f"SQLite integrity_check failed after restart: {integrity}"
-          assert version == 2 and players >= 30, f"Persisted state changed after restart: schema={version}, players={players}"
-          print(f"SQLite restart OK: schema={version}, persisted_players={players}")
+          assert version == 2 and players >= 30 and preference_rows >= 30, f"Persisted state changed after restart: schema={version}, players={players}, preference_rows={preference_rows}"
+          print(f"SQLite restart OK: schema={version}, persisted_players={players}, preference_rows={preference_rows}")
           connection.close()
           PY
 
