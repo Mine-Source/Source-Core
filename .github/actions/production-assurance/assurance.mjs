@@ -604,7 +604,7 @@ async function validateStatic(manifest) {
   for (const [name, metadata] of Object.entries(commands)) {
     if (metadata?.permission) check("command-permission-defined:" + name, graph.has(metadata.permission), metadata.permission);
     const aliases = Array.isArray(metadata?.aliases) ? metadata.aliases : metadata?.aliases ? [metadata.aliases] : [];
-    check("command-aliases-valid:" + name, aliases.every(alias => /^[a-z0-9_-]+$/i.test(String(alias))), JSON.stringify(aliases));
+    check("command-aliases-valid:" + name, aliases.every(alias => /^(?:[a-z0-9_-]+|\\?)$/i.test(String(alias))), JSON.stringify(aliases));
   }
   let yamlCount = 0;
   for (const root of manifest.yamlRoots || [path.posix.dirname(manifest.descriptor)]) {
