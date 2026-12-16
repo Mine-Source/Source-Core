@@ -24,8 +24,10 @@ class PlatformTest {
         BaseComponent[] serialized = Platform.bungee(component);
 
         assertTrue(serialized.length > 0);
-        assertEquals(Action.RUN_COMMAND, findClick(serialized).getAction());
-        assertNotNull(findHover(serialized));
+        net.md_5.bungee.api.chat.ClickEvent click = findClick(serialized);
+        assertNotNull(click, "Serialized component must retain its click event");
+        assertEquals(Action.RUN_COMMAND, click.getAction());
+        assertNotNull(findHover(serialized), "Serialized component must retain its hover event");
     }
 
     private static net.md_5.bungee.api.chat.ClickEvent findClick(BaseComponent[] components) {
