@@ -70,6 +70,12 @@ jobs:
           test -s "$JAR"
           unzip -t "$JAR" >/dev/null
           unzip -l "$JAR" | grep -q 'plugin.yml'
+          unzip -l "$JAR" | grep -q 'dev/sourcecore/libs/kyori/adventure/text/Component.class'
+          unzip -l "$JAR" | grep -q 'dev/sourcecore/libs/kyori/adventure/text/serializer/bungeecord/BungeeComponentSerializer.class'
+          if unzip -l "$JAR" | grep -q 'net/kyori/adventure/'; then
+            echo "Unrelocated Adventure classes detected in the release JAR." >&2
+            exit 1
+          fi
           unzip -l "$JAR" | grep -q 'org/sqlite/JDBC.class'
           unzip -l "$JAR" | grep -q 'org/sqlite/native/Linux/aarch64/libsqlitejdbc.so'
           unzip -l "$JAR" | grep -q 'org/sqlite/native/Linux/x86_64/libsqlitejdbc.so'
