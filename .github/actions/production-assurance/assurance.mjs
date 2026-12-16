@@ -23,7 +23,7 @@ function check(name, condition, details = "") {
   report.checks.push({ name, passed: Boolean(condition), details: String(details || "") });
   if (condition) report.summary.passed++;
   else report.summary.failed++;
-  if (!condition) throw new Error(name + ": " + (details || "assertion failed"));
+  return Boolean(condition);
 }
 function sleep(ms) { return delay(ms); }
 function readLog() { try { return fs.readFileSync(logPath, "utf8"); } catch { return ""; } }
@@ -432,6 +432,7 @@ async function main(manifest) {
     try { if (bots[0].currentWindow) bots[0].closeWindow(bots[0].currentWindow); } catch {}
   }
   scanRuntimeLog();
+  if (report.summary.failed > 0) throw new Error("Common assurance recorded " + report.summary.failed + " failed assertions; review the report for all findings.");
 }
 
 let fatalError = null;
