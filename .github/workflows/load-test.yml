@@ -143,6 +143,72 @@ jobs:
           fi
           if [[ -f staging/server.log ]]; then tail -n 250 staging/server.log > staging/server-log-tail.txt; fi
 
+      - name: Verify SQLite integrity and saved player records
+        if: success()
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+          db = Path("staging/plugins/SourceCore/data.db")
+          assert db.is_file() and db.stat().st_size > 0, f"SQLite database missing: {db}"
+          connection = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=10)
+          integrity = connection.execute("PRAGMA integrity_check").fetchone()[0]
+          assert integrity == "ok", f"SQLite integrity_check failed: {integrity}"
+          assert not connection.execute("PRAGMA foreign_key_check").fetchall(), "SQLite foreign key violations found"
+          version = connection.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
+          players = connection.execute("SELECT COUNT(*) FROM player_data").fetchone()[0]
+          assert version == 2, f"Expected schema version 2, got {version}"
+          assert players >= 30, f"Expected at least 30 persisted simulated players, got {players}"
+          print(f"SQLite OK: schema={version}, persisted_players={players}, bytes={db.stat().st_size}")
+          connection.close()
+          PY
+
+      - name: Restart Paper against the existing database
+        if: success()
+        working-directory: staging
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          exec 3<>server.stdin
+          timeout 300s java -Xms2G -Xmx4G -XX:+UseG1GC -jar paper.jar --nogui < server.stdin > restart.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill -TERM "$SERVER_PID" 2>/dev/null || true' EXIT
+          READY=false
+          for attempt in $(seq 1 240); do
+            if grep -q 'Done (' restart.log && grep -q 'Enabling SourceCore' restart.log; then READY=true; break; fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then tail -n 120 restart.log; exit 1; fi
+            sleep 1
+          done
+          test "$READY" = true || { tail -n 120 restart.log; exit 1; }
+          printf 'sourcecore info\nstop\n' > server.stdin
+          wait "$SERVER_PID"
+          trap - EXIT
+          grep -q 'Enabling SourceCore v1.0.10' restart.log
+          grep -q 'Stopping server' restart.log
+          if grep -Eiq 'Error occurred while enabling SourceCore|NoClassDefFoundError|OutOfMemoryError|SourceCore.*(ERROR|SEVERE)|Error SQL:' restart.log; then
+            tail -n 160 restart.log
+            exit 1
+          fi
+
+      - name: Verify SQLite after restart
+        if: success()
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+          db = Path("staging/plugins/SourceCore/data.db")
+          connection = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=10)
+          integrity = connection.execute("PRAGMA integrity_check").fetchone()[0]
+          version = connection.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
+          players = connection.execute("SELECT COUNT(*) FROM player_data").fetchone()[0]
+          assert integrity == "ok", f"SQLite integrity_check failed after restart: {integrity}"
+          assert version == 2 and players >= 30, f"Persisted state changed after restart: schema={version}, players={players}"
+          print(f"SQLite restart OK: schema={version}, persisted_players={players}")
+          connection.close()
+          PY
+
       - name: Reject server errors and attach diagnostics
         if: always()
         run: |
@@ -159,6 +225,7 @@ jobs:
           name: sourcecore-load-test-${{ github.run_id }}
           path: |
             staging/server.log
+            staging/restart.log
             staging/server-log-tail.txt
             staging/process-metrics.txt
           if-no-files-found: warn
