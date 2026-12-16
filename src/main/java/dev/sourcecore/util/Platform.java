@@ -31,126 +31,76 @@ public final class Platform {
     }
 
     /**
-     * Converts Adventure components to the legacy chat format exposed by the Bukkit/Spigot API.
-     * The net.md_5 classes are part of the server API; this does not add BungeeCord proxy support.
+     * Converts Adventure JSON to Bukkit/Spigot chat components without invoking
+     * Bungee's static Gson parser, which is not binary-compatible with every server Gson.
      */
     static BaseComponent[] spigotComponents(Component component) {
         Component safe = component == null ? Component.empty() : component;
         try {
-            var json = GsonComponentSerializer.gson().serializeToTree(safe);
-            var sourceEvents = new com.google.gson.JsonParser().parse(json.toString());
-            normalizeSpigotEvents(json);
-            stripSpigotHoverEvents(json);
-            BaseComponent[] converted = ComponentSerializer.parse(json.toString());
-            if (converted == null) {
-                return TextComponent.fromLegacyText(LEGACY.serialize(safe));
-            }
-            // Bungee's legacy Gson adapter can silently ignore modern click-event payload
-            // keys even after normalization. Restore them from the original Adventure JSON.
-            restoreSpigotClickEvents(sourceEvents, converted);
-            restoreSpigotHoverEvents(sourceEvents, converted);
-            return converted;
+            com.google.gson.JsonElement json = GsonComponentSerializer.gson().serializeToTree(safe);
+            BaseComponent[] converted = convertSpigotComponent(json);
+            return converted.length == 0
+                    ? TextComponent.fromLegacyText(LEGACY.serialize(safe))
+                    : converted;
         } catch (LinkageError | RuntimeException ex) {
-            ex.printStackTrace();
-            // Keep messages usable if a server exposes an incompatible component runtime.
+            // Preserve readable output if a server exposes an incompatible component runtime.
             return TextComponent.fromLegacyText(LEGACY.serialize(safe));
         }
     }
 
-    private static void stripSpigotHoverEvents(com.google.gson.JsonElement element) {
+    private static BaseComponent[] convertSpigotComponent(com.google.gson.JsonElement element) {
         if (element == null || element.isJsonNull()) {
-            return;
+            return new BaseComponent[0];
         }
         if (element.isJsonArray()) {
+            java.util.List<BaseComponent> result = new java.util.ArrayList<>();
             for (com.google.gson.JsonElement child : element.getAsJsonArray()) {
-                stripSpigotHoverEvents(child);
+                java.util.Collections.addAll(result, convertSpigotComponent(child));
             }
-            return;
+            return result.toArray(BaseComponent[]::new);
+        }
+        if (element.isJsonPrimitive()) {
+            return TextComponent.fromLegacyText(element.getAsString());
         }
         if (!element.isJsonObject()) {
-            return;
+            return new BaseComponent[0];
         }
+
         com.google.gson.JsonObject object = element.getAsJsonObject();
-        object.remove("hover_event");
-        object.remove("hoverEvent");
-        object.remove("click_event");
-        object.remove("clickEvent");
-        for (var entry : object.entrySet()) {
-            stripSpigotHoverEvents(entry.getValue());
-        }
-    }
+        String text = object.has("text") && object.get("text").isJsonPrimitive()
+                ? object.get("text").getAsString()
+                : object.has("translate") ? object.get("translate").getAsString()
+                : object.has("keybind") ? object.get("keybind").getAsString()
+                : object.has("selector") ? object.get("selector").getAsString() : "";
+        TextComponent converted = new TextComponent(text);
 
-    private static void restoreSpigotHoverEvents(com.google.gson.JsonElement source, BaseComponent[] target) {
-        if (source == null || target == null) {
-            return;
-        }
-        if (source.isJsonArray()) {
-            com.google.gson.JsonArray sourceArray = source.getAsJsonArray();
-            for (int i = 0; i < Math.min(sourceArray.size(), target.length); i++) {
-                restoreSpigotHoverEvents(sourceArray.get(i), new BaseComponent[]{target[i]});
-            }
-            return;
-        }
-        if (!source.isJsonObject() || target.length == 0 || target[0] == null) {
-            return;
-        }
-
-        com.google.gson.JsonObject object = source.getAsJsonObject();
-        BaseComponent component = target[0];
-        String eventKey = object.has("hover_event") ? "hover_event" : "hoverEvent";
-        if (object.has(eventKey) && object.get(eventKey).isJsonObject()) {
-            com.google.gson.JsonObject event = object.getAsJsonObject(eventKey);
-            String action = event.has("action") ? event.get("action").getAsString() : "";
-            if ("show_text".equals(action)) {
-                com.google.gson.JsonElement contents = event.has("contents")
-                        ? event.get("contents") : event.get("value");
-                if (contents != null && !contents.isJsonNull()) {
-                    BaseComponent[] hover = contents.isJsonPrimitive()
-                            ? TextComponent.fromLegacyText(contents.getAsString())
-                            : ComponentSerializer.parse(contents.toString());
-                    component.setHoverEvent(new net.md_5.bungee.api.chat.HoverEvent(
-                            net.md_5.bungee.api.chat.HoverEvent.Action.SHOW_TEXT, hover));
-                }
+        if (object.has("color") && object.get("color").isJsonPrimitive()) {
+            String color = object.get("color").getAsString();
+            try {
+                converted.setColor(color.startsWith("#")
+                        ? net.md_5.bungee.api.ChatColor.of(color)
+                        : net.md_5.bungee.api.ChatColor.valueOf(color.toUpperCase(java.util.Locale.ROOT)));
+            } catch (IllegalArgumentException ignored) {
+                // Unknown/custom color names are omitted; text and supported formatting remain.
             }
         }
+        if (object.has("bold")) converted.setBold(object.get("bold").getAsBoolean());
+        if (object.has("italic")) converted.setItalic(object.get("italic").getAsBoolean());
+        if (object.has("underlined")) converted.setUnderlined(object.get("underlined").getAsBoolean());
+        if (object.has("strikethrough")) converted.setStrikethrough(object.get("strikethrough").getAsBoolean());
+        if (object.has("obfuscated")) converted.setObfuscated(object.get("obfuscated").getAsBoolean());
+        if (object.has("insertion")) converted.setInsertion(object.get("insertion").getAsString());
 
-        com.google.gson.JsonElement extras = object.get("extra");
-        java.util.List<BaseComponent> children = component.getExtra();
-        if (extras != null && extras.isJsonArray() && children != null) {
-            com.google.gson.JsonArray sourceChildren = extras.getAsJsonArray();
-            for (int i = 0; i < Math.min(sourceChildren.size(), children.size()); i++) {
-                restoreSpigotHoverEvents(sourceChildren.get(i), new BaseComponent[]{children.get(i)});
-            }
-        }
-    }
-
-    private static void restoreSpigotClickEvents(com.google.gson.JsonElement source, BaseComponent[] target) {
-        if (source == null || target == null) {
-            return;
-        }
-        if (source.isJsonArray()) {
-            com.google.gson.JsonArray sourceArray = source.getAsJsonArray();
-            for (int i = 0; i < Math.min(sourceArray.size(), target.length); i++) {
-                restoreSpigotClickEvents(sourceArray.get(i), new BaseComponent[]{target[i]});
-            }
-            return;
-        }
-        if (!source.isJsonObject() || target.length == 0 || target[0] == null) {
-            return;
-        }
-
-        com.google.gson.JsonObject object = source.getAsJsonObject();
-        BaseComponent component = target[0];
-        String eventKey = object.has("clickEvent") ? "clickEvent" : "click_event";
-        if (object.has(eventKey) && object.get(eventKey).isJsonObject()) {
-            com.google.gson.JsonObject event = object.getAsJsonObject(eventKey);
+        com.google.gson.JsonElement clickElement = object.has("click_event")
+                ? object.get("click_event") : object.get("clickEvent");
+        if (clickElement != null && clickElement.isJsonObject()) {
+            com.google.gson.JsonObject event = clickElement.getAsJsonObject();
             String action = event.has("action") ? event.get("action").getAsString() : "";
             String valueKey = event.has("command") ? "command"
                     : event.has("url") ? "url"
                     : event.has("page") ? "page"
                     : event.has("value") ? "value" : null;
             if (valueKey != null) {
-                String value = event.get(valueKey).getAsString();
                 net.md_5.bungee.api.chat.ClickEvent.Action mapped = switch (action) {
                     case "open_url" -> net.md_5.bungee.api.chat.ClickEvent.Action.OPEN_URL;
                     case "open_file" -> net.md_5.bungee.api.chat.ClickEvent.Action.OPEN_FILE;
@@ -161,78 +111,38 @@ public final class Platform {
                     default -> null;
                 };
                 if (mapped != null) {
-                    component.setClickEvent(new net.md_5.bungee.api.chat.ClickEvent(mapped, value));
+                    converted.setClickEvent(new net.md_5.bungee.api.chat.ClickEvent(
+                            mapped, event.get(valueKey).getAsString()));
                 }
             }
         }
 
-        com.google.gson.JsonElement extras = object.get("extra");
-        java.util.List<BaseComponent> children = component.getExtra();
-        if (extras != null && extras.isJsonArray() && children != null) {
-            com.google.gson.JsonArray sourceChildren = extras.getAsJsonArray();
-            for (int i = 0; i < Math.min(sourceChildren.size(), children.size()); i++) {
-                restoreSpigotClickEvents(sourceChildren.get(i), new BaseComponent[]{children.get(i)});
-            }
-        }
-    }
-
-    /**
-     * Adventure 4.25 emits the modern snake_case event representation. The
-     * Bukkit/Spigot BaseComponent serializer consumes the legacy camelCase form.
-     */
-    private static void normalizeSpigotEvents(com.google.gson.JsonElement element) {
-        if (element == null || element.isJsonNull()) {
-            return;
-        }
-        if (element.isJsonArray()) {
-            for (com.google.gson.JsonElement child : element.getAsJsonArray()) {
-                normalizeSpigotEvents(child);
-            }
-            return;
-        }
-        if (!element.isJsonObject()) {
-            return;
-        }
-
-        com.google.gson.JsonObject object = element.getAsJsonObject();
-        for (var entry : object.entrySet()) {
-            normalizeSpigotEvents(entry.getValue());
-        }
-
-        if (object.has("click_event")) {
-            com.google.gson.JsonObject event = object.remove("click_event").getAsJsonObject();
-            String payloadKey = event.has("command") ? "command"
-                    : event.has("url") ? "url"
-                    : event.has("page") ? "page" : null;
-            if (payloadKey != null) {
-                com.google.gson.JsonElement payload = event.remove(payloadKey);
-                event.add("value", payload.isJsonPrimitive()
-                        ? new com.google.gson.JsonPrimitive(payload.getAsString()) : payload);
-            }
-            object.add("clickEvent", event);
-        }
-
-        if (object.has("hover_event")) {
-            com.google.gson.JsonObject event = object.remove("hover_event").getAsJsonObject();
-            com.google.gson.JsonElement contents = event.remove("contents");
-            if (contents != null) {
-                if ("show_text".equals(event.has("action") ? event.get("action").getAsString() : "")
-                        && !contents.isJsonArray()) {
-                    com.google.gson.JsonArray legacyValue = new com.google.gson.JsonArray();
-                    if (contents.isJsonPrimitive()) {
-                        com.google.gson.JsonObject text = new com.google.gson.JsonObject();
-                        text.add("text", contents);
-                        legacyValue.add(text);
-                    } else {
-                        legacyValue.add(contents);
+        com.google.gson.JsonElement hoverElement = object.has("hover_event")
+                ? object.get("hover_event") : object.get("hoverEvent");
+        if (hoverElement != null && hoverElement.isJsonObject()) {
+            com.google.gson.JsonObject event = hoverElement.getAsJsonObject();
+            String action = event.has("action") ? event.get("action").getAsString() : "";
+            if ("show_text".equals(action)) {
+                com.google.gson.JsonElement value = event.has("contents")
+                        ? event.get("contents") : event.get("value");
+                if (value != null && !value.isJsonNull()) {
+                    BaseComponent[] hover = convertSpigotComponent(value);
+                    if (hover.length > 0) {
+                        converted.setHoverEvent(new net.md_5.bungee.api.chat.HoverEvent(
+                                net.md_5.bungee.api.chat.HoverEvent.Action.SHOW_TEXT, hover));
                     }
-                    event.add("value", legacyValue);
-                } else {
-                    event.add("value", contents);
                 }
             }
-            object.add("hoverEvent", event);
         }
+
+        if (object.has("extra") && object.get("extra").isJsonArray()) {
+            for (com.google.gson.JsonElement child : object.getAsJsonArray("extra")) {
+                for (BaseComponent extra : convertSpigotComponent(child)) {
+                    converted.addExtra(extra);
+                }
+            }
+        }
+        return new BaseComponent[]{converted};
     }
 
     public static void send(CommandSender sender, Component component) {
