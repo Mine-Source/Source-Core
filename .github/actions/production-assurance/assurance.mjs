@@ -816,6 +816,13 @@ async function validateStatic(manifest) {
   check("permission-inheritance-acyclic", true, graph.size + " permission nodes");
   for (const [name, metadata] of Object.entries(commands)) {
     if (metadata?.permission) check("command-permission-defined:" + name, graph.has(metadata.permission), metadata.permission);
+    if (metadata?.safeProbe === true && metadata?.expectedGuestAccess) {
+      const expected = norm(metadata.expectedGuestAccess);
+      check("command-guest-access-policy-valid:" + name, ["allow", "deny"].includes(expected), expected);
+      check("command-guest-access-policy-effective:" + name,
+        permissionAllowedByDefault(metadata.permission, permissions) === (expected === "allow"),
+        metadata.permission + " effective guest access=" + permissionAllowedByDefault(metadata.permission, permissions));
+    }
     const aliases = Array.isArray(metadata?.aliases) ? metadata.aliases : metadata?.aliases ? [metadata.aliases] : [];
     check("command-aliases-valid:" + name, aliases.every(alias => /^(?:[a-z0-9_-]+|\?)$/i.test(String(alias))), JSON.stringify(aliases));
   }
