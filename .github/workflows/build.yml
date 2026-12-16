@@ -70,10 +70,9 @@ jobs:
           test -s "$JAR"
           unzip -t "$JAR" >/dev/null
           unzip -l "$JAR" | grep -q 'plugin.yml'
-          unzip -l "$JAR" | grep -q 'dev/sourcecore/libs/kyori/adventure/text/Component.class'
-          unzip -l "$JAR" | grep -q 'dev/sourcecore/libs/kyori/adventure/text/serializer/bungeecord/BungeeComponentSerializer.class'
-          if unzip -l "$JAR" | grep -q 'net/kyori/adventure/'; then
-            echo "Unrelocated Adventure classes detected in the release JAR." >&2
+          unzip -l "$JAR" | grep -q 'net/kyori/adventure/text/serializer/gson/GsonComponentSerializer.class'
+          if unzip -l "$JAR" | grep -q 'net/kyori/adventure/text/serializer/bungeecord/BungeeComponentSerializer.class'; then
+            echo "The incompatible Bungee Adventure serializer must not be bundled." >&2
             exit 1
           fi
           unzip -l "$JAR" | grep -q 'org/sqlite/JDBC.class'
@@ -154,7 +153,7 @@ jobs:
             tail -n 120 server.log
             exit 1
           fi
-          for command in "sourcecore info" "sourcecore modules list" "sourcecore diagnose text" "sourcecore reload" "sourcecore info"; do
+          for command in "help" "list" "sourcecore info" "sourcecore modules list" "sourcecore diagnose text" "sourcecore reload" "sourcecore info"; do
             printf '%s\n' "${command}" >&3
             sleep 2
           done
