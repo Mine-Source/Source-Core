@@ -18,7 +18,7 @@ on:
       - ".github/workflows/load-test.yml"
       - "test/load/**"
   push:
-    branches: [main, master]
+    branches: ["**"]
     paths:
       - "src/**"
       - "pom.xml"
