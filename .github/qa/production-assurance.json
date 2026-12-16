@@ -301,5 +301,6 @@
     "maxMenus": 20,
     "maxButtons": 100
   },
-  "runnerContract": 2
+  "runnerContract": 2,
+  "assuranceRevision": "shared-runner-80feaa8"
 }
