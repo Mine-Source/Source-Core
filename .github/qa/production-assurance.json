@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "pluginName": "SourceCore",
+  "descriptor": "src/main/resources/plugin.yml",
+  "artifactGlob": "target/SourceCore-*.jar",
+  "dataDirectory": "SourceCore",
+  "yamlRoots": [
+    "src/main/resources"
+  ],
+  "commandCoverage": {
+    "enumerateAll": true
+  },
+  "permissionCoverage": {
+    "auditAllDeclared": true
+  },
+  "runtime": {
+    "paperVersion": "1.21.11",
+    "bots": 10,
+    "durationSeconds": 60,
+    "maxRssMb": 3072
+  },
+  "guiRoots": [
+    {
+      "id": "sourcecore-main",
+      "command": "/sourcecore"
+    },
+    {
+      "id": "guide",
+      "command": "/guide"
+    },
+    {
+      "id": "preferences",
+      "command": "/preferences"
+    },
+    {
+      "id": "craft",
+      "command": "/craft"
+    },
+    {
+      "id": "anvil",
+      "command": "/anvil"
+    }
+  ],
+  "featureProbes": [
+    {
+      "id": "admin-dashboard",
+      "command": "/sourcecore",
+      "actor": "admin",
+      "kind": "gui"
+    },
+    {
+      "id": "player-guide",
+      "command": "/guide",
+      "actor": "admin",
+      "kind": "gui"
+    },
+    {
+      "id": "player-preferences",
+      "command": "/preferences",
+      "actor": "admin",
+      "kind": "gui"
+    },
+    {
+      "id": "virtual-crafting",
+      "command": "/craft",
+      "actor": "admin",
+      "kind": "gui"
+    },
+    {
+      "id": "virtual-anvil",
+      "command": "/anvil",
+      "actor": "admin",
+      "kind": "gui"
+    }
+  ],
+  "features": [
+    {
+      "id": "administration-and-modules",
+      "probes": [
+        "admin-dashboard"
+      ]
+    },
+    {
+      "id": "player-guide-and-help",
+      "probes": [
+        "player-guide"
+      ]
+    },
+    {
+      "id": "preferences-and-language",
+      "probes": [
+        "player-preferences"
+      ]
+    },
+    {
+      "id": "virtual-workstations",
+      "probes": [
+        "virtual-crafting",
+        "virtual-anvil"
+      ]
+    }
+  ]
+}

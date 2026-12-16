@@ -1,0 +1,460 @@
+import fs from "node:fs";
+import path from "node:path";
+import { spawn, execFileSync } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
+import fg from "fast-glob";
+import { parse as parseYaml } from "yaml";
+import mineflayer from "mineflayer";
+import { Rcon } from "rcon-client";
+
+const workspace = process.env.GITHUB_WORKSPACE || process.cwd();
+const manifestPath = process.argv[2];
+const report = {
+  schemaVersion: 1, plugin: null, startedAt: new Date().toISOString(),
+  checks: [], metrics: [],
+  summary: { passed: 0, failed: 0, commands: 0, aliases: 0, menuRoots: 0, menuNavigationClicks: 0, players: 0 }
+};
+let serverProcess = null;
+let rcon = null;
+let bots = [];
+let logPath = null;
+
+function check(name, condition, details = "") {
+  report.checks.push({ name, passed: Boolean(condition), details: String(details || "") });
+  if (condition) report.summary.passed++;
+  else report.summary.failed++;
+  if (!condition) throw new Error(name + ": " + (details || "assertion failed"));
+}
+function sleep(ms) { return delay(ms); }
+function readLog() { try { return fs.readFileSync(logPath, "utf8"); } catch { return ""; } }
+function norm(value) { return String(value ?? "").trim().toLowerCase(); }
+function esc(value) { return String(value).replace(/[.*+?^$()|[\]\\]/g, "\\$&"); }
+
+async function waitUntil(predicate, timeoutMs, message, intervalMs = 250) {
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    if (predicate()) return;
+    await sleep(intervalMs);
+  }
+  throw new Error(message);
+}
+
+function startServer(serverDir, paperJar, pluginJar, pluginName) {
+  fs.mkdirSync(path.join(serverDir, "plugins"), { recursive: true });
+  fs.copyFileSync(paperJar, path.join(serverDir, "paper.jar"));
+  fs.copyFileSync(pluginJar, path.join(serverDir, "plugins", path.basename(pluginJar)));
+  fs.writeFileSync(path.join(serverDir, "eula.txt"), "eula=true\n");
+  fs.writeFileSync(path.join(serverDir, "server.properties"), [
+    "online-mode=false", "server-ip=127.0.0.1", "server-port=25565",
+    "max-players=64", "view-distance=3", "simulation-distance=3",
+    "spawn-protection=0", "difficulty=peaceful", "gamemode=creative",
+    "level-type=minecraft:flat", "generate-structures=false",
+    "enable-rcon=true", "rcon.port=25575", "rcon.ip=127.0.0.1",
+    "rcon.password=source-qa-ephemeral-only", "broadcast-rcon-to-ops=false", ""
+  ].join("\n"));
+  logPath = path.join(serverDir, "server.log");
+  fs.writeFileSync(logPath, "");
+  const out = fs.openSync(logPath, "a");
+  serverProcess = spawn("java", [
+    "-Xms512M", "-Xmx2G", "-XX:+UseG1GC",
+    "-XX:StartFlightRecording=filename=source-qa.jfr,settings=profile,dumponexit=true,maxsize=64m",
+    "-jar", "paper.jar", "--nogui"
+  ], { cwd: serverDir, stdio: ["ignore", out, out] });
+  serverProcess.on("error", error => fs.appendFileSync(logPath, "\nQA_PROCESS_ERROR: " + (error.stack || error) + "\n"));
+  return serverProcess;
+}
+
+async function waitForServer(pluginName) {
+  await waitUntil(() => {
+    const text = readLog();
+    return text.includes("Done (") && new RegExp("Enabling " + esc(pluginName) + "\\b", "i").test(text);
+  }, 240000, "Paper did not enable " + pluginName + ".\n" + readLog().slice(-12000));
+  const text = readLog();
+  check("server-startup-clean", !/Error occurred while enabling|Could not load.*plugin|NoClassDefFoundError|Exception in server tick loop/i.test(text), text.slice(-2500));
+}
+
+async function connectRcon() {
+  const end = Date.now() + 30000;
+  let lastError;
+  while (Date.now() < end) {
+    try {
+      return await Rcon.connect({ host: "127.0.0.1", port: 25575, password: "source-qa-ephemeral-only" });
+    } catch (error) {
+      lastError = error;
+      await sleep(500);
+    }
+  }
+  throw new Error("RCON not ready: " + (lastError?.message || "timeout"));
+}
+
+function createBot(username) {
+  return new Promise((resolve, reject) => {
+    const bot = mineflayer.createBot({
+      host: "127.0.0.1", port: 25565, username,
+      auth: "offline", version: false, hideErrors: false
+    });
+    let spawned = false;
+    const timeout = setTimeout(() => {
+      if (!spawned) {
+        try { bot.quit("QA spawn timeout"); } catch {}
+        reject(new Error(username + " did not spawn within 45 seconds"));
+      }
+    }, 45000);
+    bot.once("spawn", () => {
+      spawned = true;
+      clearTimeout(timeout);
+      bot.qaMessages = [];
+      bot.on("messagestr", message => bot.qaMessages.push(String(message)));
+      resolve(bot);
+    });
+    bot.once("kicked", reason => {
+      if (!spawned) {
+        clearTimeout(timeout);
+        reject(new Error(username + " kicked: " + String(reason)));
+      }
+    });
+    bot.once("error", error => {
+      if (!spawned) {
+        clearTimeout(timeout);
+        reject(error);
+      }
+    });
+  });
+}
+
+async function disconnectBots() {
+  for (const bot of bots) { try { bot.quit("Source QA complete"); } catch {} }
+  bots = [];
+  await sleep(500);
+}
+
+function deniedMessage(messages) {
+  return messages.some(value => /permission|permiso|not allowed|no autorizado|denied|access denied|no tienes acceso|no puedes ejecutar/i.test(value));
+}
+
+async function invoke(bot, command, durationMs = 650) {
+  const before = bot.qaMessages.length;
+  let opened = null;
+  const onWindow = window => { opened = window; };
+  bot.once("windowOpen", onWindow);
+  bot.chat(command);
+  await sleep(durationMs);
+  bot.removeListener("windowOpen", onWindow);
+  return { messages: bot.qaMessages.slice(before), window: opened || bot.currentWindow || null };
+}
+
+function scanRuntimeLog() {
+  const log = readLog();
+  const name = esc(report.plugin.name);
+  const patterns = [
+    new RegExp("Error occurred while enabling " + name, "i"),
+    new RegExp("Could not load .*" + name, "i"),
+    new RegExp(name + ".*(ERROR|SEVERE|Exception|NoClassDefFoundError)", "i"),
+    /Exception in server tick loop/i, /OutOfMemoryError/i
+  ];
+  const hit = patterns.find(pattern => pattern.test(log));
+  if (hit) throw new Error("Fatal runtime log pattern " + hit + ": " + log.slice(-4000));
+}
+
+async function dispatchCommands(commands, descriptor, namespace) {
+  const admin = bots.find(bot => bot.username === "SourceQAAdmin");
+  const guest = bots.find(bot => bot.username === "SourceQAGuest");
+  check("qa-actors-connected", Boolean(admin && guest), "operator and non-operator actors are required");
+  for (const [name, metadata] of Object.entries(commands || {})) {
+    const command = "/" + namespace + ":" + name;
+    const adminResult = await invoke(admin, command, 450);
+    if (adminResult.window) { try { admin.closeWindow(adminResult.window); } catch {} }
+    check("command-admin:" + name, !adminResult.messages.some(message => /unknown command|unknown or incomplete command/i.test(message)), adminResult.messages.slice(-3).join(" | "));
+    report.summary.commands++;
+
+    const permission = metadata?.permission;
+    if (permission) {
+      const permissionMeta = descriptor.permissions?.[permission];
+      const defaultValue = norm(permissionMeta?.default);
+      const shouldDeny = defaultValue === "op" || defaultValue === "false";
+      const shouldAllow = defaultValue === "true" || defaultValue === "not op";
+      const guestResult = await invoke(guest, command, 450);
+      if (guestResult.window) { try { guest.closeWindow(guestResult.window); } catch {} }
+      const denied = deniedMessage(guestResult.messages);
+      if (shouldDeny) check("permission-guest-denied:" + name, denied, guestResult.messages.slice(-4).join(" | ") || "expected denial for " + permission);
+      else if (shouldAllow) check("permission-default-allows-guest:" + name, !denied, guestResult.messages.slice(-4).join(" | "));
+    }
+
+    const aliases = Array.isArray(metadata?.aliases) ? metadata.aliases : metadata?.aliases ? [metadata.aliases] : [];
+    for (const alias of aliases) {
+      const aliasResult = await invoke(admin, "/" + namespace + ":" + alias, 300);
+      if (aliasResult.window) { try { admin.closeWindow(aliasResult.window); } catch {} }
+      check("command-alias:" + name + ":" + alias, !aliasResult.messages.some(message => /unknown command|unknown or incomplete command/i.test(message)), aliasResult.messages.slice(-2).join(" | "));
+      report.summary.aliases++;
+    }
+    scanRuntimeLog();
+  }
+}
+
+const safeNavigation = /\b(back|return|next|previous|page|close|cancel|help|info|details|volver|regresar|siguiente|anterior|cerrar|cancelar|ayuda|informaci[oó]n)\b/i;
+const unsafeAction = /\b(buy|purchase|sell|delete|remove|confirm|claim|withdraw|deposit|ban|mute|kick|start|stop|enable|disable|comprar|vender|borrar|eliminar|confirmar|reclamar|retirar|depositar|expulsar|silenciar|activar|desactivar)\b/i;
+
+async function crawlSafeNavigation(bot, window) {
+  if (!window) return 0;
+  const candidates = [];
+  for (let slot = 0; slot < (window.slots || []).length; slot++) {
+    const item = window.slots[slot];
+    if (!item) continue;
+    const label = String(item.displayName || "") + " " + String(item.name || "") + " " + String(item.customName || "");
+    if (safeNavigation.test(label) && !unsafeAction.test(label)) candidates.push(slot);
+  }
+  let tested = 0;
+  for (const slot of candidates.slice(0, 12)) {
+    await bot.clickWindow(slot, 0, 0);
+    await sleep(400);
+    tested++;
+    if (!bot.currentWindow) break;
+  }
+  return tested;
+}
+
+async function runGuiRoots(probes) {
+  const admin = bots.find(bot => bot.username === "SourceQAAdmin");
+  for (const probe of probes || []) {
+    const result = await invoke(admin, probe.command, 1000);
+    check("gui-open:" + probe.id, Boolean(result.window && result.window.slots?.length > 0), "no non-empty inventory from " + probe.command);
+    if (probe.titlePattern) check("gui-title:" + probe.id, new RegExp(probe.titlePattern, "i").test(String(result.window.title || "")), String(result.window.title || ""));
+    const clicked = await crawlSafeNavigation(admin, result.window);
+    report.summary.menuNavigationClicks += clicked;
+    report.summary.menuRoots++;
+    try { if (admin.currentWindow) admin.closeWindow(admin.currentWindow); } catch {}
+    scanRuntimeLog();
+  }
+}
+
+async function runFeatureProbes(probes) {
+  for (const probe of probes || []) {
+    const bot = bots.find(value => value.username === (probe.actor === "guest" ? "SourceQAGuest" : "SourceQAAdmin"));
+    const result = await invoke(bot, probe.command, 800);
+    if (probe.kind === "gui") {
+      check("feature-gui:" + probe.id, Boolean(result.window && result.window.slots?.length), "expected GUI from " + probe.command);
+      if (result.window) {
+        report.summary.menuNavigationClicks += await crawlSafeNavigation(bot, result.window);
+        try { bot.closeWindow(result.window); } catch {}
+      }
+    } else {
+      check("feature-dispatch:" + probe.id, !result.messages.some(message => /unknown command|unknown or incomplete command/i.test(message)), result.messages.slice(-3).join(" | "));
+    }
+    scanRuntimeLog();
+  }
+}
+
+async function soak(runtime) {
+  const desired = Math.max(2, Math.min(32, Number(runtime.bots || 8)));
+  for (let i = bots.length; i < desired; i++) {
+    const username = "SourceQALoad" + String(i + 1).padStart(2, "0");
+    bots.push(await createBot(username));
+    await sleep(300);
+  }
+  report.summary.players = bots.length;
+  const duration = Math.max(30, Math.min(900, Number(runtime.durationSeconds || 60)));
+  const started = Date.now();
+  while (Date.now() - started < duration * 1000) {
+    const raw = execFileSync("ps", ["-p", String(serverProcess.pid), "-o", "%cpu=,rss="], { encoding: "utf8" }).trim();
+    const values = raw.split(/\s+/).map(Number);
+    const metric = {
+      at: new Date().toISOString(), cpuPercent: values[0],
+      rssMb: Number((values[1] / 1024).toFixed(1)),
+      onlineBots: bots.filter(bot => Boolean(bot.entity)).length
+    };
+    report.metrics.push(metric);
+    check("load-connectivity:" + report.metrics.length, metric.onlineBots >= Math.ceil(desired * 0.9), JSON.stringify(metric));
+    if (runtime.maxRssMb) check("load-memory:" + report.metrics.length, metric.rssMb <= Number(runtime.maxRssMb), JSON.stringify(metric));
+    await sleep(5000);
+  }
+  const listResult = await rcon.send("list");
+  check("load-server-player-count", /players online/i.test(listResult), listResult);
+  report.checks.push({ name: "sustained-synthetic-player-load", passed: true, details: desired + " clients for " + duration + " seconds" });
+  report.summary.passed++;
+}
+
+async function stopServer() {
+  if (rcon) {
+    try { await rcon.send("save-all flush"); } catch {}
+    try { await rcon.send("stop"); } catch {}
+    try { await rcon.end(); } catch {}
+    rcon = null;
+  }
+  if (serverProcess) {
+    const process = serverProcess;
+    await Promise.race([new Promise(resolve => process.once("close", resolve)), sleep(30000)]);
+    if (process.exitCode === null && process.signalCode === null) {
+      process.kill("SIGTERM");
+      await sleep(1500);
+      if (process.exitCode === null && process.signalCode === null) process.kill("SIGKILL");
+    }
+    serverProcess = null;
+  }
+}
+
+async function validateStatic(manifest) {
+  const descriptorPath = path.join(workspace, manifest.descriptor);
+  check("descriptor-exists", fs.existsSync(descriptorPath), manifest.descriptor);
+  const descriptor = parseYaml(fs.readFileSync(descriptorPath, "utf8"));
+  check("descriptor-plugin-name", norm(descriptor.name) === norm(manifest.pluginName), descriptor.name);
+  check("descriptor-main-class", Boolean(descriptor.main), "plugin.yml main class required");
+  check("descriptor-api-version", Boolean(descriptor["api-version"]), "plugin.yml api-version required");
+  const commands = descriptor.commands || {};
+  check("all-commands-auto-enumerated", manifest.commandCoverage?.enumerateAll === true, "enumerateAll must be true");
+  check("commands-present", Object.keys(commands).length > 0, "no plugin commands found");
+  const permissions = descriptor.permissions || {};
+  check("all-permissions-audited", manifest.permissionCoverage?.auditAllDeclared === true, "auditAllDeclared must be true");
+  const validDefaults = new Set(["true", "false", "op", "not op"]);
+  const graph = new Map();
+  for (const [node, metadata] of Object.entries(permissions)) {
+    const def = norm(metadata?.default);
+    check("permission-default:" + node, validDefaults.has(def), def || "(missing)");
+    check("permission-description:" + node, Boolean(String(metadata?.description || "").trim()), "description required");
+    graph.set(node, Object.keys(metadata?.children || {}));
+  }
+  for (const [node, children] of graph) for (const child of children) check("permission-child:" + node + ":" + child, graph.has(child), "undefined child permission");
+  const visiting = new Set(), visited = new Set();
+  function visit(node) {
+    if (visiting.has(node)) throw new Error("Permission inheritance cycle at " + node);
+    if (visited.has(node)) return;
+    visiting.add(node);
+    for (const child of graph.get(node) || []) visit(child);
+    visiting.delete(node);
+    visited.add(node);
+  }
+  for (const node of graph.keys()) visit(node);
+  check("permission-inheritance-acyclic", true, graph.size + " permission nodes");
+  for (const [name, metadata] of Object.entries(commands)) {
+    if (metadata?.permission) check("command-permission-defined:" + name, graph.has(metadata.permission), metadata.permission);
+    const aliases = Array.isArray(metadata?.aliases) ? metadata.aliases : metadata?.aliases ? [metadata.aliases] : [];
+    check("command-aliases-valid:" + name, aliases.every(alias => /^[a-z0-9_-]+$/i.test(String(alias))), JSON.stringify(aliases));
+  }
+  let yamlCount = 0;
+  for (const root of manifest.yamlRoots || [path.posix.dirname(manifest.descriptor)]) {
+    const base = path.join(workspace, root);
+    const files = await fg(["**/*.yml", "**/*.yaml"], { cwd: base, onlyFiles: true, dot: false });
+    for (const file of files) { parseYaml(fs.readFileSync(path.join(base, file), "utf8")); yamlCount++; }
+  }
+  check("all-yaml-resources-parse", yamlCount > 0, yamlCount + " files");
+  const probes = manifest.featureProbes || [];
+  const ids = new Set();
+  for (const probe of probes) {
+    check("feature-probe-unique:" + probe.id, !ids.has(probe.id), probe.id);
+    ids.add(probe.id);
+    check("feature-probe-command:" + probe.id, typeof probe.command === "string" && probe.command.startsWith("/"), probe.command);
+    check("feature-probe-kind:" + probe.id, ["gui", "dispatch"].includes(probe.kind), probe.kind);
+  }
+  check("feature-inventory-not-empty", Array.isArray(manifest.features) && manifest.features.length > 0, "feature inventory required");
+  for (const feature of manifest.features || []) {
+    check("feature-has-executable-probe:" + feature.id, Array.isArray(feature.probes) && feature.probes.length > 0 && feature.probes.every(id => ids.has(id)), JSON.stringify(feature.probes));
+  }
+  check("runtime-load-settings", Number(manifest.runtime?.bots || 0) >= 2 && Number(manifest.runtime?.durationSeconds || 0) >= 30, "at least two clients and 30 seconds required");
+  return descriptor;
+}
+
+async function validateJar(manifest, descriptor) {
+  const matches = await fg(manifest.artifactGlob, { cwd: workspace, onlyFiles: true });
+  const jars = matches.filter(file => file.endsWith(".jar") && !file.endsWith("-original.jar"));
+  check("exactly-one-candidate-jar", jars.length === 1, jars.join(", "));
+  const jar = path.resolve(workspace, jars[0]);
+  check("candidate-jar-not-empty", fs.statSync(jar).size > 10000, fs.statSync(jar).size + " bytes");
+  const entries = execFileSync("unzip", ["-Z1", jar], { encoding: "utf8" }).split(/\r?\n/);
+  check("final-jar-contains-plugin-yml", entries.includes("plugin.yml"), "plugin.yml missing");
+  const packaged = parseYaml(execFileSync("unzip", ["-p", jar, "plugin.yml"], { encoding: "utf8" }));
+  check("jar-plugin-name-matches", norm(packaged.name) === norm(descriptor.name), packaged.name);
+  check("jar-main-class-matches", packaged.main === descriptor.main, packaged.main);
+  const sourceCommands = Object.keys(descriptor.commands || {}).sort();
+  const jarCommands = Object.keys(packaged.commands || {}).sort();
+  check("jar-command-table-matches", JSON.stringify(sourceCommands) === JSON.stringify(jarCommands), "source=" + sourceCommands.length + ", jar=" + jarCommands.length);
+  const sourcePermissions = Object.keys(descriptor.permissions || {}).sort();
+  const jarPermissions = Object.keys(packaged.permissions || {}).sort();
+  check("jar-permission-table-matches", JSON.stringify(sourcePermissions) === JSON.stringify(jarPermissions), "source=" + sourcePermissions.length + ", jar=" + jarPermissions.length);
+  return jar;
+}
+
+async function downloadPaper(version, directory) {
+  fs.mkdirSync(directory, { recursive: true });
+  const metadata = execFileSync("curl", [
+    "-fsSL", "--retry", "4", "--retry-delay", "2",
+    "-H", "User-Agent: MineSource-ProductionAssurance/1.0 (https://github.com/Mine-Source/Source-Core)",
+    "https://fill.papermc.io/v3/projects/paper/versions/" + version + "/builds?channel=STABLE&limit=1"
+  ], { encoding: "utf8" });
+  const build = JSON.parse(metadata).find(item => item.channel === "STABLE");
+  const download = build?.downloads?.["server:default"];
+  check("paper-stable-build-metadata", Boolean(download?.url && download?.checksums?.sha256), String(build?.id || "no stable build"));
+  const jar = path.join(directory, "paper.jar");
+  execFileSync("curl", ["-fL", "--retry", "4", "--retry-delay", "2", download.url, "-o", jar], { stdio: "inherit" });
+  const sha = execFileSync("sha256sum", [jar], { encoding: "utf8" }).split(/\s+/)[0];
+  check("paper-sha256-verified", sha === download.checksums.sha256, "expected=" + download.checksums.sha256 + ", actual=" + sha);
+  return jar;
+}
+
+async function main(manifest) {
+  report.plugin = { name: manifest.pluginName, repository: process.env.GITHUB_REPOSITORY || "local", descriptor: manifest.descriptor };
+  const descriptor = await validateStatic(manifest);
+  const pluginJar = await validateJar(manifest, descriptor);
+  const workDir = path.join(workspace, ".source-qa");
+  fs.rmSync(workDir, { recursive: true, force: true });
+  fs.mkdirSync(workDir, { recursive: true });
+  const paperJar = await downloadPaper(manifest.runtime?.paperVersion || "1.21.11", workDir);
+  const serverDir = path.join(workDir, "runtime");
+  fs.mkdirSync(serverDir, { recursive: true });
+  startServer(serverDir, paperJar, pluginJar, manifest.pluginName);
+  await waitForServer(manifest.pluginName);
+  rcon = await connectRcon();
+  const namespace = norm(descriptor.name).replace(/[^a-z0-9_-]/g, "");
+  const dataDir = path.join(serverDir, "plugins", manifest.dataDirectory || descriptor.name);
+  check("plugin-data-directory-created", fs.existsSync(dataDir), dataDir);
+  await rcon.send("op SourceQAAdmin");
+  bots.push(await createBot("SourceQAAdmin"));
+  bots.push(await createBot("SourceQAGuest"));
+  await dispatchCommands(descriptor.commands || {}, descriptor, namespace);
+  await runGuiRoots(manifest.guiRoots || []);
+  await runFeatureProbes(manifest.featureProbes || []);
+  await soak(manifest.runtime || {});
+  scanRuntimeLog();
+  await disconnectBots();
+  await stopServer();
+  const filesBefore = fs.existsSync(dataDir) ? await fg("**/*", { cwd: dataDir, onlyFiles: true }) : [];
+  check("plugin-data-directory-survives-stop", fs.existsSync(dataDir), dataDir);
+  startServer(serverDir, paperJar, pluginJar, manifest.pluginName);
+  await waitForServer(manifest.pluginName);
+  rcon = await connectRcon();
+  const filesAfter = fs.existsSync(dataDir) ? await fg("**/*", { cwd: dataDir, onlyFiles: true }) : [];
+  check("plugin-data-directory-survives-restart", fs.existsSync(dataDir), dataDir);
+  if (filesBefore.length) check("plugin-data-files-preserved", filesBefore.every(file => filesAfter.includes(file)), "before=" + filesBefore.length + ", after=" + filesAfter.length);
+  await rcon.send("op SourceQAAdmin");
+  bots.push(await createBot("SourceQAAdmin"));
+  if ((manifest.guiRoots || []).length) {
+    const root = manifest.guiRoots[0];
+    const result = await invoke(bots[0], root.command, 900);
+    check("post-restart-gui-operational", Boolean(result.window && result.window.slots?.length), root.command);
+    try { if (bots[0].currentWindow) bots[0].closeWindow(bots[0].currentWindow); } catch {}
+  }
+  scanRuntimeLog();
+}
+
+let fatalError = null;
+try {
+  if (!manifestPath || !fs.existsSync(manifestPath)) throw new Error("Usage: assurance.mjs <manifest.json>");
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  await main(manifest);
+} catch (error) {
+  fatalError = error;
+  report.error = error?.stack || String(error);
+  report.summary.failed++;
+} finally {
+  try { await disconnectBots(); } catch {}
+  try { await stopServer(); } catch {}
+  report.finishedAt = new Date().toISOString();
+  report.summary.total = report.summary.passed + report.summary.failed;
+  report.summary.result = fatalError ? "FAIL" : "PASS";
+  fs.writeFileSync(path.join(workspace, "production-assurance-report.json"), JSON.stringify(report, null, 2) + "\n");
+  if (fatalError) {
+    console.error(report.error);
+    console.error("Inspect production-assurance-report.json and .source-qa/server.log.");
+  } else {
+    console.log("Production assurance passed: " + report.summary.passed + " checks; " + report.summary.commands + " commands; " + report.summary.players + " clients.");
+  }
+}
+if (fatalError) process.exitCode = 1;
