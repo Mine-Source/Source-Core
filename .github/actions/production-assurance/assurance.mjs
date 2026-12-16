@@ -540,6 +540,7 @@ async function stopServer() {
 }
 
 async function validateStatic(manifest) {
+  check("runner-contract-version", manifest.runnerContract === 2, "Set runnerContract: 2 after inventorying commands, features and GUI coverage.");
   const descriptorPath = path.join(workspace, manifest.descriptor);
   check("descriptor-exists", fs.existsSync(descriptorPath), manifest.descriptor);
   const descriptor = parseYaml(fs.readFileSync(descriptorPath, "utf8"));
