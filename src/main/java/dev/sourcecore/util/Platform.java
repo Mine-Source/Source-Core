@@ -40,10 +40,67 @@ public final class Platform {
             var json = GsonComponentSerializer.gson().serializeToTree(safe);
             normalizeSpigotEvents(json);
             BaseComponent[] converted = ComponentSerializer.parse(json.toString());
-            return converted == null ? TextComponent.fromLegacyText(LEGACY.serialize(safe)) : converted;
+            if (converted == null) {
+                return TextComponent.fromLegacyText(LEGACY.serialize(safe));
+            }
+            // Bungee's legacy Gson adapter can silently ignore modern click-event payload
+            // keys even after normalization. Restore them from the original Adventure JSON.
+            restoreSpigotClickEvents(json, converted);
+            return converted;
         } catch (LinkageError | RuntimeException ex) {
             // Keep messages usable if a server exposes an incompatible component runtime.
             return TextComponent.fromLegacyText(LEGACY.serialize(safe));
+        }
+    }
+
+    private static void restoreSpigotClickEvents(com.google.gson.JsonElement source, BaseComponent[] target) {
+        if (source == null || target == null) {
+            return;
+        }
+        if (source.isJsonArray()) {
+            com.google.gson.JsonArray sourceArray = source.getAsJsonArray();
+            for (int i = 0; i < Math.min(sourceArray.size(), target.length); i++) {
+                restoreSpigotClickEvents(sourceArray.get(i), new BaseComponent[]{target[i]});
+            }
+            return;
+        }
+        if (!source.isJsonObject() || target.length == 0 || target[0] == null) {
+            return;
+        }
+
+        com.google.gson.JsonObject object = source.getAsJsonObject();
+        BaseComponent component = target[0];
+        if (object.has("click_event") && object.get("click_event").isJsonObject()) {
+            com.google.gson.JsonObject event = object.getAsJsonObject("click_event");
+            String action = event.has("action") ? event.get("action").getAsString() : "";
+            String valueKey = event.has("command") ? "command"
+                    : event.has("url") ? "url"
+                    : event.has("page") ? "page"
+                    : event.has("value") ? "value" : null;
+            if (valueKey != null) {
+                String value = event.get(valueKey).getAsString();
+                net.md_5.bungee.api.chat.ClickEvent.Action mapped = switch (action) {
+                    case "open_url" -> net.md_5.bungee.api.chat.ClickEvent.Action.OPEN_URL;
+                    case "open_file" -> net.md_5.bungee.api.chat.ClickEvent.Action.OPEN_FILE;
+                    case "run_command" -> net.md_5.bungee.api.chat.ClickEvent.Action.RUN_COMMAND;
+                    case "suggest_command" -> net.md_5.bungee.api.chat.ClickEvent.Action.SUGGEST_COMMAND;
+                    case "change_page" -> net.md_5.bungee.api.chat.ClickEvent.Action.CHANGE_PAGE;
+                    case "copy_to_clipboard" -> net.md_5.bungee.api.chat.ClickEvent.Action.COPY_TO_CLIPBOARD;
+                    default -> null;
+                };
+                if (mapped != null) {
+                    component.setClickEvent(new net.md_5.bungee.api.chat.ClickEvent(mapped, value));
+                }
+            }
+        }
+
+        com.google.gson.JsonElement extras = object.get("extra");
+        java.util.List<BaseComponent> children = component.getExtra();
+        if (extras != null && extras.isJsonArray() && children != null) {
+            com.google.gson.JsonArray sourceChildren = extras.getAsJsonArray();
+            for (int i = 0; i < Math.min(sourceChildren.size(), children.size()); i++) {
+                restoreSpigotClickEvents(sourceChildren.get(i), new BaseComponent[]{children.get(i)});
+            }
         }
     }
 
