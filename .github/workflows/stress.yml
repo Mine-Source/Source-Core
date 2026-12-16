@@ -1,0 +1,200 @@
+name: SourceCore Player Load Test
+
+on:
+  pull_request:
+    paths:
+      - '.github/stress/**'
+      - '.github/workflows/stress.yml'
+      - 'src/**'
+      - 'pom.xml'
+  workflow_dispatch:
+    inputs:
+      bots:
+        description: Number of simulated players (4-24)
+        required: false
+        default: '16'
+      duration:
+        description: Load duration in minutes (2-20)
+        required: false
+        default: '8'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sourcecore-load-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  player-load:
+    name: Paper player load and soak test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Build production JAR
+        run: mvn -B -ntp clean package
+
+      - name: Download stable Paper 1.21.11
+        env:
+          PAPER_USER_AGENT: MineSource-SourceCore-LoadTest/1.0 (https://github.com/Mine-Source/Source-Core)
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --retry-delay 5 -H "User-Agent: ${PAPER_USER_AGENT}" \
+            "https://fill.papermc.io/v3/projects/paper/versions/1.21.11/builds" -o paper-builds.json
+          PAPER_URL="$(jq -r 'first(.[] | select(.channel == "STABLE") | .downloads["server:default"].url) // empty' paper-builds.json)"
+          PAPER_SHA="$(jq -r 'first(.[] | select(.channel == "STABLE") | .downloads["server:default"].checksums.sha256) // empty' paper-builds.json)"
+          test -n "${PAPER_URL}" && test -n "${PAPER_SHA}"
+          curl -fsSL --retry 3 --retry-delay 5 -H "User-Agent: ${PAPER_USER_AGENT}" "${PAPER_URL}" -o paper.jar
+          echo "${PAPER_SHA}  paper.jar" | sha256sum -c -
+
+      - name: Prepare isolated test server
+        env:
+          VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.bots || '16' }}
+        run: |
+          set -euo pipefail
+          mkdir -p stress-server/plugins
+          cp "target/SourceCore-$(mvn -q -DforceStdout help:evaluate -Dexpression=project.version).jar" stress-server/plugins/SourceCore.jar
+          cp paper.jar stress-server/paper.jar
+          printf 'eula=true\n' > stress-server/eula.txt
+          cat > stress-server/server.properties <<'PROPERTIES'
+          online-mode=false
+          server-port=25565
+          enable-rcon=false
+          enable-query=false
+          motd=Disposable SourceCore automated load test
+          max-players=32
+          view-distance=4
+          simulation-distance=4
+          spawn-protection=0
+          difficulty=peaceful
+          gamemode=creative
+          level-type=minecraft:flat
+          generate-structures=false
+          allow-flight=true
+          PROPERTIES
+          cat > stress-server/ops.json <<'OPS'
+          [
+            {"uuid":"00000000-0000-3000-8000-000000000001","name":"SCLoad01","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000002","name":"SCLoad02","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000003","name":"SCLoad03","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000004","name":"SCLoad04","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000005","name":"SCLoad05","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000006","name":"SCLoad06","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000007","name":"SCLoad07","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000008","name":"SCLoad08","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000009","name":"SCLoad09","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000010","name":"SCLoad10","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000011","name":"SCLoad11","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000012","name":"SCLoad12","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000013","name":"SCLoad13","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000014","name":"SCLoad14","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000015","name":"SCLoad15","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000016","name":"SCLoad16","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000017","name":"SCLoad17","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000018","name":"SCLoad18","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000019","name":"SCLoad19","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000020","name":"SCLoad20","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000021","name":"SCLoad21","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000022","name":"SCLoad22","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000023","name":"SCLoad23","level":4,"bypassesPlayerLimit":true},
+            {"uuid":"00000000-0000-3000-8000-000000000024","name":"SCLoad24","level":4,"bypassesPlayerLimit":true}
+          ]
+          OPS
+
+      - name: Install player simulator
+        run: npm install --no-save mineflayer@4
+
+      - name: Start disposable Paper server and wait for readiness
+        run: |
+          set -euo pipefail
+          cd stress-server
+          mkfifo server.stdin
+          timeout 900s java -Xms1G -Xmx3G -XX:+UseG1GC -jar paper.jar --nogui < server.stdin > server.log 2>&1 &
+          echo $! > server.pid
+          exec 3<>server.stdin
+          echo "stop" >&3
+          # Keep stdin open while the server boots; remove the queued stop command.
+          sleep 1
+          kill -0 "$(cat server.pid)"
+          for attempt in $(seq 1 300); do
+            if grep -q 'Done (' server.log 2>/dev/null; then
+              echo "Paper is ready."
+              exit 0
+            fi
+            if ! kill -0 "$(cat server.pid)" 2>/dev/null; then
+              tail -n 150 server.log
+              exit 1
+            fi
+            sleep 1
+          done
+          tail -n 150 server.log
+          exit 1
+
+      - name: Run simulated players and collect server metrics
+        env:
+          BOT_COUNT: ${{ github.event_name == 'workflow_dispatch' && inputs.bots || '16' }}
+          DURATION_MINUTES: ${{ github.event_name == 'workflow_dispatch' && inputs.duration || '8' }}
+          MC_HOST: 127.0.0.1
+          MC_PORT: '25565'
+        run: |
+          set -euo pipefail
+          mkdir -p stress-results
+          SERVER_PID="$(cat stress-server/server.pid)"
+          (
+            while kill -0 "${SERVER_PID}" 2>/dev/null; do
+              printf 'tps\nmspt\n' >&3
+              ps -p "${SERVER_PID}" -o %cpu=,rss=,etime= >> stress-results/process-metrics.txt || true
+              sleep 30
+            done
+          ) 3<>stress-server/server.stdin &
+          METRICS_PID=$!
+          node .github/stress/bots.js
+          kill "${METRICS_PID}" 2>/dev/null || true
+          cp stress-server/server.log stress-results/
+          grep -q 'Done (' stress-server/server.log
+          if grep -Eiq 'Exception in server tick loop|Could not load.*SourceCore|Error occurred while enabling SourceCore|Unhandled exception executing command|SourceCore.*ERROR|ERROR.*SourceCore' stress-server/server.log; then
+            tail -n 200 stress-server/server.log
+            exit 1
+          fi
+          cp load-results.json stress-results/
+
+      - name: Stop test server and upload diagnostics
+        if: always()
+        run: |
+          if [ -p stress-server/server.stdin ]; then
+            printf 'stop\n' > stress-server/server.stdin || true
+          fi
+          if [ -f stress-server/server.pid ]; then
+            PID="$(cat stress-server/server.pid)"
+            for attempt in $(seq 1 30); do
+              kill -0 "$PID" 2>/dev/null || break
+              sleep 1
+            done
+            kill "$PID" 2>/dev/null || true
+          fi
+
+      - name: Upload load-test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: sourcecore-player-load-results
+          path: |
+            stress-results/
+            stress-server/server.log
+            load-results.json
+          if-no-files-found: warn
