@@ -38,7 +38,7 @@ public final class Platform {
         Component safe = component == null ? Component.empty() : component;
         try {
             var json = GsonComponentSerializer.gson().serializeToTree(safe);
-            var sourceEvents = json.deepCopy();
+            var sourceEvents = com.google.gson.JsonParser.parseString(json.toString());
             normalizeSpigotEvents(json);
             stripSpigotHoverEvents(json);
             BaseComponent[] converted = ComponentSerializer.parse(json.toString());
