@@ -66,8 +66,8 @@ public final class Platform {
         }
 
         com.google.gson.JsonObject object = element.getAsJsonObject();
-        for (com.google.gson.JsonElement value : object.asMap().values()) {
-            normalizeSpigotEvents(value);
+        for (var entry : object.entrySet()) {
+            normalizeSpigotEvents(entry.getValue());
         }
 
         if (object.has("click_event")) {
