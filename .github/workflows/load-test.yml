@@ -59,7 +59,21 @@ jobs:
       - name: Build production JAR
         run: |
           set -euo pipefail
-          mvn -B -ntp clean package
+          mkdir -p "$HOME/.m2"
+          cat > "$HOME/.m2/settings.xml" <<'SETTINGS'
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+            <mirrors>
+              <mirror>
+                <id>google-central-mirror</id>
+                <mirrorOf>central</mirrorOf>
+                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+              </mirror>
+            </mirrors>
+          </settings>
+          SETTINGS
+          mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 clean package
           VERSION="$(python3 -c 'import xml.etree.ElementTree as ET; r=ET.parse("pom.xml").getroot(); n={"m":"http://maven.apache.org/POM/4.0.0"}; print(r.find("m:version", n).text)')"
           test -n "$VERSION"
           echo "SOURCECORE_VERSION=$VERSION" >> "$GITHUB_ENV"
