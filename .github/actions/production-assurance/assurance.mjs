@@ -238,7 +238,7 @@ async function runFeatureProbes(probes) {
         try { bot.closeWindow(result.window); } catch {}
       }
     } else {
-      const transcript = result.messages.join("\\n");
+      const transcript = result.messages.join("\n");
       report.interactions.push({
         id: probe.id,
         command: probe.command,
@@ -256,7 +256,7 @@ async function runFeatureProbes(probes) {
         check("feature-output-must-not-match:" + probe.id, !new RegExp(expected.mustNotMatch, "i").test(transcript), transcript.slice(-6000));
       }
       if (expected.noErrorsSummary) {
-        const counts = [...transcript.matchAll(/(?:^|\\D)(\\d+)\\s+(?:errors?|errores?)\\b/gi)].map(match => Number(match[1]));
+        const counts = [...transcript.matchAll(/(?:^|\D)(\d+)\s+(?:errors?|errores?)\b/gi)].map(match => Number(match[1]));
         check("feature-diagnostic-zero-errors:" + probe.id, counts.length > 0 && counts.every(count => count === 0), "reported error counts=" + JSON.stringify(counts) + "; transcript=" + transcript.slice(-8000));
       }
       if (Number.isInteger(expected.minMessageCount)) {
