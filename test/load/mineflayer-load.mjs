@@ -17,7 +17,7 @@ function collectMetrics() {
   try {
     const sample = execFileSync('ps', ['-p', serverPid, '-o', 'etime=,%cpu=,%mem=,rss=,vsz=,stat='], {encoding:'utf8'}).trim();
     console.log(JSON.stringify({event:'server-resource-sample', sample}));
-    fs.writeSync(consoleFd, 'tps\\nmspt\\n');
+    fs.writeSync(consoleFd, 'tps\nmspt\n');
     metricSamples++;
   } catch (error) {
     failures.push(`resource sample: ${error.message}`);
@@ -84,7 +84,7 @@ try {
     throw new Error(`Only ${active.length}/${TOTAL} simulated clients spawned`);
   }
 
-  fs.writeSync(consoleFd, 'op LoadBot00\\n');
+  fs.writeSync(consoleFd, 'op LoadBot00\n');
   await sleep(2_000);
   const admin = active[0];
   for (const command of ['/sourcecore info', '/sourcecore modules list', '/sourcecore diagnose text', '/sourcecore reload']) {
@@ -145,5 +145,5 @@ try {
     try { bot.quit('load test complete'); } catch {}
   }
   await sleep(2_000);
-  try { fs.writeSync(consoleFd, 'tps\\nmspt\\nsourcecore diagnose text\\n'); fs.closeSync(consoleFd); } catch {}
+  try { fs.writeSync(consoleFd, 'tps\nmspt\nsourcecore diagnose text\n'); fs.closeSync(consoleFd); } catch {}
 }
