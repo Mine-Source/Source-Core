@@ -38,18 +38,86 @@ public final class Platform {
         Component safe = component == null ? Component.empty() : component;
         try {
             var json = GsonComponentSerializer.gson().serializeToTree(safe);
+            var sourceEvents = json.deepCopy();
             normalizeSpigotEvents(json);
+            stripSpigotHoverEvents(json);
             BaseComponent[] converted = ComponentSerializer.parse(json.toString());
             if (converted == null) {
                 return TextComponent.fromLegacyText(LEGACY.serialize(safe));
             }
             // Bungee's legacy Gson adapter can silently ignore modern click-event payload
             // keys even after normalization. Restore them from the original Adventure JSON.
-            restoreSpigotClickEvents(json, converted);
+            restoreSpigotClickEvents(sourceEvents, converted);
+            restoreSpigotHoverEvents(sourceEvents, converted);
             return converted;
         } catch (LinkageError | RuntimeException ex) {
             // Keep messages usable if a server exposes an incompatible component runtime.
             return TextComponent.fromLegacyText(LEGACY.serialize(safe));
+        }
+    }
+
+    private static void stripSpigotHoverEvents(com.google.gson.JsonElement element) {
+        if (element == null || element.isJsonNull()) {
+            return;
+        }
+        if (element.isJsonArray()) {
+            for (com.google.gson.JsonElement child : element.getAsJsonArray()) {
+                stripSpigotHoverEvents(child);
+            }
+            return;
+        }
+        if (!element.isJsonObject()) {
+            return;
+        }
+        com.google.gson.JsonObject object = element.getAsJsonObject();
+        object.remove("hover_event");
+        object.remove("hoverEvent");
+        for (var entry : object.entrySet()) {
+            stripSpigotHoverEvents(entry.getValue());
+        }
+    }
+
+    private static void restoreSpigotHoverEvents(com.google.gson.JsonElement source, BaseComponent[] target) {
+        if (source == null || target == null) {
+            return;
+        }
+        if (source.isJsonArray()) {
+            com.google.gson.JsonArray sourceArray = source.getAsJsonArray();
+            for (int i = 0; i < Math.min(sourceArray.size(), target.length); i++) {
+                restoreSpigotHoverEvents(sourceArray.get(i), new BaseComponent[]{target[i]});
+            }
+            return;
+        }
+        if (!source.isJsonObject() || target.length == 0 || target[0] == null) {
+            return;
+        }
+
+        com.google.gson.JsonObject object = source.getAsJsonObject();
+        BaseComponent component = target[0];
+        String eventKey = object.has("hover_event") ? "hover_event" : "hoverEvent";
+        if (object.has(eventKey) && object.get(eventKey).isJsonObject()) {
+            com.google.gson.JsonObject event = object.getAsJsonObject(eventKey);
+            String action = event.has("action") ? event.get("action").getAsString() : "";
+            if ("show_text".equals(action)) {
+                com.google.gson.JsonElement contents = event.has("contents")
+                        ? event.get("contents") : event.get("value");
+                if (contents != null && !contents.isJsonNull()) {
+                    BaseComponent[] hover = contents.isJsonPrimitive()
+                            ? TextComponent.fromLegacyText(contents.getAsString())
+                            : ComponentSerializer.parse(contents.toString());
+                    component.setHoverEvent(new net.md_5.bungee.api.chat.HoverEvent(
+                            net.md_5.bungee.api.chat.HoverEvent.Action.SHOW_TEXT, hover));
+                }
+            }
+        }
+
+        com.google.gson.JsonElement extras = object.get("extra");
+        java.util.List<BaseComponent> children = component.getExtra();
+        if (extras != null && extras.isJsonArray() && children != null) {
+            com.google.gson.JsonArray sourceChildren = extras.getAsJsonArray();
+            for (int i = 0; i < Math.min(sourceChildren.size(), children.size()); i++) {
+                restoreSpigotHoverEvents(sourceChildren.get(i), new BaseComponent[]{children.get(i)});
+            }
         }
     }
 
