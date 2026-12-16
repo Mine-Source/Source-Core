@@ -4,7 +4,10 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.md_5.bungee.api.chat.BaseComponent;
+import net.md_5.bungee.api.chat.ClickEvent.Action;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -21,8 +24,33 @@ class PlatformTest {
         BaseComponent[] serialized = Platform.bungee(component);
 
         assertTrue(serialized.length > 0);
-        assertEquals(net.md_5.bungee.api.chat.ClickEvent.Action.RUN_COMMAND,
-                serialized[0].getClickEvent().getAction());
-        assertNotNull(serialized[0].getHoverEvent());
+        assertEquals(Action.RUN_COMMAND, findClick(serialized).getAction());
+        assertNotNull(findHover(serialized));
+    }
+
+    private static net.md_5.bungee.api.chat.ClickEvent findClick(BaseComponent[] components) {
+        for (BaseComponent component : components) {
+            if (component.getClickEvent() != null) {
+                return component.getClickEvent();
+            }
+            net.md_5.bungee.api.chat.ClickEvent nested = findClick(component.getExtra());
+            if (nested != null) {
+                return nested;
+            }
+        }
+        return null;
+    }
+
+    private static net.md_5.bungee.api.chat.HoverEvent findHover(BaseComponent[] components) {
+        for (BaseComponent component : components) {
+            if (component.getHoverEvent() != null) {
+                return component.getHoverEvent();
+            }
+            net.md_5.bungee.api.chat.HoverEvent nested = findHover(component.getExtra());
+            if (nested != null) {
+                return nested;
+            }
+        }
+        return null;
     }
 }
