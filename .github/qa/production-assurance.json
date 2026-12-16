@@ -17,24 +17,28 @@
           "sc",
           "score"
         ],
-        "safeProbe": true
+        "safeProbe": true,
+        "expectedGuestAccess": "allow"
       },
       "guide": {
         "permission": "sourcecore.guide",
         "aliases": [
           "guia"
         ],
-        "safeProbe": true
+        "safeProbe": true,
+        "expectedGuestAccess": "allow"
       },
       "craft": {
         "permission": "sourcecore.craft",
         "aliases": [],
-        "safeProbe": true
+        "safeProbe": true,
+        "expectedGuestAccess": "allow"
       },
       "anvil": {
         "permission": "sourcecore.anvil",
         "aliases": [],
-        "safeProbe": true
+        "safeProbe": true,
+        "expectedGuestAccess": "allow"
       },
       "grindstone": {
         "permission": "sourcecore.grindstone",
@@ -172,7 +176,8 @@
         "aliases": [
           "prefs"
         ],
-        "safeProbe": true
+        "safeProbe": true,
+        "expectedGuestAccess": "allow"
       },
       "language": {
         "permission": "sourcecore.preferences.language",
