@@ -274,7 +274,7 @@ const unsafeAction = /\b(buy|purchase|sell|delete|remove|confirm|claim|withdraw|
 
 function isModuleManagementMenu(window) {
   const title = typeof window?.title === "string" ? window.title : JSON.stringify(window?.title || "");
-  return /\\b(modules|módulos)\\b/i.test(title);
+  return /\b(modules|módulos)\b/i.test(title);
 }
 
 async function crawlSafeNavigation(bot, window) {
