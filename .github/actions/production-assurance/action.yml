@@ -1,0 +1,39 @@
+name: Mine Source Production Assurance
+description: Shared ephemeral-server QA gate for Mine Source plugins.
+inputs:
+  manifest:
+    description: Repository-relative production assurance manifest.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Set up Java 21
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: '21'
+    - name: Set up Node.js 22
+      uses: actions/setup-node@v6
+      with:
+        node-version: '22'
+    - name: Install pinned QA runner dependencies
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: npm install --no-audit --no-fund --prefix "$ACTION_PATH" yaml@2.8.1 mineflayer@4.39.1 rcon-client@4.2.0 fast-glob@3.3.3
+    - name: Run shared production assurance
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        QA_MANIFEST: ${{ inputs.manifest }}
+      run: node "$ACTION_PATH/assurance.mjs" "$GITHUB_WORKSPACE/$QA_MANIFEST"
+    - name: Upload QA evidence
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: production-assurance-${{ github.event.repository.name }}-${{ github.run_id }}
+        path: |
+          production-assurance-report.json
+          .source-qa/
+        if-no-files-found: warn
+        retention-days: 30
