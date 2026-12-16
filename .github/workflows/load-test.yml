@@ -50,7 +50,6 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: "22"
-          cache: npm
 
       - name: Install pinned Mineflayer client
         run: |
@@ -95,12 +94,13 @@ jobs:
           level-type=minecraft:flat
           generate-structures=false
           PROPERTIES
+          mkfifo server.stdin
 
       - name: Start Paper and wait for SourceCore
         working-directory: staging
         run: |
           set -euo pipefail
-          java -Xms2G -Xmx4G -XX:+UseG1GC -jar paper.jar --nogui > server.log 2>&1 &
+          java -Xms2G -Xmx4G -XX:+UseG1GC -jar paper.jar --nogui < server.stdin > server.log 2>&1 &
           echo $! > server.pid
           for attempt in $(seq 1 300); do
             if grep -q 'Done (' server.log && grep -q 'Enabling SourceCore' server.log; then exit 0; fi
