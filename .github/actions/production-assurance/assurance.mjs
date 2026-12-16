@@ -901,7 +901,7 @@ async function main(manifest) {
     try { if (bots[0].currentWindow) bots[0].closeWindow(bots[0].currentWindow); } catch {}
   }
   scanRuntimeLog();
-  if (report.summary.failed > 0) throw new Error("Common assurance recorded " + report.summary.failed + " failed assertions; review the report for all findings.");
+  if (report.summary.failed > 0) { const failed = report.checks.filter(item => !item.passed); console.error("FAILED ASSERTIONS (" + failed.length + "):"); for (const item of failed) console.error(" - " + item.name + ": " + item.details); throw new Error("Common assurance recorded " + report.summary.failed + " failed assertions; review the report for all findings."); }
 }
 
 let fatalError = null;
