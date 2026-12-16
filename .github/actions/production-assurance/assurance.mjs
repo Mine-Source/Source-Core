@@ -12,7 +12,7 @@ const manifestPath = process.argv[2];
 const report = {
   schemaVersion: 1, plugin: null, startedAt: new Date().toISOString(),
   checks: [], metrics: [], interactions: [], warnings: [],
-  summary: { passed: 0, failed: 0, commands: 0, aliases: 0, menuRoots: 0, menuNavigationClicks: 0, players: 0 }
+  summary: { passed: 0, failed: 0, commands: 0, aliases: 0, menuRoots: 0, menuNavigationClicks: 0, menuButtons: 0, menuStates: 0, players: 0 }
 };
 let serverProcess = null;
 let rcon = null;
@@ -216,16 +216,149 @@ async function crawlSafeNavigation(bot, window) {
   return tested;
 }
 
+function menuFingerprint(window) {
+  const title = typeof window?.title === "string" ? window.title : JSON.stringify(window?.title || "");
+  const slots = (window?.slots || []).map((item, index) => item
+    ? index + ":" + item.name + ":" + String(item.displayName || item.customName || "") + ":" + item.count
+    : "").join("|");
+  return title + "|" + slots;
+}
+
+function isDecorativePane(item) {
+  if (!item) return true;
+  const name = String(item.name || "").toLowerCase();
+  const hasCustomLabel = Boolean(String(item.displayName || item.customName || "").trim());
+  return (name.endsWith("glass_pane") || name === "glass" || name === "air") && !hasCustomLabel;
+}
+
+async function openGuiPath(bot, command, pathSlots) {
+  try { if (bot.currentWindow) bot.closeWindow(bot.currentWindow); } catch {}
+  await sleep(120);
+  const opened = await invoke(bot, command, 850);
+  let current = opened.window || bot.currentWindow;
+  if (!current || !current.slots?.length) return null;
+  for (const slot of pathSlots) {
+    const item = current.slots?.[slot];
+    if (!item) return null;
+    const beforeFingerprint = menuFingerprint(current);
+    try { await bot.clickWindow(slot, 0, 0); } catch { return null; }
+    report.summary.menuNavigationClicks++;
+    await sleep(350);
+    const next = bot.currentWindow;
+    if (!next || menuFingerprint(next) === beforeFingerprint) return null;
+    current = next;
+  }
+  return bot.currentWindow || current;
+}
+
+async function sweepGuiRoot(bot, probe, coverage) {
+  const maxDepth = Math.max(0, Math.min(5, Number(coverage.maxDepth ?? 3)));
+  const maxMenus = Math.max(1, Math.min(100, Number(coverage.maxMenus ?? 30)));
+  const maxButtons = Math.max(1, Math.min(1000, Number(coverage.maxButtons ?? 250)));
+  const queue = [{ path: [], depth: 0 }];
+  const visited = new Set();
+  let buttons = 0;
+  let menus = 0;
+  let exhausted = false;
+
+  while (queue.length) {
+    if (menus >= maxMenus || buttons >= maxButtons) {
+      exhausted = true;
+      break;
+    }
+    const node = queue.shift();
+    const window = await openGuiPath(bot, probe.command, node.path);
+    if (!window) {
+      check("gui-path-replay:" + probe.id + ":" + node.path.join("."), false, "could not reopen menu path " + JSON.stringify(node.path));
+      continue;
+    }
+    const fingerprint = menuFingerprint(window);
+    if (visited.has(fingerprint)) continue;
+    visited.add(fingerprint);
+    menus++;
+    report.summary.menuStates++;
+    const slots = (window.slots || []).map((item, slot) => ({ item, slot }))
+      .filter(entry => entry.item && !isDecorativePane(entry.item));
+
+    for (const candidate of slots) {
+      if (buttons >= maxButtons) {
+        exhausted = true;
+        break;
+      }
+      const state = await openGuiPath(bot, probe.command, node.path);
+      const item = state?.slots?.[candidate.slot];
+      if (!state || !item) {
+        check("gui-button-replay:" + probe.id + ":" + candidate.slot, false,
+          "button disappeared while reopening menu path " + JSON.stringify(node.path));
+        continue;
+      }
+      const label = String(item.displayName || item.customName || item.name || "unnamed");
+      if (unsafeAction.test(label)) {
+        const fixtures = probe.buttonFixtures || [];
+        const fixture = fixtures.find(value => {
+          try { return new RegExp(value.labelPattern, "i").test(label); } catch { return false; }
+        });
+        check("gui-destructive-button-fixture:" + probe.id + ":" + candidate.slot, Boolean(fixture),
+          "Destructive/state-changing button requires a dedicated fixture: " + label);
+        continue;
+      }
+      try {
+        await bot.clickWindow(candidate.slot, 0, 0);
+      } catch (error) {
+        check("gui-button-click:" + probe.id + ":" + candidate.slot, false, label + ": " + error.message);
+        continue;
+      }
+      await sleep(250);
+      buttons++;
+      report.summary.menuButtons++;
+      const after = bot.currentWindow || null;
+      const processAlive = Boolean(serverProcess && serverProcess.exitCode === null && serverProcess.signalCode === null);
+      const botAlive = Boolean(bot.entity);
+      check("gui-button-handler-safe:" + probe.id + ":" + candidate.slot,
+        processAlive && botAlive, label + "; serverAlive=" + processAlive + "; actorAlive=" + botAlive);
+      report.interactions.push({
+        id: probe.id,
+        kind: "gui-button",
+        command: probe.command,
+        path: node.path,
+        slot: candidate.slot,
+        label,
+        item: item.name,
+        resultWindow: after ? String(after.title || "") : null
+      });
+      if (after?.slots?.length && node.depth < maxDepth) {
+        const nextFingerprint = menuFingerprint(after);
+        if (!visited.has(nextFingerprint)) queue.push({ path: [...node.path, candidate.slot], depth: node.depth + 1 });
+      }
+      scanRuntimeLog();
+      if (!processAlive || !botAlive) break;
+    }
+    if (exhausted) break;
+  }
+
+  if (queue.length) exhausted = true;
+  check("gui-button-sweep-complete:" + probe.id, !exhausted,
+    "menus=" + menus + "/" + maxMenus + ", buttons=" + buttons + "/" + maxButtons + ", remainingStates=" + queue.length);
+  return { menus, buttons };
+}
+
 async function runGuiRoots(probes) {
   const admin = bots.find(bot => bot.username === "SourceQAAdmin");
+  const guest = bots.find(bot => bot.username === "SourceQAGuest");
+  const coverage = report.manifest?.guiCoverage || {};
   for (const probe of probes || []) {
-    const result = await invoke(admin, probe.command, 1000);
+    const actor = probe.actor === "guest" ? guest : admin;
+    const result = await invoke(actor, probe.command, 1000);
     check("gui-open:" + probe.id, Boolean(result.window && result.window.slots?.length > 0), "no non-empty inventory from " + probe.command);
     if (probe.titlePattern) check("gui-title:" + probe.id, new RegExp(probe.titlePattern, "i").test(String(result.window.title || "")), String(result.window.title || ""));
-    const clicked = await crawlSafeNavigation(admin, result.window);
-    report.summary.menuNavigationClicks += clicked;
+    const coverageResult = await sweepGuiRoot(actor, probe, coverage);
     report.summary.menuRoots++;
-    try { if (admin.currentWindow) admin.closeWindow(admin.currentWindow); } catch {}
+    if (!coverage.disabled) {
+      // The deep sweep above dispatches every visible, non-destructive control and recursively visits safe submenus.
+    } else {
+      warn("gui-button-sweep-disabled:" + probe.id, "GUI button sweep explicitly disabled by manifest.");
+    }
+    try { if (actor.currentWindow) actor.closeWindow(actor.currentWindow); } catch {}
     scanRuntimeLog();
   }
 }
@@ -443,6 +576,7 @@ async function downloadPaper(version, directory) {
 
 async function main(manifest) {
   report.plugin = { name: manifest.pluginName, repository: process.env.GITHUB_REPOSITORY || "local", descriptor: manifest.descriptor };
+  report.manifest = { guiCoverage: manifest.guiCoverage || {} };
   const descriptor = await validateStatic(manifest);
   const pluginJar = await validateJar(manifest, descriptor);
   const workDir = path.join(workspace, ".source-qa");
