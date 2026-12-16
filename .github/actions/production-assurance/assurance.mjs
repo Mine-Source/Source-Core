@@ -272,8 +272,15 @@ async function dispatchCommands(commands, descriptor, namespace) {
 const safeNavigation = /\b(back|return|next|previous|page|close|cancel|help|info|details|modules|players|settings|performance|diagnostics|diagnose|configuration|worlds|entities|chunks|alerts|setup|server|tools|language|protection|general|player|afk|interactions|preferences|items|redstone|blocks|storage|pending|módulos|jugadores|ajustes|rendimiento|diagnóstico|diagnosticar|configuración|mundos|entidades|alertas|asistente|servidor|herramientas|idioma|protección|proteccion|general|jugador|interacciones|preferencias|objetos|bloques|almacenamiento|pendientes|volver|regresar|siguiente|anterior|cerrar|cancelar|ayuda|informaci[oó]n)\b/i;
 const unsafeAction = /\b(buy|purchase|sell|delete|remove|confirm|claim|withdraw|deposit|transfer|pay|accept|reject|approve|ban|mute|kick|warn|punish|start|stop|enable|disable|reload|give|take|reset|clear|set|add|create|edit|toggle|equip|unequip|collect|redeem|upgrade|craft|reward|join|leave|teleport|buy|comprar|vender|borrar|eliminar|confirmar|reclamar|retirar|depositar|transferir|pagar|aceptar|rechazar|aprobar|expulsar|silenciar|advertir|castigar|iniciar|detener|activar|desactivar|recargar|dar|quitar|reiniciar|limpiar|establecer|agregar|crear|editar|alternar|equipar|desequipar|recoger|canjear|mejorar|fabricar|recompensa|unirse|salir|teletransportar)\b/i;
 
+function isModuleManagementMenu(window) {
+  const title = typeof window?.title === "string" ? window.title : JSON.stringify(window?.title || "");
+  return /\\b(modules|módulos)\\b/i.test(title);
+}
+
 async function crawlSafeNavigation(bot, window) {
-  if (!window) return 0;
+  // Module entries look like navigation labels ("Preferences", "Guide", etc.)
+  // but clicking them changes persistent server state. Never auto-click in this menu.
+  if (!window || isModuleManagementMenu(window)) return 0;
   const candidates = [];
   for (let slot = 0; slot < (window.slots || []).length; slot++) {
     const item = window.slots[slot];
@@ -302,8 +309,12 @@ function menuFingerprint(window) {
 function isDecorativePane(item) {
   if (!item) return true;
   const name = String(item.name || "").toLowerCase();
-  const hasCustomLabel = Boolean(String(item.displayName || item.customName || "").trim());
-  return (name.endsWith("glass_pane") || name === "glass" || name === "air") && !hasCustomLabel;
+  // Mineflayer's displayName is often the vanilla translated material name,
+  // not a custom GUI label. Only customName distinguishes an intentional control.
+  const hasCustomLabel = Boolean(String(item.customName || "").trim());
+  if (name === "air") return true;
+  if ((name.endsWith("glass_pane") || name === "glass" || name === "barrier") && !hasCustomLabel) return true;
+  return false;
 }
 
 async function openGuiPath(bot, command, pathSlots) {
@@ -368,7 +379,10 @@ async function sweepGuiRoot(bot, probe, coverage) {
       const fixture = (probe.buttonFixtures || []).find(value => {
         try { return new RegExp(value.labelPattern, "i").test(candidate.label); } catch { return false; }
       });
-      const explicitlySafeNavigation = safeNavigation.test(candidate.label) && !unsafeAction.test(candidate.label);
+      // A module toggle may be named after a feature/category, so labels alone
+      // cannot establish navigation safety inside the module-management menu.
+      const explicitlySafeNavigation = !isModuleManagementMenu(window) &&
+        safeNavigation.test(candidate.label) && !unsafeAction.test(candidate.label);
       if (!fixture && !explicitlySafeNavigation) {
         check("gui-button-fixture-required:" + probe.id + ":" + candidate.slot, false,
           "Unclassified GUI action was not clicked. Add a fixture with preconditions, observable postcondition and cleanup: " + candidate.label);
