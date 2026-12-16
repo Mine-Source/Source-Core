@@ -159,6 +159,48 @@ function scanRuntimeLog() {
   if (hit) throw new Error("Fatal runtime log pattern " + hit + ": " + log.slice(-4000));
 }
 
+async function verifyRuntimeCommandInventory(bot, namespace, commands) {
+  let completions = [];
+  try {
+    completions = await bot.tabComplete("/" + namespace + ":", true, false, 5000);
+  } catch (error) {
+    check("runtime-command-discovery-request", false, error.message);
+  }
+  const observed = new Set();
+  for (const entry of completions || []) {
+    const raw = typeof entry === "string" ? entry : String(entry?.match ?? entry?.text ?? "");
+    const token = raw.trim().split(/\\s+/)[0].replace(/^\\//, "");
+    const prefix = namespace + ":";
+    if (token.toLowerCase().startsWith(prefix.toLowerCase())) {
+      const label = token.slice(prefix.length).toLowerCase();
+      if (label) observed.add(label);
+    }
+  }
+
+  const expected = new Set();
+  for (const [name, metadata] of Object.entries(commands || {})) {
+    expected.add(name.toLowerCase());
+    const aliases = Array.isArray(metadata?.aliases) ? metadata.aliases : metadata?.aliases ? [metadata.aliases] : [];
+    for (const alias of aliases) expected.add(String(alias).toLowerCase());
+  }
+
+  check("runtime-command-discovery-nonempty", observed.size > 0,
+    "No namespaced command completions returned for /" + namespace + ":");
+  for (const label of expected) {
+    check("runtime-command-registered:" + label, observed.has(label),
+      "Expected /" + namespace + ":" + label + " in the server command tree.");
+  }
+  for (const label of observed) {
+    check("runtime-command-inventory-complete:" + label, expected.has(label),
+      "Server exposes /" + namespace + ":" + label + " but the checked-in manifest does not inventory it.");
+  }
+  report.commandDiscovery = {
+    namespace,
+    expected: [...expected].sort(),
+    observed: [...observed].sort()
+  };
+}
+
 async function dispatchCommands(commands, descriptor, namespace) {
   const admin = bots.find(bot => bot.username === "SourceQAAdmin");
   const guest = bots.find(bot => bot.username === "SourceQAGuest");
@@ -652,6 +694,7 @@ async function main(manifest) {
   await rcon.send("op SourceQAAdmin");
   bots.push(await createBot("SourceQAAdmin"));
   bots.push(await createBot("SourceQAGuest"));
+  await verifyRuntimeCommandInventory(bots.find(bot => bot.username === "SourceQAAdmin"), namespace, commands);
   await dispatchCommands(commands, descriptor, namespace);
   await runGuiRoots(manifest.guiRoots || []);
   await runFeatureProbes(manifest.featureProbes || []);
