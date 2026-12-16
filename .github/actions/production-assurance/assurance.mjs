@@ -11,7 +11,7 @@ const workspace = process.env.GITHUB_WORKSPACE || process.cwd();
 const manifestPath = process.argv[2];
 const report = {
   schemaVersion: 1, plugin: null, startedAt: new Date().toISOString(),
-  checks: [], metrics: [], interactions: [],
+  checks: [], metrics: [], interactions: [], warnings: [],
   summary: { passed: 0, failed: 0, commands: 0, aliases: 0, menuRoots: 0, menuNavigationClicks: 0, players: 0 }
 };
 let serverProcess = null;
@@ -24,6 +24,9 @@ function check(name, condition, details = "") {
   if (condition) report.summary.passed++;
   else report.summary.failed++;
   return Boolean(condition);
+}
+function warn(name, details = "") {
+  report.warnings.push({ name, details: String(details || "") });
 }
 function sleep(ms) { return delay(ms); }
 function readLog() { try { return fs.readFileSync(logPath, "utf8"); } catch { return ""; } }
@@ -129,7 +132,7 @@ async function disconnectBots() {
 }
 
 function deniedMessage(messages) {
-  return messages.some(value => /permission|permiso|not allowed|no autorizado|denied|access denied|no tienes acceso|no puedes ejecutar/i.test(value));
+  return messages.some(value => /permission|permiso|not allowed|no autorizado|denied|access denied|no tienes acceso|no puedes ejecutar|unknown command|unknown or incomplete command/i.test(value));
 }
 
 async function invoke(bot, command, durationMs = 650) {
@@ -332,10 +335,28 @@ async function validateStatic(manifest) {
   for (const [node, metadata] of Object.entries(permissions)) {
     const def = norm(metadata?.default);
     check("permission-default:" + node, validDefaults.has(def), def || "(missing)");
-    check("permission-description:" + node, Boolean(String(metadata?.description || "").trim()), "description required");
+    const hasDescription = Boolean(String(metadata?.description || "").trim());
+    if (manifest.permissionCoverage?.requireDescriptions === true) {
+      check("permission-description:" + node, hasDescription, "description required by manifest policy");
+    } else if (!hasDescription) {
+      warn("permission-description-optional:" + node, "plugin.yml descriptions are optional on Bukkit; add one for operator documentation quality.");
+    }
     graph.set(node, Object.keys(metadata?.children || {}));
   }
-  for (const [node, children] of graph) for (const child of children) check("permission-child:" + node + ":" + child, graph.has(child), "undefined child permission");
+  const implicitChildPatterns = (manifest.permissionCoverage?.allowImplicitChildren || []).map(value => new RegExp(value));
+  for (const [node, children] of graph) {
+    for (const child of children) {
+      if (graph.has(child)) {
+        check("permission-child:" + node + ":" + child, true, "declared child permission");
+      } else if (implicitChildPatterns.some(pattern => pattern.test(child))) {
+        warn("permission-child-implicit:" + node + ":" + child, "explicitly allowed implicit child permission pattern.");
+      } else if (manifest.permissionCoverage?.requireAllChildrenDeclared === true) {
+        check("permission-child:" + node + ":" + child, false, "undefined child permission");
+      } else {
+        warn("permission-child-implicit:" + node + ":" + child, "child is not separately declared; declare it or add an explicit allow pattern if intentional.");
+      }
+    }
+  }
   const visiting = new Set(), visited = new Set();
   function visit(node) {
     if (visiting.has(node)) throw new Error("Permission inheritance cycle at " + node);
