@@ -491,23 +491,28 @@ async function runFeatureProbes(probes) {
   }
 }
 
-function replaceScenarioTokens(value) {
-  return String(value ?? "")
+function replaceScenarioTokens(value, variables = {}) {
+  let output = String(value ?? "")
     .replaceAll("{admin}", "SourceQAAdmin")
     .replaceAll("{guest}", "SourceQAGuest");
+  for (const [name, value] of Object.entries(variables)) {
+    output = output.replaceAll("{" + name + "}", String(value));
+  }
+  return output;
 }
 
 async function runScenarios(scenarios) {
   const actors = new Map(bots.map(bot => [bot.username, bot]));
   for (const scenario of scenarios || []) {
     const cleanupCommands = Array.isArray(scenario.cleanupCommands) ? scenario.cleanupCommands : [];
-    const scenarioEvidence = { id: scenario.id, setup: [], steps: [], cleanup: [] };
+    const variables = { admin: "SourceQAAdmin", guest: "SourceQAGuest" };
+    const scenarioEvidence = { id: scenario.id, setup: [], steps: [], cleanup: [], variables };
     report.interactions.push({ id: scenario.id, kind: "scenario", evidence: scenarioEvidence });
     try {
       check("scenario-id:" + scenario.id, Boolean(scenario.id), "scenario id is required");
       check("scenario-steps:" + scenario.id, Array.isArray(scenario.steps) && scenario.steps.length > 0, "scenario needs executable steps");
       for (const raw of scenario.setupCommands || []) {
-        const command = replaceScenarioTokens(raw);
+        const command = replaceScenarioTokens(raw, variables);
         const output = await rcon.send(command);
         scenarioEvidence.setup.push({ command, output });
         check("scenario-setup:" + scenario.id + ":" + scenarioEvidence.setup.length,
@@ -519,12 +524,18 @@ async function runScenarios(scenarios) {
         const stepId = scenario.id + ":" + (step.id || (index + 1));
         const waitMs = Math.max(100, Math.min(10000, Number(step.waitMs || 650)));
         if (step.rcon) {
-          const command = replaceScenarioTokens(step.rcon);
+          const command = replaceScenarioTokens(step.rcon, variables);
           const output = await rcon.send(command);
           scenarioEvidence.steps.push({ id: stepId, type: "rcon", command, output });
           if (step.expectedRconPattern) {
             check("scenario-rcon-output:" + stepId,
               new RegExp(step.expectedRconPattern, "i").test(output), output);
+          }
+          if (step.capture) {
+            const match = output.match(new RegExp(step.capture.pattern, "i"));
+            const captured = match ? (match[Number(step.capture.group || 1)] ?? match[0]) : null;
+            check("scenario-capture:" + stepId, captured !== null, output.slice(-5000));
+            if (captured !== null) variables[step.capture.name] = captured;
           }
           if (step.mustNotMatch) {
             check("scenario-rcon-negative:" + stepId,
@@ -537,7 +548,7 @@ async function runScenarios(scenarios) {
         const bot = actors.get(actorName);
         check("scenario-actor:" + stepId, Boolean(bot), actorName);
         if (!bot || !step.command) continue;
-        const command = replaceScenarioTokens(step.command);
+        const command = replaceScenarioTokens(step.command, variables);
         const before = bot.qaMessages.length;
         const target = step.target ? actors.get(step.target === "guest" ? "SourceQAGuest" : "SourceQAAdmin") : null;
         const targetBefore = target ? target.qaMessages.length : 0;
@@ -562,6 +573,13 @@ async function runScenarios(scenarios) {
           check("scenario-message:" + stepId,
             new RegExp(step.expectedMessagePattern, "i").test(transcript),
             result.messages.slice(-12).join(" | "));
+        }
+        if (step.capture) {
+          const captureSource = step.capture.source === "target" ? targetTranscript : transcript;
+          const match = captureSource.match(new RegExp(step.capture.pattern, "i"));
+          const captured = match ? (match[Number(step.capture.group || 1)] ?? match[0]) : null;
+          check("scenario-capture:" + stepId, captured !== null, captureSource.slice(-5000));
+          if (captured !== null) variables[step.capture.name] = captured;
         }
         if (step.mustNotMatch) {
           check("scenario-negative-message:" + stepId,
