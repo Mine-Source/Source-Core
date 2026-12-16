@@ -8,6 +8,7 @@ const PREFIX = 'SCLoad';
 const bots = [];
 const failures = [];
 let stopping = false;
+let spawned = 0;
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -39,6 +40,7 @@ async function runBot(index) {
     const timeout = setTimeout(() => reject(new Error('login timeout')), 90_000);
     bot.once('spawn', () => {
       clearTimeout(timeout);
+      spawned++;
       console.log(`[BOT-SPAWN] ${username}`);
       resolve();
     });
@@ -81,6 +83,11 @@ async function runBot(index) {
 }
 
 async function main() {
+  if (!Number.isInteger(COUNT) || COUNT < 4 || COUNT > 24) throw new Error('BOT_COUNT must be between 4 and 24');
+  if (!Number.isInteger(Number(process.env.DURATION_MINUTES || 8)) ||
+      Number(process.env.DURATION_MINUTES || 8) < 2 ||
+      Number(process.env.DURATION_MINUTES || 8) > 20) throw new Error('DURATION_MINUTES must be between 2 and 20');
+
   console.log(`[LOAD-START] bots=${COUNT} durationMinutes=${DURATION_MS / 60_000}`);
   const results = [];
   for (let i = 1; i <= COUNT; i++) {
@@ -94,14 +101,15 @@ async function main() {
     bot.quit('SourceCore load test complete');
     setTimeout(resolve, 2_000);
   })));
-  console.log(`[LOAD-RESULT] connectedBots=${bots.filter(bot => bot.entity).length} failures=${failures.length}`);
+  console.log(`[LOAD-RESULT] spawnedBots=${spawned}/${COUNT} failures=${failures.length}`);
   require('node:fs').writeFileSync('load-results.json', JSON.stringify({
-    bots: COUNT,
+    requestedBots: COUNT,
+    spawnedBots: spawned,
     durationMinutes: DURATION_MS / 60_000,
     failures,
     completedAt: new Date().toISOString(),
   }, null, 2));
-  if (failures.length) process.exitCode = 1;
+  if (failures.length || spawned !== COUNT) process.exitCode = 1;
 }
 
 main().catch(error => {
