@@ -72,6 +72,8 @@ public final class Platform {
         com.google.gson.JsonObject object = element.getAsJsonObject();
         object.remove("hover_event");
         object.remove("hoverEvent");
+        object.remove("click_event");
+        object.remove("clickEvent");
         for (var entry : object.entrySet()) {
             stripSpigotHoverEvents(entry.getValue());
         }
