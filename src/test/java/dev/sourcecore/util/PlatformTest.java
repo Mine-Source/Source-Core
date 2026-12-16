@@ -30,12 +30,25 @@ class PlatformTest {
 
     private static net.md_5.bungee.api.chat.ClickEvent findClick(BaseComponent[] components) {
         for (BaseComponent component : components) {
-            if (component.getClickEvent() != null) {
-                return component.getClickEvent();
+            net.md_5.bungee.api.chat.ClickEvent found = findClick(component);
+            if (found != null) {
+                return found;
             }
-            net.md_5.bungee.api.chat.ClickEvent nested = findClick(component.getExtra());
-            if (nested != null) {
-                return nested;
+        }
+        return null;
+    }
+
+    private static net.md_5.bungee.api.chat.ClickEvent findClick(BaseComponent component) {
+        if (component.getClickEvent() != null) {
+            return component.getClickEvent();
+        }
+        List<BaseComponent> extra = component.getExtra();
+        if (extra != null) {
+            for (BaseComponent child : extra) {
+                net.md_5.bungee.api.chat.ClickEvent found = findClick(child);
+                if (found != null) {
+                    return found;
+                }
             }
         }
         return null;
@@ -43,12 +56,25 @@ class PlatformTest {
 
     private static net.md_5.bungee.api.chat.HoverEvent findHover(BaseComponent[] components) {
         for (BaseComponent component : components) {
-            if (component.getHoverEvent() != null) {
-                return component.getHoverEvent();
+            net.md_5.bungee.api.chat.HoverEvent found = findHover(component);
+            if (found != null) {
+                return found;
             }
-            net.md_5.bungee.api.chat.HoverEvent nested = findHover(component.getExtra());
-            if (nested != null) {
-                return nested;
+        }
+        return null;
+    }
+
+    private static net.md_5.bungee.api.chat.HoverEvent findHover(BaseComponent component) {
+        if (component.getHoverEvent() != null) {
+            return component.getHoverEvent();
+        }
+        List<BaseComponent> extra = component.getExtra();
+        if (extra != null) {
+            for (BaseComponent child : extra) {
+                net.md_5.bungee.api.chat.HoverEvent found = findHover(child);
+                if (found != null) {
+                    return found;
+                }
             }
         }
         return null;
