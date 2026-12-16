@@ -333,7 +333,15 @@ async function validateStatic(manifest) {
   for (const root of manifest.yamlRoots || [path.posix.dirname(manifest.descriptor)]) {
     const base = path.join(workspace, root);
     const files = await fg(["**/*.yml", "**/*.yaml"], { cwd: base, onlyFiles: true, dot: false });
-    for (const file of files) { parseYaml(fs.readFileSync(path.join(base, file), "utf8")); yamlCount++; }
+    for (const file of files) {
+      const absolute = path.join(base, file);
+      try {
+        parseYaml(fs.readFileSync(absolute, "utf8"));
+        yamlCount++;
+      } catch (error) {
+        throw new Error("Invalid YAML resource " + path.relative(workspace, absolute) + ": " + (error?.message || error));
+      }
+    }
   }
   check("all-yaml-resources-parse", yamlCount > 0, yamlCount + " files");
   const probes = manifest.featureProbes || [];
