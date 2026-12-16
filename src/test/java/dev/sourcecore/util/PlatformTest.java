@@ -16,17 +16,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PlatformTest {
 
     @Test
-    void bungeeSerializationPreservesClickAndHoverEvents() {
+    void spigotSerializationPreservesClickAndHoverEvents() {
         Component component = Component.text("Open setup")
                 .clickEvent(ClickEvent.runCommand("/sourcecore setup"))
                 .hoverEvent(HoverEvent.showText(Component.text("Open the setup wizard")));
 
-        BaseComponent[] serialized = Platform.bungee(component);
+        BaseComponent[] serialized = Platform.spigotComponents(component);
 
         assertTrue(serialized.length > 0);
         net.md_5.bungee.api.chat.ClickEvent click = findClick(serialized);
         assertNotNull(click, "Serialized component must retain its click event");
         assertEquals(Action.RUN_COMMAND, click.getAction());
+        assertEquals("/sourcecore setup", click.getValue());
         assertNotNull(findHover(serialized), "Serialized component must retain its hover event");
     }
 
