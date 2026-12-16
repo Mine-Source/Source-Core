@@ -2,9 +2,11 @@ package dev.sourcecore.util;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
-import net.kyori.adventure.text.serializer.bungeecord.BungeeComponentSerializer;
+import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.api.chat.BaseComponent;
+import net.md_5.bungee.api.chat.TextComponent;
+import net.md_5.bungee.chat.ComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.World;
@@ -29,7 +31,15 @@ public final class Platform {
     }
 
     static BaseComponent[] bungee(Component component) {
-        return BungeeComponentSerializer.get().serialize(component == null ? Component.empty() : component);
+        Component safe = component == null ? Component.empty() : component;
+        try {
+            String json = GsonComponentSerializer.gson().serialize(safe);
+            BaseComponent[] converted = ComponentSerializer.parse(json);
+            return converted == null ? TextComponent.fromLegacyText(LEGACY.serialize(safe)) : converted;
+        } catch (LinkageError | RuntimeException ex) {
+            // Keep messages and commands usable if a server exposes an incompatible Adventure runtime.
+            return TextComponent.fromLegacyText(LEGACY.serialize(safe));
+        }
     }
 
     public static void send(CommandSender sender, Component component) {
