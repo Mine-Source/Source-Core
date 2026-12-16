@@ -17,6 +17,7 @@ function collectMetrics() {
   try {
     const sample = execFileSync('ps', ['-p', serverPid, '-o', 'etime=,%cpu=,%mem=,rss=,vsz=,stat='], {encoding:'utf8'}).trim();
     console.log(JSON.stringify({event:'server-resource-sample', sample}));
+    fs.appendFileSync('staging/process-metrics.txt', new Date().toISOString() + ' ' + sample + '\\n');
     fs.writeSync(consoleFd, 'tps\nmspt\n');
     metricSamples++;
   } catch (error) {
