@@ -91,7 +91,6 @@ jobs:
           spawn-protection=0
           difficulty=peaceful
           gamemode=survival
-          level-type=minecraft:flat
           generate-structures=false
           PROPERTIES
           mkfifo staging/server.stdin
