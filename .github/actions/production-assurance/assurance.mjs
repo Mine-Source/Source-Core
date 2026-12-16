@@ -498,6 +498,7 @@ function replaceScenarioTokens(value, variables = {}) {
   for (const [name, value] of Object.entries(variables)) {
     output = output.replaceAll("{" + name + "}", String(value));
   }
+  if (output.includes("{ticketId}") || output.includes("{reportId}")) throw new Error("Scenario identifier was not captured.");
   return output;
 }
 
