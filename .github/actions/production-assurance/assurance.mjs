@@ -269,8 +269,18 @@ function menuFingerprint(window) {
 function isDecorativePane(item) {
   if (!item) return true;
   const name = String(item.name || "").toLowerCase();
-  const hasCustomLabel = Boolean(String(item.displayName || item.customName || "").trim());
-  return (name.endsWith("glass_pane") || name === "glass" || name === "air") && !hasCustomLabel;
+  if (!(name.endsWith("glass_pane") || name === "glass" || name === "air")) return false;
+
+  // Mineflayer's displayName is the vanilla translated item name even when the
+  // stack has no custom name. Treat that default label as decorative; only a
+  // genuinely custom label should make a glass pane part of the GUI sweep.
+  const defaultLabel = name.split("_").filter(Boolean)
+    .map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
+  const displayName = String(item.displayName || "").trim();
+  const customName = String(item.customName || "").trim();
+  const hasCustomLabel = Boolean(customName)
+    || Boolean(displayName && displayName.toLowerCase() !== defaultLabel.toLowerCase());
+  return !hasCustomLabel;
 }
 
 async function openGuiPath(bot, command, pathSlots) {
