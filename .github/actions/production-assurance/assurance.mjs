@@ -11,7 +11,7 @@ const workspace = process.env.GITHUB_WORKSPACE || process.cwd();
 const manifestPath = process.argv[2];
 const report = {
   schemaVersion: 1, plugin: null, startedAt: new Date().toISOString(),
-  checks: [], metrics: [],
+  checks: [], metrics: [], interactions: [],
   summary: { passed: 0, failed: 0, commands: 0, aliases: 0, menuRoots: 0, menuNavigationClicks: 0, players: 0 }
 };
 let serverProcess = null;
@@ -238,7 +238,30 @@ async function runFeatureProbes(probes) {
         try { bot.closeWindow(result.window); } catch {}
       }
     } else {
-      check("feature-dispatch:" + probe.id, !result.messages.some(message => /unknown command|unknown or incomplete command/i.test(message)), result.messages.slice(-3).join(" | "));
+      const transcript = result.messages.join("\\n");
+      report.interactions.push({
+        id: probe.id,
+        command: probe.command,
+        actor: probe.actor || "admin",
+        messages: result.messages.slice(0, 200),
+        truncated: result.messages.length > 200
+      });
+      check("feature-dispatch:" + probe.id, !result.messages.some(message => /unknown command|unknown or incomplete command/i.test(message)), result.messages.slice(-10).join(" | "));
+
+      const expected = probe.expect || {};
+      if (expected.mustMatch) {
+        check("feature-output-match:" + probe.id, new RegExp(expected.mustMatch, "i").test(transcript), transcript.slice(-6000));
+      }
+      if (expected.mustNotMatch) {
+        check("feature-output-must-not-match:" + probe.id, !new RegExp(expected.mustNotMatch, "i").test(transcript), transcript.slice(-6000));
+      }
+      if (expected.noErrorsSummary) {
+        const counts = [...transcript.matchAll(/(?:^|\\D)(\\d+)\\s+(?:errors?|errores?)\\b/gi)].map(match => Number(match[1]));
+        check("feature-diagnostic-zero-errors:" + probe.id, counts.length > 0 && counts.every(count => count === 0), "reported error counts=" + JSON.stringify(counts) + "; transcript=" + transcript.slice(-8000));
+      }
+      if (Number.isInteger(expected.minMessageCount)) {
+        check("feature-message-count:" + probe.id, result.messages.length >= expected.minMessageCount, "messages=" + result.messages.length);
+      }
     }
     scanRuntimeLog();
   }
