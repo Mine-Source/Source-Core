@@ -278,7 +278,12 @@ async function sweepGuiRoot(bot, probe, coverage) {
     menus++;
     report.summary.menuStates++;
     const slots = (window.slots || []).map((item, slot) => ({ item, slot }))
-      .filter(entry => entry.item && !isDecorativePane(entry.item));
+      .filter(entry => entry.item && !isDecorativePane(entry.item))
+      .map(entry => ({
+        ...entry,
+        label: String(entry.item.displayName || entry.item.customName || entry.item.name || "unnamed"),
+        itemName: String(entry.item.name || "")
+      }));
 
     for (const candidate of slots) {
       if (buttons >= maxButtons) {
@@ -293,6 +298,10 @@ async function sweepGuiRoot(bot, probe, coverage) {
         continue;
       }
       const label = String(item.displayName || item.customName || item.name || "unnamed");
+      const sameButton = label === candidate.label && String(item.name || "") === candidate.itemName;
+      check("gui-button-identity-stable:" + probe.id + ":" + candidate.slot, sameButton,
+        "Expected " + candidate.label + " (" + candidate.itemName + ") but found " + label + " (" + item.name + ")");
+      if (!sameButton) continue;
       const fixture = (probe.buttonFixtures || []).find(value => {
         try { return new RegExp(value.labelPattern, "i").test(label); } catch { return false; }
       });
