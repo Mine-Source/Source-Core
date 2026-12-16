@@ -53,12 +53,6 @@
             <artifactId>adventure-text-serializer-gson</artifactId>
             <version>4.25.0</version>
         </dependency>
-        <!-- Explicitly align Gson serializer with the Adventure API version. -->
-        <dependency>
-            <groupId>net.kyori</groupId>
-            <artifactId>adventure-text-serializer-gson</artifactId>
-            <version>4.25.0</version>
-        </dependency>
         <dependency>
             <groupId>org.jspecify</groupId>
             <artifactId>jspecify</artifactId>
