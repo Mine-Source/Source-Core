@@ -30,21 +30,85 @@ public final class Platform {
         return component == null ? "" : LEGACY.serialize(component);
     }
 
-    static BaseComponent[] bungee(Component component) {
+    /**
+     * Converts Adventure components to the legacy chat format exposed by the Bukkit/Spigot API.
+     * The net.md_5 classes are part of the server API; this does not add BungeeCord proxy support.
+     */
+    static BaseComponent[] spigotComponents(Component component) {
         Component safe = component == null ? Component.empty() : component;
         try {
-            String json = GsonComponentSerializer.gson().serialize(safe);
-            BaseComponent[] converted = ComponentSerializer.parse(json);
+            var json = GsonComponentSerializer.gson().serializeToTree(safe);
+            normalizeSpigotEvents(json);
+            BaseComponent[] converted = ComponentSerializer.parse(json.toString());
             return converted == null ? TextComponent.fromLegacyText(LEGACY.serialize(safe)) : converted;
         } catch (LinkageError | RuntimeException ex) {
-            // Keep messages and commands usable if a server exposes an incompatible Adventure runtime.
+            // Keep messages usable if a server exposes an incompatible component runtime.
             return TextComponent.fromLegacyText(LEGACY.serialize(safe));
+        }
+    }
+
+    /**
+     * Adventure 4.25 emits the modern snake_case event representation. The
+     * Bukkit/Spigot BaseComponent serializer consumes the legacy camelCase form.
+     */
+    private static void normalizeSpigotEvents(com.google.gson.JsonElement element) {
+        if (element == null || element.isJsonNull()) {
+            return;
+        }
+        if (element.isJsonArray()) {
+            for (com.google.gson.JsonElement child : element.getAsJsonArray()) {
+                normalizeSpigotEvents(child);
+            }
+            return;
+        }
+        if (!element.isJsonObject()) {
+            return;
+        }
+
+        com.google.gson.JsonObject object = element.getAsJsonObject();
+        for (com.google.gson.JsonElement value : object.asMap().values()) {
+            normalizeSpigotEvents(value);
+        }
+
+        if (object.has("click_event")) {
+            com.google.gson.JsonObject event = object.remove("click_event").getAsJsonObject();
+            String payloadKey = event.has("command") ? "command"
+                    : event.has("url") ? "url"
+                    : event.has("page") ? "page" : null;
+            if (payloadKey != null) {
+                com.google.gson.JsonElement payload = event.remove(payloadKey);
+                event.add("value", payload.isJsonPrimitive()
+                        ? new com.google.gson.JsonPrimitive(payload.getAsString()) : payload);
+            }
+            object.add("clickEvent", event);
+        }
+
+        if (object.has("hover_event")) {
+            com.google.gson.JsonObject event = object.remove("hover_event").getAsJsonObject();
+            com.google.gson.JsonElement contents = event.remove("contents");
+            if (contents != null) {
+                if ("show_text".equals(event.has("action") ? event.get("action").getAsString() : "")
+                        && !contents.isJsonArray()) {
+                    com.google.gson.JsonArray legacyValue = new com.google.gson.JsonArray();
+                    if (contents.isJsonPrimitive()) {
+                        com.google.gson.JsonObject text = new com.google.gson.JsonObject();
+                        text.add("text", contents);
+                        legacyValue.add(text);
+                    } else {
+                        legacyValue.add(contents);
+                    }
+                    event.add("value", legacyValue);
+                } else {
+                    event.add("value", contents);
+                }
+            }
+            object.add("hoverEvent", event);
         }
     }
 
     public static void send(CommandSender sender, Component component) {
         if (sender != null && component != null) {
-            sender.spigot().sendMessage(bungee(component));
+            sender.spigot().sendMessage(spigotComponents(component));
         }
     }
 
@@ -53,7 +117,7 @@ public final class Platform {
         if (player == null || component == null) {
             return;
         }
-        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, bungee(component));
+        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, spigotComponents(component));
     }
 
     private Platform() {
