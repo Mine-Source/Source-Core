@@ -62,13 +62,12 @@ jobs:
           curl -fsSL --retry 3 --retry-delay 5 -H "User-Agent: ${PAPER_USER_AGENT}" "${PAPER_URL}" -o paper.jar
           echo "${PAPER_SHA}  paper.jar" | sha256sum -c -
 
-      - name: Prepare isolated test server
-        env:
-          VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.bots || '16' }}
+      - name: Prepare isolated server and operator identities
         run: |
           set -euo pipefail
           mkdir -p stress-server/plugins
-          cp "target/SourceCore-$(mvn -q -DforceStdout help:evaluate -Dexpression=project.version).jar" stress-server/plugins/SourceCore.jar
+          VERSION="$(mvn -q -DforceStdout help:evaluate -Dexpression=project.version)"
+          cp "target/SourceCore-${VERSION}.jar" stress-server/plugins/SourceCore.jar
           cp paper.jar stress-server/paper.jar
           printf 'eula=true\n' > stress-server/eula.txt
           cat > stress-server/server.properties <<'PROPERTIES'
@@ -87,50 +86,33 @@ jobs:
           generate-structures=false
           allow-flight=true
           PROPERTIES
-          cat > stress-server/ops.json <<'OPS'
-          [
-            {"uuid":"00000000-0000-3000-8000-000000000001","name":"SCLoad01","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000002","name":"SCLoad02","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000003","name":"SCLoad03","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000004","name":"SCLoad04","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000005","name":"SCLoad05","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000006","name":"SCLoad06","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000007","name":"SCLoad07","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000008","name":"SCLoad08","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000009","name":"SCLoad09","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000010","name":"SCLoad10","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000011","name":"SCLoad11","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000012","name":"SCLoad12","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000013","name":"SCLoad13","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000014","name":"SCLoad14","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000015","name":"SCLoad15","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000016","name":"SCLoad16","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000017","name":"SCLoad17","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000018","name":"SCLoad18","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000019","name":"SCLoad19","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000020","name":"SCLoad20","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000021","name":"SCLoad21","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000022","name":"SCLoad22","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000023","name":"SCLoad23","level":4,"bypassesPlayerLimit":true},
-            {"uuid":"00000000-0000-3000-8000-000000000024","name":"SCLoad24","level":4,"bypassesPlayerLimit":true}
-          ]
-          OPS
+          node <<'NODE'
+          const fs = require('node:fs');
+          const crypto = require('node:crypto');
+          const ops = [];
+          for (let i = 1; i <= 24; i++) {
+            const name = 'SCLoad' + String(i).padStart(2, '0');
+            const bytes = crypto.createHash('md5').update('OfflinePlayer:' + name).digest();
+            bytes[6] = (bytes[6] & 0x0f) | 0x30;
+            bytes[8] = (bytes[8] & 0x3f) | 0x80;
+            const hex = bytes.toString('hex');
+            const uuid = `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+            ops.push({uuid, name, level: 4, bypassesPlayerLimit: true});
+          }
+          fs.writeFileSync('stress-server/ops.json', JSON.stringify(ops, null, 2));
+          NODE
 
       - name: Install player simulator
         run: npm install --no-save mineflayer@4
 
-      - name: Start disposable Paper server and wait for readiness
+      - name: Start disposable Paper server
         run: |
           set -euo pipefail
           cd stress-server
           mkfifo server.stdin
-          timeout 900s java -Xms1G -Xmx3G -XX:+UseG1GC -jar paper.jar --nogui < server.stdin > server.log 2>&1 &
+          timeout 1200s java -Xms1G -Xmx3G -XX:+UseG1GC -jar paper.jar --nogui < server.stdin > server.log 2>&1 &
           echo $! > server.pid
-          exec 3<>server.stdin
-          echo "stop" >&3
-          # Keep stdin open while the server boots; remove the queued stop command.
-          sleep 1
-          kill -0 "$(cat server.pid)"
+          exec 9>server.stdin
           for attempt in $(seq 1 300); do
             if grep -q 'Done (' server.log 2>/dev/null; then
               echo "Paper is ready."
@@ -145,7 +127,7 @@ jobs:
           tail -n 150 server.log
           exit 1
 
-      - name: Run simulated players and collect server metrics
+      - name: Run simulated players and collect performance metrics
         env:
           BOT_COUNT: ${{ github.event_name == 'workflow_dispatch' && inputs.bots || '16' }}
           DURATION_MINUTES: ${{ github.event_name == 'workflow_dispatch' && inputs.duration || '8' }}
@@ -173,7 +155,7 @@ jobs:
           fi
           cp load-results.json stress-results/
 
-      - name: Stop test server and upload diagnostics
+      - name: Stop disposable server
         if: always()
         run: |
           if [ -p stress-server/server.stdin ]; then
