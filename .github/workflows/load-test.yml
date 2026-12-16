@@ -1,0 +1,232 @@
+name: Simulated Player Load Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      bot_count:
+        description: Number of simulated Minecraft clients (max 35)
+        required: false
+        default: "35"
+      hold_minutes:
+        description: Sustained load duration in minutes (max 20)
+        required: false
+        default: "10"
+  pull_request:
+    paths:
+      - "src/**"
+      - "pom.xml"
+      - ".github/workflows/load-test.yml"
+      - "test/load/**"
+  push:
+    branches: ["**"]
+    paths:
+      - "src/**"
+      - "pom.xml"
+      - ".github/workflows/load-test.yml"
+      - "test/load/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sourcecore-load-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulated-player-load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+
+      - name: Install pinned Mineflayer client
+        run: |
+          npm init -y
+          npm install --no-save --no-audit --no-fund mineflayer@4.39.1
+
+      - name: Build production JAR
+        run: mvn -B -ntp clean package
+
+      - name: Download and verify Paper 1.21.11
+        env:
+          PAPER_USER_AGENT: MineSource-SourceCore-LoadTest/1.0 (https://github.com/Mine-Source/Source-Core)
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --retry-delay 5 -H "User-Agent: ${PAPER_USER_AGENT}" \
+            "https://fill.papermc.io/v3/projects/paper/versions/1.21.11/builds" -o paper-builds.json
+          PAPER_URL="$(jq -r 'first(.[] | select(.channel == "STABLE") | .downloads["server:default"].url) // empty' paper-builds.json)"
+          PAPER_SHA="$(jq -r 'first(.[] | select(.channel == "STABLE") | .downloads["server:default"].checksums.sha256) // empty' paper-builds.json)"
+          test -n "${PAPER_URL}" && test -n "${PAPER_SHA}"
+          curl -fsSL --retry 3 --retry-delay 5 -H "User-Agent: ${PAPER_USER_AGENT}" "${PAPER_URL}" -o paper.jar
+          echo "${PAPER_SHA}  paper.jar" | sha256sum -c -
+
+      - name: Prepare isolated Paper server
+        run: |
+          set -euo pipefail
+          mkdir -p staging/plugins
+          cp paper.jar staging/paper.jar
+          cp target/SourceCore-*.jar staging/plugins/SourceCore.jar
+          printf 'eula=true\n' > staging/eula.txt
+          cat > staging/server.properties <<'PROPERTIES'
+          online-mode=false
+          server-port=25565
+          enable-rcon=false
+          enable-query=false
+          motd=SourceCore automated load test
+          max-players=40
+          view-distance=4
+          simulation-distance=4
+          spawn-protection=0
+          difficulty=peaceful
+          gamemode=survival
+          generate-structures=false
+          PROPERTIES
+          mkfifo staging/server.stdin
+
+      - name: Start Paper and wait for SourceCore
+        working-directory: staging
+        run: |
+          set -euo pipefail
+          exec 3<>server.stdin
+          java -Xms2G -Xmx4G -XX:+UseG1GC -jar paper.jar --nogui < server.stdin > server.log 2>&1 &
+          echo $! > server.pid
+          for attempt in $(seq 1 300); do
+            if grep -q 'Done (' server.log && grep -q 'Enabling SourceCore' server.log; then exit 0; fi
+            if ! kill -0 "$(cat server.pid)" 2>/dev/null; then tail -n 150 server.log; exit 1; fi
+            sleep 1
+          done
+          echo "Paper/SourceCore startup timed out" >&2
+          tail -n 150 server.log
+          exit 1
+
+      - name: Run ramp-up and sustained simulated-player workload
+        env:
+          BOT_COUNT: ${{ github.event.inputs.bot_count || '35' }}
+          HOLD_MINUTES: ${{ github.event.inputs.hold_minutes || '10' }}
+        run: |
+          set -euo pipefail
+          BOTS="${BOT_COUNT}"
+          MINUTES="${HOLD_MINUTES}"
+          [[ "${BOTS}" =~ ^[0-9]+$ ]] && (( BOTS >= 5 && BOTS <= 35 ))
+          [[ "${MINUTES}" =~ ^[0-9]+$ ]] && (( MINUTES >= 1 && MINUTES <= 20 ))
+          BOT_COUNT="${BOTS}" HOLD_MS="$((MINUTES * 60 * 1000))" node test/load/mineflayer-load.mjs
+
+      - name: Collect server health and stop cleanly
+        if: always()
+        run: |
+          set +e
+          if [[ -f staging/server.pid ]]; then
+            PID="$(cat staging/server.pid)"
+            if kill -0 "${PID}" 2>/dev/null && [[ -p staging/server.stdin ]]; then
+              printf 'tps\nmspt\nsourcecore diagnose text\nstop\n' > staging/server.stdin 2>/dev/null
+              sleep 8
+              ps -p "${PID}" -o pid,etime,%cpu,%mem,rss,vsz,stat,cmd >> staging/process-metrics.txt
+              kill -TERM "${PID}" 2>/dev/null || true
+              for attempt in $(seq 1 20); do
+                kill -0 "${PID}" 2>/dev/null || break
+                sleep 1
+              done
+              kill -KILL "${PID}" 2>/dev/null || true
+            fi
+          fi
+          if [[ -f staging/server.log ]]; then tail -n 250 staging/server.log > staging/server-log-tail.txt; fi
+
+      - name: Verify SQLite integrity and saved player records
+        if: success()
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+          db = Path("staging/plugins/SourceCore/data.db")
+          assert db.is_file() and db.stat().st_size > 0, f"SQLite database missing: {db}"
+          connection = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=10)
+          integrity = connection.execute("PRAGMA integrity_check").fetchone()[0]
+          assert integrity == "ok", f"SQLite integrity_check failed: {integrity}"
+          assert not connection.execute("PRAGMA foreign_key_check").fetchall(), "SQLite foreign key violations found"
+          version = connection.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
+          players = connection.execute("SELECT COUNT(*) FROM player_data").fetchone()[0]
+          assert version == 2, f"Expected schema version 2, got {version}"
+          assert players >= 30, f"Expected at least 30 persisted simulated players, got {players}"
+          print(f"SQLite OK: schema={version}, persisted_players={players}, bytes={db.stat().st_size}")
+          connection.close()
+          PY
+
+      - name: Restart Paper against the existing database
+        if: success()
+        working-directory: staging
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          exec 3<>server.stdin
+          timeout 300s java -Xms2G -Xmx4G -XX:+UseG1GC -jar paper.jar --nogui < server.stdin > restart.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill -TERM "$SERVER_PID" 2>/dev/null || true' EXIT
+          READY=false
+          for attempt in $(seq 1 240); do
+            if grep -q 'Done (' restart.log && grep -q 'Enabling SourceCore' restart.log; then READY=true; break; fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then tail -n 120 restart.log; exit 1; fi
+            sleep 1
+          done
+          test "$READY" = true || { tail -n 120 restart.log; exit 1; }
+          printf 'sourcecore info\nstop\n' > server.stdin
+          wait "$SERVER_PID"
+          trap - EXIT
+          grep -q 'Enabling SourceCore v1.0.10' restart.log
+          grep -q 'Stopping server' restart.log
+          if grep -Eiq 'Error occurred while enabling SourceCore|NoClassDefFoundError|OutOfMemoryError|SourceCore.*(ERROR|SEVERE)|Error SQL:' restart.log; then
+            tail -n 160 restart.log
+            exit 1
+          fi
+
+      - name: Verify SQLite after restart
+        if: success()
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+          db = Path("staging/plugins/SourceCore/data.db")
+          connection = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=10)
+          integrity = connection.execute("PRAGMA integrity_check").fetchone()[0]
+          version = connection.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
+          players = connection.execute("SELECT COUNT(*) FROM player_data").fetchone()[0]
+          assert integrity == "ok", f"SQLite integrity_check failed after restart: {integrity}"
+          assert version == 2 and players >= 30, f"Persisted state changed after restart: schema={version}, players={players}"
+          print(f"SQLite restart OK: schema={version}, persisted_players={players}")
+          connection.close()
+          PY
+
+      - name: Reject server errors and attach diagnostics
+        if: always()
+        run: |
+          set -euo pipefail
+          if [[ -f staging/server.log ]] && grep -Eiq 'Exception in server tick loop|Could not load.*SourceCore|Error occurred while enabling SourceCore|NoClassDefFoundError|OutOfMemoryError|SourceCore.*(ERROR|SEVERE)' staging/server.log; then
+            echo "Server log contains a critical startup/runtime error."
+            exit 1
+          fi
+
+      - name: Upload load-test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: sourcecore-load-test-${{ github.run_id }}
+          path: |
+            staging/server.log
+            staging/restart.log
+            staging/server-log-tail.txt
+            staging/process-metrics.txt
+          if-no-files-found: warn
+          retention-days: 14
