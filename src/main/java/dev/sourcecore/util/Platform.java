@@ -70,8 +70,9 @@ public final class Platform {
 
         com.google.gson.JsonObject object = source.getAsJsonObject();
         BaseComponent component = target[0];
-        if (object.has("click_event") && object.get("click_event").isJsonObject()) {
-            com.google.gson.JsonObject event = object.getAsJsonObject("click_event");
+        String eventKey = object.has("clickEvent") ? "clickEvent" : "click_event";
+        if (object.has(eventKey) && object.get(eventKey).isJsonObject()) {
+            com.google.gson.JsonObject event = object.getAsJsonObject(eventKey);
             String action = event.has("action") ? event.get("action").getAsString() : "";
             String valueKey = event.has("command") ? "command"
                     : event.has("url") ? "url"
