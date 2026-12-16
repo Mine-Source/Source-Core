@@ -51,6 +51,7 @@ public final class Platform {
             restoreSpigotHoverEvents(sourceEvents, converted);
             return converted;
         } catch (LinkageError | RuntimeException ex) {
+            ex.printStackTrace();
             // Keep messages usable if a server exposes an incompatible component runtime.
             return TextComponent.fromLegacyText(LEGACY.serialize(safe));
         }
