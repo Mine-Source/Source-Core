@@ -524,7 +524,7 @@ jobs:
           set -euo pipefail
           mkdir -p smoke/plugins
           cp "dist/SourceCore-${VERSION}.jar" smoke/plugins/SourceCore.jar
-          printf 'eula=true\\n' > smoke/eula.txt
+          printf 'eula=true\n' > smoke/eula.txt
           cat > smoke/server.properties <<'PROPERTIES'
           online-mode=false
           server-port=25569
@@ -548,7 +548,7 @@ jobs:
           exec 3<>server.stdin
           cleanup() {
             if kill -0 "${SERVER_PID}" 2>/dev/null; then
-              printf 'stop\\n' >&3 2>/dev/null || true
+              printf 'stop\n' >&3 2>/dev/null || true
               exec 3>&- 2>/dev/null || true
               wait "${SERVER_PID}" 2>/dev/null || true
             fi
@@ -562,10 +562,10 @@ jobs:
           done
           test "${READY}" = true || { tail -n 120 server.log; exit 1; }
           for command in "sourcecore info" "sourcecore modules list" "sourcecore diagnose text" "help" "list"; do
-            printf '%s\\n' "${command}" >&3
+            printf '%s\n' "${command}" >&3
             sleep 2
           done
-          printf 'stop\\n' >&3
+          printf 'stop\n' >&3
           exec 3>&-
           wait "${SERVER_PID}"
           trap - EXIT
