@@ -293,14 +293,20 @@ async function sweepGuiRoot(bot, probe, coverage) {
         continue;
       }
       const label = String(item.displayName || item.customName || item.name || "unnamed");
-      if (unsafeAction.test(label)) {
-        const fixtures = probe.buttonFixtures || [];
-        const fixture = fixtures.find(value => {
-          try { return new RegExp(value.labelPattern, "i").test(label); } catch { return false; }
-        });
-        check("gui-destructive-button-fixture:" + probe.id + ":" + candidate.slot, Boolean(fixture),
-          "Destructive/state-changing button requires a dedicated fixture: " + label);
+      const fixture = (probe.buttonFixtures || []).find(value => {
+        try { return new RegExp(value.labelPattern, "i").test(label); } catch { return false; }
+      });
+      if (unsafeAction.test(label) && !fixture) {
+        check("gui-destructive-button-fixture:" + probe.id + ":" + candidate.slot, false,
+          "Destructive/state-changing button requires an executable fixture: " + label);
         continue;
+      }
+      const beforeMessages = bot.qaMessages.length;
+      const preCommandResults = [];
+      if (fixture) {
+        for (const command of fixture.preCommands || []) {
+          preCommandResults.push(await rcon.send(command));
+        }
       }
       try {
         await bot.clickWindow(candidate.slot, 0, 0);
@@ -308,7 +314,7 @@ async function sweepGuiRoot(bot, probe, coverage) {
         check("gui-button-click:" + probe.id + ":" + candidate.slot, false, label + ": " + error.message);
         continue;
       }
-      await sleep(250);
+      await sleep(Math.max(250, Math.min(5000, Number(fixture?.waitMs || 350))));
       buttons++;
       report.summary.menuButtons++;
       const after = bot.currentWindow || null;
@@ -316,17 +322,49 @@ async function sweepGuiRoot(bot, probe, coverage) {
       const botAlive = Boolean(bot.entity);
       check("gui-button-handler-safe:" + probe.id + ":" + candidate.slot,
         processAlive && botAlive, label + "; serverAlive=" + processAlive + "; actorAlive=" + botAlive);
+
+      if (fixture) {
+        const messages = bot.qaMessages.slice(beforeMessages);
+        const hasMessageExpectation = Boolean(fixture.expectedMessagePattern);
+        const hasWindowExpectation = Boolean(fixture.expectedWindowPattern) || fixture.expectedWindowClosed === true;
+        check("gui-button-fixture-has-observable-expectation:" + fixture.id,
+          hasMessageExpectation || hasWindowExpectation,
+          "Fixture needs expectedMessagePattern, expectedWindowPattern or expectedWindowClosed.");
+        if (fixture.expectedMessagePattern) {
+          check("gui-button-fixture-message:" + fixture.id,
+            new RegExp(fixture.expectedMessagePattern, "i").test(messages.join("\n")),
+            messages.slice(-12).join(" | "));
+        }
+        if (fixture.expectedWindowPattern) {
+          check("gui-button-fixture-window:" + fixture.id,
+            Boolean(after && new RegExp(fixture.expectedWindowPattern, "i").test(String(after.title || ""))),
+            String(after?.title || "no window"));
+        }
+        if (fixture.expectedWindowClosed === true) {
+          check("gui-button-fixture-window-closed:" + fixture.id, !after, String(after?.title || ""));
+        }
+        const postResults = [];
+        for (const command of fixture.postCommands || []) postResults.push(await rcon.send(command));
+        if (fixture.expectedPostCommandPattern) {
+          check("gui-button-fixture-postcondition:" + fixture.id,
+            new RegExp(fixture.expectedPostCommandPattern, "i").test(postResults.join("\n")),
+            postResults.join(" | "));
+        }
+      }
+
       report.interactions.push({
-        id: probe.id,
-        kind: "gui-button",
+        id: fixture?.id || probe.id,
+        kind: fixture ? "gui-button-fixture" : "gui-button",
         command: probe.command,
         path: node.path,
         slot: candidate.slot,
         label,
         item: item.name,
+        preCommandResults,
+        messages: bot.qaMessages.slice(beforeMessages, beforeMessages + 40),
         resultWindow: after ? String(after.title || "") : null
       });
-      if (after?.slots?.length && node.depth < maxDepth) {
+      if (after?.slots?.length && node.depth < maxDepth && !unsafeAction.test(label)) {
         const nextFingerprint = menuFingerprint(after);
         if (!visited.has(nextFingerprint)) queue.push({ path: [...node.path, candidate.slot], depth: node.depth + 1 });
       }
@@ -351,13 +389,12 @@ async function runGuiRoots(probes) {
     const result = await invoke(actor, probe.command, 1000);
     check("gui-open:" + probe.id, Boolean(result.window && result.window.slots?.length > 0), "no non-empty inventory from " + probe.command);
     if (probe.titlePattern) check("gui-title:" + probe.id, new RegExp(probe.titlePattern, "i").test(String(result.window.title || "")), String(result.window.title || ""));
-    const coverageResult = await sweepGuiRoot(actor, probe, coverage);
-    report.summary.menuRoots++;
-    if (!coverage.disabled) {
-      // The deep sweep above dispatches every visible, non-destructive control and recursively visits safe submenus.
-    } else {
+    if (coverage.disabled === true) {
       warn("gui-button-sweep-disabled:" + probe.id, "GUI button sweep explicitly disabled by manifest.");
+    } else {
+      await sweepGuiRoot(actor, probe, coverage);
     }
+    report.summary.menuRoots++;
     try { if (actor.currentWindow) actor.closeWindow(actor.currentWindow); } catch {}
     scanRuntimeLog();
   }
