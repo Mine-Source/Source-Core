@@ -22,7 +22,7 @@ Each plugin repository owns a checked-in `.github/qa/production-assurance.json` 
 - A new declared command is automatically included; no separate allowlist can silently omit it.
 - A new documented feature must be added to the feature inventory and linked to an executable probe.
 - Malformed YAML, a source/JAR descriptor mismatch, unknown command, missing GUI, failed permission expectation, runtime exception, disconnected load client, or failed restart blocks the action.
-- Destructive GUI actions require a dedicated disposable fixture that verifies before/after invariants and cancellation behavior.
+- Destructive/state-changing GUI actions require an executable fixture with a disposable precondition and observable message/window/postcondition; an unconfigured dangerous button fails the gate. Cancellation and duplicate-click fixtures must be added for actions where they matter.
 - A green result is evidence for the exact commit, JAR, server version, and scenarios executed. It is not a mathematical proof that arbitrary code has no defects.
 
 ## Required plugin-specific extensions
@@ -38,3 +38,18 @@ The shared runner is a common baseline, not a substitute for domain tests. Every
 - core: every module, GUI action, per-world settings, async storage, limits, protection, and recovery behavior.
 
 A plugin is not production-certified merely because the common action passes. Full production readiness requires all feature/action fixtures, domain-specific fault injection, coverage evidence, and no unresolved critical failures.
+
+
+## GUI button fixture schema
+
+Attach `buttonFixtures` to a GUI-root probe. Each entry must provide a stable `id` and a `labelPattern` that matches the visible button label. Optional `preCommands` and `postCommands` are executed through the isolated server's RCON console. Set at least one observable expectation: `expectedMessagePattern`, `expectedWindowPattern`, `expectedWindowClosed: true`, or `expectedPostCommandPattern`. Set `waitMs` only when the operation has a known asynchronous completion window. The actor is the `actor` selected by the GUI-root probe, not an online production user.
+
+Each report includes:
+- menu roots and unique menu states visited;
+- number of visible buttons clicked;
+- navigation clicks used to replay submenus;
+- per-button label, slot, path, resulting window and captured player messages;
+- fixture pre/post command output and assertion results;
+- failures for an unconfigured destructive control, slot identity drift, missing submenu, click exception, or false postcondition.
+
+The runner is deliberately bounded by `guiCoverage.maxDepth`, `maxMenus`, and `maxButtons`; if a bound is hit before the queued menus are exhausted, the GUI sweep fails rather than being described as complete.
