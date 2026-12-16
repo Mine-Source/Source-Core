@@ -504,9 +504,21 @@ async function validateStatic(manifest) {
   check("descriptor-plugin-name", norm(descriptor.name) === norm(manifest.pluginName), descriptor.name);
   check("descriptor-main-class", Boolean(descriptor.main), "plugin.yml main class required");
   check("descriptor-api-version", Boolean(descriptor["api-version"]), "plugin.yml api-version required");
-  const commands = descriptor.commands || {};
-  check("all-commands-auto-enumerated", manifest.commandCoverage?.enumerateAll === true, "enumerateAll must be true");
-  check("commands-present", Object.keys(commands).length > 0, "no plugin commands found");
+  const descriptorCommands = descriptor.commands || {};
+  const programmaticCommands = manifest.commandCoverage?.programmaticCommands || {};
+  const hasDescriptorCommands = Object.keys(descriptorCommands).length > 0;
+  const programmaticMode = manifest.commandCoverage?.source === "programmatic";
+  const commands = hasDescriptorCommands ? descriptorCommands : (programmaticMode ? programmaticCommands : {});
+  check("command-inventory-source", hasDescriptorCommands || programmaticMode,
+    "Commands must be declared in plugin.yml or explicitly inventoried as programmatic.");
+  check("all-commands-covered", manifest.commandCoverage?.enumerateAll === true,
+    "Every descriptor or programmatic command must be enumerated.");
+  check("commands-present", Object.keys(commands).length > 0,
+    hasDescriptorCommands ? "plugin.yml has no commands" : "programmatic command inventory is empty");
+  if (!hasDescriptorCommands) {
+    check("programmatic-command-inventory-enabled", programmaticMode && Object.keys(programmaticCommands).length > 0,
+      "This plugin uses dynamic CommandMap registration; list every command and alias in commandCoverage.programmaticCommands.");
+  }
   const permissions = descriptor.permissions || {};
   check("all-permissions-audited", manifest.permissionCoverage?.auditAllDeclared === true, "auditAllDeclared must be true");
   const validDefaults = new Set(["true", "false", "op", "not op"]);
@@ -580,7 +592,7 @@ async function validateStatic(manifest) {
     check("feature-has-executable-probe:" + feature.id, Array.isArray(feature.probes) && feature.probes.length > 0 && feature.probes.every(id => ids.has(id)), JSON.stringify(feature.probes));
   }
   check("runtime-load-settings", Number(manifest.runtime?.bots || 0) >= 2 && Number(manifest.runtime?.durationSeconds || 0) >= 30, "at least two clients and 30 seconds required");
-  return descriptor;
+  return { descriptor, commands };
 }
 
 async function validateJar(manifest, descriptor) {
@@ -623,7 +635,7 @@ async function downloadPaper(version, directory) {
 async function main(manifest) {
   report.plugin = { name: manifest.pluginName, repository: process.env.GITHUB_REPOSITORY || "local", descriptor: manifest.descriptor };
   report.manifest = { guiCoverage: manifest.guiCoverage || {} };
-  const descriptor = await validateStatic(manifest);
+  const { descriptor, commands } = await validateStatic(manifest);
   const pluginJar = await validateJar(manifest, descriptor);
   const workDir = path.join(workspace, ".source-qa");
   fs.rmSync(workDir, { recursive: true, force: true });
@@ -640,7 +652,7 @@ async function main(manifest) {
   await rcon.send("op SourceQAAdmin");
   bots.push(await createBot("SourceQAAdmin"));
   bots.push(await createBot("SourceQAGuest"));
-  await dispatchCommands(descriptor.commands || {}, descriptor, namespace);
+  await dispatchCommands(commands, descriptor, namespace);
   await runGuiRoots(manifest.guiRoots || []);
   await runFeatureProbes(manifest.featureProbes || []);
   await soak(manifest.runtime || {});
