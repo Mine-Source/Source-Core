@@ -21,7 +21,9 @@ class PlatformTest {
                 .clickEvent(ClickEvent.runCommand("/sourcecore setup"))
                 .hoverEvent(HoverEvent.showText(Component.text("Open the setup wizard")));
 
+        System.out.println("SOURCE_ADVENTURE_JSON=" + net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson().serialize(component));
         BaseComponent[] serialized = Platform.spigotComponents(component);
+        System.out.println("SPIGOT_COMPONENTS=" + java.util.Arrays.toString(serialized));
 
         assertTrue(serialized.length > 0);
         net.md_5.bungee.api.chat.ClickEvent click = findClick(serialized);
