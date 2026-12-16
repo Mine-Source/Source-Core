@@ -15,6 +15,7 @@ const report = {
   summary: { passed: 0, failed: 0, commands: 0, aliases: 0, menuRoots: 0, menuNavigationClicks: 0, menuButtons: 0, menuStates: 0, players: 0 }
 };
 let serverProcess = null;
+let serverRun = 0;
 let rcon = null;
 let bots = [];
 let logPath = null;
@@ -55,12 +56,13 @@ function startServer(serverDir, paperJar, pluginJar, pluginName) {
     "enable-rcon=true", "rcon.port=25575", "rcon.ip=127.0.0.1",
     "rcon.password=source-qa-ephemeral-only", "broadcast-rcon-to-ops=false", ""
   ].join("\n"));
-  logPath = path.join(serverDir, "server.log");
+  serverRun++;
+  logPath = path.join(serverDir, serverRun === 1 ? "server.log" : "server-restart-" + serverRun + ".log");
   fs.writeFileSync(logPath, "");
   const out = fs.openSync(logPath, "a");
   serverProcess = spawn("java", [
     "-Xms512M", "-Xmx2G", "-XX:+UseG1GC",
-    "-XX:StartFlightRecording=filename=source-qa.jfr,settings=profile,dumponexit=true,maxsize=64m",
+    "-XX:StartFlightRecording=filename=source-qa-run-" + serverRun + ".jfr,settings=profile,dumponexit=true,maxsize=64m",
     "-jar", "paper.jar", "--nogui"
   ], { cwd: serverDir, stdio: ["ignore", out, out] });
   serverProcess.on("error", error => fs.appendFileSync(logPath, "\nQA_PROCESS_ERROR: " + (error.stack || error) + "\n"));
@@ -267,7 +269,7 @@ async function dispatchCommands(commands, descriptor, namespace) {
   }
 }
 
-const safeNavigation = /\b(back|return|next|previous|page|close|cancel|help|info|details|volver|regresar|siguiente|anterior|cerrar|cancelar|ayuda|informaci[oó]n)\b/i;
+const safeNavigation = /\b(back|return|next|previous|page|close|cancel|help|info|details|modules|players|settings|performance|diagnostics|configuration|worlds|módulos|jugadores|ajustes|rendimiento|diagnóstico|configuración|mundos|volver|regresar|siguiente|anterior|cerrar|cancelar|ayuda|informaci[oó]n)\b/i;
 const unsafeAction = /\b(buy|purchase|sell|delete|remove|confirm|claim|withdraw|deposit|transfer|pay|accept|reject|approve|ban|mute|kick|warn|punish|start|stop|enable|disable|reload|give|take|reset|clear|set|add|create|edit|toggle|equip|unequip|collect|redeem|upgrade|craft|reward|join|leave|teleport|buy|comprar|vender|borrar|eliminar|confirmar|reclamar|retirar|depositar|transferir|pagar|aceptar|rechazar|aprobar|expulsar|silenciar|advertir|castigar|iniciar|detener|activar|desactivar|recargar|dar|quitar|reiniciar|limpiar|establecer|agregar|crear|editar|alternar|equipar|desequipar|recoger|canjear|mejorar|fabricar|recompensa|unirse|salir|teletransportar)\b/i;
 
 async function crawlSafeNavigation(bot, window) {
@@ -378,9 +380,18 @@ async function sweepGuiRoot(bot, probe, coverage) {
       const fixture = (probe.buttonFixtures || []).find(value => {
         try { return new RegExp(value.labelPattern, "i").test(label); } catch { return false; }
       });
-      if (unsafeAction.test(label) && !fixture) {
-        check("gui-destructive-button-fixture:" + probe.id + ":" + candidate.slot, false,
-          "Destructive/state-changing button requires an executable fixture: " + label);
+      const explicitlySafeNavigation = safeNavigation.test(label) && !unsafeAction.test(label);
+      if (!fixture && !explicitlySafeNavigation) {
+        check("gui-button-fixture-required:" + probe.id + ":" + candidate.slot, false,
+          "Unclassified GUI action was not clicked. Add a fixture with preconditions, observable postcondition and cleanup: " + label);
+        report.interactions.push({
+          id: probe.id,
+          kind: "gui-button-not-executed",
+          path: node.path,
+          slot: candidate.slot,
+          label,
+          reason: "No explicit fixture and not recognized as a navigation-only control."
+        });
         continue;
       }
       const beforeMessages = bot.qaMessages.length;
