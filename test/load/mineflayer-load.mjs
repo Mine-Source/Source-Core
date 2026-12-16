@@ -1,4 +1,6 @@
 import mineflayer from 'mineflayer';
+import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 
 const HOST = process.env.MC_HOST ?? '127.0.0.1';
 const PORT = Number(process.env.MC_PORT ?? 25565);
@@ -8,6 +10,19 @@ const BATCH_SIZE = 5;
 const BATCH_DELAY_MS = 12_000;
 const bots = [];
 const failures = [];
+const consoleFd = fs.openSync('staging/server.stdin', 'w');
+const serverPid = fs.readFileSync('staging/server.pid', 'utf8').trim();
+let metricSamples = 0;
+function collectMetrics() {
+  try {
+    const sample = execFileSync('ps', ['-p', serverPid, '-o', 'etime=,%cpu=,%mem=,rss=,vsz=,stat='], {encoding:'utf8'}).trim();
+    console.log(JSON.stringify({event:'server-resource-sample', sample}));
+    fs.writeSync(consoleFd, 'tps\\nmspt\\n');
+    metricSamples++;
+  } catch (error) {
+    failures.push(`resource sample: ${error.message}`);
+  }
+}
 let stopping = false;
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -69,6 +84,31 @@ try {
     throw new Error(`Only ${active.length}/${TOTAL} simulated clients spawned`);
   }
 
+  fs.writeSync(consoleFd, 'op LoadBot00\\n');
+  await sleep(2_000);
+  const admin = active[0];
+  for (const command of ['/sourcecore info', '/sourcecore modules list', '/sourcecore diagnose text', '/sourcecore reload']) {
+    admin.chat(command);
+    await sleep(1_500);
+  }
+  let guiWindows = 0;
+  for (const command of ['/guide', '/preferences', '/craft', '/anvil']) {
+    const opened = new Promise(resolve => {
+      const timer = setTimeout(() => resolve(false), 4_000);
+      admin.once('windowOpen', window => {
+        clearTimeout(timer);
+        guiWindows++;
+        setTimeout(() => {
+          try { admin.closeWindow(window); } catch {}
+        }, 500);
+        resolve(true);
+      });
+    });
+    admin.chat(command);
+    if (!await opened) failures.push(`GUI command did not open a window: ${command}`);
+    await sleep(1_000);
+  }
+  console.log(JSON.stringify({event:'functional-probes', admin:admin.username, guiWindows}));
   const started = Date.now();
   let cycle = 0;
   while (Date.now() - started < HOLD_MS) {
@@ -87,6 +127,7 @@ try {
         failures.push(`action ${bot.username}: ${error.message}`);
       }
     }
+    if (cycle % 15 === 0) collectMetrics();
     if (cycle % 10 === 0) {
       console.log(JSON.stringify({event:'heartbeat', cycle, active:active.filter(b => b.entity).length, failures:failures.length}));
     }
@@ -97,11 +138,12 @@ try {
     console.error(JSON.stringify({event:'client-errors', failures:failures.slice(0, 30)}));
     throw new Error(`${failures.length} client-side errors during simulated load`);
   }
-  console.log(JSON.stringify({event:'load-pass', clients:active.length, durationMs:Date.now()-started, cycles:cycle}));
+  console.log(JSON.stringify({event:'load-pass', clients:active.length, durationMs:Date.now()-started, cycles:cycle, metricSamples, guiWindows}));
 } finally {
   stopping = true;
   for (const bot of bots.filter(Boolean)) {
     try { bot.quit('load test complete'); } catch {}
   }
   await sleep(2_000);
+  try { fs.writeSync(consoleFd, 'tps\\nmspt\\nsourcecore diagnose text\\n'); fs.closeSync(consoleFd); } catch {}
 }
