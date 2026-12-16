@@ -169,7 +169,7 @@ async function verifyRuntimeCommandInventory(bot, namespace, commands) {
   const observed = new Set();
   for (const entry of completions || []) {
     const raw = typeof entry === "string" ? entry : String(entry?.match ?? entry?.text ?? "");
-    const token = raw.trim().split(/\\s+/)[0].replace(/^\\//, "");
+    const token = raw.trim().split(/\s+/)[0].replace(/^\//, "");
     const prefix = namespace + ":";
     if (token.toLowerCase().startsWith(prefix.toLowerCase())) {
       const label = token.slice(prefix.length).toLowerCase();
