@@ -85,6 +85,13 @@ try {
     throw new Error(`Only ${active.length}/${TOTAL} simulated clients spawned`);
   }
 
+  for (const bot of active) {
+    bot.chat('/ptime night');
+    bot.chat('/pweather rain');
+    bot.chat('/language en_US');
+  }
+  await sleep(5_000);
+  console.log(JSON.stringify({event:'concurrent-preference-writes', players:active.length, writes:active.length * 3}));
   fs.writeSync(consoleFd, 'op LoadBot00\n');
   await sleep(2_000);
   const admin = active[0];
