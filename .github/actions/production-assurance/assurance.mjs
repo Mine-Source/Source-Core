@@ -491,6 +491,124 @@ async function runFeatureProbes(probes) {
   }
 }
 
+function replaceScenarioTokens(value) {
+  return String(value ?? "")
+    .replaceAll("{admin}", "SourceQAAdmin")
+    .replaceAll("{guest}", "SourceQAGuest");
+}
+
+async function runScenarios(scenarios) {
+  const actors = new Map(bots.map(bot => [bot.username, bot]));
+  for (const scenario of scenarios || []) {
+    const cleanupCommands = Array.isArray(scenario.cleanupCommands) ? scenario.cleanupCommands : [];
+    const scenarioEvidence = { id: scenario.id, setup: [], steps: [], cleanup: [] };
+    report.interactions.push({ id: scenario.id, kind: "scenario", evidence: scenarioEvidence });
+    try {
+      check("scenario-id:" + scenario.id, Boolean(scenario.id), "scenario id is required");
+      check("scenario-steps:" + scenario.id, Array.isArray(scenario.steps) && scenario.steps.length > 0, "scenario needs executable steps");
+      for (const raw of scenario.setupCommands || []) {
+        const command = replaceScenarioTokens(raw);
+        const output = await rcon.send(command);
+        scenarioEvidence.setup.push({ command, output });
+        check("scenario-setup:" + scenario.id + ":" + scenarioEvidence.setup.length,
+          !/unknown command|error|failed|exception/i.test(output), output);
+      }
+
+      for (let index = 0; index < (scenario.steps || []).length; index++) {
+        const step = scenario.steps[index];
+        const stepId = scenario.id + ":" + (step.id || (index + 1));
+        const waitMs = Math.max(100, Math.min(10000, Number(step.waitMs || 650)));
+        if (step.rcon) {
+          const command = replaceScenarioTokens(step.rcon);
+          const output = await rcon.send(command);
+          scenarioEvidence.steps.push({ id: stepId, type: "rcon", command, output });
+          if (step.expectedRconPattern) {
+            check("scenario-rcon-output:" + stepId,
+              new RegExp(step.expectedRconPattern, "i").test(output), output);
+          }
+          if (step.mustNotMatch) {
+            check("scenario-rcon-negative:" + stepId,
+              !new RegExp(step.mustNotMatch, "i").test(output), output);
+          }
+          continue;
+        }
+
+        const actorName = step.actor === "guest" ? "SourceQAGuest" : "SourceQAAdmin";
+        const bot = actors.get(actorName);
+        check("scenario-actor:" + stepId, Boolean(bot), actorName);
+        if (!bot || !step.command) continue;
+        const command = replaceScenarioTokens(step.command);
+        const before = bot.qaMessages.length;
+        const target = step.target ? actors.get(step.target === "guest" ? "SourceQAGuest" : "SourceQAAdmin") : null;
+        const targetBefore = target ? target.qaMessages.length : 0;
+        const result = await invoke(bot, command, waitMs);
+        const transcript = result.messages.join("\n");
+        const targetTranscript = target ? target.qaMessages.slice(targetBefore).join("\n") : "";
+        scenarioEvidence.steps.push({
+          id: stepId,
+          type: "player-command",
+          actor: actorName,
+          target: target?.username || null,
+          command,
+          messages: result.messages.slice(0, 80),
+          targetMessages: target ? target.qaMessages.slice(targetBefore, targetBefore + 80) : [],
+          windowTitle: result.window ? String(result.window.title || "") : null
+        });
+
+        check("scenario-command-known:" + stepId,
+          !result.messages.some(message => /unknown command|unknown or incomplete command/i.test(message)),
+          result.messages.slice(-6).join(" | "));
+        if (step.expectedMessagePattern) {
+          check("scenario-message:" + stepId,
+            new RegExp(step.expectedMessagePattern, "i").test(transcript),
+            result.messages.slice(-12).join(" | "));
+        }
+        if (step.mustNotMatch) {
+          check("scenario-negative-message:" + stepId,
+            !new RegExp(step.mustNotMatch, "i").test(transcript),
+            result.messages.slice(-12).join(" | "));
+        }
+        if (step.expectedTargetMessagePattern) {
+          check("scenario-target-message:" + stepId,
+            Boolean(target && new RegExp(step.expectedTargetMessagePattern, "i").test(targetTranscript)),
+            targetTranscript.slice(-5000));
+        }
+        if (step.expectedWindowPattern) {
+          check("scenario-window:" + stepId,
+            Boolean(result.window && new RegExp(step.expectedWindowPattern, "i").test(String(result.window.title || ""))),
+            String(result.window?.title || "no window"));
+        }
+        if (step.expectedWindowClosed === true) {
+          check("scenario-window-closed:" + stepId, !result.window, String(result.window?.title || ""));
+        }
+        if (step.expectNoInternalError !== false) {
+          check("scenario-no-internal-error:" + stepId,
+            !/internal error|errors\\.internal|exception executing|an internal error occurred/i.test(transcript),
+            transcript.slice(-4000));
+        }
+        if (result.window && step.closeWindow !== false) {
+          try { bot.closeWindow(result.window); } catch {}
+        }
+        scanRuntimeLog();
+      }
+    } catch (error) {
+      check("scenario-execution:" + scenario.id, false, error?.stack || String(error));
+    } finally {
+      for (const raw of cleanupCommands) {
+        const command = replaceScenarioTokens(raw);
+        try {
+          const output = await rcon.send(command);
+          scenarioEvidence.cleanup.push({ command, output });
+          check("scenario-cleanup:" + scenario.id + ":" + scenarioEvidence.cleanup.length,
+            !/unknown command|error|failed|exception/i.test(output), output);
+        } catch (error) {
+          check("scenario-cleanup:" + scenario.id + ":exception", false, error?.message || String(error));
+        }
+      }
+    }
+  }
+}
+
 async function soak(runtime) {
   const desired = Math.max(2, Math.min(32, Number(runtime.bots || 8)));
   for (let i = bots.length; i < desired; i++) {
@@ -699,6 +817,7 @@ async function main(manifest) {
   await dispatchCommands(commands, descriptor, namespace);
   await runGuiRoots(manifest.guiRoots || []);
   await runFeatureProbes(manifest.featureProbes || []);
+  await runScenarios(manifest.scenarios || []);
   await soak(manifest.runtime || {});
   scanRuntimeLog();
   await disconnectBots();
