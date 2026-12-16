@@ -8,7 +8,198 @@
     "src/main/resources"
   ],
   "commandCoverage": {
-    "enumerateAll": true
+    "enumerateAll": true,
+    "source": "programmatic",
+    "programmaticCommands": {
+      "sourcecore": {
+        "permission": "sourcecore.use",
+        "aliases": [
+          "sc",
+          "score"
+        ]
+      },
+      "guide": {
+        "permission": "sourcecore.guide",
+        "aliases": [
+          "guia"
+        ]
+      },
+      "craft": {
+        "permission": "sourcecore.craft",
+        "aliases": []
+      },
+      "anvil": {
+        "permission": "sourcecore.anvil",
+        "aliases": []
+      },
+      "grindstone": {
+        "permission": "sourcecore.grindstone",
+        "aliases": []
+      },
+      "loom": {
+        "permission": "sourcecore.loom",
+        "aliases": []
+      },
+      "stonecutter": {
+        "permission": "sourcecore.stonecutter",
+        "aliases": []
+      },
+      "cartography": {
+        "permission": "sourcecore.cartography",
+        "aliases": []
+      },
+      "smithing": {
+        "permission": "sourcecore.smithing",
+        "aliases": []
+      },
+      "enchanting": {
+        "permission": "sourcecore.enchanting",
+        "aliases": []
+      },
+      "enderchest": {
+        "permission": "sourcecore.enderchest",
+        "aliases": [
+          "ec",
+          "echest"
+        ]
+      },
+      "dispose": {
+        "permission": "sourcecore.dispose",
+        "aliases": [
+          "trash",
+          "basura"
+        ]
+      },
+      "hat": {
+        "permission": "sourcecore.hat",
+        "aliases": []
+      },
+      "heal": {
+        "permission": "sourcecore.heal",
+        "aliases": []
+      },
+      "feed": {
+        "permission": "sourcecore.feed",
+        "aliases": []
+      },
+      "fly": {
+        "permission": "sourcecore.fly",
+        "aliases": []
+      },
+      "speed": {
+        "permission": "sourcecore.speed",
+        "aliases": []
+      },
+      "god": {
+        "permission": "sourcecore.god",
+        "aliases": []
+      },
+      "ext": {
+        "permission": "sourcecore.ext",
+        "aliases": [
+          "extinguish"
+        ]
+      },
+      "repair": {
+        "permission": "sourcecore.repair",
+        "aliases": [
+          "fix"
+        ]
+      },
+      "more": {
+        "permission": "sourcecore.more",
+        "aliases": []
+      },
+      "afk": {
+        "permission": "sourcecore.afk",
+        "aliases": []
+      },
+      "ping": {
+        "permission": "sourcecore.ping",
+        "aliases": []
+      },
+      "seen": {
+        "permission": "sourcecore.seen",
+        "aliases": []
+      },
+      "playtime": {
+        "permission": "sourcecore.playtime",
+        "aliases": [
+          "pt"
+        ]
+      },
+      "near": {
+        "permission": "sourcecore.near",
+        "aliases": []
+      },
+      "list": {
+        "permission": "sourcecore.list",
+        "aliases": [
+          "who",
+          "online"
+        ]
+      },
+      "compass": {
+        "permission": "sourcecore.compass",
+        "aliases": [
+          "brujula"
+        ]
+      },
+      "depth": {
+        "permission": "sourcecore.depth",
+        "aliases": [
+          "altura"
+        ]
+      },
+      "whois": {
+        "permission": "sourcecore.whois",
+        "aliases": []
+      },
+      "ptime": {
+        "permission": "sourcecore.ptime",
+        "aliases": []
+      },
+      "pweather": {
+        "permission": "sourcecore.pweather",
+        "aliases": []
+      },
+      "preferences": {
+        "permission": "sourcecore.preferences",
+        "aliases": [
+          "prefs"
+        ]
+      },
+      "language": {
+        "permission": "sourcecore.preferences.language",
+        "aliases": [
+          "idioma",
+          "lang"
+        ]
+      },
+      "serverinfo": {
+        "permission": "sourcecore.serverinfo",
+        "aliases": [
+          "si"
+        ]
+      },
+      "world": {
+        "permission": "sourcecore.world",
+        "aliases": []
+      },
+      "rules": {
+        "permission": "sourcecore.rules",
+        "aliases": [
+          "reglas"
+        ]
+      },
+      "help": {
+        "permission": "sourcecore.help",
+        "aliases": [
+          "ayuda",
+          "?"
+        ]
+      }
+    }
   },
   "permissionCoverage": {
     "auditAllDeclared": true,
