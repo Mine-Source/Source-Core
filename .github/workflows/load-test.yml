@@ -94,7 +94,7 @@ jobs:
           level-type=minecraft:flat
           generate-structures=false
           PROPERTIES
-          mkfifo server.stdin
+          mkfifo staging/server.stdin
 
       - name: Start Paper and wait for SourceCore
         working-directory: staging
@@ -125,25 +125,29 @@ jobs:
 
       - name: Collect server health and stop cleanly
         if: always()
-        working-directory: staging
         run: |
           set +e
-          printf 'tps\nmspt\nsourcecore diagnose text\nstop\n' > /proc/"$(cat server.pid)"/fd/0 2>/dev/null
-          sleep 8
-          ps -p "$(cat server.pid)" -o pid,etime,%cpu,%mem,rss,vsz,stat,cmd > process-metrics.txt
-          tail -n 250 server.log > server-log-tail.txt
-          kill -TERM "$(cat server.pid)" 2>/dev/null || true
-          for attempt in $(seq 1 20); do
-            kill -0 "$(cat server.pid)" 2>/dev/null || break
-            sleep 1
-          done
-          kill -KILL "$(cat server.pid)" 2>/dev/null || true
+          if [[ -f staging/server.pid ]]; then
+            PID="$(cat staging/server.pid)"
+            if kill -0 "${PID}" 2>/dev/null && [[ -p staging/server.stdin ]]; then
+              printf 'tps\nmspt\nsourcecore diagnose text\nstop\n' > staging/server.stdin 2>/dev/null
+              sleep 8
+              ps -p "${PID}" -o pid,etime,%cpu,%mem,rss,vsz,stat,cmd > staging/process-metrics.txt
+              kill -TERM "${PID}" 2>/dev/null || true
+              for attempt in $(seq 1 20); do
+                kill -0 "${PID}" 2>/dev/null || break
+                sleep 1
+              done
+              kill -KILL "${PID}" 2>/dev/null || true
+            fi
+          fi
+          if [[ -f staging/server.log ]]; then tail -n 250 staging/server.log > staging/server-log-tail.txt; fi
 
       - name: Reject server errors and attach diagnostics
         if: always()
         run: |
           set -euo pipefail
-          if grep -Eiq 'Exception in server tick loop|Could not load.*SourceCore|Error occurred while enabling SourceCore|NoClassDefFoundError|OutOfMemoryError|SourceCore.*(ERROR|SEVERE)' staging/server.log; then
+          if [[ -f staging/server.log ]] && grep -Eiq 'Exception in server tick loop|Could not load.*SourceCore|Error occurred while enabling SourceCore|NoClassDefFoundError|OutOfMemoryError|SourceCore.*(ERROR|SEVERE)' staging/server.log; then
             echo "Server log contains a critical startup/runtime error."
             exit 1
           fi
