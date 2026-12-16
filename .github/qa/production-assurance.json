@@ -27,19 +27,23 @@
     },
     {
       "id": "guide",
-      "command": "/guide"
+      "command": "/guide",
+      "actor": "guest"
     },
     {
       "id": "preferences",
-      "command": "/preferences"
+      "command": "/preferences",
+      "actor": "guest"
     },
     {
       "id": "craft",
-      "command": "/craft"
+      "command": "/craft",
+      "actor": "guest"
     },
     {
       "id": "anvil",
-      "command": "/anvil"
+      "command": "/anvil",
+      "actor": "guest"
     }
   ],
   "featureProbes": [
@@ -100,5 +104,10 @@
         "virtual-anvil"
       ]
     }
-  ]
+  ],
+  "guiCoverage": {
+    "maxDepth": 2,
+    "maxMenus": 20,
+    "maxButtons": 100
+  }
 }
