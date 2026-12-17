@@ -887,9 +887,13 @@ async function main(manifest) {
   bots.push(await createBot("SourceQAGuest"));
   await verifyRuntimeCommandInventory(bots.find(bot => bot.username === "SourceQAAdmin"), namespace, commands);
   await dispatchCommands(commands, descriptor, namespace);
-  await runGuiRoots(manifest.guiRoots || []);
-  await runFeatureProbes(manifest.featureProbes || []);
+
+  // Run stateful player scenarios before GUI crawling. The GUI sweep intentionally
+  // clicks controls to inspect handlers; those controls can persist player settings
+  // (for example /togglemsg), which would contaminate later scenario preconditions.
   await runScenarios(manifest.scenarios || []);
+  await runFeatureProbes(manifest.featureProbes || []);
+  await runGuiRoots(manifest.guiRoots || []);
   await soak(manifest.runtime || {});
   scanRuntimeLog();
   await disconnectBots();
