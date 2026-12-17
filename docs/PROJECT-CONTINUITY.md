@@ -123,3 +123,15 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 ### Cosmetics QA follow-up
 
 - Source-Cosmetics source inspection confirmed that palette specs are converted by `Styler.spec` / `QuickSetup.build` into MiniMessage values before persistence. The 81 reported diagnostics need the exact generated YAML entries/artifact to determine whether the issue is migration, generated value, or Doctor validation. No speculative patch applied.
+
+
+## Latest checkpoint — QA isolation and manifest updates
+
+- Source-Core shared assurance branch head: `da5ac5ad61b011fbebd18a83d671ccadfd315f93` (PR #15, state open, draft=false).
+- Source-Chat assurance manifest branch head: `d4c293887342d3b8f03d88318f41f303f8155f58` (PR #52, state open, draft=false).
+- Architecture/continuity branch head: `623909f5d1804b4ac8acbc6d26b5086a72ec2cb9` (PR #21, state open, draft=true).
+- Shared QA runner now runs stateful scenarios before feature/GUI probes; validates every GUI root before executing any GUI button sweeps; and supports manifest-declared dynamic command aliases in runtime command inventory.
+- Source-Chat manifest now lists its 10 programmatic aliases and marks the private-message scenario's transient last-message state as non-persistent. ProfileStore serializes preferences but not last-message session context.
+- CI for current Source-Core runner head: [{"id":50182111141,"name":"Analyze Universal Runner Security","status":"completed","conclusion":"success","url":"https://github.com/Mine-Source/Source-Core/actions/runs/50182111141"},{"id":50182111111,"name":"Build and Release","status":"in_progress","conclusion":null,"url":"https://github.com/Mine-Source/Source-Core/actions/runs/50182111111"},{"id":50182111107,"name":"MineSource Assurance Kit Validation","status":"completed","conclusion":"success","url":"https://github.com/Mine-Source/Source-Core/actions/runs/50182111107"}].
+- CI for current Source-Chat manifest head: [{"id":50182126769,"name":"Build & Release","status":"in_progress","conclusion":null,"url":"https://github.com/Mine-Source/Source-Chat/actions/runs/50182126769"},{"id":50182126748,"name":"Analyze Universal Runner Security","status":"completed","conclusion":"success","url":"https://github.com/Mine-Source/Source-Chat/actions/runs/50182126748"},{"id":50182126628,"name":"MineSource Assurance Kit Validation","status":"completed","conclusion":"success","url":"https://github.com/Mine-Source/Source-Chat/actions/runs/50182126628"}].
+- **Next:** wait for these checks, inspect any remaining failed assertions, then continue full command/permission/data and Paper-only API inventories. PR #15/#52 remain unmerged unless GitHub says otherwise.
