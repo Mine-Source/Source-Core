@@ -1,0 +1,89 @@
+# SourceCore — Project Continuity and Recovery
+
+> This file is the canonical resume point after a connection loss, conversation reset, or handoff. Update it whenever a meaningful task starts, changes state, is blocked, or finishes.
+
+## Project objective
+
+Deliver one `SourceCore.jar` containing the migrated capabilities of Source-Economy, Source-Warp, Source-Admin, Source-Chat, Source-Cosmetics, and Source-Games, plus the agreed new SourceCore systems. Preserve functionality and data; do not blindly copy projects or erase the original repositories.
+
+## Fixed decisions
+
+- **Platforms:** Paper is primary; Spigot compatibility is mandatory. Purpur and other forks are deferred. Folia is unsupported.
+- **Artifact:** one distributable `SourceCore.jar`; feature domains are independently configurable modules, not runtime plugin dependencies.
+- **Architecture:** shared services for modules, commands, permissions, players/profiles, economy transactions, SQLite/storage, GUI, localization, integrations, scheduling, audit/events/API.
+- **Migration safety:** preserve old repositories and source data; backup, dry-run, idempotency, integrity verification and rollback for imports.
+- **Workflow:** no direct commits to `main`; use branches and PRs. Do not merge drafts or claim production readiness without evidence.
+- **Validation:** GitHub Actions and MineSource-Universe simulations are preferred. Do not expand JUnit/Surefire/`src/test` as a substitute for runtime/CI validation; do not remove existing tests blindly.
+- **Concurrency:** up to three independent workstreams may proceed in parallel, but shared files and dependent architecture changes must be serialized.
+
+## Six-phase master plan
+
+| Phase | Scope | Exit condition |
+|---|---|---|
+| 1. Audit and QA foundation | Audit all seven repos; inventory features, commands, permissions, GUIs, configs, storage, integrations and open PRs; improve MineSource-Universe | Baselines and inventories tied to commit SHAs; runner limitations and supported scenarios documented |
+| 2. SourceCore foundation | Dependency-aware module lifecycle, service registry, shared APIs, storage/migrations, GUI/localization, command and permission contracts, Paper/Spigot adapters | Core contracts implemented and validated on Paper and Spigot |
+| 3. Six project migrations | Economy, Warp, Admin, Chat, Cosmetics, Games as independent modules; parity and data importers | Feature parity matrix complete; migration dry-runs and runtime scenarios pass |
+| 4. Intelligent performance systems | Performance diagnostics/protection, entity engine, virtual stacking, native-first cleanup/ClearLag-like alerts | Bounded workloads, safe recovery, per-world controls and measured runtime behavior |
+| 5. Automation and advanced protection | Minions with offline simulation, redstone/block/hopper/piston/dispenser limiters, exploit and item/inventory protection | Persistence, idempotency, anti-abuse and performance scenarios pass |
+| 6. Final assurance and release | Full Paper/Spigot matrix, migration rehearsals, recovery, load/soak, documentation and release | All mandatory gates pass for exact release SHA; limitations disclosed |
+
+## Workstream policy
+
+Three workstreams are allowed only when dependencies do not overlap:
+
+1. **Audit/inventory:** source repositories, feature parity, data and compatibility.
+2. **QA infrastructure:** MineSource-Universe scenarios, ephemeral Paper/Spigot runtime and evidence artifacts.
+3. **Core foundation:** SourceCore architecture and isolated contracts.
+
+Do not run concurrent edits against the same file, module contract, database schema, or branch. Every workstream must report its branch, PR, base SHA, head SHA, changed files, CI status, blockers and next action.
+
+## Current verified checkpoint
+
+**Checkpoint date:** 2026-12-17  
+**Repository:** `Mine-Source/Source-Core`  
+**Default branch:** `main`  
+**Working branch:** `integration/unified-platform-foundation`  
+**Working branch head at checkpoint:** `2ca0c4caa460d5adb8ae5f17f514d74615216689`  
+**Architecture document:** `docs/UNIFIED-PLATFORM-INTEGRATION.md`  
+**Architecture PR:** [#21](https://github.com/Mine-Source/Source-Core/pull/21) — open, Draft, not merged. It contains documentation only; no runtime foundation has been implemented by that PR.
+
+### Related open work (re-check before acting)
+
+- [Source-Core PR #20 — virtual MobStacker](https://github.com/Mine-Source/Source-Core/pull/20): observed open, Draft, head `67b1cc8a972a0999af7e7854c9db88eb08249d5c`. Review and verify current CI before relying on it.
+- [MineSource-Universe PR #4 — assurance runner v3](https://github.com/Mine-Source/MineSource-Universe/pull/4): observed open, Draft, head `ad73184cd4b8525f0358d7411136346f90c72908`. It is not a completed certification system; re-audit its current code and checks.
+- The six source repositories remain migration references. Their current heads and PRs must be re-fetched before each migration begins.
+
+### Phase status at this checkpoint
+
+- Phase 1 — **IN PROGRESS**: initial audit exists, but complete feature/data inventories and Universe validation are not finished.
+- Phase 2 — **PLANNED / DESIGN DOCUMENTED**: architecture has been documented in PR #21; shared runtime foundations are not yet proven implemented by that PR.
+- Phases 3–6 — **NOT STARTED** as unified migration/delivery phases. Existing standalone code or separate feature PRs do not count as completed migration.
+
+### Immediate next actions
+
+1. Re-fetch PR #21, PR #20, Universe PR #4, branch heads and latest workflow runs.
+2. Continue Phase 1 with commit-pinned inventories for Source-Core, Source-Economy, Source-Warp, Source-Admin, Source-Chat, Source-Cosmetics, Source-Games and MineSource-Universe.
+3. Audit Universe PR #4 against its claimed scenarios; record pass/fail/unsupported rather than assuming coverage.
+4. Establish the Phase 1 feature-parity and compatibility matrix; only then finalize Phase 2 implementation tasks.
+
+## Recovery protocol
+
+When resuming after interruption:
+
+1. Read this file first, then `WORK-LOG.md` and `DECISIONS.md`.
+2. Re-fetch GitHub state; never assume the recorded branch, PR, SHA, workflow, or merge status is still current.
+3. Inspect open PRs and workflow runs before writing code.
+4. Compare the current repository head with the recorded head. If it changed, inspect the diff and preserve all new work.
+5. Resume the first incomplete **Immediate next action**; do not restart completed tasks or silently skip blockers.
+6. Before ending a work session, append a work-log entry and update this checkpoint with exact SHAs, PRs, CI evidence, changed files, blockers and one next action.
+
+## Task status vocabulary
+
+- `NOT STARTED`: no implementation work.
+- `IN PROGRESS`: work exists but exit criteria are not met.
+- `BLOCKED`: cannot proceed; blocker and owner/action must be recorded.
+- `READY FOR REVIEW`: implementation complete, evidence attached, PR open.
+- `DONE`: exit criteria verified against an exact commit SHA.
+- `DEFERRED`: explicitly postponed by scope decision.
+
+Never use “done”, “certified”, “production-ready”, or “passed” without the matching evidence and exact revision.
