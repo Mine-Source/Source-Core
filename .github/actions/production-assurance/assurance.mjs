@@ -246,7 +246,7 @@ async function crawlSafeNavigation(bot, window) {
   for (let slot = 0; slot < (window.slots || []).length; slot++) {
     const item = window.slots[slot];
     if (!item) continue;
-    const label = String(item.displayName || "") + " " + String(item.name || "") + " " + String(item.customName || "");
+    const label = String(item.customName || "") + " " + String(item.displayName || "") + " " + String(item.name || "");
     if (safeNavigation.test(label) && !unsafeAction.test(label)) candidates.push(slot);
   }
   let tested = 0;
@@ -262,7 +262,7 @@ async function crawlSafeNavigation(bot, window) {
 function menuFingerprint(window) {
   const title = typeof window?.title === "string" ? window.title : JSON.stringify(window?.title || "");
   const slots = (window?.slots || []).map((item, index) => item
-    ? index + ":" + item.name + ":" + String(item.displayName || item.customName || "") + ":" + item.count
+    ? index + ":" + item.name + ":" + String(item.customName || item.displayName || "") + ":" + item.count
     : "").join("|");
   return title + "|" + slots;
 }
@@ -334,7 +334,7 @@ async function sweepGuiRoot(bot, probe, coverage) {
       .filter(entry => entry.item && !isDecorativePane(entry.item))
       .map(entry => ({
         ...entry,
-        label: String(entry.item.displayName || entry.item.customName || entry.item.name || "unnamed"),
+        label: String(entry.item.customName || entry.item.displayName || entry.item.name || "unnamed"),
         itemName: String(entry.item.name || "")
       }));
 
