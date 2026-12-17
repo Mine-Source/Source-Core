@@ -69,7 +69,13 @@ Open PRs observed:
 Recent workflow observations at the queried commit SHAs:
 - Source-Core MobStacker PR head `67b1cc8a972a0999af7e7854c9db88eb08249d5c`: Build and Release and Simulated Player Load Test both completed successfully (run IDs 50176852960 and 50176852761). This is useful evidence for that PR's tested scope only, not a complete plugin certification.
 - Source-Admin assurance PR head `8d778210f03c912b35f342999a38fe1fa675c3ed`: assurance, Spigot runtime smoke, standalone integration and API compatibility jobs observed successful.
-- Latest queried shared-assurance build runs failed at the step named `Shared synthetic-player production assurance` in Source-Economy (50010318510), Source-Warp (50010537567), Source-Chat (50010188755), Source-Cosmetics (50010347899) and Source-Games (50010332751). The job summaries do not expose the underlying assertion/log detail, so the root cause remains **unverified**. Their assurance/security validation subjobs were successful where observed; that does not override the failed build job.
+- Latest queried shared-assurance build runs failed at the step named `Shared synthetic-player production assurance` in Source-Economy (50010318510), Source-Warp (50010537567), Source-Chat (50010188755), Source-Cosmetics (50010347899) and Source-Games (50010332751). The job logs have now been inspected; these are concrete failed assertions, not a generic build or Maven failure:
+  - **Economy — 12 assertions:** GUI sweep reached configured limits (20 menus / 100 buttons) with queued states remaining in 11 GUI roots; transfer scenario's expected balance message did not match the actual `[Eco] Saldo de SourceQAGuest: | Monedas: $100.00` transcript.
+  - **Warp — 9 assertions:** GUI path replay could not reopen several menu paths; two button identities changed between opening and replay; configured traversal ended at 20/40 menus with 1 state remaining despite reaching 1000 button interactions.
+  - **Chat — 21 assertions:** private-message scenario lacks required cleanup; 10 runtime commands (`ayuda`, `comandos`, `dc`, `discord`, `guia`, `info`, `pagina`, `servidor`, `tienda`, `web`) are absent from the manifest inventory; GUI path/button replay is unstable; `/mail` did not open an inventory; private-message reply failed because the target had private messages disabled.
+  - **Cosmetics — 2 assertions:** GUI traversal hit 120/120 button cap with 102 states remaining; diagnostics reported 81 config errors, including invalid/unsupported formatting values in namecolor/chatcolor catalog entries.
+  - **Games — 3 assertions:** GUI path replay could not reopen three admin menu paths.
+  These results expose a mixture of incomplete test budgets, manifest/scenario defects, GUI replay instability and likely product/configuration defects. They must be triaged separately; do not weaken or bypass the assurance gate to make the runs green.
 - Universe main currently exposes a reusable Java assurance workflow, JSON schema and manifest template. The reusable workflow validates a manifest and runs Maven goals; the template's inventory/scenario arrays are empty. The main tree contains no Java runtime runner. PR #4 is still Draft in the observed snapshot. Treat Universe as a useful contract/CI foundation, not a completed universal server certification lab.
 
 ## Migration blockers and risks to resolve before implementation
@@ -83,7 +89,7 @@ Recent workflow observations at the queried commit SHAs:
 
 ## Next audit actions
 
-1. Inspect the five failed shared-assurance PR runs and collect the exact failing scenario/log output; do not patch blindly.
+1. Triage the five failed assurance runs into runner-budget/replay defects, manifest omissions, scenario setup problems and real product/configuration defects; fix the manifests and products without relaxing required coverage.
 2. Complete command, permission, plugin descriptor, database schema, YAML persistence and optional dependency inventories for every source repo.
 3. Run a source-level Paper-only API scan for Warp, Chat, Cosmetics and Games and define the common Bukkit/Spigot boundary.
 4. Produce the feature-parity/ownership matrix and migration map into SourceCore modules.
