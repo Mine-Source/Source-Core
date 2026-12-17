@@ -237,7 +237,7 @@ async function dispatchCommands(commands, descriptor, namespace) {
   }
 }
 
-const safeNavigation = /\b(back|return|next|previous|page|close|cancel|help|info|details|menu|hub|panel|settings|setting|preferences|preference|preferencias|language|idioma|staff|admin|games|game|juegos|desaf[ií]os|challenge|challenges|shop|shops|tienda|bank|banco|market|markets|mercado|auction|auctions|subasta|subastas|bazaar|bazar|vault|company|companies|empresa|treasury|stock|stocks|analytics|wallet|currency|moneda|warp|warps|home|homes|portal|spawn|arena|arenas|event|events|lobby|lobbies|map|maps|cosmetic|cosmetics|catalog|catalogo|category|categories|prefix|prefixes|tag|tags|color|colors|particle|particles|trail|trails|effect|effects|moderation|reports|report|tickets|helpop|punishment|permissions|groups|ranks|players|module|modules|tools|limits|redstone|cleanup|entity|entities|block|blocks|item|items|stacking|chat|channel|channels|mail|mailbox|correo|inbox|bandeja|volver|regresar|siguiente|anterior|cerrar|cancelar|ayuda|informaci[oó]n)\b/i;
+const safeNavigation = /\b(back|return|next|previous|page|menu|hub|panel|settings|setting|preferences|preference|preferencias|language|idioma|staff|admin|games|game|juegos|desaf[ií]os|challenge|challenges|shop|shops|tienda|bank|banco|market|markets|mercado|auction|auctions|subasta|subastas|bazaar|bazar|vault|company|companies|empresa|treasury|stock|stocks|analytics|wallet|currency|moneda|warp|warps|home|homes|portal|spawn|arena|arenas|event|events|lobby|lobbies|map|maps|cosmetic|cosmetics|catalog|catalogo|category|categories|prefix|prefixes|tag|tags|color|colors|particle|particles|trail|trails|effect|effects|moderation|reports|tickets|helpop|punishment|permissions|groups|ranks|players|module|modules|tools|herramientas|limits|redstone|cleanup|entity|entities|block|blocks|item|items|stacking|chat|channel|channels|mail|mailbox|correo|inbox|bandeja|volver|regresar|siguiente|anterior|ayuda|informaci[oó]n|configuraci[oó]n|protecci[oó]n|servidor|idiomas|diagn[oó]stico|optimizaci[oó]n|entidades|alertas|asistente de configuraci[oó]n|primeros pasos|estaciones|limpieza segura|rendimiento|m[eé]tricas|estad[ií]sticas|inicio|men[uú] principal)\b/i;
 const unsafeAction = /\b(buy|purchase|sell|delete|remove|confirm|claim|withdraw|deposit|transfer|pay|accept|reject|approve|ban|mute|kick|warn|punish|start|stop|enable|disable|reload|give|take|reset|clear|set|add|create|edit|toggle|equip|unequip|collect|redeem|upgrade|craft|reward|join|leave|teleport|buy|comprar|vender|borrar|eliminar|confirmar|reclamar|retirar|depositar|transferir|pagar|aceptar|rechazar|aprobar|expulsar|silenciar|advertir|castigar|iniciar|detener|activar|desactivar|recargar|dar|quitar|reiniciar|limpiar|establecer|agregar|crear|editar|alternar|equipar|desequipar|recoger|canjear|mejorar|fabricar|recompensa|unirse|salir|teletransportar)\b/i;
 
 async function crawlSafeNavigation(bot, window) {
@@ -264,6 +264,9 @@ function componentText(value, seen = new Set()) {
   if (!value || typeof value !== "object" || seen.has(value)) return "";
   seen.add(value);
   if (Array.isArray(value)) return value.map(part => componentText(part, seen)).join("");
+  // Mineflayer exposes item custom_name as an NBT tree, not as a plain chat component.
+  if (value.type === "string") return typeof value.value === "string" ? value.value : "";
+  if (value.type === "compound" || value.type === "list") return componentText(value.value, seen);
   if (value.json !== undefined) {
     const parsed = typeof value.json === "string"
       ? (() => { try { return JSON.parse(value.json); } catch { return value.json; } })()
@@ -275,6 +278,19 @@ function componentText(value, seen = new Set()) {
     const text = componentText(value.component, seen);
     if (text) return text;
   }
+  const parts = [];
+  if (value.text !== undefined) parts.push(componentText(value.text, seen));
+  else if (value.fallback !== undefined) parts.push(componentText(value.fallback, seen));
+  else if (value.translate !== undefined) {
+    const translated = componentText(value.translate, seen);
+    parts.push(translated.replace(/^item\.minecraft\./, "").replace(/[._]/g, " "));
+  } else if (value.keybind !== undefined) parts.push(componentText(value.keybind, seen));
+  else if (value.selector !== undefined) parts.push(componentText(value.selector, seen));
+  else if (value.nbt !== undefined) parts.push(componentText(value.nbt, seen));
+  if (value.score && value.score.value !== undefined) parts.push(componentText(value.score.value, seen));
+  if (value.with !== undefined) parts.push(componentText(value.with, seen));
+  if (value.extra !== undefined) parts.push(componentText(value.extra, seen));
+  if (parts.length) return parts.join("");
   if (value.value !== undefined) {
     const parsed = typeof value.value === "string"
       ? (() => { try { return JSON.parse(value.value); } catch { return value.value; } })()
@@ -282,18 +298,6 @@ function componentText(value, seen = new Set()) {
     const text = componentText(parsed, seen);
     if (text) return text;
   }
-  const parts = [];
-  if (typeof value.text === "string") parts.push(value.text);
-  else if (typeof value.fallback === "string") parts.push(value.fallback);
-  else if (typeof value.translate === "string") {
-    parts.push(value.translate.replace(/^item\.minecraft\./, "").replace(/[._]/g, " "));
-  } else if (typeof value.keybind === "string") parts.push(value.keybind);
-  else if (typeof value.selector === "string") parts.push(value.selector);
-  else if (typeof value.nbt === "string") parts.push(value.nbt);
-  if (value.score && typeof value.score.value === "string") parts.push(value.score.value);
-  if (Array.isArray(value.with)) parts.push(value.with.map(part => componentText(part, seen)).join(""));
-  if (Array.isArray(value.extra)) parts.push(value.extra.map(part => componentText(part, seen)).join(""));
-  if (parts.length) return parts.join("");
   try {
     const rendered = value.toString?.();
     if (typeof rendered === "string" && rendered !== "[object Object]") return rendered;
