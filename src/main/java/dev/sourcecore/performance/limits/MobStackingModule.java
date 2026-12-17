@@ -146,7 +146,8 @@ public final class MobStackingModule extends AbstractModule implements Listener 
         batchSize = Math.max(1, Math.min(256, section.getInt("batch-size", 64)));
 
         List<String> configuredReasons = section.getStringList("allowed-spawn-reasons");
-        if (!configuredReasons.isEmpty()) {
+        if (section.contains("allowed-spawn-reasons")) {
+            // An explicitly empty list means no automatic spawn reasons are allowed.
             allowedReasons.clear();
         }
         for (String reason : configuredReasons) {
