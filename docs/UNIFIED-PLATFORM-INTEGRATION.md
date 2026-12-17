@@ -12,7 +12,7 @@ The target artifact is one `SourceCore.jar`. Existing projects remain intact as 
 - Preserve the user-facing capabilities, commands, permissions, GUIs, configuration options, integrations, and persistent player/server data of all six projects.
 - Replace duplicated infrastructure with shared SourceCore services.
 - Keep domains independently configurable and safely disableable.
-- Preserve Paper, Spigot, and Purpur support for the unified plugin; do not add Folia support.
+- Preserve Paper and Spigot support for the unified plugin. Other forks are out of scope for now; do not add Folia support.
 - Keep optional third-party integrations optional and fail safely when their provider is absent.
 - Add new SourceCore performance, entity, cleanup, minion, and protection systems alongside the migrated domains.
 - Use MineSource-Universe only after checking its actual capabilities and matching each test to a declared, supported scenario.
@@ -53,9 +53,11 @@ This is a migration inventory, not a claim that every listed feature is already 
 
 ## Platform compatibility policy
 
-The unified plugin's declared target remains Paper, Spigot and Purpur. Each migrated feature must be classified as:
+**Current scope decision (2026-12-17): Paper is the primary platform and Spigot is the mandatory compatibility target. Purpur and all other forks are deferred until the user explicitly reopens that scope. Folia is unsupported.**
+
+The unified plugin's declared target is Paper and Spigot only. Other forks will be evaluated separately later. Each migrated feature must be classified as:
 - platform-neutral Bukkit API;
-- shared Paper/Spigot/Purpur API;
+- shared Paper/Spigot API;
 - Paper-only capability with a guarded adapter and an explicit unavailable state on Spigot; or
 - optional external integration.
 
@@ -101,14 +103,14 @@ A Paper-only capability must not cause the whole plugin to fail loading on Spigo
 ### Stage 4 — Assurance and release
 - Audit MineSource-Universe before use; pin a reviewed runner revision and its hash.
 - Generate a manifest from the final unified plugin descriptor and explicitly inventory all commands, permissions, menus, integrations, events, storage and configuration.
-- Run build/static/dependency checks, Paper/Spigot/Purpur runtime tests, GUI allowlist tests, synthetic actor scenarios, privacy checks, database fault/recovery tests, adversarial tests and sustained performance campaigns.
+- Run build/static/dependency checks, Paper/Spigot runtime tests, GUI allowlist tests, synthetic actor scenarios, privacy checks, database fault/recovery tests, adversarial tests and sustained performance campaigns.
 - Keep each assurance result tied to an exact source SHA, server build, Java version, manifest hash and evidence artifact.
 - Release only when all mandatory gates pass and remaining limitations are documented.
 
 ## Current repository observations (2026-12-17)
 
 - SourceCore already has a basic `Module`/`ModuleManager`, command registry, GUI framework, localization, SQLite storage, API and performance/protection modules. Its current module manager does not expose a declared cross-module dependency graph or a general shared service registry.
-- SourceCore currently targets Paper/Spigot/Purpur and Java 21. Its existing database is already security-conscious; it should be extended through namespaced repositories and migrations, not replaced casually.
+- SourceCore currently targets Paper/Spigot and Java 21. Other forks are deferred. Its existing database is already security-conscious; it should be extended through namespaced repositories and migrations, not replaced casually.
 - The source projects use different Java packages, plugin descriptors, command names, permission namespaces, SQLite/configuration layouts and dependency scopes. A package copy alone would create conflicts and duplicate services.
 - SourceChat, SourceCosmetics and SourceGames declare Paper APIs in their current POM/plugin descriptors. Their Paper-specific calls need an audit and capability boundaries before the unified plugin can promise Spigot support.
 - SourceAdmin has optional provider integrations and a Spigot compatibility profile. SourceWarp has its own economy abstraction and several travel domains. SourceEconomy has a broad set of financial modules and its own transaction/storage implementation.
