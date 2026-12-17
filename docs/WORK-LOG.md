@@ -1,5 +1,16 @@
 # SourceCore — Work Log
 
+## 2026-12-17 — Phase 1 initial structural audit
+
+- Pinned recursive main-tree SHAs and structural counts for Source-Core, Economy, Warp, Admin, Chat, Cosmetics, Games and MineSource-Universe; all returned trees were complete (not truncated).
+- Added `docs/audits/PHASE-1-INITIAL-REPOSITORY-AUDIT.md` with module/domain inventory, platform/POM findings, open PR snapshot, CI status, risks and next actions.
+- Identified Paper-only Maven API declarations without Spigot profiles in Source-Warp, Source-Chat, Source-Cosmetics and Source-Games. This is a migration blocker to address in SourceCore adapters; no legacy repo was edited.
+- Observed shared synthetic assurance build failures in Economy, Warp, Chat, Cosmetics and Games. Failure is isolated to the named assurance step; root cause remains unknown from available job summaries and must be investigated from logs.
+- Confirmed Universe main has a reusable manifest/schema workflow but empty default manifest scenarios and no Java runtime runner in the inspected tree; PR #4 remains Draft.
+- Updated continuity checkpoint. No runtime code changes, no source main changes and no merges.
+- **Next:** retrieve detailed failed-step logs/scenario evidence, then continue command/permission/descriptor/storage and Paper-only API inventory.
+
+
 Append-only session record. Newest entries go at the top. Keep entries factual and link commits, PRs, workflow runs and evidence.
 
 ## 2026-12-17 — Continuity system established
