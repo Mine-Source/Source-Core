@@ -1,5 +1,17 @@
 # SourceCore — Work Log
 
+## 2026-12-17 — Detailed shared-assurance failure triage
+
+- Retrieved full GitHub Actions job logs for the five failed assurance runs.
+- Economy: 12 assertions; configured GUI traversal limits were reached with remaining states, and transfer message expectation mismatched actual output.
+- Warp: 9 assertions; GUI path replay/identity instability and 20/40 menus reached at 1000 button interactions.
+- Chat: 21 assertions; missing scenario cleanup, 10 command inventory omissions, GUI replay issues, `/mail` GUI probe mismatch, and disabled private-message preference in target fixture.
+- Cosmetics: 2 assertions; GUI traversal budget reached with 102 states remaining and diagnostics reported 81 invalid configuration values.
+- Games: 3 assertions; three GUI admin paths could not be reopened.
+- Root causes are now categorized but not yet resolved. No test thresholds were weakened and no product files were modified.
+- **Next:** inspect the specific source commands, descriptors, GUI definitions, diagnostics/config generation and runner replay logic; fix real issues and test-fixture mismatches separately.
+
+
 ## 2026-12-17 — Phase 1 initial structural audit
 
 - Pinned recursive main-tree SHAs and structural counts for Source-Core, Economy, Warp, Admin, Chat, Cosmetics, Games and MineSource-Universe; all returned trees were complete (not truncated).
