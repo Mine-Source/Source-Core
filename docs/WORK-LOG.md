@@ -1,5 +1,16 @@
 # SourceCore — Work Log
 
+## 2026-12-17 — Runtime service registry and dependency-aware modules
+
+- Source-Core PR #21 now includes runtime code, not only documentation: owner-scoped typed ServiceRegistry; Module.dependencies() defaulting to no dependencies; ModuleManager topological startup; cycle/missing-dependency blocking; reverse-order dependent shutdown; module-owned service cleanup; and core service publication before module startup.
+- Core services published internally: ConfigManager, Database, Localization, Messenger, PlayerService, AlertRepository, AlertService, CommandRegistry, MenuManager, EntityTracker, ModuleManager and SourceCoreApi.
+- Existing modules retain empty dependencies for backward compatibility. No legacy plugin module has been migrated yet; actual dependency declarations will be added only after auditing each service contract.
+- PR #21 current head: fbd0fe5c1f11f82f3bdfc8a2cbfe08dc84a936a9. Build and simulated-player validation are pending on the latest head (runs 50187134740 and 50187134743). Several earlier runs were cancelled by subsequent commits; only checks for the latest head count.
+- Shared QA runner PR #15 head: bde6739ecad0b23f04f38dac46c16b22f2827bf4. Assurance-kit validation and security analysis passed; build/runtime checks were still running at checkpoint.
+- Source-Cosmetics PR #13 completed a 160-check run with no failed assertions after style-fragment and boolean-mode fixes. The report still showed no action buttons executed because Mineflayer exposed rich component objects as labels; runner PR #15 now decodes nested chat components and records raw label evidence. Rerun all plugin manifests against this runner before interpreting GUI coverage.
+- Source-Games PR #6 completed a 139-check run, also with limited GUI action coverage for the same label-decoding issue. Do not treat these passes as complete certification.
+- Source-Core MobStacking PR #20 adds a GUI editor, Spanish/English localization, explicit empty spawn-reason support, and a real Paper load-test probe that summons two zombies, runs a manual loaded-chunk scan, and asserts a merge. Its isolated load-test workflow was rebuilt from the clean main workflow after a malformed duplicate suffix was found; latest workflow rerun is pending.
+- PR #15, #20, #21 and legacy QA PRs remain unmerged. No main branch was modified. No project is certified production-ready yet.
 ## 2026-12-17 — GUI assurance isolation and MobStacking administration
 
 - Source-Core PR #15 shared runner now avoids executing un-fixtured non-navigation GUI controls during discovery, prefers custom item names over vanilla display names, and includes custom labels in GUI fingerprints. This addresses a real test-harness defect: prior sweeps could toggle preferences/modules and contaminate later GUI checks.
