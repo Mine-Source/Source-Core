@@ -1,0 +1,125 @@
+# Unified SourceCore Platform — Integration Architecture
+
+## Decision
+
+SourceCore becomes the single distributable plugin for the Mine-Source server ecosystem. Source Economy, Source Warp, Source Admin, Source Chat, Source Cosmetics, and Source Games are treated as feature domains to migrate into SourceCore modules—not as runtime plugin dependencies.
+
+The target artifact is one `SourceCore.jar`. Existing projects remain intact as migration references until every domain has been inventoried, migrated, and validated. No source repository is deleted or overwritten as part of this work.
+
+## Goals and non-goals
+
+### Goals
+- Preserve the user-facing capabilities, commands, permissions, GUIs, configuration options, integrations, and persistent player/server data of all six projects.
+- Replace duplicated infrastructure with shared SourceCore services.
+- Keep domains independently configurable and safely disableable.
+- Preserve Paper, Spigot, and Purpur support for the unified plugin; do not add Folia support.
+- Keep optional third-party integrations optional and fail safely when their provider is absent.
+- Add new SourceCore performance, entity, cleanup, minion, and protection systems alongside the migrated domains.
+- Use MineSource-Universe only after checking its actual capabilities and matching each test to a declared, supported scenario.
+
+### Non-goals
+- Blindly copying packages or merging POM files.
+- Making one domain depend on another domain being enabled unless that dependency is explicit and validated.
+- Deleting old repositories, changing their releases, or silently discarding old configuration/database data.
+- Treating a successful compile, runner self-test, or smoke test as full production certification.
+
+## Target module map
+
+| Domain | Source project | Initial migration boundary |
+|---|---|---|
+| Core platform | Source-Core | Module lifecycle, commands, GUI framework, localization, player data, SQLite, API, integrations, performance and protection |
+| Economy | Source-Economy | Wallets, ledger, transfers, currencies, bank, market, auctions, shops, player shops, traders, treasury, stocks, companies, showcase, analytics and Vault/PAPI bridges |
+| Travel | Source-Warp | Homes, warps, player warps, portals, spawn, RTP, TPA, teleport history/back, safe-location checks and optional WorldGuard/economy bridges |
+| Administration | Source-Admin | Staff tools, player management, permissions, moderation cases, reports, helpop, suggestions, audit, maintenance, punishments and optional provider bridges |
+| Communication | Source-Chat | Channels, private messages, ignore, staff chat, filters, moderation, announcements, mail, chat bots, profiles, chat games, Discord and privacy controls |
+| Cosmetics | Source-Cosmetics | Catalog/store, ownership, equip state, chat/name colors, prefixes, tags, join/quit messages and titles, particles, trails, glow and effects |
+| Games | Source-Games | Arenas, events, sessions, minigames, maps/world control, safety rules, rewards, statistics, backups and pending-session recovery |
+
+This is a migration inventory, not a claim that every listed feature is already production-ready. Each feature must be mapped to its current implementation and known gaps before migration.
+
+## Shared platform services
+
+1. **Module lifecycle and dependency graph** — stable module IDs, declared required/optional capabilities, startup ordering, rollback on failed enable, reverse-order shutdown, and safe disable without data deletion.
+2. **Command registry** — one registration path, namespaced canonical commands, compatibility aliases, permission metadata, tab completion, and collision detection. Conflicting commands such as `/mail`, `/helpop`, `/staffchat`, `/rules`, `/ping`, `/nick`, `/lang`, `/pay`, `/games`, and `/shop` must be resolved deliberately.
+3. **Permission service** — SourceCore permission identifiers plus optional LuckPerms/provider adapters; no module may silently broaden access during migration.
+4. **Economy service** — one internal transaction API for transfers, charges, refunds, rewards, and balance reads. Games, Cosmetics, Warp, Chat and other modules call the service rather than implement their own money backend.
+5. **Player/profile service** — shared UUID identity, preferences, locale, profile metadata, and bounded asynchronous persistence.
+6. **Storage platform** — one SQLite connection/transaction policy with table namespaces and explicit schema ownership. Existing plugin databases require import/migration plans, integrity checks, backups, idempotency and rollback; do not merge files or tables by filename.
+7. **GUI framework** — shared inventory lifecycle, click validation, pagination, text input, confirmation, navigation, permissions and localization. Domain menus remain owned by their modules.
+8. **Message/localization service** — Spanish-first and English translations, MiniMessage/Adventure policy, and explicit recipient routing (console, player, private group, public audience).
+9. **Integration registry** — optional adapters for PlaceholderAPI, Vault, LuckPerms, WorldGuard, CoreProtect, punishment providers, Discord and other supported services. Adapters must declare capabilities and absence behavior.
+10. **Scheduler/task service** — bounded work, platform-safe scheduling, cancellation and cleanup. Never introduce Folia support by accident.
+11. **Audit/event/API layer** — stable public contracts, versioning, cancellable events where appropriate, audit trails for sensitive actions and compatibility shims during migration.
+
+## Platform compatibility policy
+
+The unified plugin's declared target remains Paper, Spigot and Purpur. Each migrated feature must be classified as:
+- platform-neutral Bukkit API;
+- shared Paper/Spigot/Purpur API;
+- Paper-only capability with a guarded adapter and an explicit unavailable state on Spigot; or
+- optional external integration.
+
+A Paper-only capability must not cause the whole plugin to fail loading on Spigot. Compile/runtime matrices must verify the declared support, and no module may claim compatibility merely because the JAR compiles. Folia remains unsupported.
+
+## Data and compatibility migration
+
+- Inventory every database, table, YAML file, default, migration, key, and serialized payload in the source projects.
+- Give each domain a stable schema namespace and migration version.
+- Import from old plugin data directories without deleting or modifying the source.
+- Use a dry-run report, backup, checksums/counts, transactional import, idempotent rerun, and post-import integrity verification.
+- Preserve old configuration semantics through a versioned importer; emit a report for renamed, deprecated, or untranslatable settings.
+- Preserve commands, aliases and permissions where possible. Where names collide, document the canonical command and compatibility route before implementation.
+- Do not enable a migrated module automatically if its data import or required dependency is unresolved.
+
+## Migration sequence
+
+### Stage 0 — Baseline and inventory
+- Freeze a source snapshot (commit SHA) for each project.
+- Build a complete feature/command/permission/configuration/database/integration inventory.
+- Record open PRs and known CI failures; do not merge QA-only changes blindly.
+- Identify duplicate code and behavior that must remain distinct.
+
+### Stage 1 — Platform foundations
+- Add dependency-aware module lifecycle and service registration.
+- Define shared command, permission, localization, GUI, storage, economy, player-profile and integration contracts.
+- Add module health/diagnostics and explicit capability checks.
+- Keep the existing Core modules operational throughout.
+
+### Stage 2 — Domain migrations
+- Migrate Economy first as the shared financial contract, then Warp, Admin, Chat, Cosmetics and Games.
+- Each domain lands as its own feature branch/PR with a feature parity checklist and no unrelated rewrites.
+- Replace internal cross-domain calls with service interfaces; preserve independent module activation.
+- Migrate data importers before enabling modules on existing servers.
+
+### Stage 3 — New SourceCore systems
+- Complete adaptive performance protection and diagnostics.
+- Complete intelligent cleanup using native Paper/Minecraft facilities where available, with preview, protections, per-world policy and bounded work.
+- Complete entity engine: existing limits, item stacking and virtual MobStacker with safe recovery.
+- Add offline minion simulation only after persistence, idempotency and economy transaction contracts are stable.
+- Complete exploit protection, regional limiters, redstone/piston/dispenser controls and audit trails without duplicating vanilla/server facilities.
+
+### Stage 4 — Assurance and release
+- Audit MineSource-Universe before use; pin a reviewed runner revision and its hash.
+- Generate a manifest from the final unified plugin descriptor and explicitly inventory all commands, permissions, menus, integrations, events, storage and configuration.
+- Run build/static/dependency checks, Paper/Spigot/Purpur runtime tests, GUI allowlist tests, synthetic actor scenarios, privacy checks, database fault/recovery tests, adversarial tests and sustained performance campaigns.
+- Keep each assurance result tied to an exact source SHA, server build, Java version, manifest hash and evidence artifact.
+- Release only when all mandatory gates pass and remaining limitations are documented.
+
+## Current repository observations (2026-12-17)
+
+- SourceCore already has a basic `Module`/`ModuleManager`, command registry, GUI framework, localization, SQLite storage, API and performance/protection modules. Its current module manager does not expose a declared cross-module dependency graph or a general shared service registry.
+- SourceCore currently targets Paper/Spigot/Purpur and Java 21. Its existing database is already security-conscious; it should be extended through namespaced repositories and migrations, not replaced casually.
+- The source projects use different Java packages, plugin descriptors, command names, permission namespaces, SQLite/configuration layouts and dependency scopes. A package copy alone would create conflicts and duplicate services.
+- SourceChat, SourceCosmetics and SourceGames declare Paper APIs in their current POM/plugin descriptors. Their Paper-specific calls need an audit and capability boundaries before the unified plugin can promise Spigot support.
+- SourceAdmin has optional provider integrations and a Spigot compatibility profile. SourceWarp has its own economy abstraction and several travel domains. SourceEconomy has a broad set of financial modules and its own transaction/storage implementation.
+- MineSource-Universe main has a smaller baseline than its open draft runner PR. PR #4 (`feat(qa): establish universal production assurance runner v3`) is still Draft and not merged. Its description reports useful v3 contracts, Paper/Spigot runtime provisioning, synthetic clients, GUI allowlists and SQLite/fuzzing foundations, but explicitly lists incomplete production gates: complete plugin manifests/scenarios, full Paper/Spigot pilots, Purpur automatic provisioning, deeper persistence fault injection, replay/rate-flood fuzzing and sustained load/soak/JFR. Therefore Universe must not yet be treated as a complete certification authority.
+- SourceCore PR #20 (virtual MobStacker) remains Draft. Build, Spigot smoke, Paper smoke and ARM64 smoke checks have passed on the inspected head; release is skipped and the overall status must not be treated as a complete production certification. Keep the PR open for code review and remaining checks.
+
+## Rules for every migration PR
+
+- One domain or one shared foundation per PR.
+- No direct commits to `main`.
+- No source project is deleted or rewritten during migration.
+- No feature is silently dropped; document intentional replacements and compatibility changes.
+- No new JUnit/Surefire/`src/test` expansion as a substitute for the user's preferred GitHub/Universe validation workflow. Existing tests and build checks are not removed without a separate evidence-based decision.
+- CI failures are reported, not hidden; no certification claims without matching evidence.
