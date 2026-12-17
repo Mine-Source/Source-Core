@@ -237,7 +237,7 @@ async function dispatchCommands(commands, descriptor, namespace) {
   }
 }
 
-const safeNavigation = /\b(back|return|next|previous|page|close|cancel|help|info|details|menu|hub|panel|settings|setting|preferences|preference|preferencias|language|idioma|staff|admin|games|game|juegos|desaf[ií]os|challenge|challenges|shop|tienda|mail|correo|inbox|bandeja|volver|regresar|siguiente|anterior|cerrar|cancelar|ayuda|informaci[oó]n)\b/i;
+const safeNavigation = /\b(back|return|next|previous|page|close|cancel|help|info|details|menu|hub|panel|settings|setting|preferences|preference|preferencias|language|idioma|staff|admin|games|game|juegos|desaf[ií]os|challenge|challenges|shop|shops|tienda|bank|banco|market|markets|mercado|auction|auctions|subasta|subastas|bazaar|bazar|vault|company|companies|empresa|treasury|stock|stocks|analytics|wallet|currency|moneda|warp|warps|home|homes|portal|spawn|arena|arenas|event|events|lobby|lobbies|map|maps|cosmetic|cosmetics|catalog|catalogo|category|categories|prefix|prefixes|tag|tags|color|colors|particle|particles|trail|trails|effect|effects|moderation|reports|report|tickets|helpop|punishment|permissions|groups|ranks|players|module|modules|tools|limits|redstone|cleanup|entity|entities|block|blocks|item|items|stacking|chat|channel|channels|mail|mailbox|correo|inbox|bandeja|volver|regresar|siguiente|anterior|cerrar|cancelar|ayuda|informaci[oó]n)\b/i;
 const unsafeAction = /\b(buy|purchase|sell|delete|remove|confirm|claim|withdraw|deposit|transfer|pay|accept|reject|approve|ban|mute|kick|warn|punish|start|stop|enable|disable|reload|give|take|reset|clear|set|add|create|edit|toggle|equip|unequip|collect|redeem|upgrade|craft|reward|join|leave|teleport|buy|comprar|vender|borrar|eliminar|confirmar|reclamar|retirar|depositar|transferir|pagar|aceptar|rechazar|aprobar|expulsar|silenciar|advertir|castigar|iniciar|detener|activar|desactivar|recargar|dar|quitar|reiniciar|limpiar|establecer|agregar|crear|editar|alternar|equipar|desequipar|recoger|canjear|mejorar|fabricar|recompensa|unirse|salir|teletransportar)\b/i;
 
 async function crawlSafeNavigation(bot, window) {
@@ -666,7 +666,7 @@ async function runScenarios(scenarios) {
       check("scenario-execution:" + scenario.id, false, error?.stack || String(error));
     } finally {
       for (const raw of cleanupCommands) {
-        const command = replaceScenarioTokens(raw);
+        const command = replaceScenarioTokens(raw, variables);
         try {
           const output = await rcon.send(command);
           scenarioEvidence.cleanup.push({ command, output });
@@ -684,7 +684,7 @@ async function runScenarios(scenarios) {
           continue;
         }
         try {
-          const command = replaceScenarioTokens(step.command);
+          const command = replaceScenarioTokens(step.command, variables);
           const result = await invoke(bot, command, Math.max(200, Math.min(3000, Number(step.waitMs || 350))));
           scenarioEvidence.cleanup.push({
             actor: actorName,
