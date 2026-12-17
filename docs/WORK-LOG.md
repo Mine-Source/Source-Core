@@ -1,5 +1,13 @@
 # SourceCore — Work Log
 
+## 2026-12-17 — QA runner scenario isolation patch
+
+- Inspected shared assurance runner execution order and confirmed GUI crawling clicks controls before scenarios. This can persist settings and contaminate later scenario preconditions (e.g. private-message preferences).
+- Updated Source-Core PR #15 branch `qa/universal-production-assurance` at commit `eacb32a91948d122ed40181e95cbe33a5af5e4cb` so scenarios execute before feature probes and GUI sweeps.
+- PR #15 CI runs 50181810402, 50181810394 and 50181810316 were queued at checkpoint time; pending verification.
+- This does not weaken GUI coverage or remove assertions. Other failures remain independently tracked.
+
+
 ## 2026-12-17 — Detailed shared-assurance failure triage
 
 - Retrieved full GitHub Actions job logs for the five failed assurance runs.
