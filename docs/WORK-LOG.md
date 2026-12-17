@@ -1,5 +1,16 @@
 # SourceCore — Work Log
 
+## 2026-12-17 — GUI assurance isolation and MobStacking administration
+
+- Source-Core PR #15 shared runner now avoids executing un-fixtured non-navigation GUI controls during discovery, prefers custom item names over vanilla display names, and includes custom labels in GUI fingerprints. This addresses a real test-harness defect: prior sweeps could toggle preferences/modules and contaminate later GUI checks.
+- Source-Chat PR #52 manifest expands GUI traversal limits to 30 menus / 250 button actions. The previous report exposed unstable replay paths, an item-identity mismatch, and mail replay failures after the sweep changed module state.
+- Latest Source-Core PR #15 head: 62a0ca38f0fa34e7f43c18f3e7b94b2db9c40c77; security analysis and assurance-kit validation passed, build/runtime assurance was still in progress at checkpoint (run 50184521713).
+- Latest Source-Chat PR #52 head: 1e83f787d77ece29bcbb924b0c1202894a25b636; security analysis and kit validation passed, build/runtime assurance was still in progress at checkpoint (run 50184460343).
+- Source-Core PR #20 MobStacking now includes a dedicated GUI editor for merge radius, stack cap, batch size, reward multipliers, spawn reasons, excluded entity types and worlds. Added Spanish/English strings and exposed the editor from ToolsMenu.
+- MobStacking configuration now distinguishes an explicitly empty allowed-spawn-reasons list (disable automatic merging) from a missing setting (use defaults).
+- Latest MobStacking branch head: 8e0f9d4aaa78eb5d6ebfc17c1f57a7edb87c4e41; build and simulated-player checks were queued/in progress (run 50184837098 and 50184837084). Earlier runs were cancelled by subsequent commits; only the final head's checks count.
+- PR #15, #20, #21 and Source-Chat PR #52 remain unmerged. No main branch was modified. No project is certified production-ready yet; destructive/domain-specific GUI fixtures and full feature coverage remain open work.
+
 ## 2026-12-17 — Current QA branch checkpoint
 
 - Source-Core assurance branch head: `da5ac5ad61b011fbebd18a83d671ccadfd315f93`; PR #15 remains open (draft=false).
