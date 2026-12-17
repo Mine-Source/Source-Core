@@ -145,3 +145,14 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Previous Source-Chat QA report showed the crawler itself was mutating settings/modules during discovery; do not revert the read-only guard. Continue to require explicit fixtures before exercising destructive or state-changing buttons.
 - Next: verify latest CI results; if Chat still fails, inspect the new report and distinguish product defects from harness defects. Review MobStacking compile/runtime results and add behavioral fixtures for merge/recovery, stack caps, spawn-reason filters, and plugin event cancellation.
 - PR #15, #20, #21 and #52 are still open; do not merge automatically. No main branch was modified. None of the projects has complete production certification.
+
+## Runtime foundation checkpoint — 2026-12-17
+
+- PR #21 now implements owner-scoped typed service registration, module dependency declarations, topological startup, missing/cycle blocking, reverse dependency shutdown, and cleanup of module-owned services.
+- Core service registry is populated before modules start with ConfigManager, Database, Localization, Messenger, PlayerService, AlertRepository, AlertService, CommandRegistry, MenuManager, EntityTracker, ModuleManager and SourceCoreApi.
+- All existing modules still use the default empty dependency set. Do not invent dependencies; add them only after auditing actual service/API requirements of each migrated domain.
+- Current PR #21 head at this checkpoint: fbd0fe5c1f11f82f3bdfc8a2cbfe08dc84a936a9. Latest Build and Release and simulated-player validation are pending (50187134740 / 50187134743).
+- Shared runner PR #15 head bde6739ecad0b23f04f38dac46c16b22f2827bf4 passed assurance-kit validation and security analysis; build/runtime assurance is pending.
+- Source-Cosmetics and Source-Games passed their latest 2c26 runner reports, but both had zero GUI button actions executed because rich item components were not decoded. Runner PR #15 now has recursive component decoding; rerun all plugin QA manifests against the new runner before treating GUI coverage as meaningful.
+- MobStacking PR #20 now has an isolated Paper integration probe for merging two nearby zombies. Confirm the load-test workflow run completes on the latest PR head and inspect its actual stats output.
+- No PR has been merged and no main branch has been modified. Full legacy module migration and production certification remain outstanding.
