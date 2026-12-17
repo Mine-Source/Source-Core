@@ -259,10 +259,29 @@ async function crawlSafeNavigation(bot, window) {
   return tested;
 }
 
-function componentText(value) {
+function componentText(value, seen = new Set()) {
   if (typeof value === "string" || typeof value === "number") return String(value);
-  if (Array.isArray(value)) return value.map(componentText).join("");
-  if (!value || typeof value !== "object") return "";
+  if (!value || typeof value !== "object" || seen.has(value)) return "";
+  seen.add(value);
+  if (Array.isArray(value)) return value.map(part => componentText(part, seen)).join("");
+  if (value.json !== undefined) {
+    const parsed = typeof value.json === "string"
+      ? (() => { try { return JSON.parse(value.json); } catch { return value.json; } })()
+      : value.json;
+    const text = componentText(parsed, seen);
+    if (text) return text;
+  }
+  if (value.component !== undefined) {
+    const text = componentText(value.component, seen);
+    if (text) return text;
+  }
+  if (value.value !== undefined) {
+    const parsed = typeof value.value === "string"
+      ? (() => { try { return JSON.parse(value.value); } catch { return value.value; } })()
+      : value.value;
+    const text = componentText(parsed, seen);
+    if (text) return text;
+  }
   const parts = [];
   if (typeof value.text === "string") parts.push(value.text);
   else if (typeof value.fallback === "string") parts.push(value.fallback);
@@ -272,9 +291,14 @@ function componentText(value) {
   else if (typeof value.selector === "string") parts.push(value.selector);
   else if (typeof value.nbt === "string") parts.push(value.nbt);
   if (value.score && typeof value.score.value === "string") parts.push(value.score.value);
-  if (Array.isArray(value.with)) parts.push(value.with.map(componentText).join(""));
-  if (Array.isArray(value.extra)) parts.push(value.extra.map(componentText).join(""));
-  return parts.join("");
+  if (Array.isArray(value.with)) parts.push(value.with.map(part => componentText(part, seen)).join(""));
+  if (Array.isArray(value.extra)) parts.push(value.extra.map(part => componentText(part, seen)).join(""));
+  if (parts.length) return parts.join("");
+  try {
+    const rendered = value.toString?.();
+    if (typeof rendered === "string" && rendered !== "[object Object]") return rendered;
+  } catch {}
+  return "";
 }
 
 function itemLabel(item) {
@@ -399,6 +423,8 @@ async function sweepGuiRoot(bot, probe, coverage) {
         report.interactions.push({
           id: probe.id, kind: "gui-button-inspected", command: probe.command,
           path: node.path, slot: candidate.slot, label, item: item.name,
+          labelRaw: (() => { try { return JSON.stringify(item.customName ?? item.displayName ?? null); } catch { return "[unserializable]"; } })(),
+          labelKeys: item.customName && typeof item.customName === "object" ? Object.keys(item.customName) : [],
           executed: false, reason: "non-navigation control requires an explicit fixture"
         });
         continue;
