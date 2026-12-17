@@ -31,6 +31,33 @@ function warn(name, details = "") {
 function sleep(ms) { return delay(ms); }
 function readLog() { try { return fs.readFileSync(logPath, "utf8"); } catch { return ""; } }
 function norm(value) { return String(value ?? "").trim().toLowerCase(); }
+function plainText(value) {
+  return String(value ?? "")
+    .replace(/§x(?:§[0-9a-f]){6}/gi, "")
+    .replace(/§[0-9a-fk-or]/gi, "")
+    .replace(/&x(?:&[0-9a-f]){6}/gi, "")
+    .replace(/&[0-9a-fk-or]/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+function permissionGrantedByDefault(permission, permissions, isOp = false, visited = new Set()) {
+  if (visited.has(permission)) return false;
+  visited.add(permission);
+  const meta = permissions?.[permission];
+  const value = norm(meta?.default);
+  let granted = value === "true" || value === "not op" || (isOp && value === "op");
+  for (const [parent, parentMeta] of Object.entries(permissions || {})) {
+    const children = parentMeta?.children;
+    if (!children || typeof children !== "object") continue;
+    const child = children[permission];
+    if (child === true || norm(child) === "true") {
+      if (permissionGrantedByDefault(parent, permissions, isOp, new Set(visited))) granted = true;
+    } else if (child === false || norm(child) === "false") {
+      if (permissionGrantedByDefault(parent, permissions, isOp, new Set(visited))) granted = false;
+    }
+  }
+  return granted;
+}
 function esc(value) { return String(value).replace(/[.*+?^$()|[\]\\]/g, "\\$&"); }
 
 async function waitUntil(predicate, timeoutMs, message, intervalMs = 250) {
@@ -132,7 +159,7 @@ async function disconnectBots() {
 }
 
 function deniedMessage(messages) {
-  return messages.some(value => /permission|permiso|not allowed|no autorizado|denied|access denied|no tienes acceso|no puedes ejecutar|unknown command|unknown or incomplete command/i.test(value));
+  return messages.some(value => /permission|permiso|not allowed|no autorizado|denied|access denied|no tienes acceso|no puedes ejecutar|unknown command|unknown or incomplete command/i.test(plainText(value)));
 }
 
 async function invoke(bot, command, durationMs = 650) {
@@ -217,13 +244,15 @@ async function dispatchCommands(commands, descriptor, namespace) {
     if (permission) {
       const permissionMeta = descriptor.permissions?.[permission];
       const defaultValue = norm(permissionMeta?.default);
-      const shouldDeny = defaultValue === "op" || defaultValue === "false";
-      const shouldAllow = defaultValue === "true" || defaultValue === "not op";
-      const guestResult = await invoke(guest, command, 450);
-      if (guestResult.window) { try { guest.closeWindow(guestResult.window); } catch {} }
-      const denied = deniedMessage(guestResult.messages);
-      if (shouldDeny) check("permission-guest-denied:" + name, denied, guestResult.messages.slice(-4).join(" | ") || "expected denial for " + permission);
-      else if (shouldAllow) check("permission-default-allows-guest:" + name, !denied, guestResult.messages.slice(-4).join(" | "));
+      const knownDefault = ["op", "false", "true", "not op"].includes(defaultValue);
+      if (permissionMeta && knownDefault) {
+        const shouldAllow = permissionGrantedByDefault(permission, descriptor.permissions, false);
+        const guestResult = await invoke(guest, command, 450);
+        if (guestResult.window) { try { guest.closeWindow(guestResult.window); } catch {} }
+        const denied = deniedMessage(guestResult.messages);
+        if (shouldAllow) check("permission-default-allows-guest:" + name, !denied, guestResult.messages.slice(-4).join(" | "));
+        else check("permission-guest-denied:" + name, denied, guestResult.messages.slice(-4).join(" | ") || "expected denial for " + permission);
+      }
     }
 
     const aliases = Array.isArray(metadata?.aliases) ? metadata.aliases : metadata?.aliases ? [metadata.aliases] : [];
@@ -464,13 +493,13 @@ async function sweepGuiRoot(bot, probe, coverage) {
           "Fixture needs expectedMessagePattern, expectedWindowPattern or expectedWindowClosed.");
         if (fixture.expectedMessagePattern) {
           check("gui-button-fixture-message:" + fixture.id,
-            new RegExp(fixture.expectedMessagePattern, "i").test(messages.join("\n")),
+            new RegExp(fixture.expectedMessagePattern, "i").test(plainText(messages.join("\n"))),
             messages.slice(-12).join(" | "));
         }
         if (fixture.expectedWindowPattern) {
           check("gui-button-fixture-window:" + fixture.id,
-            Boolean(after && new RegExp(fixture.expectedWindowPattern, "i").test(String(after.title || ""))),
-            String(after?.title || "no window"));
+            Boolean(after && new RegExp(fixture.expectedWindowPattern, "i").test(plainText(componentText(after.title)))),
+            plainText(componentText(after?.title)) || "no window");
         }
         if (fixture.expectedWindowClosed === true) {
           check("gui-button-fixture-window-closed:" + fixture.id, !after, String(after?.title || ""));
@@ -479,7 +508,7 @@ async function sweepGuiRoot(bot, probe, coverage) {
         for (const command of fixture.postCommands || []) postResults.push(await rcon.send(command));
         if (fixture.expectedPostCommandPattern) {
           check("gui-button-fixture-postcondition:" + fixture.id,
-            new RegExp(fixture.expectedPostCommandPattern, "i").test(postResults.join("\n")),
+            new RegExp(fixture.expectedPostCommandPattern, "i").test(plainText(postResults.join("\n"))),
             postResults.join(" | "));
         }
       }
@@ -782,7 +811,10 @@ async function soak(runtime) {
     await sleep(5000);
   }
   const listResult = await rcon.send("list");
-  check("load-server-player-count", /players online/i.test(listResult), listResult);
+  const listText = plainText(listResult);
+  check("load-server-player-count",
+    /(?:players online|jugadores conectados|jugadores en l[ií]nea)/i.test(listText) && /\d+/.test(listText),
+    listText || listResult);
   report.checks.push({ name: "sustained-synthetic-player-load", passed: true, details: desired + " clients for " + duration + " seconds" });
   report.summary.passed++;
 }
