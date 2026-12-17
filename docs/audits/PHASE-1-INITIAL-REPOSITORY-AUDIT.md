@@ -98,3 +98,11 @@ Recent workflow observations at the queried commit SHAs:
 ## Audit limitations
 
 This pass inventories repository structure, POMs, selected workflows, open PRs and recent workflow summaries. It does not yet prove runtime correctness, feature parity, data migration safety, security or performance. No source repository main branch was modified and no PR was merged during this audit.
+
+
+## Shared QA runner change under validation
+
+- Source-Core PR #15 branch `qa/universal-production-assurance` was updated at commit `eacb32a91948d122ed40181e95cbe33a5af5e4cb`.
+- Change: run declared player scenarios before feature/GUI probes. The previous order ran GUI sweeps first; the sweep clicks controls, and a settings button such as `/togglemsg` can persistently change player preferences before a later scenario expects its default state.
+- This specifically addresses a confirmed test-order contamination path behind Source-Chat's private-message scenario. It does **not** fix the missing scenario cleanup declaration, command inventory omissions, GUI path replay failures, GUI coverage budgets, or cosmetics diagnostics.
+- CI for PR #15 head `eacb32a91948d122ed40181e95cbe33a5af5e4cb` was queued at the last check (Build and Release, Assurance Kit Validation, Security Analysis). Do not treat the change as validated until these runs complete.
