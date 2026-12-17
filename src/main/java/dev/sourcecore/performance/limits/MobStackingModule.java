@@ -1,0 +1,469 @@
+package dev.sourcecore.performance.limits;
+
+import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.api.event.EntityStackMergeEvent;
+import dev.sourcecore.core.AbstractModule;
+import org.bukkit.Bukkit;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Ageable;
+import org.bukkit.entity.Boss;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Mob;
+import org.bukkit.entity.Tameable;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.Chunk;
+import org.bukkit.NamespacedKey;
+import org.bukkit.inventory.EntityEquipment;
+import org.bukkit.inventory.ItemStack;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.LongAdder;
+import java.util.logging.Level;
+
+/**
+ * Stacking virtual de criaturas: una entidad real representa un grupo y conserva su cantidad en PDC.
+ * Solo procesa mobs simples, sanos y sin estado personalizado; las comprobaciones se difieren y limitan
+ * por lote para no introducir escaneos globales por tick.
+ */
+public final class MobStackingModule extends AbstractModule implements Listener {
+
+    private static final int MAX_PENDING = 8192;
+    private static final int MAX_STACK_HARD_LIMIT = 256;
+    private static final int MAX_EXPERIENCE_PER_DEATH = 1_000_000;
+
+    private record ChunkRef(UUID worldId, int x, int z) {
+    }
+
+    private final NamespacedKey countKey;
+    private final NamespacedKey reasonKey;
+    private final ArrayDeque<UUID> pending = new ArrayDeque<>();
+    private final Set<UUID> queued = new HashSet<>();
+    private final ArrayDeque<ChunkRef> scanQueue = new ArrayDeque<>();
+    private final Set<String> disabledWorlds = new HashSet<>();
+    private final Set<EntityType> disabledEntities = new HashSet<>();
+    private final Set<CreatureSpawnEvent.SpawnReason> allowedReasons = new HashSet<>();
+    private final LongAdder mergedMembers = new LongAdder();
+    private final LongAdder mergeOperations = new LongAdder();
+
+    private double radius = 4.0;
+    private int maxStackSize = 64;
+    private int batchSize = 64;
+    private boolean multiplyDrops = true;
+    private boolean multiplyExperience = true;
+    private boolean queueScheduled;
+    private boolean scanScheduled;
+    private boolean failureLogged;
+
+    public MobStackingModule(SourceCorePlugin plugin) {
+        super(plugin, "mob-stacking");
+        countKey = new NamespacedKey(plugin, "mob_stack_count");
+        reasonKey = new NamespacedKey(plugin, "mob_stack_spawn_reason");
+    }
+
+    @Override
+    protected void start() {
+        loadConfig();
+        listen(this);
+    }
+
+    @Override
+    protected void stop() {
+        pending.clear();
+        queued.clear();
+        scanQueue.clear();
+        queueScheduled = false;
+        scanScheduled = false;
+        failureLogged = false;
+        mergedMembers.reset();
+        mergeOperations.reset();
+    }
+
+    @Override
+    public void reload() {
+        loadConfig();
+        pending.clear();
+        queued.clear();
+        scanQueue.clear();
+        queueScheduled = false;
+        scanScheduled = false;
+    }
+
+    public long mergedMembers() {
+        return mergedMembers.sum();
+    }
+
+    public long mergeOperations() {
+        return mergeOperations.sum();
+    }
+
+    public int pendingChecks() {
+        return pending.size();
+    }
+
+    public int pendingScanChunks() {
+        return scanQueue.size();
+    }
+
+    private void loadConfig() {
+        ConfigurationSection section = plugin.configs().get("limits.yml").getConfigurationSection("mob-stacking");
+        disabledWorlds.clear();
+        disabledEntities.clear();
+        allowedReasons.clear();
+
+        radius = 4.0;
+        maxStackSize = 64;
+        batchSize = 64;
+        multiplyDrops = true;
+        multiplyExperience = true;
+        allowedReasons.add(CreatureSpawnEvent.SpawnReason.NATURAL);
+        allowedReasons.add(CreatureSpawnEvent.SpawnReason.SPAWNER);
+
+        if (section == null) {
+            return;
+        }
+
+        radius = Math.max(1.0, Math.min(16.0, section.getDouble("merge-radius", 4.0)));
+        maxStackSize = Math.max(2, Math.min(MAX_STACK_HARD_LIMIT,
+                section.getInt("max-stack-size", 64)));
+        batchSize = Math.max(1, Math.min(256, section.getInt("batch-size", 64)));
+        multiplyDrops = section.getBoolean("multiply-drops", true);
+        multiplyExperience = section.getBoolean("multiply-experience", true);
+
+        for (String reason : section.getStringList("allowed-spawn-reasons")) {
+            try {
+                allowedReasons.add(CreatureSpawnEvent.SpawnReason.valueOf(reason.toUpperCase(Locale.ROOT)));
+            } catch (IllegalArgumentException ex) {
+                plugin.getLogger().warning("limits.yml mob-stacking: razón de aparición desconocida '" + reason + "'");
+            }
+        }
+        disabledWorlds.addAll(section.getStringList("disabled-worlds"));
+        for (String name : section.getStringList("disabled-entities")) {
+            try {
+                disabledEntities.add(EntityType.valueOf(name.toUpperCase(Locale.ROOT)));
+            } catch (IllegalArgumentException ex) {
+                plugin.getLogger().warning("limits.yml mob-stacking: tipo de entidad desconocido '" + name + "'");
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCreatureSpawn(CreatureSpawnEvent event) {
+        if (!allowedReasons.contains(event.getSpawnReason())) {
+            return;
+        }
+        LivingEntity entity = event.getEntity();
+        if (!(entity instanceof Mob) || !worldEnabled(entity)) {
+            return;
+        }
+        entity.getPersistentDataContainer().set(reasonKey, PersistentDataType.STRING, event.getSpawnReason().name());
+        enqueue(entity.getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onDeath(EntityDeathEvent event) {
+        LivingEntity entity = event.getEntity();
+        int count = stackCount(entity);
+        if (count <= 1) {
+            return;
+        }
+
+        if (multiplyDrops) {
+            multiplyDrops(event.getDrops(), count);
+        }
+        if (multiplyExperience) {
+            long total = (long) event.getDroppedExp() * count;
+            event.setDroppedExp((int) Math.min(MAX_EXPERIENCE_PER_DEATH, total));
+        }
+    }
+
+    /**
+     * Encola las criaturas de chunks que ya están cargados. No fuerza cargas y procesa un chunk por tick.
+     * Útil para aplicar el módulo a mobs que existían antes de activarlo.
+     *
+     * @return cantidad de chunks cargados puestos en cola
+     */
+    public int scanLoadedChunks() {
+        if (!isActive()) {
+            return 0;
+        }
+        scanQueue.clear();
+        for (World world : Bukkit.getWorlds()) {
+            for (Chunk chunk : world.getLoadedChunks()) {
+                scanQueue.addLast(new ChunkRef(world.getUID(), chunk.getX(), chunk.getZ()));
+            }
+        }
+        if (!scanQueue.isEmpty() && !scanScheduled) {
+            scanScheduled = true;
+            later(this::processScanChunk, 1L);
+        }
+        return scanQueue.size();
+    }
+
+    private void processScanChunk() {
+        scanScheduled = false;
+        ChunkRef ref = scanQueue.pollFirst();
+        if (ref == null || !isActive()) {
+            return;
+        }
+        try {
+            World world = Bukkit.getWorld(ref.worldId());
+            if (world != null && world.isChunkLoaded(ref.x(), ref.z())) {
+                Chunk chunk = world.getChunkAt(ref.x(), ref.z());
+                if (chunk.isEntitiesLoaded()) {
+                    for (Entity entity : chunk.getEntities()) {
+                        if (entity instanceof LivingEntity living && living instanceof Mob
+                                && worldEnabled(living) && eligible(living)) {
+                            // Un escaneo explícito del administrador autoriza agrupar los mobs cargados,
+                            // independientemente de su motivo original de aparición.
+                            living.getPersistentDataContainer().set(reasonKey, PersistentDataType.STRING, "MANUAL");
+                            enqueue(living.getUniqueId());
+                        }
+                    }
+                }
+            }
+        } catch (RuntimeException ex) {
+            logFailure("Falló el escaneo incremental de MobStacking; continuará con el siguiente chunk.", ex);
+        }
+        if (!scanQueue.isEmpty() && isActive()) {
+            scanScheduled = true;
+            later(this::processScanChunk, 1L);
+        }
+    }
+
+    private boolean worldEnabled(Entity entity) {
+        return entity.getWorld() != null && !disabledWorlds.contains(entity.getWorld().getName());
+    }
+
+    private void enqueue(UUID id) {
+        if (!isActive() || queued.contains(id) || pending.size() >= MAX_PENDING) {
+            return;
+        }
+        queued.add(id);
+        pending.addLast(id);
+        scheduleQueue();
+    }
+
+    private void scheduleQueue() {
+        if (queueScheduled || pending.isEmpty() || !isActive()) {
+            return;
+        }
+        queueScheduled = true;
+        later(this::processQueue, 1L);
+    }
+
+    private void processQueue() {
+        queueScheduled = false;
+        int processed = 0;
+        try {
+            while (!pending.isEmpty() && processed < batchSize && isActive()) {
+                UUID id = pending.pollFirst();
+                queued.remove(id);
+                processed++;
+                try {
+                    Entity entity = Bukkit.getEntity(id);
+                    if (entity instanceof LivingEntity living && eligible(living)) {
+                        tryMerge(living);
+                    }
+                } catch (RuntimeException ex) {
+                    logFailure("Falló una comprobación de MobStacking; la cola continuará.", ex);
+                }
+            }
+        } finally {
+            scheduleQueue();
+        }
+    }
+
+    private boolean eligible(LivingEntity entity) {
+        if (!entity.isValid() || entity.isDead() || !worldEnabled(entity)
+                || disabledEntities.contains(entity.getType()) || !(entity instanceof Mob mob)
+                || entity instanceof Boss || entity.isPersistent() || entity.isInvulnerable()
+                || mob.isLeashed() || mob.getTarget() != null
+                || entity.getVehicle() != null || !entity.getPassengers().isEmpty()
+                || !entity.getScoreboardTags().isEmpty()
+                || !entity.getActivePotionEffects().isEmpty()) {
+            return false;
+        }
+        if (entity instanceof Tameable tameable && tameable.isTamed()) {
+            return false;
+        }
+        if (entity instanceof Ageable ageable && !ageable.isAdult()) {
+            return false;
+        }
+
+        PersistentDataContainer data = entity.getPersistentDataContainer();
+        for (NamespacedKey key : data.getKeys()) {
+            if (!key.equals(countKey) && !key.equals(reasonKey)) {
+                return false;
+            }
+        }
+
+        int count = stackCount(entity);
+        String name = entity.getCustomName();
+        if (count > 1) {
+            if (!formatName(entity.getType(), count).equals(name) || !entity.isCustomNameVisible()) {
+                return false;
+            }
+        } else if (name != null || entity.isCustomNameVisible()) {
+            return false;
+        }
+
+        EntityEquipment equipment = entity.getEquipment();
+        if (equipment != null) {
+            ItemStack[] worn = {
+                    equipment.getItemInMainHand(), equipment.getItemInOffHand(),
+                    equipment.getHelmet(), equipment.getChestplate(),
+                    equipment.getLeggings(), equipment.getBoots()
+            };
+            for (ItemStack item : worn) {
+                if (item != null && !item.getType().isAir()) {
+                    return false;
+                }
+            }
+        }
+
+        var maxHealth = entity.getAttribute(Attribute.MAX_HEALTH);
+        return maxHealth == null || entity.getHealth() >= maxHealth.getValue() - 0.01;
+    }
+
+    private void tryMerge(LivingEntity source) {
+        int sourceCount = stackCount(source);
+        if (sourceCount >= maxStackSize) {
+            return;
+        }
+
+        Collection<Entity> nearby = source.getNearbyEntities(radius, radius, radius);
+        LivingEntity bestTarget = null;
+        int bestCount = 0;
+        double bestDistance = Double.MAX_VALUE;
+
+        for (Entity candidate : nearby) {
+            if (!(candidate instanceof LivingEntity target) || target.getUniqueId().equals(source.getUniqueId())
+                    || !eligible(target) || !source.getWorld().equals(target.getWorld())
+                    || source.getType() != target.getType()
+                    || !sameSpawnReason(source, target)) {
+                continue;
+            }
+            int targetCount = stackCount(target);
+            if (targetCount >= maxStackSize) {
+                continue;
+            }
+            double distance = source.getLocation().distanceSquared(target.getLocation());
+            if (distance > radius * radius) {
+                continue;
+            }
+            if (targetCount > bestCount || (targetCount == bestCount && distance < bestDistance)) {
+                bestTarget = target;
+                bestCount = targetCount;
+                bestDistance = distance;
+            }
+        }
+
+        if (bestTarget == null) {
+            return;
+        }
+
+        int transfer = Math.min(sourceCount, maxStackSize - bestCount);
+        if (transfer <= 0) {
+            return;
+        }
+
+        EntityStackMergeEvent event = new EntityStackMergeEvent(source, bestTarget, transfer);
+        Bukkit.getPluginManager().callEvent(event);
+        if (event.isCancelled() || !eligible(source) || !eligible(bestTarget)) {
+            return;
+        }
+
+        // Recalcular después del evento público: un listener pudo cambiar o eliminar cualquiera de las entidades.
+        sourceCount = stackCount(source);
+        int targetCount = stackCount(bestTarget);
+        if (sourceCount <= 0 || targetCount >= maxStackSize || !sameSpawnReason(source, bestTarget)) {
+            return;
+        }
+        transfer = Math.min(sourceCount, maxStackSize - targetCount);
+        updateStack(bestTarget, targetCount + transfer);
+        int remainder = sourceCount - transfer;
+        if (remainder <= 0) {
+            queued.remove(source.getUniqueId());
+            source.remove();
+        } else {
+            updateStack(source, remainder);
+        }
+        mergedMembers.add(transfer);
+        mergeOperations.increment();
+    }
+
+    private boolean sameSpawnReason(LivingEntity first, LivingEntity second) {
+        String a = first.getPersistentDataContainer().get(reasonKey, PersistentDataType.STRING);
+        String b = second.getPersistentDataContainer().get(reasonKey, PersistentDataType.STRING);
+        return a != null && a.equals(b);
+    }
+
+    private int stackCount(LivingEntity entity) {
+        Integer count = entity.getPersistentDataContainer().get(countKey, PersistentDataType.INTEGER);
+        return count == null ? 1 : Math.max(1, Math.min(MAX_STACK_HARD_LIMIT, count));
+    }
+
+    private void updateStack(LivingEntity entity, int count) {
+        PersistentDataContainer data = entity.getPersistentDataContainer();
+        if (count <= 1) {
+            data.remove(countKey);
+            entity.setCustomName(null);
+            entity.setCustomNameVisible(false);
+            return;
+        }
+        data.set(countKey, PersistentDataType.INTEGER, Math.min(maxStackSize, count));
+        entity.setCustomName(formatName(entity.getType(), count));
+        entity.setCustomNameVisible(true);
+    }
+
+    private String formatName(EntityType type, int count) {
+        String name = type.name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        return "§f" + name + " §7×" + count;
+    }
+
+    private void multiplyDrops(List<ItemStack> drops, int count) {
+        if (drops.isEmpty() || count <= 1) {
+            return;
+        }
+        List<ItemStack> original = new ArrayList<>(drops);
+        drops.clear();
+        for (ItemStack item : original) {
+            if (item == null || item.getType().isAir() || item.getAmount() <= 0) {
+                continue;
+            }
+            long remaining = (long) item.getAmount() * count;
+            int max = Math.max(1, item.getMaxStackSize());
+            while (remaining > 0) {
+                ItemStack copy = item.clone();
+                int amount = (int) Math.min(max, remaining);
+                copy.setAmount(amount);
+                drops.add(copy);
+                remaining -= amount;
+            }
+        }
+    }
+
+    private void logFailure(String message, RuntimeException ex) {
+        if (!failureLogged) {
+            failureLogged = true;
+            plugin.getLogger().log(Level.WARNING, message, ex);
+        }
+    }
+}
