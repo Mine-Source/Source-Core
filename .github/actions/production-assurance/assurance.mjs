@@ -159,7 +159,7 @@ function scanRuntimeLog() {
   if (hit) throw new Error("Fatal runtime log pattern " + hit + ": " + log.slice(-4000));
 }
 
-async function verifyRuntimeCommandInventory(bot, namespace, commands) {
+async function verifyRuntimeCommandInventory(bot, namespace, commands, additionalAliases = []) {
   let completions = [];
   try {
     completions = await bot.tabComplete("/" + namespace + ":", true, false, 5000);
@@ -183,6 +183,7 @@ async function verifyRuntimeCommandInventory(bot, namespace, commands) {
     const aliases = Array.isArray(metadata?.aliases) ? metadata.aliases : metadata?.aliases ? [metadata.aliases] : [];
     for (const alias of aliases) expected.add(String(alias).toLowerCase());
   }
+  for (const alias of additionalAliases || []) expected.add(String(alias).toLowerCase());
 
   check("runtime-command-discovery-nonempty", observed.size > 0,
     "No namespaced command completions returned for /" + namespace + ":");
@@ -745,6 +746,13 @@ async function validateStatic(manifest) {
   check("descriptor-api-version", Boolean(descriptor["api-version"]), "plugin.yml api-version required");
   const descriptorCommands = descriptor.commands || {};
   const programmaticCommands = manifest.commandCoverage?.programmaticCommands || {};
+  const additionalAliases = manifest.commandCoverage?.additionalAliases || [];
+  check("additional-command-aliases-valid",
+    Array.isArray(additionalAliases) && additionalAliases.every(alias => /^[a-z0-9_-]+$/i.test(String(alias))),
+    JSON.stringify(additionalAliases));
+  check("additional-command-aliases-unique",
+    new Set(additionalAliases.map(alias => String(alias).toLowerCase())).size === additionalAliases.length,
+    JSON.stringify(additionalAliases));
   const hasDescriptorCommands = Object.keys(descriptorCommands).length > 0;
   const programmaticMode = manifest.commandCoverage?.source === "programmatic";
   const commands = hasDescriptorCommands ? descriptorCommands : (programmaticMode ? programmaticCommands : {});
@@ -902,7 +910,12 @@ async function main(manifest) {
   await rcon.send("op SourceQAAdmin");
   bots.push(await createBot("SourceQAAdmin"));
   bots.push(await createBot("SourceQAGuest"));
-  await verifyRuntimeCommandInventory(bots.find(bot => bot.username === "SourceQAAdmin"), namespace, commands);
+  await verifyRuntimeCommandInventory(
+    bots.find(bot => bot.username === "SourceQAAdmin"),
+    namespace,
+    commands,
+    manifest.commandCoverage?.additionalAliases || []
+  );
   await dispatchCommands(commands, descriptor, namespace);
 
   // Run stateful player scenarios before GUI crawling. The GUI sweep intentionally
