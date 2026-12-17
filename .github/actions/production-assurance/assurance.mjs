@@ -267,7 +267,7 @@ function componentText(value) {
   if (typeof value.text === "string") parts.push(value.text);
   else if (typeof value.fallback === "string") parts.push(value.fallback);
   else if (typeof value.translate === "string") {
-    parts.push(value.translate.replace(/^item\\.minecraft\\./, "").replace(/[._]/g, " "));
+    parts.push(value.translate.replace(/^item\.minecraft\./, "").replace(/[._]/g, " "));
   } else if (typeof value.keybind === "string") parts.push(value.keybind);
   else if (typeof value.selector === "string") parts.push(value.selector);
   else if (typeof value.nbt === "string") parts.push(value.nbt);
@@ -282,7 +282,7 @@ function itemLabel(item) {
   const raw = componentText(item.customName) || componentText(item.displayName)
     || (typeof item.name === "string" ? item.name : "");
   return raw.replace(/§[0-9a-fk-or]/gi, "").replace(/<[^>]*>/g, "")
-    .replace(/\\s+/g, " ").trim();
+    .replace(/\s+/g, " ").trim();
 }
 
 function menuFingerprint(window) {
