@@ -109,13 +109,26 @@ A Paper-only capability must not cause the whole plugin to fail loading on Spigo
 
 ## Current repository observations (2026-12-17)
 
-- SourceCore already has a basic `Module`/`ModuleManager`, command registry, GUI framework, localization, SQLite storage, API and performance/protection modules. Its current module manager does not expose a declared cross-module dependency graph or a general shared service registry.
+- SourceCore has a basic `Module`/`ModuleManager`, command registry, GUI framework, localization, SQLite storage, API and performance/protection modules. PR #21 now adds a declared module dependency contract, topological lifecycle resolution, blocked-dependency reporting and an owner-scoped typed service registry. Existing modules still declare no dependencies until their real contracts are audited.
 - SourceCore currently targets Paper/Spigot and Java 21. Other forks are deferred. Its existing database is already security-conscious; it should be extended through namespaced repositories and migrations, not replaced casually.
 - The source projects use different Java packages, plugin descriptors, command names, permission namespaces, SQLite/configuration layouts and dependency scopes. A package copy alone would create conflicts and duplicate services.
 - SourceChat, SourceCosmetics and SourceGames declare Paper APIs in their current POM/plugin descriptors. Their Paper-specific calls need an audit and capability boundaries before the unified plugin can promise Spigot support.
 - SourceAdmin has optional provider integrations and a Spigot compatibility profile. SourceWarp has its own economy abstraction and several travel domains. SourceEconomy has a broad set of financial modules and its own transaction/storage implementation.
 - MineSource-Universe main has a smaller baseline than its open draft runner PR. PR #4 (`feat(qa): establish universal production assurance runner v3`) is still Draft and not merged. Its description reports useful v3 contracts, Paper/Spigot runtime provisioning, synthetic clients, GUI allowlists and SQLite/fuzzing foundations, but explicitly lists incomplete production gates: complete plugin manifests/scenarios, full Paper/Spigot pilots, Purpur automatic provisioning, deeper persistence fault injection, replay/rate-flood fuzzing and sustained load/soak/JFR. Therefore Universe must not yet be treated as a complete certification authority.
 - SourceCore PR #20 (virtual MobStacker) remains Draft. Build, Spigot smoke, Paper smoke and ARM64 smoke checks have passed on the inspected head; release is skipped and the overall status must not be treated as a complete production certification. Keep the PR open for code review and remaining checks.
+
+## Runtime foundation implemented in PR #21
+
+The integration branch now contains the first runtime primitives needed to migrate legacy domains safely:
+
+- **Typed service registry:** one registration per service type, explicit owner (core or a module ID), typed lookup (find / require), duplicate-provider rejection, and owner-based cleanup. Modules can register their public contracts with their own ID; disabling or failing to start a module unregisters all services it owns.
+- **Declared module dependencies:** every module can override dependencies(). The default is an empty set so existing modules preserve their current behavior until dependencies are audited and declared.
+- **Dependency-aware startup:** the manager computes a topological order, rejects unknown IDs and cycles, and blocks modules whose required modules are missing, disabled or inactive.
+- **Safe shutdown:** disabling a required module first disables active dependents in reverse dependency order. Module-owned services and commands are released even if the module's own disable routine throws.
+- **Core service publication:** ConfigManager, Database, Localization, Messenger, PlayerService, AlertRepository, AlertService, CommandRegistry, MenuManager, EntityTracker, ModuleManager and SourceCoreApi are published before module startup.
+- **Reload behavior:** active modules reload in dependency order; a module that cannot apply its configuration is disabled fail-closed, and its dependents are also stopped.
+
+This is a foundation, not yet the unified migration itself. Source-Economy, Source-Warp, Source-Admin, Source-Chat, Source-Cosmetics and Source-Games have not yet been moved into SourceCore, and no legacy data store has been migrated or deleted. The next implementation phase must define real service contracts and declare dependencies one domain at a time.
 
 ## Rules for every migration PR
 
