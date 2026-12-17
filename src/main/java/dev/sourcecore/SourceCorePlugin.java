@@ -8,6 +8,7 @@ import dev.sourcecore.config.ConfigManager;
 import dev.sourcecore.config.Settings;
 import dev.sourcecore.core.CoreListener;
 import dev.sourcecore.core.ModuleManager;
+import dev.sourcecore.core.ServiceRegistry;
 import dev.sourcecore.gui.MenuManager;
 import dev.sourcecore.integration.PapiHook;
 import dev.sourcecore.lang.Localization;
@@ -61,6 +62,7 @@ public final class SourceCorePlugin extends JavaPlugin {
     private MenuManager menus;
     private EntityTracker tracker;
     private ModuleManager modules;
+    private ServiceRegistry services;
     private SourceCoreApiImpl api;
     private PapiHook papiHook;
     private StorageSettings activeStorageSettings;
@@ -68,6 +70,7 @@ public final class SourceCorePlugin extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        services = new ServiceRegistry();
         configs = new ConfigManager(this);
         List<String> errors = configs.loadAll();
         validateSettings();
@@ -158,10 +161,11 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules.register(new CleanupModule(this));
         modules.register(new ProtectionModule(this));
 
+        api = new SourceCoreApiImpl(this);
+        registerCoreServices();
         commands.register("core", new SourceCoreCommand(this));
         modules.reconcile();
 
-        api = new SourceCoreApiImpl(this);
         getServer().getServicesManager().register(SourceCoreApi.class, api, this, ServicePriority.Normal);
 
         if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
@@ -191,6 +195,9 @@ public final class SourceCorePlugin extends JavaPlugin {
         cleanupOnDisable("servicios", () -> getServer().getServicesManager().unregisterAll(this));
         if (modules != null) {
             cleanupOnDisable("módulos", modules::disableAll);
+        }
+        if (services != null) {
+            cleanupOnDisable("servicios internos", () -> services.unregisterOwner("core"));
         }
         if (commands != null) {
             cleanupOnDisable("comandos", () -> {
@@ -328,5 +335,22 @@ public final class SourceCorePlugin extends JavaPlugin {
     public MenuManager menus() { return menus; }
     public EntityTracker tracker() { return tracker; }
     public ModuleManager modules() { return modules; }
+    public ServiceRegistry services() { return services; }
     public SourceCoreApiImpl api() { return api; }
+
+    private void registerCoreServices() {
+        services.register(ConfigManager.class, configs, "core");
+        services.register(Database.class, database, "core");
+        services.register(Localization.class, localization, "core");
+        services.register(Messenger.class, messenger, "core");
+        services.register(PlayerService.class, players, "core");
+        services.register(AlertRepository.class, alertRepository, "core");
+        services.register(AlertService.class, alerts, "core");
+        services.register(CommandRegistry.class, commands, "core");
+        services.register(MenuManager.class, menus, "core");
+        services.register(EntityTracker.class, tracker, "core");
+        services.register(ModuleManager.class, modules, "core");
+        services.register(SourceCoreApi.class, api, "core");
+        services.register(SourceCoreApiImpl.class, api, "core");
+    }
 }
