@@ -18,7 +18,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.CreatureSpawnEvent;
-import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.Chunk;
@@ -27,10 +26,8 @@ import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -46,7 +43,7 @@ public final class MobStackingModule extends AbstractModule implements Listener 
 
     private static final int MAX_PENDING = 8192;
     private static final int MAX_STACK_HARD_LIMIT = 256;
-    private static final int MAX_EXPERIENCE_PER_DEATH = 1_000_000;
+    private static final int MAX_NEARBY_CANDIDATES = 128;
 
     private record ChunkRef(UUID worldId, int x, int z) {
     }
@@ -56,6 +53,8 @@ public final class MobStackingModule extends AbstractModule implements Listener 
     private final ArrayDeque<UUID> pending = new ArrayDeque<>();
     private final Set<UUID> queued = new HashSet<>();
     private final ArrayDeque<ChunkRef> scanQueue = new ArrayDeque<>();
+    private Entity[] scanEntities;
+    private int scanEntityIndex;
     private final Set<String> disabledWorlds = new HashSet<>();
     private final Set<EntityType> disabledEntities = new HashSet<>();
     private final Set<CreatureSpawnEvent.SpawnReason> allowedReasons = new HashSet<>();
@@ -88,6 +87,8 @@ public final class MobStackingModule extends AbstractModule implements Listener 
         pending.clear();
         queued.clear();
         scanQueue.clear();
+        scanEntities = null;
+        scanEntityIndex = 0;
         queueScheduled = false;
         scanScheduled = false;
         failureLogged = false;
@@ -101,6 +102,8 @@ public final class MobStackingModule extends AbstractModule implements Listener 
         pending.clear();
         queued.clear();
         scanQueue.clear();
+        scanEntities = null;
+        scanEntityIndex = 0;
         queueScheduled = false;
         scanScheduled = false;
     }
@@ -146,7 +149,11 @@ public final class MobStackingModule extends AbstractModule implements Listener 
         multiplyDrops = section.getBoolean("multiply-drops", true);
         multiplyExperience = section.getBoolean("multiply-experience", true);
 
-        for (String reason : section.getStringList("allowed-spawn-reasons")) {
+        List<String> configuredReasons = section.getStringList("allowed-spawn-reasons");
+        if (!configuredReasons.isEmpty()) {
+            allowedReasons.clear();
+        }
+        for (String reason : configuredReasons) {
             try {
                 allowedReasons.add(CreatureSpawnEvent.SpawnReason.valueOf(reason.toUpperCase(Locale.ROOT)));
             } catch (IllegalArgumentException ex) {
@@ -169,28 +176,11 @@ public final class MobStackingModule extends AbstractModule implements Listener 
             return;
         }
         LivingEntity entity = event.getEntity();
-        if (!(entity instanceof Mob) || !worldEnabled(entity)) {
+        if (!(entity instanceof Mob) || !worldEnabled(entity) || !eligible(entity)) {
             return;
         }
         entity.getPersistentDataContainer().set(reasonKey, PersistentDataType.STRING, event.getSpawnReason().name());
         enqueue(entity.getUniqueId());
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST)
-    public void onDeath(EntityDeathEvent event) {
-        LivingEntity entity = event.getEntity();
-        int count = stackCount(entity);
-        if (count <= 1) {
-            return;
-        }
-
-        if (multiplyDrops) {
-            multiplyDrops(event.getDrops(), count);
-        }
-        if (multiplyExperience) {
-            long total = (long) event.getDroppedExp() * count;
-            event.setDroppedExp((int) Math.min(MAX_EXPERIENCE_PER_DEATH, total));
-        }
     }
 
     /**
@@ -204,6 +194,8 @@ public final class MobStackingModule extends AbstractModule implements Listener 
             return 0;
         }
         scanQueue.clear();
+        scanEntities = null;
+        scanEntityIndex = 0;
         for (World world : Bukkit.getWorlds()) {
             for (Chunk chunk : world.getLoadedChunks()) {
                 scanQueue.addLast(new ChunkRef(world.getUID(), chunk.getX(), chunk.getZ()));
@@ -211,39 +203,69 @@ public final class MobStackingModule extends AbstractModule implements Listener 
         }
         if (!scanQueue.isEmpty() && !scanScheduled) {
             scanScheduled = true;
-            later(this::processScanChunk, 1L);
+            later(this::processScanBatch, 1L);
         }
         return scanQueue.size();
     }
 
-    private void processScanChunk() {
+    private void processScanBatch() {
         scanScheduled = false;
-        ChunkRef ref = scanQueue.pollFirst();
-        if (ref == null || !isActive()) {
+        if (!isActive()) {
+            scanEntities = null;
+            scanEntityIndex = 0;
             return;
         }
+
+        int processed = 0;
         try {
-            World world = Bukkit.getWorld(ref.worldId());
-            if (world != null && world.isChunkLoaded(ref.x(), ref.z())) {
-                Chunk chunk = world.getChunkAt(ref.x(), ref.z());
-                if (chunk.isEntitiesLoaded()) {
-                    for (Entity entity : chunk.getEntities()) {
-                        if (entity instanceof LivingEntity living && living instanceof Mob
-                                && worldEnabled(living) && eligible(living)) {
-                            // Un escaneo explícito del administrador autoriza agrupar los mobs cargados,
-                            // independientemente de su motivo original de aparición.
-                            living.getPersistentDataContainer().set(reasonKey, PersistentDataType.STRING, "MANUAL");
-                            enqueue(living.getUniqueId());
-                        }
+            while (processed < batchSize) {
+                if (scanEntities == null || scanEntityIndex >= scanEntities.length) {
+                    ChunkRef ref = scanQueue.pollFirst();
+                    if (ref == null) {
+                        scanEntities = null;
+                        scanEntityIndex = 0;
+                        break;
                     }
+                    World world = Bukkit.getWorld(ref.worldId());
+                    if (world == null || !world.isChunkLoaded(ref.x(), ref.z())) {
+                        scanEntities = null;
+                        scanEntityIndex = 0;
+                        continue;
+                    }
+                    Chunk chunk = world.getChunkAt(ref.x(), ref.z());
+                    if (!chunk.isEntitiesLoaded()) {
+                        scanEntities = null;
+                        scanEntityIndex = 0;
+                        continue;
+                    }
+                    scanEntities = chunk.getEntities();
+                    scanEntityIndex = 0;
+                    if (scanEntities.length == 0) {
+                        scanEntities = null;
+                        continue;
+                    }
+                }
+
+                Entity entity = scanEntities[scanEntityIndex++];
+                processed++;
+                if (entity instanceof LivingEntity living && entity.isValid() && living instanceof Mob
+                        && worldEnabled(living) && eligible(living)) {
+                    // Un escaneo explícito del administrador autoriza agrupar mobs cargados,
+                    // independientemente de su motivo original de aparición.
+                    living.getPersistentDataContainer().set(reasonKey, PersistentDataType.STRING, "MANUAL");
+                    enqueue(living.getUniqueId());
                 }
             }
         } catch (RuntimeException ex) {
-            logFailure("Falló el escaneo incremental de MobStacking; continuará con el siguiente chunk.", ex);
+            logFailure("Falló el escaneo incremental de MobStacking; continuará en el siguiente tick.", ex);
+            scanEntities = null;
+            scanEntityIndex = 0;
         }
-        if (!scanQueue.isEmpty() && isActive()) {
+
+        boolean moreEntities = scanEntities != null && scanEntityIndex < scanEntities.length;
+        if ((moreEntities || !scanQueue.isEmpty()) && isActive()) {
             scanScheduled = true;
-            later(this::processScanChunk, 1L);
+            later(this::processScanBatch, 1L);
         }
     }
 
@@ -278,7 +300,7 @@ public final class MobStackingModule extends AbstractModule implements Listener 
                 processed++;
                 try {
                     Entity entity = Bukkit.getEntity(id);
-                    if (entity instanceof LivingEntity living && eligible(living)) {
+                    if (entity instanceof LivingEntity living && entity.isValid() && eligible(living)) {
                         tryMerge(living);
                     }
                 } catch (RuntimeException ex) {
@@ -353,7 +375,11 @@ public final class MobStackingModule extends AbstractModule implements Listener 
         int bestCount = 0;
         double bestDistance = Double.MAX_VALUE;
 
+        int examined = 0;
         for (Entity candidate : nearby) {
+            if (examined++ >= MAX_NEARBY_CANDIDATES) {
+                break;
+            }
             if (!(candidate instanceof LivingEntity target) || target.getUniqueId().equals(source.getUniqueId())
                     || !eligible(target) || !source.getWorld().equals(target.getWorld())
                     || source.getType() != target.getType()
@@ -436,28 +462,6 @@ public final class MobStackingModule extends AbstractModule implements Listener 
     private String formatName(EntityType type, int count) {
         String name = type.name().toLowerCase(Locale.ROOT).replace('_', ' ');
         return "§f" + name + " §7×" + count;
-    }
-
-    private void multiplyDrops(List<ItemStack> drops, int count) {
-        if (drops.isEmpty() || count <= 1) {
-            return;
-        }
-        List<ItemStack> original = new ArrayList<>(drops);
-        drops.clear();
-        for (ItemStack item : original) {
-            if (item == null || item.getType().isAir() || item.getAmount() <= 0) {
-                continue;
-            }
-            long remaining = (long) item.getAmount() * count;
-            int max = Math.max(1, item.getMaxStackSize());
-            while (remaining > 0) {
-                ItemStack copy = item.clone();
-                int amount = (int) Math.min(max, remaining);
-                copy.setAmount(amount);
-                drops.add(copy);
-                remaining -= amount;
-            }
-        }
     }
 
     private void logFailure(String message, RuntimeException ex) {
