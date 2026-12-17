@@ -237,7 +237,7 @@ async function dispatchCommands(commands, descriptor, namespace) {
   }
 }
 
-const safeNavigation = /\b(back|return|next|previous|page|close|cancel|help|info|details|volver|regresar|siguiente|anterior|cerrar|cancelar|ayuda|informaci[oó]n)\b/i;
+const safeNavigation = /\b(back|return|next|previous|page|close|cancel|help|info|details|menu|hub|panel|settings|setting|preferences|preference|preferencias|language|idioma|staff|admin|games|game|juegos|desaf[ií]os|challenge|challenges|shop|tienda|mail|correo|inbox|bandeja|volver|regresar|siguiente|anterior|cerrar|cancelar|ayuda|informaci[oó]n)\b/i;
 const unsafeAction = /\b(buy|purchase|sell|delete|remove|confirm|claim|withdraw|deposit|transfer|pay|accept|reject|approve|ban|mute|kick|warn|punish|start|stop|enable|disable|reload|give|take|reset|clear|set|add|create|edit|toggle|equip|unequip|collect|redeem|upgrade|craft|reward|join|leave|teleport|buy|comprar|vender|borrar|eliminar|confirmar|reclamar|retirar|depositar|transferir|pagar|aceptar|rechazar|aprobar|expulsar|silenciar|advertir|castigar|iniciar|detener|activar|desactivar|recargar|dar|quitar|reiniciar|limpiar|establecer|agregar|crear|editar|alternar|equipar|desequipar|recoger|canjear|mejorar|fabricar|recompensa|unirse|salir|teletransportar)\b/i;
 
 async function crawlSafeNavigation(bot, window) {
@@ -350,7 +350,7 @@ async function sweepGuiRoot(bot, probe, coverage) {
           "button disappeared while reopening menu path " + JSON.stringify(node.path));
         continue;
       }
-      const label = String(item.displayName || item.customName || item.name || "unnamed");
+      const label = String(item.customName || item.displayName || item.name || "unnamed");
       const sameButton = label === candidate.label && String(item.name || "") === candidate.itemName;
       check("gui-button-identity-stable:" + probe.id + ":" + candidate.slot, sameButton,
         "Expected " + candidate.label + " (" + candidate.itemName + ") but found " + label + " (" + item.name + ")");
@@ -361,6 +361,20 @@ async function sweepGuiRoot(bot, probe, coverage) {
       if (unsafeAction.test(label) && !fixture) {
         check("gui-destructive-button-fixture:" + probe.id + ":" + candidate.slot, false,
           "Destructive/state-changing button requires an executable fixture: " + label);
+        continue;
+      }
+      // A GUI inventory can contain preference toggles, module switches, and
+      // other stateful controls whose item names do not reveal their action.
+      // Never click an un-fixtured control just because its label is not in
+      // the destructive-word denylist. Only follow clearly navigational
+      // buttons; all other controls are inventoried without execution.
+      const navigational = safeNavigation.test(label) && !unsafeAction.test(label);
+      if (!fixture && !navigational) {
+        report.interactions.push({
+          id: probe.id, kind: "gui-button-inspected", command: probe.command,
+          path: node.path, slot: candidate.slot, label, item: item.name,
+          executed: false, reason: "non-navigation control requires an explicit fixture"
+        });
         continue;
       }
       const beforeMessages = bot.qaMessages.length;
