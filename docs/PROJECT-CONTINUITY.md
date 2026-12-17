@@ -99,3 +99,15 @@ Never use “done”, “certified”, “production-ready”, or “passed” w
 - No source project main branch was changed. No PR was merged. No runtime code was modified in this audit.
 - **Current working branch head after audit:** `8b6f297f79094e14f4bed3faeffd1df6e050d067`.
 - **Next action:** obtain exact failure logs/scenarios from the five failed shared-assurance runs, then complete descriptor/command/permission/storage inventories and Paper-only API scan. Do not make blind changes to the legacy repositories.
+
+
+### QA log triage — 2026-12-17
+
+The five shared-assurance failures were opened at job-log level and classified:
+- Economy run 50010318510: 12 assertions (GUI traversal budget exhausted in 11 roots; transfer expected-message mismatch).
+- Warp run 50010537567: 9 assertions (GUI path replay failures, button identity drift, 20/40 menus reached).
+- Chat run 50010188755: 21 assertions (scenario cleanup missing, 10 commands missing from manifest, GUI replay/identity failures, /mail GUI probe mismatch, recipient private-message preference disabled).
+- Cosmetics run 50010347899: 2 assertions (GUI traversal budget exhausted; 81 diagnostic config errors, including invalid color formatting).
+- Games run 50010332751: 3 assertions (GUI path replay failures in admin menu).
+
+These are not all the same defect. Keep the QA gate strict; triage runner behavior, test manifests and product/config defects independently. **Next:** inspect the exact manifest, descriptor, menu implementation and config defaults for each assertion family before making any change.
