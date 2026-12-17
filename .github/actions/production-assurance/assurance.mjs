@@ -343,11 +343,15 @@ function itemLabel(item) {
 }
 
 function menuFingerprint(window) {
-  const title = typeof window?.title === "string" ? window.title : JSON.stringify(window?.title || "");
-  const slots = (window?.slots || []).map((item, index) => item
-    ? index + ":" + item.name + ":" + itemLabel(item) + ":" + item.count
-    : "").join("|");
-  return title + "|" + slots;
+  const title = plainText(componentText(window?.title));
+  const slots = (window?.slots || []).map((item, index) => {
+    if (!item) return "";
+    const customLabel = plainText(componentText(item.customName));
+    const material = String(item.name || "item")
+      .replace(/^(white|orange|magenta|light_blue|yellow|lime|pink|gray|light_gray|cyan|purple|blue|brown|green|red|black)_/, "color_");
+    return index + ":" + (customLabel || material);
+  }).join("|");
+  return String(window?.type || "") + "|" + title + "|" + slots;
 }
 
 function isDecorativePane(item) {
@@ -589,7 +593,7 @@ async function runFeatureProbes(probes) {
         try { bot.closeWindow(result.window); } catch {}
       }
     } else {
-      const transcript = result.messages.join("\n");
+      const transcript = plainText(result.messages.join("\n"));
       report.interactions.push({
         id: probe.id,
         command: probe.command,
@@ -682,7 +686,7 @@ async function runScenarios(scenarios) {
         const targetBefore = target ? target.qaMessages.length : 0;
         const result = await invoke(bot, command, waitMs);
         const transcript = result.messages.join("\n");
-        const targetTranscript = target ? target.qaMessages.slice(targetBefore).join("\n") : "";
+        const targetTranscript = target ? plainText(target.qaMessages.slice(targetBefore).join("\n")) : "";
         scenarioEvidence.steps.push({
           id: stepId,
           type: "player-command",
