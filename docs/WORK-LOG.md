@@ -1,5 +1,16 @@
 # SourceCore — Work Log
 
+## 2026-12-17 — Current QA branch checkpoint
+
+- Source-Core assurance branch head: `da5ac5ad61b011fbebd18a83d671ccadfd315f93`; PR #15 remains open (draft=false).
+- Source-Chat assurance manifest branch head: `d4c293887342d3b8f03d88318f41f303f8155f58`; PR #52 remains open (draft=false).
+- Continuity/architecture branch head: `623909f5d1804b4ac8acbc6d26b5086a72ec2cb9`; PR #21 remains open (draft=true).
+- Shared runner now isolates scenarios from GUI mutations, verifies all GUI roots before button sweeps, and recognizes manifest-listed dynamic command aliases.
+- Chat manifest declares 10 programmatic aliases and records PM last-message context as transient/non-persistent.
+- Latest workflow observations on these exact branch heads: Source-Core [{"id":50182111141,"name":"Analyze Universal Runner Security","status":"completed","conclusion":"success","url":"https://github.com/Mine-Source/Source-Core/actions/runs/50182111141"},{"id":50182111111,"name":"Build and Release","status":"in_progress","conclusion":null,"url":"https://github.com/Mine-Source/Source-Core/actions/runs/50182111111"},{"id":50182111107,"name":"MineSource Assurance Kit Validation","status":"completed","conclusion":"success","url":"https://github.com/Mine-Source/Source-Core/actions/runs/50182111107"}]; Source-Chat [{"id":50182126769,"name":"Build & Release","status":"in_progress","conclusion":null,"url":"https://github.com/Mine-Source/Source-Chat/actions/runs/50182126769"},{"id":50182126748,"name":"Analyze Universal Runner Security","status":"completed","conclusion":"success","url":"https://github.com/Mine-Source/Source-Chat/actions/runs/50182126748"},{"id":50182126628,"name":"MineSource Assurance Kit Validation","status":"completed","conclusion":"success","url":"https://github.com/Mine-Source/Source-Chat/actions/runs/50182126628"}].
+- **Next:** verify CI outcomes and investigate remaining GUI coverage/replay and cosmetics diagnostics before making further changes.
+
+
 ## 2026-12-17 — Cosmetics diagnostics source trace
 
 - Inspected Source-Cosmetics `Doctor`, `Cosmetics`, `CatalogPack`, `Styler` and `CType`.
