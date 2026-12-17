@@ -1,5 +1,11 @@
 # SourceCore — Work Log
 
+## 2026-12-17 — Cosmetics diagnostics source trace
+
+- Inspected Source-Cosmetics `Doctor`, `Cosmetics`, `CatalogPack`, `Styler` and `CType`.
+- Confirmed `NAMECOLOR`/`CHATCOLOR` palette specifications are transformed by `Styler.spec` and `QuickSetup.build` before being written as MiniMessage values. The 81 runtime diagnostics remain unresolved until exact generated YAML entries are extracted from the QA artifact; no speculative code change made.
+
+
 ## 2026-12-17 — QA runner scenario isolation patch
 
 - Inspected shared assurance runner execution order and confirmed GUI crawling clicks controls before scenarios. This can persist settings and contaminate later scenario preconditions (e.g. private-message preferences).
