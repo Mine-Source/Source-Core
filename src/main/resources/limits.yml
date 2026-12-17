@@ -29,6 +29,26 @@ entity-limiter:
     - NATURAL
   exempt-types: []
 
+mob-stacking:
+  # Una sola entidad representa varios mobs. Solo se fusionan mobs simples, sanos y sin estado personalizado.
+  merge-radius: 4.0
+  max-stack-size: 64
+  batch-size: 64
+  allowed-spawn-reasons:
+    - NATURAL
+    - SPAWNER
+  disabled-worlds: []
+  disabled-entities:
+    - VILLAGER
+    - IRON_GOLEM
+    - SNOW_GOLEM
+    - WARDEN
+    - WITHER
+    - ENDER_DRAGON
+  # Las recompensas se multiplican por el tamaño del stack al morir.
+  multiply-drops: true
+  multiply-experience: true
+
 item-stacking:
   # Radio (bloques) para unir objetos iguales.
   radius: 3.0
