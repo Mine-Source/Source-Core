@@ -197,7 +197,7 @@ public final class ModuleManager {
 
     public boolean disable(String id) {
         Module module = modules.get(id);
-        if (module == null || !isActive(id)) {
+        if (module == null) {
             return false;
         }
         DependencyPlan plan = dependencyPlan();
@@ -209,7 +209,10 @@ public final class ModuleManager {
                 changed = true;
             }
         }
-        return disableOne(module) || changed;
+        if (isActive(id)) {
+            changed = disableOne(module) || changed;
+        }
+        return changed;
     }
 
     public void disableAll() {
