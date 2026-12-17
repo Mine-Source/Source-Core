@@ -401,6 +401,9 @@ gui:
     modules:
       lore: "<gray>Activa o desactiva funciones.\n<gray>Al desactivar un módulo se liberan\n<gray>sus comandos, listeners y tareas."
       name: "<aqua>Módulos"
+    mob-stacking:
+      lore: "<gray>Configura fusiones, recompensas y filtros\n<gray>de mobs apilados."
+      name: "<gold>Apilamiento de mobs"
     optimize:
       lore: "<gray>Compara tu servidor con valores\n<gray>recomendados. Pide confirmación y\n<gray>hace copia de seguridad."
       name: "<green>Optimización"
@@ -467,6 +470,42 @@ gui:
     world:
       lore: "<gray>Clic para cambiar de mundo (* = todos)."
       name: "<aqua>Mundo: <white><world>"
+  mob-stacking:
+    title: "<dark_aqua>Apilamiento de mobs"
+    number-prompt: "el nuevo valor"
+    pick-spawn-reason: "<dark_aqua>Motivos de aparición permitidos"
+    pick-entity: "<dark_aqua>Elige un tipo de entidad"
+    saved: "<green>Configuración de MobStacking guardada."
+    radius:
+      lore: "<gray>Radio de fusión: <white><value> bloques"
+      name: "<aqua>Radio de fusión"
+    max-stack-size:
+      lore: "<gray>Máximo de mobs por grupo: <white><value>"
+      name: "<aqua>Tamaño máximo"
+    batch-size:
+      lore: "<gray>Comprobaciones por lote: <white><value>"
+      name: "<aqua>Tamaño del lote"
+    drops-on:
+      lore: "<gray>Multiplica los objetos según el tamaño del grupo.\n<green>Activado"
+      name: "<green>Multiplicar drops"
+    drops-off:
+      lore: "<gray>Multiplica los objetos según el tamaño del grupo.\n<red>Desactivado"
+      name: "<red>Multiplicar drops"
+    experience-on:
+      lore: "<gray>Multiplica la experiencia según el tamaño del grupo.\n<green>Activado"
+      name: "<green>Multiplicar experiencia"
+    experience-off:
+      lore: "<gray>Multiplica la experiencia según el tamaño del grupo.\n<red>Desactivado"
+      name: "<red>Multiplicar experiencia"
+    spawn-reasons:
+      lore: "<gray>Motivos permitidos: <white><count>\n<yellow>Selecciona para alternar."
+      name: "<aqua>Motivos de aparición"
+    disabled-entities:
+      lore: "<gray>Tipos excluidos: <white><count>\n<yellow>Selecciona para alternar."
+      name: "<red>Entidades excluidas"
+    disabled-worlds:
+      lore: "<gray>Mundos excluidos: <white><count>\n<yellow>Selecciona para alternar."
+      name: "<red>Mundos excluidos"
   item-stacking:
     title: "<dark_aqua>Apilamiento de objetos"
     number-prompt: "el nuevo valor"
