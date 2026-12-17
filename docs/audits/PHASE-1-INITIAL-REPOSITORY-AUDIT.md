@@ -106,3 +106,10 @@ This pass inventories repository structure, POMs, selected workflows, open PRs a
 - Change: run declared player scenarios before feature/GUI probes. The previous order ran GUI sweeps first; the sweep clicks controls, and a settings button such as `/togglemsg` can persistently change player preferences before a later scenario expects its default state.
 - This specifically addresses a confirmed test-order contamination path behind Source-Chat's private-message scenario. It does **not** fix the missing scenario cleanup declaration, command inventory omissions, GUI path replay failures, GUI coverage budgets, or cosmetics diagnostics.
 - CI for PR #15 head `eacb32a91948d122ed40181e95cbe33a5af5e4cb` was queued at the last check (Build and Release, Assurance Kit Validation, Security Analysis). Do not treat the change as validated until these runs complete.
+
+
+## Cosmetics diagnostics source inspection
+
+- Inspected `Doctor.java`, `Cosmetics.java`, `CatalogPack.java`, `Styler.java` and `CType.java` on Source-Cosmetics main.
+- `NAMECOLOR` and `CHATCOLOR` values are intentionally color specifications that are converted through `Styler.spec` and `QuickSetup.build` into MiniMessage color/gradient markup. The diagnostics report's 81 invalid config values therefore needs deeper tracing through the generated `cosmetics/namecolor.yml` and `cosmetics/chatcolor.yml` contents and the strict parser; do not assume that raw palette strings themselves are stored in the final YAML.
+- This is recorded as an unresolved runtime configuration/diagnostics defect until the generated data and exact offending entries are captured from the assurance artifact. Do not patch the catalog or disable Doctor validation without that evidence.
