@@ -29,6 +29,7 @@ import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.LongAdder;
@@ -313,7 +314,7 @@ public final class MobStackingModule extends AbstractModule implements Listener 
     }
 
     private boolean eligible(LivingEntity entity) {
-        if (!entity.isValid() || entity.isDead() || !worldEnabled(entity)
+        if (entity.isDead() || !worldEnabled(entity)
                 || disabledEntities.contains(entity.getType()) || !(entity instanceof Mob mob)
                 || entity instanceof Boss || entity.isPersistent() || entity.isInvulnerable()
                 || mob.isLeashed() || mob.getTarget() != null
