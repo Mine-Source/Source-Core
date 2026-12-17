@@ -45,6 +45,7 @@ public final class MobStackingModule extends AbstractModule implements Listener 
     private static final int MAX_PENDING = 8192;
     private static final int MAX_STACK_HARD_LIMIT = 256;
     private static final int MAX_NEARBY_CANDIDATES = 128;
+    private static final int MAX_SCAN_CHUNKS_PER_TICK = 8;
 
     private record ChunkRef(UUID worldId, int x, int z) {
     }
@@ -65,8 +66,6 @@ public final class MobStackingModule extends AbstractModule implements Listener 
     private double radius = 4.0;
     private int maxStackSize = 64;
     private int batchSize = 64;
-    private boolean multiplyDrops = true;
-    private boolean multiplyExperience = true;
     private boolean queueScheduled;
     private boolean scanScheduled;
     private boolean failureLogged;
@@ -134,8 +133,6 @@ public final class MobStackingModule extends AbstractModule implements Listener 
         radius = 4.0;
         maxStackSize = 64;
         batchSize = 64;
-        multiplyDrops = true;
-        multiplyExperience = true;
         allowedReasons.add(CreatureSpawnEvent.SpawnReason.NATURAL);
         allowedReasons.add(CreatureSpawnEvent.SpawnReason.SPAWNER);
 
@@ -147,8 +144,6 @@ public final class MobStackingModule extends AbstractModule implements Listener 
         maxStackSize = Math.max(2, Math.min(MAX_STACK_HARD_LIMIT,
                 section.getInt("max-stack-size", 64)));
         batchSize = Math.max(1, Math.min(256, section.getInt("batch-size", 64)));
-        multiplyDrops = section.getBoolean("multiply-drops", true);
-        multiplyExperience = section.getBoolean("multiply-experience", true);
 
         List<String> configuredReasons = section.getStringList("allowed-spawn-reasons");
         if (!configuredReasons.isEmpty()) {
@@ -218,8 +213,9 @@ public final class MobStackingModule extends AbstractModule implements Listener 
         }
 
         int processed = 0;
+        int chunksVisited = 0;
         try {
-            while (processed < batchSize) {
+            while (processed < batchSize && chunksVisited < MAX_SCAN_CHUNKS_PER_TICK) {
                 if (scanEntities == null || scanEntityIndex >= scanEntities.length) {
                     ChunkRef ref = scanQueue.pollFirst();
                     if (ref == null) {
@@ -227,6 +223,7 @@ public final class MobStackingModule extends AbstractModule implements Listener 
                         scanEntityIndex = 0;
                         break;
                     }
+                    chunksVisited++;
                     World world = Bukkit.getWorld(ref.worldId());
                     if (world == null || !world.isChunkLoaded(ref.x(), ref.z())) {
                         scanEntities = null;
