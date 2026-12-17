@@ -246,7 +246,7 @@ async function crawlSafeNavigation(bot, window) {
   for (let slot = 0; slot < (window.slots || []).length; slot++) {
     const item = window.slots[slot];
     if (!item) continue;
-    const label = String(item.customName || "") + " " + String(item.displayName || "") + " " + String(item.name || "");
+    const label = itemLabel(item) + " " + String(item.name || "");
     if (safeNavigation.test(label) && !unsafeAction.test(label)) candidates.push(slot);
   }
   let tested = 0;
@@ -259,10 +259,36 @@ async function crawlSafeNavigation(bot, window) {
   return tested;
 }
 
+function componentText(value) {
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (Array.isArray(value)) return value.map(componentText).join("");
+  if (!value || typeof value !== "object") return "";
+  const parts = [];
+  if (typeof value.text === "string") parts.push(value.text);
+  else if (typeof value.fallback === "string") parts.push(value.fallback);
+  else if (typeof value.translate === "string") {
+    parts.push(value.translate.replace(/^item\\.minecraft\\./, "").replace(/[._]/g, " "));
+  } else if (typeof value.keybind === "string") parts.push(value.keybind);
+  else if (typeof value.selector === "string") parts.push(value.selector);
+  else if (typeof value.nbt === "string") parts.push(value.nbt);
+  if (value.score && typeof value.score.value === "string") parts.push(value.score.value);
+  if (Array.isArray(value.with)) parts.push(value.with.map(componentText).join(""));
+  if (Array.isArray(value.extra)) parts.push(value.extra.map(componentText).join(""));
+  return parts.join("");
+}
+
+function itemLabel(item) {
+  if (!item) return "";
+  const raw = componentText(item.customName) || componentText(item.displayName)
+    || (typeof item.name === "string" ? item.name : "");
+  return raw.replace(/§[0-9a-fk-or]/gi, "").replace(/<[^>]*>/g, "")
+    .replace(/\\s+/g, " ").trim();
+}
+
 function menuFingerprint(window) {
   const title = typeof window?.title === "string" ? window.title : JSON.stringify(window?.title || "");
   const slots = (window?.slots || []).map((item, index) => item
-    ? index + ":" + item.name + ":" + String(item.customName || item.displayName || "") + ":" + item.count
+    ? index + ":" + item.name + ":" + itemLabel(item) + ":" + item.count
     : "").join("|");
   return title + "|" + slots;
 }
@@ -277,8 +303,8 @@ function isDecorativePane(item) {
   // genuinely custom label should make a glass pane part of the GUI sweep.
   const defaultLabel = name.split("_").filter(Boolean)
     .map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
-  const displayName = String(item.displayName || "").trim();
-  const customName = String(item.customName || "").trim();
+  const displayName = itemLabel({ displayName: item.displayName }).trim();
+  const customName = componentText(item.customName).replace(/<[^>]*>/g, "").trim();
   const hasCustomLabel = Boolean(customName)
     || Boolean(displayName && displayName.toLowerCase() !== defaultLabel.toLowerCase());
   return !hasCustomLabel;
@@ -334,7 +360,7 @@ async function sweepGuiRoot(bot, probe, coverage) {
       .filter(entry => entry.item && !isDecorativePane(entry.item))
       .map(entry => ({
         ...entry,
-        label: String(entry.item.customName || entry.item.displayName || entry.item.name || "unnamed"),
+        label: itemLabel(entry.item) || String(entry.item.name || "unnamed"),
         itemName: String(entry.item.name || "")
       }));
 
@@ -350,7 +376,7 @@ async function sweepGuiRoot(bot, probe, coverage) {
           "button disappeared while reopening menu path " + JSON.stringify(node.path));
         continue;
       }
-      const label = String(item.customName || item.displayName || item.name || "unnamed");
+      const label = itemLabel(item) || String(item.name || "unnamed");
       const sameButton = label === candidate.label && String(item.name || "") === candidate.itemName;
       check("gui-button-identity-stable:" + probe.id + ":" + candidate.slot, sameButton,
         "Expected " + candidate.label + " (" + candidate.itemName + ") but found " + label + " (" + item.name + ")");
