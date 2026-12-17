@@ -25,6 +25,7 @@ import dev.sourcecore.performance.PerformanceModule;
 import dev.sourcecore.performance.limits.BlockLimiterModule;
 import dev.sourcecore.performance.limits.EntityLimiterModule;
 import dev.sourcecore.performance.limits.ItemStackingModule;
+import dev.sourcecore.performance.limits.MobStackingModule;
 import dev.sourcecore.performance.limits.RedstoneLimiterModule;
 import dev.sourcecore.performance.cleanup.CleanupModule;
 import dev.sourcecore.protection.ProtectionModule;
@@ -153,6 +154,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules.register(new PerformanceModule(this));
         modules.register(new EntityLimiterModule(this));
         modules.register(new ItemStackingModule(this));
+        modules.register(new MobStackingModule(this));
         modules.register(new RedstoneLimiterModule(this));
         modules.register(new BlockLimiterModule(this));
         modules.register(new CleanupModule(this));
