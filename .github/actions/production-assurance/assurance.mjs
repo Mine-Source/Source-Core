@@ -445,17 +445,34 @@ async function runGuiRoots(probes) {
   const admin = bots.find(bot => bot.username === "SourceQAAdmin");
   const guest = bots.find(bot => bot.username === "SourceQAGuest");
   const coverage = report.manifest?.guiCoverage || {};
+  const openedRoots = [];
+
+  // Verify every declared root before clicking any GUI controls. A sweep can
+  // intentionally change settings/modules, so sweeping root A must not make
+  // root B appear broken merely because root A changed its availability.
   for (const probe of probes || []) {
     const actor = probe.actor === "guest" ? guest : admin;
     const result = await invoke(actor, probe.command, 1000);
-    check("gui-open:" + probe.id, Boolean(result.window && result.window.slots?.length > 0), "no non-empty inventory from " + probe.command);
-    if (probe.titlePattern) check("gui-title:" + probe.id, new RegExp(probe.titlePattern, "i").test(String(result.window.title || "")), String(result.window.title || ""));
+    const hasInventory = Boolean(result.window && result.window.slots?.length > 0);
+    check("gui-open:" + probe.id, hasInventory, "no non-empty inventory from " + probe.command);
+    if (probe.titlePattern) {
+      check("gui-title:" + probe.id,
+        Boolean(result.window && new RegExp(probe.titlePattern, "i").test(String(result.window.title || ""))),
+        String(result.window?.title || ""));
+    }
+    report.summary.menuRoots++;
+    if (hasInventory) openedRoots.push({ actor, probe });
+    try { if (actor.currentWindow) actor.closeWindow(actor.currentWindow); } catch {}
+    scanRuntimeLog();
+  }
+
+  // Only after all roots have been checked do we perform the interaction sweep.
+  for (const { actor, probe } of openedRoots) {
     if (coverage.disabled === true) {
       warn("gui-button-sweep-disabled:" + probe.id, "GUI button sweep explicitly disabled by manifest.");
     } else {
       await sweepGuiRoot(actor, probe, coverage);
     }
-    report.summary.menuRoots++;
     try { if (actor.currentWindow) actor.closeWindow(actor.currentWindow); } catch {}
     scanRuntimeLog();
   }
