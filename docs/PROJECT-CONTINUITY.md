@@ -111,3 +111,10 @@ The five shared-assurance failures were opened at job-log level and classified:
 - Games run 50010332751: 3 assertions (GUI path replay failures in admin menu).
 
 These are not all the same defect. Keep the QA gate strict; triage runner behavior, test manifests and product/config defects independently. **Next:** inspect the exact manifest, descriptor, menu implementation and config defaults for each assertion family before making any change.
+
+
+### Shared QA runner fix in validation
+
+- Updated Source-Core PR #15 branch `qa/universal-production-assurance` at `eacb32a91948d122ed40181e95cbe33a5af5e4cb`: stateful player scenarios now run before GUI sweeps and feature probes, preventing GUI interactions from contaminating scenario preconditions.
+- CI runs observed queued: 50181810402 (Build and Release), 50181810394 (MineSource Assurance Kit Validation), 50181810316 (Security Analysis).
+- This fix is pending CI and does not resolve the remaining independent assertions in the five plugin assurance reports.
