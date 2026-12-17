@@ -87,3 +87,15 @@ When resuming after interruption:
 - `DEFERRED`: explicitly postponed by scope decision.
 
 Never use “done”, “certified”, “production-ready”, or “passed” without the matching evidence and exact revision.
+
+
+## Latest checkpoint — 2026-12-17
+
+- **Phase 1:** initial commit-pinned structural audit completed and recorded at [docs/audits/PHASE-1-INITIAL-REPOSITORY-AUDIT.md](audits/PHASE-1-INITIAL-REPOSITORY-AUDIT.md).
+- Audit pinned all eight repository main trees and recorded file/Java/test/YAML counts, major functional domains, open PRs and recent CI observations.
+- Critical finding: latest queried shared-assurance build runs fail in Economy, Warp, Chat, Cosmetics and Games at the common `Shared synthetic-player production assurance` step. Root cause not yet exposed by job summaries; exact logs/scenario must be obtained before patching.
+- Platform finding: current main POMs for Warp, Chat, Cosmetics and Games directly depend on Paper API and do not expose a Spigot compile profile. Economy and Admin have Spigot profiles; Core has a Spigot audit profile.
+- MineSource-Universe main currently has a reusable workflow/schema/template but its template has empty inventory/scenario arrays and no Java runtime runner in its main tree. PR #4 remains Draft in the observed snapshot.
+- No source project main branch was changed. No PR was merged. No runtime code was modified in this audit.
+- **Current working branch head after audit:** `8b6f297f79094e14f4bed3faeffd1df6e050d067`.
+- **Next action:** obtain exact failure logs/scenarios from the five failed shared-assurance runs, then complete descriptor/command/permission/storage inventories and Paper-only API scan. Do not make blind changes to the legacy repositories.
