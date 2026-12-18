@@ -426,7 +426,7 @@ public final class WarpLegacyImporter {
                             || category == null || category.isBlank() || category.length() > 32
                             || world == null || world.isBlank() || world.length() > 64
                             || permission == null || permission.length() > 128
-                            || visibility == null || !List.of("PUBLIC", "PRIVATE", "HIDDEN").contains(visibility.toUpperCase(Locale.ROOT))
+                            || visibility == null || !List.of("PUBLIC", "PRIVATE", "RESTRICTED").contains(visibility.toUpperCase(Locale.ROOT))
                             || !validLocation(x, y, z, yaw, pitch) || !Double.isFinite(cost) || cost < 0
                             || (featured != 0 && featured != 1) || cooldown < 0 || maxUses < 0
                             || visits < 0 || created <= 0 || (insecure != 0 && insecure != 1)) {
