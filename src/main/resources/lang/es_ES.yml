@@ -1693,3 +1693,26 @@ system:
   reload-failed: "<red>No se recargó nada porque hay errores: <white><errors></white>"
   reloaded: "<green>Configuración e idiomas recargados correctamente."
   storage-restart-required: "<yellow>Los ajustes de almacenamiento cambiaron. Reinicia el servidor para aplicar la configuración SQLite nueva.</yellow>"
+
+economy:
+  admin-adjusted: "<green>Se aplicó <white><action></white> por <white><amount></white> a <white><player></white>."
+  admin-adjusted-target: "<yellow>Un administrador aplicó <white><action></white> por <white><amount></white> a tu cuenta."
+  balance-header: "<aqua>Saldos de <white><player></white>:"
+  balance-line: "<gray><currency>: <white><amount>"
+  currency-not-transferable: "<red>La moneda <white><currency></white> no permite transferencias."
+  minimum-transfer: "<red>La transferencia mínima es <white><amount></white>."
+  no-currencies: "<yellow>No hay monedas configuradas."
+  pay-received: "<green>Recibiste <white><amount></white> de <white><player></white>."
+  pay-self: "<red>No puedes enviarte dinero a ti mismo."
+  pay-sent: "<green>Enviaste <white><amount></white> a <white><player></white>."
+  unknown-currency: "<red>Moneda desconocida: <white><currency></white>."
+commands:
+  balance:
+    description: "Consulta tus saldos o los de otro jugador."
+    usage: "/balance [jugador] [moneda]"
+  pay:
+    description: "Envía dinero a otro jugador."
+    usage: "/pay <jugador> <cantidad> [moneda]"
+  eco:
+    description: "Administra saldos económicos."
+    usage: "/eco <give|take> <jugador> <cantidad> [moneda]"
