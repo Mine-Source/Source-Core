@@ -4,6 +4,7 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 import java.math.BigDecimal;
 import java.util.Collection;
@@ -48,6 +49,21 @@ public interface SourceCoreApi {
     PermissionService permissions();
 
     EconomyService economy();
+
+    /** Shared durable item-delivery queue. Available while the Economy module is active. */
+    ItemDeliveryService itemDelivery();
+
+    interface ItemDeliveryService {
+        boolean isAvailable();
+
+        /**
+         * Enqueue an item delivery using a caller-supplied idempotency key. Replaying the same
+         * key and payload is safe; reusing it with different data fails closed.
+         */
+        CompletableFuture<Void> enqueue(UUID owner, ItemStack item, int amount, String source, String operationId);
+
+        CompletableFuture<Integer> pendingCount(UUID owner);
+    }
 
     interface ModuleService {
         Collection<String> ids();
