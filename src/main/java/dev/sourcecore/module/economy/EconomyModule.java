@@ -530,6 +530,9 @@ public final class EconomyModule implements Module, Listener {
         protected List<String> complete(CommandSender sender, String[] args) {
             if (args.length == 1) return filter(args[0], List.of("give", "take", "set", "history"));
             if (args.length == 2) return onlineNames(sender, args[1]);
+            if (args.length == 3 && args[0].equalsIgnoreCase("history")) {
+                return filter(args[2], plugin.api().economy().currencies().stream().map(CurrencyInfo::id).toList());
+            }
             if (args.length == 4) {
                 return filter(args[3], plugin.api().economy().currencies().stream().map(CurrencyInfo::id).toList());
             }
