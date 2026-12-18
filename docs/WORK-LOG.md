@@ -454,3 +454,5 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added per-player in-flight teleport protection, safe floor/head/feet validation, denied-world settings, cross-world toggle and bounded safe-search radius.
 - This is the first Warp migration slice. Legacy Source-Warp homes import, costs/discounts, warmups/cooldowns, /back, TPA, RTP, spawn, warps, portals and player warps remain pending.
 - No builds/tests/simulations run.
+
+- Completed the homes GUI workflow with name-prompt creation, right-click favorite toggling, safe teleport on left-click, search/pagination, and a confirmation dialog before deletion. Tab completion uses an asynchronously refreshed name cache and does not block SQLite on the main thread.
