@@ -113,7 +113,8 @@ try {
   await sleep(300);
   admin.chat('/summon minecraft:cow ~ ~ ~ {NoAI:1b,PersistenceRequired:0b}');
   await sleep(500);
-  admin.chat('/summon minecraft:cow ~ ~ ~ {NoAI:1b}');
+  // Keep the fixture identical: Bukkit rejects persistent mobs from stacking.
+  admin.chat('/summon minecraft:cow ~ ~ ~ {NoAI:1b,PersistenceRequired:0b}');
   await sleep(1_500);
   admin.chat('/sourcecore stacker scan');
   await sleep(6_000);
