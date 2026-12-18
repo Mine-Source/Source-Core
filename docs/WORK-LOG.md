@@ -376,3 +376,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Re-running /minion collect retries an existing PREPARED collection before inspecting the now-empty virtual store, so a temporarily unavailable mailbox does not make a pending collection appear lost.
 - Corrupt collection/fuel journal rows are isolated and quarantined as MANUAL_REVIEW instead of blocking all recovery or logging on every tick. Minion removal is blocked while a manual-review journal still references it.
 - No build/tests/simulations run.
+
+## 2026-12-18 — Mailbox receipt recovery semantics
+
+- Audited the shared mailbox claim/receipt flow used by Minions. Receipt reconciliation already uses persistent inventory claim tokens and quarantines ambiguous deliveries rather than reissuing items.
+- Fixed source-label mismatch between initial minion collection and recovery; both now use the same provenance label.
+- Source labels no longer participate in mailbox idempotency identity. The original source remains stored in the receipt, while retries validate operation ID, owner, payload hash and amount.
+- Pending collection retry reuses the journaled collection ID. Corrupt collection/fuel entries are quarantined once as MANUAL_REVIEW, and removal remains blocked while unresolved journals reference a minion.
+- No tests/builds/simulations run.
