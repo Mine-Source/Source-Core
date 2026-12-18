@@ -326,6 +326,18 @@ public final class EconomyLedger implements EconomyService {
         return tax.setScale(currency.decimals(), RoundingMode.HALF_UP).stripTrailingZeros();
     }
 
+    EconomyOperationResult transferWithin(java.sql.Connection connection, String fromAccount, String toAccount,
+            String currencyId, BigDecimal rawAmount, String operationId, String reason, String operationType)
+            throws SQLException {
+        String from = account(fromAccount);
+        String to = account(toAccount);
+        if (from.equals(to)) throw new IllegalArgumentException("Source and destination accounts must differ.");
+        CurrencyInfo currency = currencies.require(currencyId);
+        BigDecimal amount = EconomyCurrencyRegistry.normalizeAmount(currency, rawAmount);
+        return applyInTransaction(connection, from, to, currency, amount, operation(operationId),
+                reason(reason), operationType, BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+
     private EconomyOperationResult applyInTransaction(java.sql.Connection connection, String from, String to,
             CurrencyInfo currencyInfo, BigDecimal amount, String operationId, String reason, String operationType,
             BigDecimal fee, BigDecimal tax) throws SQLException {
