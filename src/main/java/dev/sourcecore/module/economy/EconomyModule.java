@@ -91,16 +91,22 @@ public final class EconomyModule implements Module {
             CurrencyInfo selected = null;
             if (args.length == 0) {
                 target = requirePlayer(sender);
+                if (target == null) return;
             } else if (args.length == 1) {
                 CurrencyInfo possibleCurrency = plugin.api().economy().currency(args[0]).orElse(null);
                 if (possibleCurrency != null) {
                     target = requirePlayer(sender);
+                    if (target == null) return;
                     selected = possibleCurrency;
                 } else {
                     target = onlineTarget(sender, args[0]);
                 }
             } else {
                 target = onlineTarget(sender, args[0]);
+                if (target == null) {
+                    plugin.messenger().error(sender, "errors.player-not-found", Messenger.p("player", args[0]));
+                    return;
+                }
                 selected = resolveCurrency(plugin.api().economy(), args[1]);
                 if (selected == null) {
                     plugin.messenger().error(sender, "economy.unknown-currency",
@@ -109,10 +115,8 @@ public final class EconomyModule implements Module {
                 }
             }
             if (target == null) {
-                if (sender instanceof Player) {
-                    plugin.messenger().error(sender, "errors.player-not-found",
-                            Messenger.p("player", args.length == 0 ? "" : args[0]));
-                }
+                plugin.messenger().error(sender, "errors.player-not-found",
+                        Messenger.p("player", args.length == 0 ? "" : args[0]));
                 return;
             }
             if (!target.equals(sender) && !sender.hasPermission("sourcecore.economy.others")) {
@@ -203,7 +207,13 @@ public final class EconomyModule implements Module {
                         Messenger.p("currency", currency.name()));
                 return;
             }
-            BigDecimal minimum = plugin.configs().get("economy.yml").getBigDecimal("min-transfer", new BigDecimal("0.01"));
+            BigDecimal minimum;
+            try {
+                minimum = new BigDecimal(plugin.configs().get("economy.yml").getString("min-transfer", "0.01"));
+            } catch (NumberFormatException invalidMinimum) {
+                minimum = new BigDecimal("0.01");
+                plugin.getLogger().warning("economy.yml min-transfer is invalid; using 0.01.");
+            }
             if (amount.compareTo(minimum) < 0) {
                 plugin.messenger().error(sender, "economy.minimum-transfer",
                         Messenger.p("amount", economy.format(currency.id(), minimum)));
