@@ -301,6 +301,7 @@ homes:
   no-safe-location: "<red>No se encontró una ubicación segura cerca de ese hogar."
   teleported: "<green>Teletransportado a <white><name></white>."
   teleport-failed: "<red>El servidor rechazó el teletransporte."
+  teleport-pending: "<yellow>Ya tienes un teletransporte en curso."
   operation-failed: "<red>No se pudo completar la operación del hogar."
   favorite-toggled: "<green>Preferencia de hogar actualizada: <white><name></white>."
 gui:
