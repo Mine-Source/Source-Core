@@ -825,6 +825,7 @@ public final class WarpLegacyImporter {
                             || (insecure != 0 && insecure != 1)) {
                         throw new IllegalArgumentException("Invalid portal fields.");
                     }
+                    name = name.toLowerCase(Locale.ROOT);
                     values.add(new LegacyPortal(name, world, minX, minY, minZ, maxX, maxY, maxZ,
                             destType.toUpperCase(Locale.ROOT), destRef, destWorld, dx, dy, dz, dyaw, dpitch,
                             enabled == 1, cooldown, permission,
