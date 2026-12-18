@@ -115,6 +115,9 @@ permissions:
   sourcecore.warp.bypass.limit:
     description: Omitir límites de uso por jugador en warps del servidor
     default: op
+  sourcecore.warp.payment.admin:
+    description: Revisar y resolver pagos de warps interrumpidos
+    default: op
   sourcecore.warp.rtp.use:
     description: Usar teletransporte aleatorio
     default: true
