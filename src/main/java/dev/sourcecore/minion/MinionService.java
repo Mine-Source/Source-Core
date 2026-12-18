@@ -257,7 +257,15 @@ public final class MinionService {
                     "DELETE FROM sourcecore_minions WHERE id=? AND owner=?")) {
                 delete.setString(1, id);
                 delete.setString(2, owner.toString());
-                return delete.executeUpdate() == 1;
+                int removed = delete.executeUpdate();
+                if (removed == 1) {
+                    try (PreparedStatement cleanup = connection.prepareStatement(
+                            "DELETE FROM sourcecore_minion_operations WHERE minion_id=? AND state<>'PREPARED'")) {
+                        cleanup.setString(1, id);
+                        cleanup.executeUpdate();
+                    }
+                }
+                return removed == 1;
             }
         });
     }
