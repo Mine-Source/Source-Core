@@ -202,6 +202,10 @@ public final class HomeService {
 
     public void back(Player player) {
         if (player == null || !player.isOnline()) return;
+        if (!player.hasPermission("sourcecore.warp.back.use")) {
+            plugin.messenger().error(player, "errors.no-permission");
+            return;
+        }
         UUID owner = player.getUniqueId();
         BackLocation cached = backCache.get(owner);
         CompletableFuture<BackLocation> locationFuture = cached == null
@@ -262,7 +266,9 @@ public final class HomeService {
 
     public void teleport(Player player, Home home) {
         if (player == null || home == null || !player.isOnline() || !plugin.modules().isActive("homes")) return;
-        if (!player.hasPermission("sourcecore.warp.home.use")) {
+        String permission = home.id().equals("back")
+                ? "sourcecore.warp.back.use" : "sourcecore.warp.home.use";
+        if (!player.hasPermission(permission)) {
             plugin.messenger().error(player, "errors.no-permission");
             return;
         }
