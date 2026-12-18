@@ -154,26 +154,45 @@ public final class MinionModule extends AbstractModule {
                                     Component.text("§eClic izquierdo: pausar/reanudar"),
                                     Component.text("§bClic central: mejorar"),
                                     Component.text("§cClic derecho: retirar"))).build(), click -> {
+                        if (service == null) return;
                         if (click.isMiddle()) {
                             service.upgrade(viewer.getUniqueId(), minion.id())
-                                    .whenComplete((level, error) -> plugin.runSync(() -> refreshMenu(viewer)));
+                                    .whenComplete((level, error) -> plugin.runSync(() -> {
+                                        if (error != null) viewer.sendMessage("§cMejora fallida: " + message(error));
+                                        else viewer.sendMessage("§aMinion mejorado al nivel " + level + ".");
+                                        refreshMenu(viewer);
+                                    }));
                         } else if (click.isRight()) {
                             service.remove(viewer.getUniqueId(), minion.id())
-                                    .whenComplete((removed, error) -> plugin.runSync(() -> refreshMenu(viewer)));
+                                    .whenComplete((removed, error) -> plugin.runSync(() -> {
+                                        if (error != null) viewer.sendMessage("§cNo se pudo retirar: " + message(error));
+                                        refreshMenu(viewer);
+                                    }));
                         } else {
                             service.setEnabled(viewer.getUniqueId(), minion.id(), !minion.enabled())
-                                    .whenComplete((changed, error) -> plugin.runSync(() -> refreshMenu(viewer)));
+                                    .whenComplete((changed, error) -> plugin.runSync(() -> {
+                                        if (error != null) viewer.sendMessage("§cNo se pudo cambiar el estado: " + message(error));
+                                        refreshMenu(viewer);
+                                    }));
                         }
                     });
                 }
                 set(47, ItemBuilder.of(Material.IRON_PICKAXE).name(Component.text("§aCrear minero"))
                         .lore(List.of(Component.text("§7Produce adoquín automáticamente."))).build(),
                         click -> service.create(viewer, MinionService.Type.MINER)
-                                .whenComplete((created, error) -> plugin.runSync(() -> refreshMenu(viewer))));
+                                .whenComplete((created, error) -> plugin.runSync(() -> {
+                                    if (error != null) viewer.sendMessage("§cCompra fallida: " + message(error));
+                                    else viewer.sendMessage("§aMinero creado: " + created.id());
+                                    refreshMenu(viewer);
+                                })));
                 set(51, ItemBuilder.of(Material.WHEAT).name(Component.text("§aCrear granjero"))
                         .lore(List.of(Component.text("§7Produce trigo automáticamente."))).build(),
                         click -> service.create(viewer, MinionService.Type.FARMER)
-                                .whenComplete((created, error) -> plugin.runSync(() -> refreshMenu(viewer))));
+                                .whenComplete((created, error) -> plugin.runSync(() -> {
+                                    if (error != null) viewer.sendMessage("§cCompra fallida: " + message(error));
+                                    else viewer.sendMessage("§aGranjero creado: " + created.id());
+                                    refreshMenu(viewer);
+                                })));
                 closeButton(53);
                 fillEmpty();
             }
