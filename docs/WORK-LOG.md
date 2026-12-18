@@ -615,3 +615,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Removed report reasons, HelpOP message bodies and suggestion text from audit details. The audit journal now records action, target/record ID, outcome and minimal metadata only.
 - Private messages, offline mail and staff notes remain excluded from audit content.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Configurable normal-chat filters
+
+- Added `chat-filters` module dependent on the shared chat module, with chat.yml settings for maximum message length, blocked words, link blocking, caps threshold, rate limit and duplicate-message window.
+- Filters run on the existing `AsyncPlayerChatEvent` pipeline and cancel only rejected messages; they do not replace formatting, recipients or other plugins' normal chat handling.
+- Bypass permissions are cached/updated on join and refreshed on a bounded 60-second task so Bukkit permission checks are not performed from the asynchronous chat event.
+- Filter state and bypass cache are cleared on module shutdown/player quit. Blocked-word list is capped at 500 entries; message length/caps/rate settings are clamped.
+- No builds/tests/simulations run.
