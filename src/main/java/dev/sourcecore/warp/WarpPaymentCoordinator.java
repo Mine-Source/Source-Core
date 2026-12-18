@@ -237,7 +237,7 @@ public final class WarpPaymentCoordinator {
                             new IllegalStateException("The escrow was already refunded; a separate recovery charge is required."));
                     CompletableFuture<?> settlement;
                     if ("SETTLED".equals(escrow.state())) {
-                        if (!EconomyAccounts.treasury().equals(escrow.beneficiaryAccount())) {
+                        if (!operation.beneficiary().equals(escrow.beneficiaryAccount())) {
                             return CompletableFuture.failedFuture(new IllegalStateException("Unexpected settlement beneficiary."));
                         }
                         settlement = CompletableFuture.completedFuture(null);
