@@ -68,7 +68,19 @@ public final class HomesModule implements Module {
         protected void run(CommandSender sender, String label, String[] args) {
             Player player = requirePlayer(sender);
             if (player == null || service == null) return;
-            if (args.length == 0 || args[0].equalsIgnoreCase("list")) {
+            if (args.length == 0) {
+                service.list(player.getUniqueId()).whenComplete((homes, failure) -> plugin.runSync(() -> {
+                    if (!player.isOnline()) return;
+                    if (failure != null) plugin.messenger().error(player, "homes.operation-failed");
+                    else {
+                        HomeService.Home home = service.defaultHome(homes);
+                        if (home == null) HomesMenu.openFor(plugin, player, service);
+                        else service.teleport(player, home);
+                    }
+                }));
+                return;
+            }
+            if (args[0].equalsIgnoreCase("list")) {
                 HomesMenu.openFor(plugin, player, service);
                 return;
             }
@@ -80,8 +92,11 @@ public final class HomesModule implements Module {
                 service.toggleFavorite(player.getUniqueId(), args[1]).whenComplete((changed, failure) ->
                         plugin.runSync(() -> {
                             if (failure != null) plugin.messenger().error(player, "homes.operation-failed");
-                            else if (Boolean.TRUE.equals(changed)) plugin.messenger().ok(player, "homes.favorite-toggled",
-                                    Messenger.p("name", args[1]));
+                            else if (Boolean.TRUE.equals(changed)) {
+                                if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                                        "home.favorite", args[1], "SUCCESS", "Favorite state toggled.");
+                                plugin.messenger().ok(player, "homes.favorite-toggled", Messenger.p("name", args[1]));
+                            }
                             else plugin.messenger().error(player, "homes.not-found", Messenger.p("name", args[1]));
                         }));
                 return;
@@ -99,13 +114,11 @@ public final class HomesModule implements Module {
             if (!(sender instanceof Player player) || service == null) return List.of();
             if (args.length == 1) {
                 List<String> options = new ArrayList<>(List.of("list", "favorite"));
-                service.list(player.getUniqueId()).thenAccept(homes ->
-                        homes.forEach(home -> options.add(home.name())));
+                options.addAll(service.cachedNames(player.getUniqueId()));
                 return filter(args[0], options);
             }
             if (args.length == 2 && args[0].equalsIgnoreCase("favorite")) {
-                return service.list(player.getUniqueId()).thenApply(homes ->
-                        filter(args[1], homes.stream().map(HomeService.Home::name).toList())).join();
+                return filter(args[1], service.cachedNames(player.getUniqueId()));
             }
             return List.of();
         }
@@ -175,12 +188,7 @@ public final class HomesModule implements Module {
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
             if (!(sender instanceof Player player) || service == null || args.length != 1) return List.of();
-            try {
-                return filter(args[0], service.list(player.getUniqueId()).join().stream()
-                        .map(HomeService.Home::name).toList());
-            } catch (RuntimeException ignored) {
-                return List.of();
-            }
+            return filter(args[0], service.cachedNames(player.getUniqueId()));
         }
     }
 
@@ -215,12 +223,7 @@ public final class HomesModule implements Module {
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
             if (!(sender instanceof Player player) || service == null || args.length != 1) return List.of();
-            try {
-                return filter(args[0], service.list(player.getUniqueId()).join().stream()
-                        .map(HomeService.Home::name).toList());
-            } catch (RuntimeException ignored) {
-                return List.of();
-            }
+            return filter(args[0], service.cachedNames(player.getUniqueId()));
         }
     }
 
