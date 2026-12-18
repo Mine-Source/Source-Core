@@ -1464,6 +1464,75 @@ gui:
         lore: "<gray>Límites de acciones: <white><rate>\n<gray>Pilas excesivas: <white><oversized>\n<gray>Perlas: <white><pearl> s"
         name: "<aqua>Protecciones"
     title: "<dark_aqua>Asistente <step>/<steps>"
+  bank:
+    title: "<gold>Banco"
+    account-title: "<gold>Cuenta: <name>"
+    members-title: "<gold>Miembros: <name>"
+    statement-title: "<gold>Movimientos: <name>"
+    statement-line: "<white><type> · <amount>"
+    statement-note: "<gray><note>"
+    prompt-name: "nombre de la cuenta"
+    prompt-amount: "cantidad"
+    prompt-target: "jugador o ID de banco"
+    prompt-confirm: "escribe confirm para cerrar la cuenta"
+    header:
+      name: "<gold>Banco"
+      lore:
+        - "<gray>Cuentas disponibles: <count>"
+    account:
+      name: "<yellow><name> <gray>(<id>)"
+      lore:
+        - "<gray>Saldo: <balance>"
+        - "<gray>Moneda: <currency> · Rol: <role>"
+    create-personal:
+      name: "<green>Crear cuenta personal"
+      lore:
+        - "<gray>Una cuenta privada a tu nombre."
+    create-shared:
+      name: "<aqua>Crear cuenta compartida"
+      lore:
+        - "<gray>Invita miembros y administra permisos."
+    admin:
+      name: "<light_purple>Administrar bancos"
+      lore:
+        - "<gray>Ver todas las cuentas."
+    deposit:
+      name: "<green>Depositar"
+      lore:
+        - "<gray>Agregar fondos desde tu cartera."
+    withdraw:
+      name: "<yellow>Retirar"
+      lore:
+        - "<gray>Enviar fondos a tu cartera."
+    transfer:
+      name: "<aqua>Transferir"
+      lore:
+        - "<gray>Enviar a otra cuenta o jugador."
+    members:
+      name: "<light_purple>Miembros"
+      lore:
+        - "<gray>Gestionar miembros y roles."
+    statement:
+      name: "<blue>Movimientos"
+      lore:
+        - "<gray>Consultar el historial de la cuenta."
+    interest:
+      name: "<gold>Intereses"
+      lore:
+        - "<gray>Estado: <enabled>"
+    close:
+      name: "<red>Cerrar cuenta"
+      lore:
+        - "<gray>Devuelve el saldo al propietario."
+    member:
+      name: "<yellow><name>"
+      lore:
+        - "<gray>Rol: <role>"
+        - "<gray>Clic: cambiar rol · clic derecho: quitar"
+    add-member:
+      name: "<green>Añadir miembro"
+      lore:
+        - "<gray>Introduce un nombre de jugador."
 guide:
   open-hint: "<yellow>Clic para abrir"
   page:
@@ -1722,3 +1791,18 @@ economy:
   pay-self: "<red>No puedes enviarte dinero a ti mismo."
   pay-sent: "<green>Enviaste <white><amount></white> a <white><player></white>."
   unknown-currency: "<red>Moneda desconocida: <white><currency></white>."
+
+bank:
+  created: "<green>Cuenta <white><name></white> creada: <white><id></white>."
+  deposited: "<green>Depositaste <white><amount></white> en la cuenta."
+  withdrawn: "<green>Retiraste <white><amount></white> de la cuenta."
+  transferred: "<green>Transferiste <white><amount></white> a <white><target></white>."
+  closed: "<green>Cuenta bancaria cerrada."
+  close-cancelled: "<yellow>Cierre cancelado."
+  not-found: "<red>No se encontró esa cuenta bancaria."
+  invalid: "<red>Los datos de la cuenta no son válidos."
+  limit: "<red>Has alcanzado el límite de cuentas o miembros."
+  no-withdraw: "<red>No tienes permiso para retirar o transferir desde esta cuenta."
+  currency-mismatch: "<red>Las cuentas usan monedas diferentes."
+  not-shared: "<red>Solo las cuentas compartidas admiten miembros."
+  owner-fixed: "<red>No se puede cambiar el propietario de la cuenta."
