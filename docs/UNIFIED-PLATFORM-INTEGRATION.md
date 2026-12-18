@@ -138,3 +138,11 @@ This is a foundation, not yet the unified migration itself. Source-Economy, Sour
 - No feature is silently dropped; document intentional replacements and compatibility changes.
 - No new JUnit/Surefire/`src/test` expansion as a substitute for the user's preferred GitHub/Universe validation workflow. Existing tests and build checks are not removed without a separate evidence-based decision.
 - CI failures are reported, not hidden; no certification claims without matching evidence.
+
+
+### Shared permission bridge (implemented)
+
+- The public `SourceCoreApi.PermissionService` delegates permission decisions to Bukkit's `CommandSender#hasPermission` and `isOp` contracts.
+- This intentionally avoids a hard dependency on LuckPerms, Vault or another permission plugin. Compatible providers already integrate with Bukkit's permission checks.
+- Consumers can ask for one permission, any of a collection, all of a collection, or operator status. Null senders, blank permission nodes and empty collections fail closed.
+- Rank/group creation and provider-specific administration remain separate adapter capabilities for the future Source-Admin migration; this bridge does not pretend Bukkit's permission check API can create groups.
