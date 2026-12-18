@@ -248,8 +248,14 @@ public final class HomeService {
                 query.setString(1, worldId);
                 try (ResultSet row = query.executeQuery()) {
                     if (!row.next()) return null;
-                    return new double[]{row.getDouble(1), row.getDouble(2), row.getDouble(3),
-                            row.getFloat(4), row.getFloat(5)};
+                    BackLocation saved = new BackLocation(worldId, row.getDouble(1), row.getDouble(2), row.getDouble(3),
+                            row.getFloat(4), row.getFloat(5));
+                    if (!validBack(saved)) {
+                        plugin.getLogger().severe("Spawn data for world " + worldId
+                                + " is corrupt; the row is preserved for manual review.");
+                        return null;
+                    }
+                    return new double[]{saved.x(), saved.y(), saved.z(), saved.yaw(), saved.pitch()};
                 }
             }
         }).whenComplete((values, failure) -> plugin.runSync(() -> {
