@@ -92,8 +92,12 @@ public final class AlertsMenu extends PagedMenu<AlertRecord> {
                         return;
                     }
                     if (error == null) {
+                        if (plugin.audit() != null) plugin.audit().record(viewer.getUniqueId(), viewer.getName(),
+                                "alerts.clear", "all", "SUCCESS", "Alert history cleared from GUI.");
                         msg().ok(viewer, "gui.alerts.cleared");
                     } else {
+                        if (plugin.audit() != null) plugin.audit().record(viewer.getUniqueId(), viewer.getName(),
+                                "alerts.clear", "all", "FAILURE", "Database error while clearing alert history from GUI.");
                         msg().error(viewer, "errors.database");
                     }
                 })), () -> openFor(plugin, viewer)).open());
