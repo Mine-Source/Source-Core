@@ -893,3 +893,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - ModuleManager triggers payment recovery after reconcile/reload and when Economy is enabled directly. An AtomicBoolean prevents overlapping recovery scans.
 - Paid player warps credit their owner; server warps credit treasury. Migrations 48-50 support durable beneficiary and stats accounting.
 - No tests/builds/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-18 — independent warp payments module
+
+- Code head before this checkpoint: a5759e84bf0991e2b196a2ab90dd10d40a034dba; docs commit follows.
+- /warppayments is owned by WarpPaymentsModule, which depends on Economy rather than server warps. Player-warp payment recovery remains accessible when server warps are disabled.
+- Module is enabled in modules.yml and registered by SourceCorePlugin. No duplicate command ownership remains in ServerWarpsModule.
+- ModuleManager starts recovery when Economy is active, including direct enable and reconcile/reload paths.
+- No tests/builds/simulations/merge performed.
