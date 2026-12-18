@@ -236,8 +236,8 @@ public final class HomeService {
         }));
     }
 
-    private void saveBack(UUID owner, Location location) {
-        if (location == null || location.getWorld() == null) return;
+    public void recordBack(UUID owner, Location location) {
+        if (owner == null || location == null || location.getWorld() == null) return;
         BackLocation back = new BackLocation(location.getWorld().getUID().toString(), location.getX(),
                 location.getY(), location.getZ(), location.getYaw(), location.getPitch());
         backCache.put(owner, back);
@@ -310,7 +310,6 @@ public final class HomeService {
                 return;
             }
             if (player.teleport(safe)) {
-                saveBack(playerId, origin);
                 if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
                         home.id().equals("back") ? "back.teleport" : "home.teleport", home.id(), "SUCCESS",
                         "name=" + home.name() + ", world=" + home.world());
