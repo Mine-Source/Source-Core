@@ -734,3 +734,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 
 - Staff note list entries are truncated to 240 chars, HelpOP transcript messages to 300 chars, and suggestion catalog entries to 180 chars.
 - Database records remain complete; bounds apply only to command output.
+
+## Resume checkpoint — 2026-12-18 — sleeping gamerule
+
+- ServerUtilitiesModule now registers `/sleepingpercentage [world] [0-100]`.
+- Reads/sets native `GameRule.PLAYERS_SLEEPING_PERCENTAGE` independently per world; changes persist through world data and are audit logged.
+- Spanish/English language keys and `sourcecore.world.gamerule` permission added.
+- No builds/tests/simulations run.
