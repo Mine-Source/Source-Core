@@ -303,3 +303,13 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Reload cancels/replaces the scheduler without accumulating task references; disable cancels both scheduler and countdown.
 - Default policy is unchanged for existing servers: automatic cleanup remains off until explicitly enabled.
 - No build/test/simulation run; continue programming before final QA.
+
+## 2026-12-18 — MobStacking integrated into SourceCore
+
+- Ported the bounded virtual mob stack engine, public EntityStackMergeEvent and permanent reward-recovery listener into the unified SourceCore branch.
+- Registered module lifecycle, persistent death-reward recovery, module toggle, diagnostics and manual loaded-chunk scan. Added /sourcecore stacker stats|scan and tab completion.
+- Added a GUI editor from Tools and the module manager for merge radius, max stack, batch size, reward multipliers, spawn reasons, excluded entities and worlds.
+- Config remains opt-in by default because stacking changes gameplay. Defaults permit NATURAL and SPAWNER reasons, with conservative entity exclusions and max stack 64 (hard cap 256).
+- Spawn processing is queued/bounded; manual existing-mob scan is opt-in, capped at 8,192 loaded chunks and never force-loads chunks. The recovery listener remains registered when the merge module is disabled so existing stacks keep their reward conservation.
+- Added English/Spanish command and GUI translations and configuration documentation.
+- No build/tests/simulations run. The code was ported from the separate MobStacking work branch into the single-JAR SourceCore integration branch; final integration/QA remains pending.
