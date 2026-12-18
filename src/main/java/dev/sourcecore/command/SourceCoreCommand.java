@@ -18,6 +18,7 @@ import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.performance.Diagnostics;
 import dev.sourcecore.performance.OptimizationAdvisor;
 import dev.sourcecore.performance.PerformanceModule;
+import dev.sourcecore.performance.limits.MobStackingModule;
 import dev.sourcecore.performance.cleanup.CleanupMenu;
 import dev.sourcecore.performance.cleanup.CleanupModule;
 import dev.sourcecore.util.Chunks;
@@ -43,7 +44,7 @@ import java.util.UUID;
 public final class SourceCoreCommand extends SimpleCommand {
 
     private static final List<String> SUBCOMMANDS = List.of("help", "setup", "reload", "modules", "performance", "optimize",
-            "diagnose", "entities", "chunks", "cleanup", "alerts", "language", "settings", "info");
+            "diagnose", "entities", "chunks", "cleanup", "alerts", "stacker", "language", "settings", "info");
 
     private record PendingOptimization(List<OptimizationAdvisor.Recommendation> items, long expiresAtNanos) {
     }
@@ -63,7 +64,7 @@ public final class SourceCoreCommand extends SimpleCommand {
         return switch (sub) {
             case "help", "info" -> "sourcecore.use";
             case "settings" -> "sourcecore.admin";
-            case "entities", "chunks" -> "sourcecore.performance";
+            case "entities", "chunks", "stacker" -> "sourcecore.performance";
             default -> "sourcecore." + sub;
         };
     }
@@ -109,6 +110,7 @@ public final class SourceCoreCommand extends SimpleCommand {
             case "chunks" -> chunks(sender, rest);
             case "cleanup" -> cleanup(sender, rest);
             case "alerts" -> alerts(sender, rest);
+            case "stacker" -> stacker(sender, rest);
             case "language" -> language(sender, rest);
             case "settings" -> {
                 Player player = requirePlayer(sender);
@@ -365,6 +367,28 @@ public final class SourceCoreCommand extends SimpleCommand {
         }
     }
 
+    // ---- virtual mob stacking ----
+
+    private void stacker(CommandSender sender, String[] args) {
+        MobStackingModule module = plugin.modules().active(MobStackingModule.class);
+        if (module == null) {
+            msg().error(sender, "errors.module-disabled", Messenger.p("module", "mob-stacking"));
+            return;
+        }
+        String action = args.length == 0 ? "stats" : args[0].toLowerCase(Locale.ROOT);
+        switch (action) {
+            case "stats" -> msg().sendRaw(sender, "commands.sourcecore.stacker-stats",
+                    Messenger.p("merges", module.mergeOperations()),
+                    Messenger.p("members", module.mergedMembers()),
+                    Messenger.p("pending", module.pendingChecks()),
+                    Messenger.p("scan", module.pendingScanChunks()),
+                    Messenger.p("diagnostics", module.diagnostics()));
+            case "scan" -> msg().sendRaw(sender, "commands.sourcecore.stacker-scan",
+                    Messenger.p("chunks", module.scanLoadedChunks()));
+            default -> msg().sendRaw(sender, "commands.sourcecore.stacker-usage");
+        }
+    }
+
     // ---- entities / chunks ----
 
     private boolean requirePerformance(CommandSender sender) {
@@ -596,6 +620,9 @@ public final class SourceCoreCommand extends SimpleCommand {
                 }
                 case "alerts" -> {
                     return filter(args[1], List.of("clear"));
+                }
+                case "stacker" -> {
+                    return filter(args[1], List.of("stats", "scan"));
                 }
                 case "performance", "diagnose" -> {
                     return filter(args[1], List.of("text"));
