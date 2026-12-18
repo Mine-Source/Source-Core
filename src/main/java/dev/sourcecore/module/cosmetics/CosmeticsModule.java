@@ -5,12 +5,15 @@ import dev.sourcecore.cosmetics.CosmeticService;
 import dev.sourcecore.cosmetics.CosmeticsMenu;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
+import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 /** Unified cosmetics module; purchases use the shared economy and all ownership lives in SourceCore SQLite. */
 public final class CosmeticsModule implements Module {
@@ -52,13 +55,20 @@ public final class CosmeticsModule implements Module {
 
         @Override
         protected void run(CommandSender sender, String label, String[] args) {
-            if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {
+            if (args.length > 0 && Set.of("reload", "grant", "revoke").contains(args[0].toLowerCase(Locale.ROOT))) {
                 if (!sender.hasPermission("sourcecore.cosmetics.admin")) {
                     plugin.messenger().error(sender, "errors.no-permission");
                     return;
                 }
-                service.reload();
-                plugin.messenger().ok(sender, "cosmetics.reloaded");
+                switch (args[0].toLowerCase(Locale.ROOT)) {
+                    case "reload" -> {
+                        if (args.length != 1) { plugin.messenger().send(sender, "cosmetics.admin-usage"); return; }
+                        service.reload();
+                        plugin.messenger().ok(sender, "cosmetics.reloaded");
+                    }
+                    case "grant", "revoke" -> administer(sender, args, args[0].equalsIgnoreCase("grant"));
+                    default -> { }
+                }
                 return;
             }
             if (!(sender instanceof Player player)) {
@@ -72,10 +82,69 @@ public final class CosmeticsModule implements Module {
             new CosmeticsMenu(plugin, service, player).open();
         }
 
+        private void administer(CommandSender sender, String[] args, boolean grant) {
+            if (args.length != 4) {
+                plugin.messenger().send(sender, "cosmetics.admin-usage");
+                return;
+            }
+            CosmeticService.Type type;
+            try { type = CosmeticService.Type.valueOf(args[2].toUpperCase(Locale.ROOT)); }
+            catch (IllegalArgumentException invalid) {
+                plugin.messenger().error(sender, "cosmetics.item-not-found");
+                return;
+            }
+            CosmeticService.Item item = service.item(type, args[3]);
+            if (item == null) {
+                plugin.messenger().error(sender, "cosmetics.item-not-found");
+                return;
+            }
+            String targetName = args[1];
+            CompletableFuture<UUID> lookup;
+            Player online = Bukkit.getPlayerExact(targetName);
+            if (online != null) lookup = CompletableFuture.completedFuture(online.getUniqueId());
+            else {
+                try { lookup = CompletableFuture.completedFuture(UUID.fromString(targetName)); }
+                catch (IllegalArgumentException invalidUuid) {
+                    lookup = plugin.players().repository().findByName(targetName)
+                            .thenApply(found -> found.map(data -> data.uuid()).orElse(null));
+                }
+            }
+            UUID actor = sender instanceof Player player ? player.getUniqueId() : null;
+            String actorName = sender.getName();
+            lookup.thenCompose(owner -> {
+                if (owner == null) return CompletableFuture.completedFuture(false);
+                return grant ? service.grant(owner, item) : service.revoke(owner, item);
+            }).whenComplete((changed, failure) -> plugin.runSync(() -> {
+                if (failure != null) {
+                    plugin.messenger().error(sender, "errors.database");
+                } else if (changed == null || !changed) {
+                    plugin.messenger().send(sender, "cosmetics.admin-no-change");
+                } else {
+                    plugin.messenger().ok(sender, grant ? "cosmetics.admin-granted" : "cosmetics.admin-revoked",
+                            dev.sourcecore.lang.Messenger.p("player", targetName),
+                            dev.sourcecore.lang.Messenger.p("item", item.display()));
+                    if (plugin.audit() != null) plugin.audit().record(actor, actorName,
+                            grant ? "cosmetics.grant" : "cosmetics.revoke", targetName, "SUCCESS",
+                            type.name().toLowerCase(Locale.ROOT) + ":" + item.id());
+                }
+            }));
+        }
+
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
             if (args.length == 1 && sender.hasPermission("sourcecore.cosmetics.admin")) {
-                return filter(args[0], List.of("reload"));
+                return filter(args[0], List.of("reload", "grant", "revoke"));
+            }
+            if (args.length == 3 && sender.hasPermission("sourcecore.cosmetics.admin")
+                    && (args[0].equalsIgnoreCase("grant") || args[0].equalsIgnoreCase("revoke"))) {
+                return filter(args[2], java.util.Arrays.stream(CosmeticService.Type.values()).map(type -> type.name().toLowerCase(Locale.ROOT)).toList());
+            }
+            if (args.length == 4 && sender.hasPermission("sourcecore.cosmetics.admin")
+                    && (args[0].equalsIgnoreCase("grant") || args[0].equalsIgnoreCase("revoke"))) {
+                try {
+                    CosmeticService.Type type = CosmeticService.Type.valueOf(args[2].toUpperCase(Locale.ROOT));
+                    return filter(args[3], service.items(type).stream().map(CosmeticService.Item::id).toList());
+                } catch (IllegalArgumentException ignored) { return List.of(); }
             }
             return List.of();
         }
