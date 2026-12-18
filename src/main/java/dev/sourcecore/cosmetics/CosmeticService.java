@@ -57,8 +57,8 @@ public final class CosmeticService implements Listener {
         public String equippedId(Type type) { return equipped.get(type); }
     }
 
-    private static final int MAX_ITEMS_PER_TYPE = 100;
-    private static final int MAX_TOTAL_ITEMS = 500;
+    private static final int MAX_ITEMS_PER_TYPE = 500;
+    private static final int MAX_TOTAL_ITEMS = 2500;
     private static final BigDecimal MAX_PRICE = new BigDecimal("1000000000000");
     private final SourceCorePlugin plugin;
     private volatile Map<Type, Map<String, Item>> catalog = Map.of();
@@ -163,6 +163,10 @@ public final class CosmeticService implements Listener {
         String id = profile(owner).equippedId(type);
         Item item = id == null ? null : item(type, id);
         return item == null || !item.enabled() ? "" : item.value();
+    }
+    public String value(Player player, Type type) {
+        Item item = equippedItem(player.getUniqueId(), type);
+        return item == null || !visibleTo(player, item) ? "" : item.value();
     }
 
     public CompletableFuture<Void> refresh(UUID owner) {
@@ -352,7 +356,8 @@ public final class CosmeticService implements Listener {
 
     private Item equippedItem(UUID owner, Type type) {
         String id = profile(owner).equippedId(type);
-        return id == null ? null : item(type, id);
+        Item item = id == null ? null : item(type, id);
+        return item == null || !item.enabled() ? null : item;
     }
 
     private static Type parseType(String raw) {
