@@ -399,6 +399,7 @@ public final class HomeService {
             case "back" -> "sourcecore.warp.back.use";
             case "spawn" -> "sourcecore.warp.spawn.use";
             case "tpa" -> "sourcecore.warp.tpa.use";
+            case "tpa-here" -> "sourcecore.warp.tpa.accept";
             default -> "sourcecore.warp.home.use";
         };
         if (!player.hasPermission(permission)) {
@@ -456,7 +457,7 @@ public final class HomeService {
                 if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
                         home.id().equals("back") ? "back.teleport"
                                 : home.id().equals("spawn") ? "spawn.teleport"
-                                : home.id().equals("tpa") ? "tpa.teleport" : "home.teleport",
+                                : (home.id().equals("tpa") || home.id().equals("tpa-here")) ? "tpa.teleport" : "home.teleport",
                         home.id(), "SUCCESS", "name=" + home.name() + ", world=" + home.world());
                 plugin.messenger().ok(player, "homes.teleported", dev.sourcecore.lang.Messenger.p("name", home.name()));
             } else {
