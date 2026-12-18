@@ -74,7 +74,43 @@ public final class Migrations {
                     "CREATE UNIQUE INDEX IF NOT EXISTS idx_sourcecore_economy_currency_name "
                             + "ON sourcecore_economy_currencies(name COLLATE NOCASE)",
                     "CREATE UNIQUE INDEX IF NOT EXISTS idx_sourcecore_economy_currency_symbol "
-                            + "ON sourcecore_economy_currencies(symbol COLLATE NOCASE)"))
+                            + "ON sourcecore_economy_currencies(symbol COLLATE NOCASE)")),
+            new Migration(5, List.of(
+                    "ALTER TABLE sourcecore_economy_transactions ADD COLUMN operation_type TEXT NOT NULL DEFAULT 'TRANSFER'",
+                    "ALTER TABLE sourcecore_economy_transactions ADD COLUMN fee TEXT NOT NULL DEFAULT '0'",
+                    "ALTER TABLE sourcecore_economy_transactions ADD COLUMN tax TEXT NOT NULL DEFAULT '0'",
+                    "ALTER TABLE sourcecore_economy_transactions ADD COLUMN legacy_id TEXT",
+                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_sourcecore_economy_legacy_transaction "
+                            + "ON sourcecore_economy_transactions(legacy_id) WHERE legacy_id IS NOT NULL",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_economy_audit ("
+                            + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                            + "legacy_id TEXT UNIQUE,"
+                            + "created_at INTEGER NOT NULL,"
+                            + "actor TEXT NOT NULL,"
+                            + "action TEXT NOT NULL,"
+                            + "target TEXT NOT NULL,"
+                            + "detail TEXT NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_audit_created "
+                            + "ON sourcecore_economy_audit(created_at)",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_economy_imports ("
+                            + "source_key TEXT PRIMARY KEY,"
+                            + "fingerprint TEXT NOT NULL,"
+                            + "imported_at INTEGER NOT NULL,"
+                            + "currencies INTEGER NOT NULL,"
+                            + "balances INTEGER NOT NULL,"
+                            + "transactions INTEGER NOT NULL,"
+                            + "audit_rows INTEGER NOT NULL)",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_economy_legacy_balances ("
+                            + "owner_type TEXT NOT NULL,"
+                            + "owner_id TEXT NOT NULL,"
+                            + "currency_id TEXT NOT NULL,"
+                            + "balance TEXT NOT NULL,"
+                            + "PRIMARY KEY(owner_type,owner_id,currency_id))",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_economy_legacy_inventory ("
+                            + "table_name TEXT PRIMARY KEY,"
+                            + "row_count INTEGER NOT NULL,"
+                            + "status TEXT NOT NULL,"
+                            + "recorded_at INTEGER NOT NULL)"))
     );
 
     private Migrations() {
