@@ -596,3 +596,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Ignore list joins the shared player directory to display known names rather than raw UUIDs.
 - HelpOP transcript viewing and report resolution notifications were added; player notes are persisted separately from audit metadata.
 - No build/tests/simulations run.
+
+## 2026-12-18 — Explicit chat channels
+
+- Added `/channel [list|global|trade|help|staff]` and `/ch <mensaje>`.
+- Channel selection is transient per player and cleared on quit/module disable. Staff channel membership is permission-checked both when joining and sending; recipients are filtered by channel permissions.
+- Public channels are global, trade and help. This is an explicit `/ch` workflow and does not override the server's normal chat event pipeline.
+- No builds/tests/simulations run.
