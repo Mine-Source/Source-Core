@@ -134,7 +134,7 @@ public final class BankService {
                 || (!"PERSONAL".equals(type) && !"SHARED".equals(type))) {
             return CompletableFuture.failedFuture(new BankException("bank.invalid"));
         }
-        CurrencyInfoCheck(currencyId);
+        String currency = currencies.require(currencyId).id();
         int maxAccounts = Math.max(0, Math.min(1000, plugin.configs().get("economy.yml").getInt("bank.max-accounts", 5)));
         BigDecimal fee = configDecimal("bank.creation-fee", BigDecimal.ZERO).max(BigDecimal.ZERO);
         if (maxAccounts == 0) return CompletableFuture.failedFuture(new BankException("bank.limit"));
@@ -144,7 +144,7 @@ public final class BankService {
             }
             if (fee.signum() > 0) {
                 EconomyOperationResult result = ledger.transferWithin(connection, EconomyAccounts.player(owner),
-                        EconomyAccounts.treasury(), currencyId, fee, operation("bank-create"), "bank-creation-fee", "BANK_FEE");
+                        EconomyAccounts.treasury(), currency, fee, operation("bank-create"), "bank-creation-fee", "BANK_FEE");
                 if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) throw new BankException("errors.insufficient-funds");
             }
             long maximum;
@@ -159,7 +159,7 @@ public final class BankService {
                 insert.setString(2, name.trim());
                 insert.setString(3, type);
                 insert.setString(4, owner.toString());
-                insert.setString(5, currencyId);
+                insert.setString(5, currency);
                 insert.setLong(6, System.currentTimeMillis());
                 insert.executeUpdate();
             }
@@ -170,7 +170,7 @@ public final class BankService {
                 member.setString(3, ownerName);
                 member.executeUpdate();
             }
-            audit(connection, ownerName, "bank.create", id, "type=" + type + ";currency=" + currencyId);
+            audit(connection, ownerName, "bank.create", id, "type=" + type + ";currency=" + currency);
             return id;
         });
     }
@@ -448,10 +448,6 @@ public final class BankService {
             statement.setString(5, detail == null ? "" : detail);
             statement.executeUpdate();
         }
-    }
-
-    private void CurrencyInfoCheck(String id) {
-        currencies.require(id);
     }
 
     private BigDecimal configDecimal(String path, BigDecimal fallback) {
