@@ -124,7 +124,7 @@ public final class AuctionOperationJournal {
         return plugin.database().supply(connection -> {
             List<Operation> operations = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT auction_id,kind,actor,escrow_id,previous_escrow_id,amount,currency,payload_hash,"
+                    "SELECT operation_id,auction_id,kind,actor,escrow_id,previous_escrow_id,amount,currency,payload_hash,"
                             + "expected_bid_count,state,created_at,updated_at,last_error "
                             + "FROM sourcecore_economy_auction_operations "
                             + "WHERE state NOT IN ('REFUNDED','COMPLETED','MANUAL_REVIEW') "
@@ -156,7 +156,7 @@ public final class AuctionOperationJournal {
         return a.auctionId() == b.auctionId() && a.kind().equals(b.kind()) && a.actor().equals(b.actor())
                 && Objects.equals(a.escrowId(), b.escrowId())
                 && Objects.equals(a.previousEscrowId(), b.previousEscrowId())
-                && Objects.equals(a.amount(), b.amount())
+                && (a.amount() == null ? b.amount() == null : b.amount() != null && a.amount().compareTo(b.amount()) == 0)
                 && Objects.equals(a.currency(), b.currency())
                 && Objects.equals(a.payloadHash(), b.payloadHash())
                 && Objects.equals(a.expectedBidCount(), b.expectedBidCount());
