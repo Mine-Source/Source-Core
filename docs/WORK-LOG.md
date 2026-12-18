@@ -472,3 +472,5 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Import failure is isolated and does not disable SourceCore.
 
 - Extended the read-only importer to include legacy sw_spawns records (global, per-world and permission-group keys). Migration 30 now supports generic spawn keys; /spawn resolves configured group priority, UUID/world-name spawn, then global, with the world's native spawn as fallback.
+
+- Pending home/back/spawn chunk loads are now cancelled if the player moves or another plugin teleports them before the destination is ready; this prevents delayed teleports from overriding a newer player action.
