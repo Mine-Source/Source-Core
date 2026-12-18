@@ -2,6 +2,7 @@ package dev.sourcecore.api;
 
 import net.kyori.adventure.text.Component;
 import org.bukkit.World;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.Collection;
@@ -38,6 +39,8 @@ public interface SourceCoreApi {
     EntityService entities();
 
     UtilityService utilities();
+
+    PermissionService permissions();
 
     interface ModuleService {
         Collection<String> ids();
@@ -117,6 +120,20 @@ public interface SourceCoreApi {
          * recuentos pueden ser incompletos. Siempre false si el seguimiento está desactivado.
          */
         boolean isTrackingComplete();
+    }
+
+    /**
+     * Puente de permisos neutral: delega en el sistema de permisos Bukkit, que ya recibe
+     * las decisiones de LuckPerms y otros proveedores compatibles sin acoplar el núcleo a ellos.
+     */
+    interface PermissionService {
+        boolean has(CommandSender sender, String permission);
+
+        boolean hasAny(CommandSender sender, Collection<String> permissions);
+
+        boolean hasAll(CommandSender sender, Collection<String> permissions);
+
+        boolean isOperator(CommandSender sender);
     }
 
     interface UtilityService {
