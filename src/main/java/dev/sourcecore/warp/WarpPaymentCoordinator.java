@@ -49,15 +49,15 @@ public final class WarpPaymentCoordinator {
         return plugin.database().transaction(connection -> {
             if (EconomyAccounts.treasury().equals(beneficiaryAccount)) {
                 try (PreparedStatement target = connection.prepareStatement(
-                        "SELECT cost FROM sourcecore_warp_server_warps WHERE name_key=?")) {
+                        "SELECT cost,cost_currency FROM sourcecore_warp_server_warps WHERE name_key=?")) {
                     target.setString(1, warp);
                     try (ResultSet row = target.executeQuery()) {
                         if (!row.next()) throw new SQLException("Server warp no longer exists.");
                         String rawPrice = row.getString(1);
                         BigDecimal currentPrice = rawPrice == null || rawPrice.isBlank()
                                 ? BigDecimal.ZERO : new BigDecimal(rawPrice);
-                        if (currentPrice.compareTo(amount) != 0) {
-                            throw new SQLException("Server warp price changed; retry the command.");
+                        if (currentPrice.compareTo(amount) != 0 || !currency.equals(row.getString(2))) {
+                            throw new SQLException("Server warp price or currency changed; retry the command.");
                         }
                     }
                 }
@@ -67,7 +67,7 @@ public final class WarpPaymentCoordinator {
                 try { ownerId = UUID.fromString(beneficiaryUuid); }
                 catch (IllegalArgumentException invalid) { throw new SQLException("Invalid player-warp beneficiary.", invalid); }
                 try (PreparedStatement target = connection.prepareStatement(
-                        "SELECT price FROM sourcecore_warp_player_warps WHERE name_key=? AND owner_uuid=? AND active=1 AND suspended=0 AND is_public=1")) {
+                        "SELECT price,price_currency FROM sourcecore_warp_player_warps WHERE name_key=? AND owner_uuid=? AND active=1 AND suspended=0 AND is_public=1")) {
                     target.setString(1, warp);
                     target.setString(2, ownerId.toString());
                     try (ResultSet row = target.executeQuery()) {
@@ -75,8 +75,8 @@ public final class WarpPaymentCoordinator {
                         String rawPrice = row.getString(1);
                         BigDecimal currentPrice = rawPrice == null || rawPrice.isBlank()
                                 ? BigDecimal.ZERO : new BigDecimal(rawPrice);
-                        if (currentPrice.compareTo(amount) != 0) {
-                            throw new SQLException("Player warp price changed; retry the command.");
+                        if (currentPrice.compareTo(amount) != 0 || !currency.equals(row.getString(2))) {
+                            throw new SQLException("Player warp price or currency changed; retry the command.");
                         }
                     }
                 }
