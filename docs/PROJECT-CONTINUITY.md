@@ -451,3 +451,13 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - MobStacking editor is reachable from Tools and Modules manager. GUI translations are now in the correct gui.tools, gui.mob-stacking and gui.modules.mob-stacking namespaces.
 - MobStacking stays disabled by default. /sourcecore stacker stats|scan and permanent reward recovery are integrated. No tests/builds/simulations have run.
 - Continue remaining SourceCore development and legacy domain migrations; keep QA deferred until programming freeze and do not merge main.
+
+## Resume checkpoint — 2026-12-18 — minion fuel
+
+- Latest verified code/documentation ref before this entry: 9edc85b89f1006d401b539d94e8325f087f680d8. PR #21 remains open, Draft and unmerged; main is unchanged.
+- Minion migrations now extend through version 25. Added fuel expiry and a unique durable fuel purchase journal.
+- Optional economy-backed fuel is disabled by default. Configure fuel.enabled, currency, cost-per-hour and max-hours-per-refuel; command is /minion refuel <id> <hours>.
+- Fuel purchases use stable ledger operation IDs and journal recovery. Removal is blocked while fuel/purchase/upgrade/collection operations are pending.
+- Production checks the due time of each cycle against fuel expiry. Fueled cycles accumulate into bounded storage; unfueled cycles are recorded and advance time without output/backlog. GUI shows remaining fuel.
+- This is virtual economy fuel, not item/coal fuel; it does not change behavior unless explicitly enabled. No build/tests/simulations run.
+- Continue the remaining domain migrations and static code work; QA only after programming freeze. Do not merge main.
