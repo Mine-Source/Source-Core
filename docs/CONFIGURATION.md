@@ -490,6 +490,37 @@ The minimum increment is applied to the current bid and rounded up to the curren
 
 ### Virtual minions
 
+`minions.yml` configura trabajadores virtuales persistidos en SQLite. No generan entidades, no fuerzan cargas de chunks y no simulan actividad del mundo mientras el servidor está apagado.
+
+```yaml
+limits:
+  per-player: 5
+production:
+  interval-seconds: 300
+  amount-per-cycle: 1
+  max-catchup-cycles: 288
+  max-cycles-per-pass: 4
+costs:
+  currency: coins
+  miner: "1000"
+  farmer: "1500"
+upgrades:
+  max-level: 5
+  base-cost: "500"
+  cost-multiplier: "2"
+storage:
+  base-capacity: 576
+  per-level-increase: 288
+```
+
+- Miner produce adoquín y farmer produce trigo en un almacén virtual con capacidad limitada.
+- `/minion collect <id>` mueve el contenido al buzón compartido; la operación queda registrada y se recupera sin duplicar entregas tras un reinicio.
+- Los ciclos usan un próximo vencimiento persistido, independiente de la hora de creación; pausar/reanudar no acumula producción durante la pausa.
+- Cada mejora aumenta la producción, reduce el intervalo y amplía el almacenamiento. El pago y la aplicación de la mejora tienen un journal durable e idempotente.
+- La compra se reserva en escrow y solo se liquida al tesoro después de guardar el minion. Fallos interrumpidos se recuperan automáticamente.
+- La producción es virtual: no mina bloques ni cosecha cultivos del mundo. Los límites de almacenamiento y recuperación no implican que el mundo o sus chunks deban cargarse.
+
+
 `minions.yml` configures database-backed virtual workers. They never spawn ticking entities or load chunks for offline simulation.
 
 ```yaml
