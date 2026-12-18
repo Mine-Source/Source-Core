@@ -129,8 +129,12 @@ public final class AuctionModule implements Module {
                         plugin.runSync(() -> {
                             if (failure != null) {
                                 Throwable cause = failure.getCause() == null ? failure : failure.getCause();
+                                if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                                        "auction.bid", Long.toString(id), "FAILURE", cause.getMessage());
                                 sender.sendMessage(Component.text("No se pudo realizar la puja: " + cause.getMessage()));
                             } else if (Boolean.TRUE.equals(applied)) {
+                                if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                                        "auction.bid", Long.toString(id), "SUCCESS", "amount=" + amount.toPlainString());
                                 sender.sendMessage(Component.text("Puja registrada correctamente."));
                             }
                         }));
@@ -142,9 +146,14 @@ public final class AuctionModule implements Module {
                 int id = parseInt(args[1]);
                 if (id <= 0) { sender.sendMessage(Component.text("ID inválido.")); return; }
                 auctions.toggleFavorite(player.getUniqueId(), id).whenComplete((added, failure) ->
-                        plugin.runSync(() -> sender.sendMessage(Component.text(failure == null
-                                ? (added ? "Subasta añadida a favoritos." : "Subasta quitada de favoritos.")
-                                : "No se pudo actualizar el favorito."))));
+                        plugin.runSync(() -> {
+                            if (failure == null && plugin.audit() != null) plugin.audit().record(player.getUniqueId(),
+                                    player.getName(), "auction.favorite", Long.toString(id), "SUCCESS",
+                                    added ? "added" : "removed");
+                            sender.sendMessage(Component.text(failure == null
+                                    ? (added ? "Subasta añadida a favoritos." : "Subasta quitada de favoritos.")
+                                    : "No se pudo actualizar el favorito."));
+                        }));
                 return;
             }
             if (args[0].equalsIgnoreCase("favorites")) {
