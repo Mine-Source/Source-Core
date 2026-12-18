@@ -6,6 +6,7 @@ import dev.sourcecore.api.SourceCoreApi.CurrencyInfo;
 import dev.sourcecore.api.SourceCoreApi.EconomyTransaction;
 import dev.sourcecore.api.SourceCoreApi.EconomyPayment;
 import dev.sourcecore.api.SourceCoreApi.EconomyTopBalance;
+import dev.sourcecore.api.SourceCoreApi.EconomyPlayer;
 import dev.sourcecore.api.EconomyAccounts;
 import dev.sourcecore.SourceCorePlugin;
 import org.bukkit.Bukkit;
@@ -18,6 +19,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.UUID;
 import java.util.Comparator;
 import java.sql.PreparedStatement;
@@ -59,6 +62,41 @@ public final class EconomyLedger implements EconomyService {
         CurrencyInfo currency = currencies.require(currencyId);
         if (amount == null) throw new IllegalArgumentException("Amount cannot be null.");
         return currency.symbol() + amount.setScale(currency.decimals(), RoundingMode.HALF_UP).toPlainString();
+    }
+
+    @Override
+    public CompletableFuture<Optional<EconomyPlayer>> player(String rawName) {
+        if (rawName == null || rawName.isBlank() || rawName.length() > 16) {
+            return CompletableFuture.completedFuture(Optional.empty());
+        }
+        String name = rawName.trim();
+        String lower = name.toLowerCase(java.util.Locale.ROOT);
+        return database.supply(connection -> {
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "SELECT uuid,name FROM player_data WHERE name_lower=? OR name=? COLLATE NOCASE "
+                            + "ORDER BY last_seen DESC LIMIT 1")) {
+                statement.setString(1, lower);
+                statement.setString(2, name);
+                try (ResultSet result = statement.executeQuery()) {
+                    return result.next()
+                            ? Optional.of(new EconomyPlayer(UUID.fromString(result.getString(1)), result.getString(2)))
+                            : Optional.empty();
+                }
+            }
+        });
+    }
+
+    @Override
+    public CompletableFuture<Map<String, BigDecimal>> balances(UUID playerId) {
+        if (playerId == null) throw new IllegalArgumentException("Player UUID cannot be null.");
+        String account = EconomyAccounts.player(playerId);
+        return database.supply(connection -> {
+            Map<String, BigDecimal> result = new LinkedHashMap<>();
+            for (CurrencyInfo currency : currencies.all()) {
+                result.put(currency.id(), readBalance(connection, account, currency.id()));
+            }
+            return java.util.Collections.unmodifiableMap(result);
+        });
     }
 
     @Override
