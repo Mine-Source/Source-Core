@@ -207,7 +207,7 @@ public final class MinionService {
                 return CompletableFuture.failedFuture(new IllegalStateException("Invalid minion output material."));
             }
             org.bukkit.inventory.ItemStack item = new org.bukkit.inventory.ItemStack(material);
-            return plugin.api().itemDelivery().enqueue(minion.owner(), item, minion.amountPerCycle(),
+            return enqueueOnMain(minion.owner(), item, minion.amountPerCycle(),
                     "minion-" + minion.type().name().toLowerCase(Locale.ROOT), operationId);
         }).thenCompose(ignored -> plugin.database().transaction(connection -> {
             try (PreparedStatement mark = connection.prepareStatement(
@@ -249,8 +249,7 @@ public final class MinionService {
                 chain = chain.thenCompose(count -> {
                     if (cycle.type() == null) return CompletableFuture.completedFuture(count);
                     Material material = cycle.type().output();
-                    return plugin.api().itemDelivery().enqueue(cycle.owner(),
-                            new org.bukkit.inventory.ItemStack(material), cycle.amount(),
+                    return enqueueOnMain(cycle.owner(), new org.bukkit.inventory.ItemStack(material), cycle.amount(),
                             "minion-recovery", cycle.operationId())
                             .thenCompose(ignored -> plugin.database().transaction(connection -> {
                                 try (PreparedStatement mark = connection.prepareStatement(
@@ -273,6 +272,27 @@ public final class MinionService {
             }
             return chain;
         });
+    }
+
+    private CompletableFuture<Void> enqueueOnMain(UUID owner, org.bukkit.inventory.ItemStack item,
+                                                   int amount, String source, String operationId) {
+        CompletableFuture<Void> result = new CompletableFuture<>();
+        plugin.runSync(() -> {
+            if (!running || !plugin.api().itemDelivery().isAvailable()) {
+                result.completeExceptionally(new IllegalStateException("Minion delivery service is unavailable."));
+                return;
+            }
+            try {
+                plugin.api().itemDelivery().enqueue(owner, item, amount, source, operationId)
+                        .whenComplete((ignored, failure) -> {
+                            if (failure != null) result.completeExceptionally(failure);
+                            else result.complete(null);
+                        });
+            } catch (RuntimeException failure) {
+                result.completeExceptionally(failure);
+            }
+        });
+        return result;
     }
 
     public void start() { running = true; }
