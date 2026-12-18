@@ -530,7 +530,9 @@ public final class Migrations {
                     "CREATE TABLE IF NOT EXISTS sourcecore_warp_portal_commands (portal_name TEXT NOT NULL,position INTEGER NOT NULL,command TEXT NOT NULL,PRIMARY KEY(portal_name,position),FOREIGN KEY(portal_name) REFERENCES sourcecore_warp_portals(name) ON DELETE CASCADE)",
                     "CREATE TABLE IF NOT EXISTS sourcecore_warp_player_preferences (player_uuid TEXT PRIMARY KEY,language TEXT,tp_enabled INTEGER NOT NULL DEFAULT 1,last_seen INTEGER NOT NULL DEFAULT 0)",
                     "CREATE TABLE IF NOT EXISTS sourcecore_warp_tp_ignores (player_uuid TEXT NOT NULL,ignored_uuid TEXT NOT NULL,PRIMARY KEY(player_uuid,ignored_uuid))",
-                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_activity (id INTEGER PRIMARY KEY AUTOINCREMENT,created_at INTEGER NOT NULL,actor_uuid TEXT,actor_name TEXT,action TEXT NOT NULL,detail TEXT NOT NULL DEFAULT '')"))
+                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_activity (id INTEGER PRIMARY KEY AUTOINCREMENT,created_at INTEGER NOT NULL,actor_uuid TEXT,actor_name TEXT,action TEXT NOT NULL,detail TEXT NOT NULL DEFAULT '')")),
+            new Migration(47, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_server_uses (warp_name TEXT NOT NULL,player_uuid TEXT NOT NULL,uses INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(warp_name,player_uuid))"))
     );
 
     private Migrations() {
