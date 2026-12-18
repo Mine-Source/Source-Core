@@ -43,6 +43,7 @@ import dev.sourcecore.module.warp.HomesModule;
 import dev.sourcecore.module.warp.ServerWarpsModule;
 import dev.sourcecore.module.warp.RtpModule;
 import dev.sourcecore.module.warp.PlayerWarpsModule;
+import dev.sourcecore.module.warp.WarpPaymentsModule;
 import dev.sourcecore.module.warp.TpaModule;
 import dev.sourcecore.module.serverutils.ServerUtilitiesModule;
 import dev.sourcecore.performance.AlertService;
@@ -190,6 +191,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules.register(new ServerWarpsModule(this));
         modules.register(new RtpModule(this));
         modules.register(new PlayerWarpsModule(this));
+        modules.register(new WarpPaymentsModule(this));
         modules.register(new TpaModule(this));
         modules.register(new ReportModule(this));
         modules.register(new HelpopModule(this));
