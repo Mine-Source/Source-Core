@@ -26,29 +26,43 @@ import java.util.UUID;
 public final class ServerWarpsModule implements Module {
     private record WarpAccess(HomeService.Home home, String key, String permission, String visibility,
                                int cooldownSeconds, int maxUses, String cost) { }
+    private record WarpName(String name, String key, String permission, String visibility) { }
 
     private final SourceCorePlugin plugin;
     private final Map<String, Long> cooldowns = new ConcurrentHashMap<>();
     private final Set<String> pendingUses = ConcurrentHashMap.newKeySet();
     private dev.sourcecore.warp.WarpPaymentCoordinator payments;
-    private volatile List<String> cachedNames = List.of();
+    private volatile List<WarpName> cachedNames = List.of();
     private volatile boolean active;
 
     public ServerWarpsModule(SourceCorePlugin plugin) { this.plugin = plugin; }
 
     private void refreshNames() {
         plugin.database().supply(connection -> {
-            List<String> names = new ArrayList<>();
+            List<WarpName> names = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT name FROM sourcecore_warp_server_warps ORDER BY name_key LIMIT 200");
+                    "SELECT name,name_key,permission,visibility FROM sourcecore_warp_server_warps ORDER BY name_key LIMIT 200");
                  ResultSet rows = query.executeQuery()) {
-                while (rows.next()) names.add(rows.getString(1));
+                while (rows.next()) names.add(new WarpName(rows.getString(1), rows.getString(2),
+                        rows.getString(3), rows.getString(4)));
             }
             return List.copyOf(names);
         }).whenComplete((names, failure) -> {
             if (active && failure == null && names != null) cachedNames = names;
-            else plugin.getLogger().warning("Could not refresh the public warp name cache.");
+            else plugin.getLogger().warning("Could not refresh the warp name cache.");
         });
+    }
+
+    private static boolean visibleTo(CommandSender sender, WarpName warp) {
+        if (sender.hasPermission("sourcecore.warp.warp.admin")) return true;
+        String permission = warp.permission() == null ? "" : warp.permission().trim();
+        String visibility = warp.visibility() == null ? "PUBLIC" : warp.visibility().toUpperCase(Locale.ROOT);
+        return switch (visibility) {
+            case "PUBLIC" -> permission.isBlank() || sender.hasPermission(permission);
+            case "RESTRICTED" -> !permission.isBlank() && sender.hasPermission(permission);
+            case "PRIVATE" -> sender.hasPermission("sourcecore.warp.warp." + warp.key());
+            default -> false;
+        };
     }
 
     @Override public String id() { return "warps"; }
@@ -182,8 +196,10 @@ public final class ServerWarpsModule implements Module {
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
             if (args.length != 1) return List.of();
-            return cachedNames.stream().filter(name -> name.toLowerCase(Locale.ROOT)
-                    .startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+            return cachedNames.stream().filter(warp -> visibleTo(sender, warp))
+                    .map(WarpName::name)
+                    .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(args[0].toLowerCase(Locale.ROOT)))
+                    .toList();
         }
     }
 
@@ -383,22 +399,13 @@ public final class ServerWarpsModule implements Module {
 
         @Override
         protected void run(CommandSender sender, String label, String[] args) {
-            plugin.database().supply(connection -> {
-                List<String> names = new ArrayList<>();
-                try (PreparedStatement query = connection.prepareStatement(
-                        "SELECT name FROM sourcecore_warp_server_warps ORDER BY name_key LIMIT 200");
-                     ResultSet rows = query.executeQuery()) {
-                    while (rows.next()) names.add(rows.getString(1));
-                }
-                return List.copyOf(names);
-            }).whenComplete((names, failure) -> plugin.runSync(() -> {
-                if (failure != null) sender.sendMessage(Component.text("No se pudo cargar la lista de warps.", NamedTextColor.RED));
-                else if (names.isEmpty()) sender.sendMessage(Component.text("Todavía no hay warps públicos.", NamedTextColor.GRAY));
-                else {
-                    sender.sendMessage(Component.text("Warps disponibles (" + names.size() + "):", NamedTextColor.GOLD));
-                    sender.sendMessage(Component.text(String.join(", ", names), NamedTextColor.YELLOW));
-                }
-            }));
+            List<String> names = cachedNames.stream().filter(warp -> visibleTo(sender, warp))
+                    .map(WarpName::name).toList();
+            if (names.isEmpty()) sender.sendMessage(Component.text("Todavía no hay warps disponibles.", NamedTextColor.GRAY));
+            else {
+                sender.sendMessage(Component.text("Warps disponibles (" + names.size() + "):", NamedTextColor.GOLD));
+                sender.sendMessage(Component.text(String.join(", ", names), NamedTextColor.YELLOW));
+            }
         }
     }
 
