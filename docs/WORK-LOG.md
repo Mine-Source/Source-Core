@@ -392,3 +392,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - The cache is exposed only while the Minions module is active; disabled modules return no placeholder value. Failed refreshes are throttled rather than retried/logged every tick.
 - Documented all available PAPI placeholders and thread-safety behavior.
 - No build/tests/simulations run.
+
+## 2026-12-18 — Minion summary cache lifecycle hardening
+
+- Added generation invalidation to the asynchronous minion summary cache. Results from a previous module lifetime cannot repopulate the cache after disable/re-enable.
+- Failed grouped-summary queries are throttled to one retry window rather than retried on every tick.
+- PAPI minion metrics remain snapshot-only and perform no database access from placeholder request threads.
+- No build/tests/simulations run.
