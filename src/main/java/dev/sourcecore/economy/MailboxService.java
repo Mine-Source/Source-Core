@@ -110,10 +110,11 @@ public final class MailboxService implements Listener, ItemDeliveryService {
             prior.setString(1, operationId);
             try (ResultSet rows = prior.executeQuery()) {
                 if (rows.next()) {
+                    // The operation ID, owner and payload define idempotency. Source is provenance metadata;
+                    // a recovery worker may use a different label without creating a second delivery.
                     boolean same = owner.toString().equals(rows.getString(1))
                             && hash.equals(rows.getString(2))
-                            && amount == rows.getInt(3)
-                            && source.equals(rows.getString(4));
+                            && amount == rows.getInt(3);
                     if (!same) throw new SQLException("Mailbox idempotency key conflicts with a different delivery.");
                     return;
                 }
