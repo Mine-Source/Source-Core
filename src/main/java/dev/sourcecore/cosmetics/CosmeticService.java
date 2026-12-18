@@ -1,0 +1,324 @@
+package dev.sourcecore.cosmetics;
+
+import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.api.EconomyAccounts;
+import dev.sourcecore.api.SourceCoreApi.EconomyOperationResult;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.title.Title;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.Material;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.math.BigDecimal;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
+
+/**
+ * Shared cosmetics catalog and durable player ownership/equipment.
+ * All event-facing reads use immutable snapshots; no SQL runs in chat or player events.
+ */
+public final class CosmeticService implements Listener {
+    public enum Type {
+        PREFIX, TAG, NAMECOLOR, CHATCOLOR, JOINMSG, QUITMSG, JOINTITLE
+    }
+
+    public record Item(Type type, String id, String display, String value, String subtitle,
+                       BigDecimal price, Material icon, boolean enabled) { }
+
+    public record Profile(Set<String> owned, Map<Type, String> equipped) {
+        public Profile {
+            owned = Set.copyOf(owned);
+            equipped = Map.copyOf(equipped);
+        }
+        public boolean owns(Type type, String id) { return owned.contains(key(type, id)); }
+        public String equippedId(Type type) { return equipped.get(type); }
+    }
+
+    private static final int MAX_ITEMS_PER_TYPE = 100;
+    private static final int MAX_TOTAL_ITEMS = 500;
+    private static final BigDecimal MAX_PRICE = new BigDecimal("1000000000000");
+    private final SourceCorePlugin plugin;
+    private volatile Map<Type, Map<String, Item>> catalog = Map.of();
+    private final Map<UUID, Profile> profiles = new ConcurrentHashMap<>();
+    private volatile String currency = "coins";
+    private volatile boolean autoEquip;
+    private BukkitTask refreshTask;
+
+    public CosmeticService(SourceCorePlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    public void start() {
+        reload();
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+        for (Player player : Bukkit.getOnlinePlayers()) refresh(player);
+        refreshTask = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, () -> {
+            for (Player player : Bukkit.getOnlinePlayers()) refresh(player);
+        }, 1200L, 1200L);
+    }
+
+    public void stop() {
+        if (refreshTask != null) {
+            refreshTask.cancel();
+            refreshTask = null;
+        }
+        HandlerList.unregisterAll(this);
+        profiles.clear();
+    }
+
+    public void reload() {
+        var config = plugin.configs().get("cosmetics.yml");
+        String configuredCurrency = config.getString("currency", "coins");
+        if (configuredCurrency == null || !configuredCurrency.matches("[a-zA-Z0-9_-]{1,32}")
+                || plugin.api() == null || plugin.api().economy().currency(configuredCurrency).isEmpty()) {
+            currency = plugin.api() == null ? "coins" : plugin.api().economy().defaultCurrency();
+            plugin.getLogger().warning("cosmetics.yml currency is invalid; using " + currency + ".");
+        } else {
+            currency = configuredCurrency.toLowerCase(Locale.ROOT);
+        }
+        autoEquip = config.getBoolean("auto-equip-after-purchase", true);
+        Map<Type, Map<String, Item>> next = new EnumMap<>(Type.class);
+        int total = 0;
+        ConfigurationSection root = config.getConfigurationSection("catalog");
+        for (Type type : Type.values()) {
+            Map<String, Item> items = new HashMap<>();
+            ConfigurationSection section = root == null ? null : root.getConfigurationSection(type.name().toLowerCase(Locale.ROOT));
+            if (section != null) {
+                for (String rawId : section.getKeys(false)) {
+                    if (items.size() >= MAX_ITEMS_PER_TYPE || total >= MAX_TOTAL_ITEMS) break;
+                    String id = rawId.toLowerCase(Locale.ROOT);
+                    if (!id.matches("[a-z0-9_-]{1,32}")) {
+                        plugin.getLogger().warning("Skipping invalid cosmetic ID: " + rawId);
+                        continue;
+                    }
+                    ConfigurationSection entry = section.getConfigurationSection(rawId);
+                    if (entry == null) continue;
+                    String display = bounded(entry.getString("display", id), 64);
+                    String value = bounded(entry.getString("value", ""), 256);
+                    String subtitle = bounded(entry.getString("subtitle", ""), 128);
+                    if (value.isBlank()) continue;
+                    BigDecimal price;
+                    try {
+                        price = new BigDecimal(entry.getString("price", "0"));
+                        if (price.signum() < 0 || price.compareTo(MAX_PRICE) > 0) throw new NumberFormatException();
+                    } catch (RuntimeException invalid) {
+                        plugin.getLogger().warning("Skipping cosmetic " + type + "/" + id + ": invalid price.");
+                        continue;
+                    }
+                    Material icon = Material.matchMaterial(entry.getString("icon", "NAME_TAG"));
+                    if (icon == null || !icon.isItem() || icon.isAir()) icon = Material.NAME_TAG;
+                    items.put(id, new Item(type, id, display, value, subtitle, price, icon,
+                            entry.getBoolean("enabled", true)));
+                    total++;
+                }
+            }
+            next.put(type, Map.copyOf(items));
+        }
+        catalog = Map.copyOf(next);
+    }
+
+    public String currency() { return currency; }
+    public boolean autoEquip() { return autoEquip; }
+    public List<Item> items(Type type) { return catalog.getOrDefault(type, Map.of()).values().stream()
+            .filter(Item::enabled).sorted(java.util.Comparator.comparing(Item::id)).toList(); }
+    public Item item(Type type, String id) {
+        if (type == null || id == null) return null;
+        return catalog.getOrDefault(type, Map.of()).get(id.toLowerCase(Locale.ROOT));
+    }
+    public Profile profile(UUID owner) { return profiles.getOrDefault(owner, new Profile(Set.of(), Map.of())); }
+    public boolean owns(UUID owner, Item item) { return item != null && profile(owner).owns(item.type(), item.id()); }
+    public boolean equipped(UUID owner, Item item) {
+        return item != null && item.id().equals(profile(owner).equippedId(item.type()));
+    }
+    public String value(UUID owner, Type type) {
+        String id = profile(owner).equippedId(type);
+        Item item = id == null ? null : item(type, id);
+        return item == null || !item.enabled() ? "" : item.value();
+    }
+
+    public CompletableFuture<Void> refresh(Player player) {
+        UUID owner = player.getUniqueId();
+        return plugin.database().supply(connection -> {
+            Set<String> owned = new HashSet<>();
+            Map<Type, String> equipped = new EnumMap<>(Type.class);
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT cosmetic_type,cosmetic_id FROM sourcecore_cosmetics_owned WHERE owner_uuid=?")) {
+                query.setString(1, owner.toString());
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) {
+                        Type type = parseType(rows.getString(1));
+                        if (type != null) owned.add(key(type, rows.getString(2)));
+                    }
+                }
+            }
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT cosmetic_type,cosmetic_id FROM sourcecore_cosmetics_equipped WHERE owner_uuid=?")) {
+                query.setString(1, owner.toString());
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) {
+                        Type type = parseType(rows.getString(1));
+                        if (type != null) equipped.put(type, rows.getString(2));
+                    }
+                }
+            }
+            return new Profile(owned, equipped);
+        }).thenAccept(profile -> {
+            if (plugin.isEnabled()) profiles.put(owner, profile);
+        });
+    }
+
+    public CompletableFuture<EconomyOperationResult> buy(Player player, Item item) {
+        if (item == null || !item.enabled()) return CompletableFuture.failedFuture(
+                new IllegalArgumentException("Cosmetic is unavailable."));
+        UUID owner = player.getUniqueId();
+        if (owns(owner, item)) return CompletableFuture.completedFuture(EconomyOperationResult.ALREADY_APPLIED);
+        String operationId = "cosmetic-buy:" + owner + ":" + item.type().name().toLowerCase(Locale.ROOT) + ":" + item.id();
+        CompletableFuture<EconomyOperationResult> payment;
+        if (item.price().signum() == 0) {
+            payment = CompletableFuture.completedFuture(EconomyOperationResult.APPLIED);
+        } else {
+            payment = plugin.api().economy().transfer(EconomyAccounts.player(owner), EconomyAccounts.treasury(),
+                    currency, item.price(), operationId, "Cosmetic purchase " + item.type() + "/" + item.id());
+        }
+        return payment.thenCompose(result -> {
+            if (result != EconomyOperationResult.APPLIED && result != EconomyOperationResult.ALREADY_APPLIED) {
+                return CompletableFuture.completedFuture(result);
+            }
+            return plugin.database().transaction(connection -> {
+                try (PreparedStatement insert = connection.prepareStatement(
+                        "INSERT OR IGNORE INTO sourcecore_cosmetics_owned(owner_uuid,cosmetic_type,cosmetic_id,created_at) VALUES(?,?,?,?)")) {
+                    insert.setString(1, owner.toString());
+                    insert.setString(2, item.type().name());
+                    insert.setString(3, item.id());
+                    insert.setLong(4, System.currentTimeMillis());
+                    insert.executeUpdate();
+                }
+                if (autoEquip) equipWithin(connection, owner, item);
+                return result;
+            }).thenCompose(saved -> refresh(player).thenApply(ignored -> saved));
+        });
+    }
+
+    public CompletableFuture<Boolean> equip(Player player, Item item) {
+        if (item == null || !item.enabled()) return CompletableFuture.completedFuture(false);
+        UUID owner = player.getUniqueId();
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement owned = connection.prepareStatement(
+                    "SELECT 1 FROM sourcecore_cosmetics_owned WHERE owner_uuid=? AND cosmetic_type=? AND cosmetic_id=?")) {
+                owned.setString(1, owner.toString());
+                owned.setString(2, item.type().name());
+                owned.setString(3, item.id());
+                try (ResultSet rows = owned.executeQuery()) {
+                    if (!rows.next()) return false;
+                }
+            }
+            equipWithin(connection, owner, item);
+            return true;
+        }).thenCompose(changed -> refresh(player).thenApply(ignored -> changed));
+    }
+
+    private static void equipWithin(java.sql.Connection connection, UUID owner, Item item) throws java.sql.SQLException {
+        try (PreparedStatement upsert = connection.prepareStatement(
+                "INSERT INTO sourcecore_cosmetics_equipped(owner_uuid,cosmetic_type,cosmetic_id,updated_at) VALUES(?,?,?,?) "
+                        + "ON CONFLICT(owner_uuid,cosmetic_type) DO UPDATE SET cosmetic_id=excluded.cosmetic_id,updated_at=excluded.updated_at")) {
+            upsert.setString(1, owner.toString());
+            upsert.setString(2, item.type().name());
+            upsert.setString(3, item.id());
+            upsert.setLong(4, System.currentTimeMillis());
+            upsert.executeUpdate();
+        }
+    }
+
+    public CompletableFuture<Void> unequip(Player player, Type type) {
+        UUID owner = player.getUniqueId();
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement delete = connection.prepareStatement(
+                    "DELETE FROM sourcecore_cosmetics_equipped WHERE owner_uuid=? AND cosmetic_type=?")) {
+                delete.setString(1, owner.toString());
+                delete.setString(2, type.name());
+                delete.executeUpdate();
+            }
+            return null;
+        }).thenCompose(ignored -> refresh(player));
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        refresh(player).whenComplete((ignored, failure) -> plugin.runSync(() -> {
+            if (!player.isOnline() || !plugin.modules().isActive("cosmetics")) return;
+            if (failure != null) {
+                plugin.getLogger().log(Level.WARNING, "Could not load cosmetics for " + player.getName(), failure);
+                return;
+            }
+            Item title = equippedItem(player.getUniqueId(), Type.JOINTITLE);
+            if (title != null) {
+                Component main = plugin.localization().parse(title.value(), Placeholder.unparsed("player", player.getName()));
+                Component sub = title.subtitle().isBlank() ? Component.empty()
+                        : plugin.localization().parse(title.subtitle(), Placeholder.unparsed("player", player.getName()));
+                player.showTitle(Title.title(main, sub));
+            }
+        }));
+        Item join = equippedItem(player.getUniqueId(), Type.JOINMSG);
+        if (join != null) event.joinMessage(plugin.localization().parse(join.value(),
+                Placeholder.unparsed("player", player.getName())));
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onQuit(PlayerQuitEvent event) {
+        Player player = event.getPlayer();
+        Item quit = equippedItem(player.getUniqueId(), Type.QUITMSG);
+        if (quit != null) event.quitMessage(plugin.localization().parse(quit.value(),
+                Placeholder.unparsed("player", player.getName())));
+        profiles.remove(player.getUniqueId());
+    }
+
+    @SuppressWarnings("deprecation")
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onChat(AsyncPlayerChatEvent event) {
+        String style = value(event.getPlayer().getUniqueId(), Type.CHATCOLOR);
+        if (style.matches("(?i)(?:&[0-9a-fk-or]){1,8}")) {
+            event.setMessage(ChatColor.translateAlternateColorCodes('&', style) + event.getMessage());
+        }
+    }
+
+    private Item equippedItem(UUID owner, Type type) {
+        String id = profile(owner).equippedId(type);
+        return id == null ? null : item(type, id);
+    }
+
+    private static Type parseType(String raw) {
+        if (raw == null) return null;
+        try { return Type.valueOf(raw.toUpperCase(Locale.ROOT)); }
+        catch (IllegalArgumentException invalid) { return null; }
+    }
+
+    private static String key(Type type, String id) { return type.name() + ":" + id; }
+    private static String bounded(String value, int limit) {
+        if (value == null) return "";
+        return value.length() <= limit ? value : value.substring(0, limit);
+    }
+}
