@@ -1,0 +1,233 @@
+package dev.sourcecore.module.warp;
+
+import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.core.Module;
+import dev.sourcecore.core.ServiceRegistry;
+import dev.sourcecore.command.SimpleCommand;
+import dev.sourcecore.gui.admin.HomesMenu;
+import dev.sourcecore.lang.Messenger;
+import dev.sourcecore.warp.HomeService;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.CompletionException;
+
+/** Personal homes migrated into the shared SourceCore runtime and namespaced database. */
+public final class HomesModule implements Module {
+    private final SourceCorePlugin plugin;
+    private HomeService service;
+    private ServiceRegistry.RegistrationHandle registration;
+
+    public HomesModule(SourceCorePlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    @Override
+    public String id() {
+        return "homes";
+    }
+
+    @Override
+    public Set<String> dependencies() {
+        return Set.of();
+    }
+
+    @Override
+    public void enable() {
+        service = new HomeService(plugin);
+        registration = plugin.services().register(HomeService.class, service, id());
+        plugin.commands().register(id(), new HomeCommand(), new SetHomeCommand(),
+                new DeleteHomeCommand(), new RenameHomeCommand());
+    }
+
+    @Override
+    public void reload() {
+        // Home behavior reads the validated warps.yml values at request time.
+    }
+
+    @Override
+    public void disable() {
+        plugin.commands().unregisterAll(id());
+        if (registration != null) {
+            registration.close();
+            registration = null;
+        }
+        service = null;
+    }
+
+    private final class HomeCommand extends SimpleCommand {
+        private HomeCommand() {
+            super(plugin, "home", "sourcecore.warp.home.use", "homes");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            Player player = requirePlayer(sender);
+            if (player == null || service == null) return;
+            if (args.length == 0 || args[0].equalsIgnoreCase("list")) {
+                HomesMenu.openFor(plugin, player, service);
+                return;
+            }
+            if (args[0].equalsIgnoreCase("favorite")) {
+                if (args.length != 2) {
+                    usage(sender);
+                    return;
+                }
+                service.toggleFavorite(player.getUniqueId(), args[1]).whenComplete((changed, failure) ->
+                        plugin.runSync(() -> {
+                            if (failure != null) plugin.messenger().error(player, "homes.operation-failed");
+                            else if (Boolean.TRUE.equals(changed)) plugin.messenger().ok(player, "homes.favorite-toggled",
+                                    Messenger.p("name", args[1]));
+                            else plugin.messenger().error(player, "homes.not-found", Messenger.p("name", args[1]));
+                        }));
+                return;
+            }
+            service.find(player.getUniqueId(), args[0]).whenComplete((home, failure) -> plugin.runSync(() -> {
+                if (!player.isOnline()) return;
+                if (failure != null) plugin.messenger().error(player, "homes.operation-failed");
+                else if (home == null) plugin.messenger().error(player, "homes.not-found", Messenger.p("name", args[0]));
+                else service.teleport(player, home);
+            }));
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            if (!(sender instanceof Player player) || service == null) return List.of();
+            if (args.length == 1) {
+                List<String> options = new ArrayList<>(List.of("list", "favorite"));
+                service.list(player.getUniqueId()).thenAccept(homes ->
+                        homes.forEach(home -> options.add(home.name())));
+                return filter(args[0], options);
+            }
+            if (args.length == 2 && args[0].equalsIgnoreCase("favorite")) {
+                return service.list(player.getUniqueId()).thenApply(homes ->
+                        filter(args[1], homes.stream().map(HomeService.Home::name).toList())).join();
+            }
+            return List.of();
+        }
+    }
+
+    private final class SetHomeCommand extends SimpleCommand {
+        private SetHomeCommand() {
+            super(plugin, "sethome", "sourcecore.warp.home.use");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            Player player = requirePlayer(sender);
+            if (player == null || service == null) return;
+            if (args.length > 1) {
+                usage(sender);
+                return;
+            }
+            String name = args.length == 0 ? "home" : args[0];
+            try {
+                service.create(player, name).whenComplete((home, failure) -> plugin.runSync(() -> {
+                    if (!player.isOnline()) return;
+                    if (failure != null) {
+                        if (message(failure).toLowerCase(Locale.ROOT).contains("limit")) {
+                            plugin.messenger().error(player, "homes.limit-reached");
+                        } else if (message(failure).toLowerCase(Locale.ROOT).contains("world")) {
+                            plugin.messenger().error(player, "homes.world-denied");
+                        } else {
+                            plugin.messenger().error(player, "homes.operation-failed");
+                        }
+                    } else {
+                        if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                                "home.create", home.id(), "SUCCESS", "name=" + home.name());
+                        plugin.messenger().ok(player, "homes.created", Messenger.p("name", home.name()));
+                    }
+                }));
+            } catch (IllegalArgumentException invalid) {
+                plugin.messenger().error(player, "homes.invalid-name");
+            }
+        }
+    }
+
+    private final class DeleteHomeCommand extends SimpleCommand {
+        private DeleteHomeCommand() {
+            super(plugin, "delhome", "sourcecore.warp.home.use");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            Player player = requirePlayer(sender);
+            if (player == null || service == null) return;
+            if (args.length != 1) {
+                usage(sender);
+                return;
+            }
+            service.delete(player.getUniqueId(), args[0]).whenComplete((deleted, failure) -> plugin.runSync(() -> {
+                if (!player.isOnline()) return;
+                if (failure != null) plugin.messenger().error(player, "homes.operation-failed");
+                else if (Boolean.TRUE.equals(deleted)) {
+                    if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                            "home.delete", args[0], "SUCCESS", "Personal home deleted.");
+                    plugin.messenger().ok(player, "homes.deleted", Messenger.p("name", args[0]));
+                } else plugin.messenger().error(player, "homes.not-found", Messenger.p("name", args[0]));
+            }));
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            if (!(sender instanceof Player player) || service == null || args.length != 1) return List.of();
+            try {
+                return filter(args[0], service.list(player.getUniqueId()).join().stream()
+                        .map(HomeService.Home::name).toList());
+            } catch (RuntimeException ignored) {
+                return List.of();
+            }
+        }
+    }
+
+    private final class RenameHomeCommand extends SimpleCommand {
+        private RenameHomeCommand() {
+            super(plugin, "renamehome", "sourcecore.warp.home.use");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            Player player = requirePlayer(sender);
+            if (player == null || service == null) return;
+            if (args.length != 2) {
+                usage(sender);
+                return;
+            }
+            try {
+                service.rename(player.getUniqueId(), args[0], args[1]).whenComplete((renamed, failure) -> plugin.runSync(() -> {
+                    if (!player.isOnline()) return;
+                    if (failure != null) plugin.messenger().error(player, "homes.operation-failed");
+                    else if (Boolean.TRUE.equals(renamed)) {
+                        if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                                "home.rename", args[0], "SUCCESS", "newName=" + args[1]);
+                        plugin.messenger().ok(player, "homes.renamed", Messenger.p("name", args[1]));
+                    } else plugin.messenger().error(player, "homes.not-found", Messenger.p("name", args[0]));
+                }));
+            } catch (IllegalArgumentException invalid) {
+                plugin.messenger().error(player, "homes.invalid-name");
+            }
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            if (!(sender instanceof Player player) || service == null || args.length != 1) return List.of();
+            try {
+                return filter(args[0], service.list(player.getUniqueId()).join().stream()
+                        .map(HomeService.Home::name).toList());
+            } catch (RuntimeException ignored) {
+                return List.of();
+            }
+        }
+    }
+
+    private static String message(Throwable failure) {
+        Throwable current = failure;
+        while ((current instanceof CompletionException || current instanceof java.util.concurrent.ExecutionException)
+                && current.getCause() != null) current = current.getCause();
+        return current.getMessage() == null ? "" : current.getMessage();
+    }
+}
