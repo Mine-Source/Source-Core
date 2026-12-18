@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Virtual minion engine. Minions are database records, never ticking entities or chunk tickets.
@@ -50,6 +51,7 @@ public final class MinionService {
     private volatile boolean running;
     private final AtomicBoolean tickInFlight = new AtomicBoolean();
     private final AtomicBoolean summaryRefreshInFlight = new AtomicBoolean();
+    private final AtomicLong summaryGeneration = new AtomicLong();
     private volatile Map<UUID, MinionSummary> summaryCache = Map.of();
     private volatile long lastSummaryRefreshAt;
 
@@ -789,6 +791,7 @@ public final class MinionService {
 
     private void refreshSummaryCache() {
         if (!running || !summaryRefreshInFlight.compareAndSet(false, true)) return;
+        long generation = summaryGeneration.get();
         plugin.database().supply(connection -> {
             Map<UUID, MinionSummary> next = new java.util.HashMap<>();
             try (PreparedStatement query = connection.prepareStatement(
@@ -806,10 +809,10 @@ public final class MinionService {
             }
             return Map.copyOf(next);
         }).whenComplete((next, failure) -> {
-            if (failure == null && next != null && running) {
+            if (generation == summaryGeneration.get() && failure == null && next != null && running) {
                 summaryCache = next;
                 lastSummaryRefreshAt = System.currentTimeMillis();
-            } else if (failure != null) {
+            } else if (generation == summaryGeneration.get() && failure != null && running) {
                 lastSummaryRefreshAt = System.currentTimeMillis();
                 plugin.getLogger().warning("Minion summary cache refresh failed: " + unwrap(failure).getMessage());
             }
@@ -1177,12 +1180,14 @@ public final class MinionService {
     }
 
     public void start() {
+        summaryGeneration.incrementAndGet();
         running = true;
         lastSummaryRefreshAt = 0L;
         refreshSummaryCache();
     }
     public void stop() {
         running = false;
+        summaryGeneration.incrementAndGet();
         summaryCache = Map.of();
         lastSummaryRefreshAt = 0L;
     }
