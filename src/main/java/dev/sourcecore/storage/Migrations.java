@@ -295,7 +295,18 @@ public final class Migrations {
             new Migration(21, List.of(
                     "DROP INDEX IF EXISTS idx_sourcecore_economy_auction_one_pending_op",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_auction_pending_lookup "
-                            + "ON sourcecore_economy_auction_operations(auction_id,state,created_at)"))
+                            + "ON sourcecore_economy_auction_operations(auction_id,state,created_at)")),
+            new Migration(22, List.of(
+                    "ALTER TABLE sourcecore_minions ADD COLUMN next_cycle_at INTEGER NOT NULL DEFAULT 0",
+                    "UPDATE sourcecore_minions SET next_cycle_at=created_at+((last_processed_cycle+1)*interval_seconds*1000) WHERE next_cycle_at=0",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_minion_upgrades ("
+                            + "operation_id TEXT PRIMARY KEY,minion_id TEXT NOT NULL,owner TEXT NOT NULL,"
+                            + "target_level INTEGER NOT NULL,amount_per_cycle INTEGER NOT NULL,interval_seconds INTEGER NOT NULL,"
+                            + "currency TEXT NOT NULL,cost TEXT NOT NULL,state TEXT NOT NULL,"
+                            + "created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,last_error TEXT,"
+                            + "UNIQUE(minion_id,target_level))",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_minion_upgrades_recovery "
+                            + "ON sourcecore_minion_upgrades(state,updated_at)"))
     );
 
     private Migrations() {
