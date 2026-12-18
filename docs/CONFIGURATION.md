@@ -551,11 +551,17 @@ upgrades:
 storage:
   base-capacity: 576
   per-level-increase: 288
+fuel:
+  enabled: false
+  currency: coins
+  cost-per-hour: "25"
+  max-hours-per-refuel: 168
 ```
 
 - Miner produce adoquín y farmer produce trigo en un almacén virtual con capacidad limitada.
 - `/minion collect <id>` mueve el contenido al buzón compartido; la operación queda registrada y se recupera sin duplicar entregas tras un reinicio.
 - Los ciclos usan un próximo vencimiento persistido, independiente de la hora de creación; pausar/reanudar no acumula producción durante la pausa.
 - Cada mejora aumenta la producción, reduce el intervalo y amplía el almacenamiento. El pago y la aplicación de la mejora tienen un journal durable e idempotente.
+- El combustible virtual es opcional y está desactivado por defecto. Al activarlo, /minion refuel <id> <hours> compra horas mediante el ledger compartido; el vencimiento y el pago tienen recuperación idempotente. Los ciclos sin combustible avanzan sin producir ni acumular backlog.
 - La compra se reserva en escrow y solo se liquida al tesoro después de guardar el minion. Fallos interrumpidos se recuperan automáticamente.
 - La producción es virtual: no mina bloques ni cosecha cultivos del mundo. Los límites de almacenamiento y recuperación no implican que el mundo o sus chunks deban cargarse.
