@@ -1,6 +1,7 @@
 package dev.sourcecore.cosmetics;
 
 import dev.sourcecore.SourceCorePlugin;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -117,6 +118,11 @@ final class CosmeticLegacyImporter {
             if (!root.startsWith(plugins) || Files.isSymbolicLink(root)
                     || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) continue;
             Path file = root.resolve("data.yml").normalize();
+            if (legacyUsesNameIdentity(plugin, root)) {
+                plugin.getLogger().warning("Legacy cosmetics data in " + directory
+                        + " uses name-derived identities. Automatic UUID import is deferred to avoid assigning cosmetics to the wrong account; the legacy file remains untouched.");
+                return CompletableFuture.completedFuture(0);
+            }
             LegacyYaml source = readLegacyYaml(plugin, file);
             if (source != null) sources.add(source);
         }
@@ -246,6 +252,20 @@ final class CosmeticLegacyImporter {
             else if (count != null && count > 0) plugin.getLogger().info(
                     "Imported " + count + " legacy cosmetics ownership records. Legacy YAML files were left untouched.");
         });
+    }
+
+    private static boolean legacyUsesNameIdentity(SourceCorePlugin plugin, Path legacyDirectory) {
+        Path config = legacyDirectory.resolve("config.yml").normalize();
+        if (!config.startsWith(legacyDirectory) || Files.isSymbolicLink(config)
+                || !Files.isRegularFile(config, LinkOption.NOFOLLOW_LINKS)) {
+            return !Bukkit.getOnlineMode(); // Legacy "auto" default.
+        }
+        LegacyYaml yaml = readLegacyYaml(plugin, config);
+        if (yaml == null) return !Bukkit.getOnlineMode();
+        String mode = yaml.yaml().getString("identity.mode", "auto");
+        if (mode == null) mode = "auto";
+        mode = mode.trim().toLowerCase(Locale.ROOT);
+        return mode.equals("name") || (mode.equals("auto") && !Bukkit.getOnlineMode());
     }
 
     private record LegacyYaml(Path path, String fingerprint, YamlConfiguration yaml) { }
