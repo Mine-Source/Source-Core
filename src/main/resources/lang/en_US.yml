@@ -52,7 +52,7 @@ commands:
     usage: "/spawn"
   setspawn:
     description: "Set this world's spawn point."
-    usage: "/setspawn"
+    usage: "/setspawn [global|group:<group>]"
   home:
     description: "Teleport to one of your saved homes."
     usage: "/home [name|list|favorite <name>]"
