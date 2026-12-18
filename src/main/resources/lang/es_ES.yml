@@ -458,6 +458,9 @@ gui:
       name: "<yellow>Buscar"
     "yes": "sí"
   dashboard:
+    audit:
+      lore: "<gray>Historial de acciones administrativas\n<gray>y eventos de seguridad."
+      name: "<light_purple>Auditoría"
     alerts:
       lore: "<gray>Historial de alertas guardado\n<gray>en la base de datos."
       name: "<yellow>Alertas"
