@@ -1,5 +1,24 @@
 # SourceCore — Project Continuity and Recovery
 
+## Latest checkpoint — 2026-12-17 Panama / 2026-12-18 UTC
+
+- **Current architecture branch head:** `e07cc57216c0276c04273e3c9ff90dd1aa6b396e` on `integration/unified-platform-foundation`; PR [#21](https://github.com/Mine-Source/Source-Core/pull/21) remains open, Draft, unmerged.
+- **PR #21 exact-head CI:** Build and Release run [50207153187](https://github.com/Mine-Source/Source-Core/actions/runs/50207153187) succeeded. Jobs `build`, `paper-26-3-smoke`, `spigot-smoke`, and `arm64-smoke` all succeeded; `release` was skipped as expected for an unmerged PR. Simulated Player Load Test [50207153114](https://github.com/Mine-Source/Source-Core/actions/runs/50207153114) succeeded, including ramp-up/sustained synthetic-player workload, clean stop, SQLite integrity, saved player records, restart against existing DB, post-restart integrity, and server-error rejection. Diagnostic artifact `sourcecore-load-test-50207153114` exists and expires 2027-01-01.
+- **PR #15 exact-head CI:** branch `qa/universal-production-assurance`, head `681be8b96cef5799703a462fa11a7a18a006a699`, remains open and unmerged. Build [50206946759](https://github.com/Mine-Source/Source-Core/actions/runs/50206946759), assurance-kit validation [50206946758](https://github.com/Mine-Source/Source-Core/actions/runs/50206946758), and security analysis [50206946787](https://github.com/Mine-Source/Source-Core/actions/runs/50206946787) all succeeded.
+- **PR #20 MobStacking:** latest observed head `d404d401e8de530d095ac36b443ebf354bb1b417`, open Draft, unmerged. Build [50189069078](https://github.com/Mine-Source/Source-Core/actions/runs/50189069078) succeeded. No current-head isolated merge/recovery load-test evidence was found in the queried run list; do not mark behavior certified.
+- **Source-Chat PR #52:** head `4c421a4e1a1d7e71b275df060b3d4ad355f339d0`; build [50187412108](https://github.com/Mine-Source/Source-Chat/actions/runs/50187412108), assurance-kit validation [50187412009](https://github.com/Mine-Source/Source-Chat/actions/runs/50187412009), and security analysis [50187412169](https://github.com/Mine-Source/Source-Chat/actions/runs/50187412169) succeeded. This is not full feature certification.
+- **Scope truth:** PR #21 now contains runtime foundation changes (service registry, dependency-aware module lifecycle, adaptive performance budget, bounded cleanup preview), but none of the six legacy feature domains has been migrated into the unified JAR. Full production certification is not achieved.
+- **No merges or main-branch writes were made.**
+
+### Next action from this checkpoint
+
+1. Inspect the load-test artifact from run 50207153114 and record quantitative evidence (player count, duration, TPS/MSPT, memory, server log findings) rather than relying only on a green job.
+2. Continue Phase 1 commit-pinned feature/command/permission/storage/integration inventories and Paper-only API scan for the six legacy repositories.
+3. Add behavioral evidence for MobStacking merge/recovery/drop conservation on its exact latest head before considering PR #20 ready.
+4. Continue Phase 2 shared contracts only after the remaining inventory identifies actual consumer requirements; do not guess module dependencies.
+5. Keep all work on PR branches; do not merge drafts or claim full production readiness.
+
+
 > This file is the canonical resume point after a connection loss, conversation reset, or handoff. Update it whenever a meaningful task starts, changes state, is blocked, or finishes.
 
 ## Project objective
