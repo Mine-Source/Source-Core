@@ -75,7 +75,9 @@ public final class MinionModule extends AbstractModule {
                     }
                     service.create(player, type).whenComplete((minion, failure) -> plugin.runSync(() -> {
                         if (failure != null) plugin.messenger().sendRaw(sender, "minions.create-failed", dev.sourcecore.lang.Messenger.p("detail", message(failure)));
-                        else plugin.messenger().sendRaw(sender, "minions.created",
+                        else plugin.messenger().sendRaw(sender,
+                                plugin.configs().get("minions.yml").getBoolean("fuel.enabled", false)
+                                        ? "minions.created-needs-fuel" : "minions.created",
                                 dev.sourcecore.lang.Messenger.p("type", minion.type().name().toLowerCase(Locale.ROOT)),
                                 dev.sourcecore.lang.Messenger.p("id", minion.id()));
                     }));
