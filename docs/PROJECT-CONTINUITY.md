@@ -597,3 +597,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - TpaService holds bounded in-memory requests: one outgoing per requester, one incoming per target, configurable expiry/cooldown/global cap, scheduled expiration, and disconnect cleanup.
 - Accepted TPA and TPA-here use HomeService's safe async teleport pipeline; TPA uses sourcecore.warp.tpa.use, TPA-here teleporter uses sourcecore.warp.tpa.accept, and sourcecore.warp.tpa.ignore blocks incoming requests.
 - Requests are intentionally ephemeral; restart clears them. No tests/builds/simulations run.
+
+## Resume checkpoint — 2026-12-18 — reports module
+
+- Added migration 32 for `sourcecore_reports`, including queue/target/reporter indexes.
+- Added `ReportModule` and registered it in SourceCore. `reports: true` is enabled in modules.yml.
+- Player command: `/report <player> <reason>`; includes self-report prevention, 60-second cooldown, 3-open-report cap and transactional duplicate detection.
+- Staff commands: `/reports [limit]` and `/reports close <id> <resolution>`; separate `sourcecore.reports.manage` permission. Report actions are audited and no sanction is applied automatically.
+- Latest implementation commits include report schema/module/registration/config/permissions and documentation. No builds/tests/simulations run.
