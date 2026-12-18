@@ -60,6 +60,13 @@ public final class SourceCoreCommand extends SimpleCommand {
         return plugin.messenger();
     }
 
+    private void recordAudit(CommandSender sender, String action, String target, String outcome, String details) {
+        if (plugin.audit() == null) return;
+        java.util.UUID actor = sender instanceof Player player ? player.getUniqueId() : null;
+        String actorName = sender.getName();
+        plugin.audit().record(actor, actorName, action, target, outcome, details);
+    }
+
     private static String permissionOf(String sub) {
         return switch (sub) {
             case "help", "info" -> "sourcecore.use";
@@ -162,6 +169,8 @@ public final class SourceCoreCommand extends SimpleCommand {
 
     private void reload(CommandSender sender) {
         List<String> errors = plugin.reloadAll();
+        recordAudit(sender, "config.reload", "all", errors.isEmpty() ? "SUCCESS" : "FAILURE",
+                errors.isEmpty() ? "Configuration reloaded." : String.join("; ", errors));
         if (errors.isEmpty()) {
             msg().ok(sender, "system.reloaded");
             if (plugin.storageRestartPending()) {
@@ -213,6 +222,8 @@ public final class SourceCoreCommand extends SimpleCommand {
                 }
                 plugin.modules().reconcile();
                 boolean now = plugin.modules().isActive(args[1]);
+                recordAudit(sender, "module." + action, args[1], now == enable ? "SUCCESS" : "FAILURE",
+                        "requested=" + enable + ", active=" + now);
                 msg().ok(sender, now ? "commands.sourcecore.module-enabled" : "commands.sourcecore.module-disabled",
                         Messenger.p("module", args[1]));
             }
@@ -578,7 +589,11 @@ public final class SourceCoreCommand extends SimpleCommand {
             case "items" -> module.request(sender, module.defaultSelection(true, false));
             case "mobs" -> module.request(sender, module.defaultSelection(false, true));
             case "preview" -> module.sendPreview(sender, module.defaultSelection(true, true));
-            case "confirm" -> module.confirm(sender);
+            case "confirm" -> {
+                recordAudit(sender, "cleanup.confirm", "world-entities", "INFO",
+                        "Manual cleanup confirmation requested.");
+                module.confirm(sender);
+            }
             default -> msg().error(sender, "commands.sourcecore.cleanup-usage");
         }
     }
