@@ -31,6 +31,7 @@ import java.util.logging.Level;
 /** One-time, read-only import of Source-Warp personal homes. The legacy database is never modified. */
 public final class WarpLegacyImporter {
     private static final int MAX_HOMES = 100_000;
+    private static final int MAX_SPAWNS = 10_000;
 
     private record LegacyHome(UUID owner, String name, String nameKey, String description, String icon,
                               String world, double x, double y, double z, float yaw, float pitch,
@@ -176,6 +177,12 @@ public final class WarpLegacyImporter {
             }
             spawns = new ArrayList<>();
             if (tableExists(legacy, "sw_spawns")) {
+                try (Statement countStatement = legacy.createStatement();
+                     ResultSet countRow = countStatement.executeQuery("SELECT COUNT(*) FROM sw_spawns")) {
+                    if (countRow.next() && countRow.getInt(1) > MAX_SPAWNS) {
+                        throw new SQLException("SourceWarp spawn table exceeds the safe import cap of " + MAX_SPAWNS + ".");
+                    }
+                }
                 try (Statement statement = legacy.createStatement();
                      ResultSet rows = statement.executeQuery("SELECT skey,world,x,y,z,yaw,pitch FROM sw_spawns")) {
                     while (rows.next()) {
