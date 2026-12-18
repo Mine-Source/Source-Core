@@ -1901,6 +1901,7 @@ minions:
   invalid-type: "<red>Tipo inválido. Usa miner o farmer."
   create-failed: "<red>No se pudo crear: <detail>"
   created: "<green>Minion <type> creado. ID: <white><id>"
+  created-needs-fuel: "<green>Minion <type> creado. ID: <white><id><yellow>. Recárgalo con /minion refuel <id> <hours> para producir."
   status-failed: "<red>No se pudo cambiar el estado: <detail>"
   paused: "<yellow>Minion pausado."
   resumed: "<green>Minion reanudado."
