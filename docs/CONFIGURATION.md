@@ -599,3 +599,11 @@ Each item supports:
 - `enabled`: whether it is available in the catalog.
 
 The importer may add missing supported catalog entries from SourceCosmetics/SourceChat. Review the generated backup before manually deleting imported entries.
+
+Cosmetic effect controls are also in `cosmetics.yml`:
+- `effects.particles.enabled`: enable/disable ambient player particles.
+- `effects.particles.count-per-player`: bounded particle count per player update (1-24).
+- `effects.arrow-trails.enabled`: enable/disable projectile trails.
+- `effects.arrow-trails.max-tracked-projectiles`: cap tracked arrows (1-4096).
+
+Particle and arrow-trail item values must be Bukkit particle enum names that do not require extra particle data. Invalid or unsupported values are ignored. The shared effect task runs on the server thread at a fixed interval; it does not create one task per player/projectile and never loads chunks.
