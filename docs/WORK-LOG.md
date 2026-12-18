@@ -623,3 +623,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Bypass permissions are cached/updated on join and refreshed on a bounded 60-second task so Bukkit permission checks are not performed from the asynchronous chat event.
 - Filter state and bypass cache are cleared on module shutdown/player quit. Blocked-word list is capped at 500 entries; message length/caps/rate settings are clamped.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Shared filter service for chat commands
+
+- Published ChatFilterModule as an owned service and exposed a shared accept check.
+- Explicit `/ch` channel messages and player-issued `/staffchat` now pass through the same configured blocked-word/link/caps/rate/duplicate checks as normal chat.
+- Private messages and offline mail intentionally remain separate private channels and are not subjected to public-channel word filtering.
