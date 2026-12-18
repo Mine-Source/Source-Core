@@ -9,6 +9,7 @@ import dev.sourcecore.config.Settings;
 import dev.sourcecore.core.CoreListener;
 import dev.sourcecore.core.ModuleManager;
 import dev.sourcecore.core.ServiceRegistry;
+import dev.sourcecore.economy.EconomyLedger;
 import dev.sourcecore.performance.PerformanceBudget;
 import dev.sourcecore.gui.MenuManager;
 import dev.sourcecore.integration.PapiHook;
@@ -356,6 +357,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         services.register(ModuleManager.class, modules, "core");
         services.register(PerformanceBudget.class, performanceBudget, "core");
         services.register(SourceCoreApi.class, api, "core");
+        services.register(EconomyLedger.class, api.economy(), "core");
         services.register(SourceCoreApiImpl.class, api, "core");
     }
 }
