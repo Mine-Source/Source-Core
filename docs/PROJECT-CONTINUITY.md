@@ -627,3 +627,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - `/maintenance on [seconds]`, `off`, `cancel`, `status`. Countdown max 3600 seconds, BossBar, broadcasts and sound cues. Persistent enabled state is saved atomically before activation.
 - Non-bypass players are kicked on activation and denied on join; bypass uses `sourcecore.maintenance.bypass`, management uses `sourcecore.maintenance`.
 - Audit entries cover countdown start/cancel and state toggles. No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — chat module
+
+- Added migration 35 for persistent ignore relationships.
+- Registered `chat` module, enabled by default. Commands: `/msg` (`/tell`, `/whisper`), `/reply` (`/r`), `/ignore [player|list]`, `/staffchat <message>`.
+- Private messages check the recipient's ignore list for both initial and reply messages, are length-bounded and rate-limited. Reply/cooldown memory is cleared on quit.
+- Staff chat metadata is audited without logging private message contents.
+- Remaining Source-Chat work includes channels, filters, formatting, mail and Discord transport. No tests/builds/simulations run.
