@@ -253,12 +253,14 @@ final class CosmeticLegacyImporter {
     private static LegacyYaml readLegacyYaml(SourceCorePlugin plugin, Path file) {
         if (Files.isSymbolicLink(file) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) return null;
         try {
-            long size = Files.size(file);
-            if (size <= 0 || size > MAX_FILE_BYTES) {
+            byte[] bytes;
+            try (var input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+                bytes = input.readNBytes((int) MAX_FILE_BYTES + 1);
+            }
+            if (bytes.length == 0 || bytes.length > MAX_FILE_BYTES) {
                 plugin.getLogger().warning("Skipping legacy cosmetics file outside the safe size bounds: " + file.getFileName());
                 return null;
             }
-            byte[] bytes = Files.readAllBytes(file);
             String content = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
             YamlConfiguration yaml = new YamlConfiguration();
             yaml.loadFromString(content);
@@ -294,21 +296,4 @@ final class CosmeticLegacyImporter {
         catch (IllegalArgumentException invalid) { return null; }
     }
 
-    private static YamlConfiguration loadBounded(SourceCorePlugin plugin, Path file) {
-        if (Files.isSymbolicLink(file) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) return null;
-        try {
-            long size = Files.size(file);
-            if (size <= 0 || size > MAX_FILE_BYTES) {
-                plugin.getLogger().warning("Skipping legacy cosmetics file outside the safe size bounds: " + file.getFileName());
-                return null;
-            }
-            YamlConfiguration yaml = new YamlConfiguration();
-            yaml.load(file.toFile());
-            return yaml;
-        } catch (IOException | InvalidConfigurationException failure) {
-            plugin.getLogger().log(Level.WARNING, "Could not parse legacy cosmetics file " + file.getFileName()
-                    + "; it was preserved and skipped.", failure);
-            return null;
-        }
-    }
 }
