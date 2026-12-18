@@ -65,3 +65,9 @@ catalog:
       subtitle: "<gray>Disfruta tu estancia</gray>"
       price: "1200"
       icon: ENCHANTED_BOOK
+  glow:
+    vanilla:
+      display: "Brillo vanilla"
+      value: "enabled"
+      price: "1500"
+      icon: GLOW_INK_SAC
