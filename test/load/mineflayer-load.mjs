@@ -111,7 +111,7 @@ try {
   await sleep(300);
   admin.chat('/difficulty normal');
   await sleep(300);
-  admin.chat('/summon minecraft:cow ~ ~ ~ {NoAI:1b}');
+  admin.chat('/summon minecraft:cow ~ ~ ~ {NoAI:1b,PersistenceRequired:0b}');
   await sleep(500);
   admin.chat('/summon minecraft:cow ~ ~ ~ {NoAI:1b}');
   await sleep(1_500);
