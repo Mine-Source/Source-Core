@@ -3,7 +3,7 @@ package dev.sourcecore.integration;
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.api.PerformanceSnapshot;
 import dev.sourcecore.module.afk.AfkModule;
-import dev.sourcecore.module.minion.MinionService;
+import dev.sourcecore.minion.MinionService;
 import dev.sourcecore.module.playerutils.PlayerUtilitiesModule;
 import dev.sourcecore.performance.PerformanceModule;
 import dev.sourcecore.storage.PlayerData;
