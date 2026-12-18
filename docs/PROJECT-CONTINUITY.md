@@ -696,3 +696,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - HelpOP transcript viewing is permission checked; reports notify reporters after resolution.
 - Player notes are a separate private staff record; audit logs contain only note IDs and actions, not note text.
 - No tests/builds/simulations run.
+
+## Resume checkpoint — 2026-12-18 — explicit chat channels
+
+- Added `/channel [list|global|trade|help|staff]` and `/ch <message>` to the chat module.
+- Channels: global, trade, help, staff. Channel selection is transient and removed on quit; staff access is permission-checked on selection and send.
+- This uses explicit `/ch` messaging and does not replace/interfere with Bukkit's normal chat event pipeline.
+- No builds/tests/simulations run.
