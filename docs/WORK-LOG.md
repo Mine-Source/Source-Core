@@ -727,3 +727,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - SourceCoreApiImpl resolves CosmeticService dynamically through the shared ServiceRegistry and returns neutral values while the module is disabled.
 - The public bridge does not expose mutable config/catalog state or bypass purchases and staff permissions.
 - No build/tests/simulations run.
+
+## 2026-12-18 — Cosmetics purchase diagnostics
+
+- Added staff-only /cosmetics status <player-or-uuid> <type> <id> to inspect the latest durable purchase state, amount/currency, operation ID and last error.
+- Status lookups are asynchronous and audit logged; they do not mutate or resolve MANUAL_REVIEW rows.
+- No build/tests/simulations run.
