@@ -50,6 +50,11 @@ public final class MinionModule extends AbstractModule {
             super(plugin, "minion", "sourcecore.minions.use", "minions");
         }
 
+        private void audit(Player actor, String action, String target, String outcome, String details) {
+            if (plugin.audit() != null) plugin.audit().record(actor.getUniqueId(), actor.getName(),
+                    "minion." + action, target, outcome, details);
+        }
+
         @Override
         protected void run(CommandSender sender, String label, String[] args) {
             Player player = requirePlayer(sender);
@@ -75,6 +80,8 @@ public final class MinionModule extends AbstractModule {
                         return;
                     }
                     service.create(player, type).whenComplete((minion, failure) -> plugin.runSync(() -> {
+                        audit(player, "create", type.name(), failure == null ? "SUCCESS" : "FAILURE",
+                                failure == null ? "minion=" + minion.id() : "creation failed: " + failure.getClass().getSimpleName());
                         if (failure != null) plugin.messenger().sendRaw(sender, "minions.create-failed", dev.sourcecore.lang.Messenger.p("detail", message(failure)));
                         else plugin.messenger().sendRaw(sender,
                                 plugin.configs().get("minions.yml").getBoolean("fuel.enabled", false)
@@ -92,6 +99,9 @@ public final class MinionModule extends AbstractModule {
                     boolean enabled = args[0].equalsIgnoreCase("resume");
                     service.setEnabled(player.getUniqueId(), args[1], enabled)
                             .whenComplete((changed, failure) -> plugin.runSync(() -> {
+                                audit(player, enabled ? "resume" : "pause", args[1],
+                                        failure != null ? "FAILURE" : Boolean.TRUE.equals(changed) ? "SUCCESS" : "INFO",
+                                        failure == null ? "changed=" + Boolean.TRUE.equals(changed) : "failureType=" + failure.getClass().getSimpleName());
                                 if (failure != null) plugin.messenger().sendRaw(sender, "minions.status-failed", dev.sourcecore.lang.Messenger.p("detail", message(failure)));
                                 else if (Boolean.TRUE.equals(changed)) plugin.messenger().sendRaw(sender, enabled ? "minions.resumed" : "minions.paused");
                                 else plugin.messenger().sendRaw(sender, "minions.not-found");
@@ -100,6 +110,10 @@ public final class MinionModule extends AbstractModule {
                 case "collect" -> {
                     if (args.length != 2) { usage(sender); return; }
                     service.collect(player.getUniqueId(), args[1]).whenComplete((collected, failure) -> plugin.runSync(() -> {
+                        audit(player, "collect", args[1], failure != null ? "FAILURE"
+                                        : collected != null && collected > 0 ? "SUCCESS" : "INFO",
+                                failure == null ? "amount=" + (collected == null ? 0 : collected) :
+                                        "failureType=" + failure.getClass().getSimpleName());
                         if (failure != null) plugin.messenger().sendRaw(sender, "minions.collect-failed",
                                 dev.sourcecore.lang.Messenger.p("detail", message(failure)));
                         else if (collected != null && collected > 0) plugin.messenger().sendRaw(sender, "minions.collected",
@@ -115,6 +129,9 @@ public final class MinionModule extends AbstractModule {
                     catch (NumberFormatException invalid) { plugin.messenger().sendRaw(sender, "minions.refuel-failed",
                             dev.sourcecore.lang.Messenger.p("detail", "hours must be a whole number")); return; }
                     service.refuel(player.getUniqueId(), args[1], hours).whenComplete((until, failure) -> plugin.runSync(() -> {
+                        audit(player, "refuel", args[1], failure != null ? "FAILURE" : "SUCCESS",
+                                failure == null ? "hours=" + hours + ", until=" + until :
+                                        "failureType=" + failure.getClass().getSimpleName());
                         if (failure != null) plugin.messenger().sendRaw(sender, "minions.refuel-failed",
                                 dev.sourcecore.lang.Messenger.p("detail", message(failure)));
                         else plugin.messenger().sendRaw(sender, "minions.refueled",
@@ -124,6 +141,8 @@ public final class MinionModule extends AbstractModule {
                 case "upgrade" -> {
                     if (args.length != 2) { usage(sender); return; }
                     service.upgrade(player.getUniqueId(), args[1]).whenComplete((level, failure) -> plugin.runSync(() -> {
+                        audit(player, "upgrade", args[1], failure != null ? "FAILURE" : "SUCCESS",
+                                failure == null ? "level=" + level : "failureType=" + failure.getClass().getSimpleName());
                         if (failure != null) plugin.messenger().sendRaw(sender, "minions.upgrade-failed", dev.sourcecore.lang.Messenger.p("detail", message(failure)));
                         else plugin.messenger().sendRaw(sender, "minions.upgraded", dev.sourcecore.lang.Messenger.p("level", level));
                     }));
@@ -132,6 +151,10 @@ public final class MinionModule extends AbstractModule {
                     if (args.length != 2) { usage(sender); return; }
                     service.remove(player.getUniqueId(), args[1])
                             .whenComplete((removed, failure) -> plugin.runSync(() -> {
+                                audit(player, "remove", args[1], failure != null ? "FAILURE"
+                                                : Boolean.TRUE.equals(removed) ? "SUCCESS" : "INFO",
+                                        failure == null ? "removed=" + Boolean.TRUE.equals(removed)
+                                                : "failureType=" + failure.getClass().getSimpleName());
                                 if (failure != null) plugin.messenger().sendRaw(sender, "minions.remove-failed", dev.sourcecore.lang.Messenger.p("detail", message(failure)));
                                 else plugin.messenger().sendRaw(sender, Boolean.TRUE.equals(removed) ? "minions.removed" : "minions.not-found");
                             }));
