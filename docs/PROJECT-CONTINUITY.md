@@ -535,3 +535,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - `/sourcecore audit recent [amount]` and `/sourcecore audit player <online-player> [amount]` are permission-gated by `sourcecore.audit`, inherited by `sourcecore.admin`.
 - Current command hooks record module toggles, configuration reload and manual cleanup confirmations. This is an initial shared audit substrate, not yet universal coverage of every legacy moderation/economy/admin operation.
 - No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — audit journal integration
+
+- Audit journal migration 26 now indexes actor/time, action/time and created_at for bounded recent queries and retention pruning.
+- AuditService is initialized after SQLite opens, registered in the internal service registry, stopped before database close, and retains 90 days / at most 100,000 entries.
+- Command and GUI coverage: module toggles (command and GUI), config reload (command and dashboard), cleanup confirmation, alert-history clearing, vault inspection/page unlock, and privileged economy balance-set.
+- Audit command: `/sourcecore audit recent [amount]`; `/sourcecore audit player <online-player> [amount]`. Dashboard tile opens a searchable paginated read-only audit GUI. Permission `sourcecore.audit` is inherited by `sourcecore.admin`.
+- Latest code is on the existing draft PR #21 branch. No builds/tests/simulations run; do not merge.
