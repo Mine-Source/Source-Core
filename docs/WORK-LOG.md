@@ -281,3 +281,16 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added `/minion upgrade <id>` with stable ledger operation IDs per minion/target level. The transfer to treasury is idempotent, and the DB level update can be safely retried if persistence fails after charging.
 - Upgrade policy is configurable: maximum level, base price and cost multiplier. Each level increases output per cycle (capped at 64) and reduces the cycle interval by 15 seconds (floor 30 seconds).
 - No build/tests run; continue implementation before QA.
+
+## 2026-12-18 — Minion storage, collection and recovery hardening
+
+- Added migrations 22–24: persisted next-cycle scheduling, durable upgrade journal with storage-capacity snapshots, virtual stored-resource counters/capacities, and crash-safe collection journal.
+- Replaced elapsed-time-from-creation production math with a persisted next_cycle_at schedule. Pause/resume now resets the next due time without generating resources during the paused interval. Due minions are queried directly by due timestamp instead of scanning non-due rows first.
+- Production now accumulates in a bounded per-minion virtual store. Capacity defaults to 576 units and each upgrade adds 288 (both configurable). Full storage stops additional accumulation while production cycles continue advancing; it cannot create unbounded backlog.
+- Added /minion collect <id>. Collection moves the stored amount into the shared mailbox through a durable PREPARED/COMPLETED journal and stable idempotency key. Recovery safely retries interrupted collections without duplicating delivery.
+- Upgrades now persist their complete target state and payment details before charging. A recovery worker replays the stable economy operation and applies the level/output/interval/storage change transactionally; concurrent upgrades cannot charge twice or apply stale levels.
+- Hardened recovery isolation so one failed purchase, upgrade, or delivery does not block unrelated journal entries. Production remains independent of mailbox availability; mailbox recovery pauses safely when the shared delivery service is unavailable.
+- Player limits now count paused as well as active minions. Repeating /minion resume on an already active minion no longer resets its production schedule.
+- Added English/Spanish messages for minion actions and GUI labels. Updated configuration documentation.
+- Minions remain virtual resource generators (miner=cobblestone, farmer=wheat); they do not interact with or modify world blocks/crops. This boundary is explicit and no chunk/entity work is introduced.
+- No builds, tests, or simulations run; programming remains in progress and QA is deferred until programming freeze.
