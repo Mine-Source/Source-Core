@@ -44,7 +44,7 @@ import java.util.UUID;
 public final class SourceCoreCommand extends SimpleCommand {
 
     private static final List<String> SUBCOMMANDS = List.of("help", "setup", "reload", "modules", "performance", "optimize",
-            "diagnose", "entities", "chunks", "cleanup", "alerts", "stacker", "language", "settings", "info");
+            "diagnose", "entities", "chunks", "cleanup", "alerts", "stacker", "language", "settings", "audit", "info");
 
     private record PendingOptimization(List<OptimizationAdvisor.Recommendation> items, long expiresAtNanos) {
     }
@@ -118,6 +118,7 @@ public final class SourceCoreCommand extends SimpleCommand {
                     new SettingsCategoryMenu(plugin, player).open();
                 }
             }
+            case "audit" -> audit(sender, rest);
             default -> info(sender);
         }
     }
@@ -217,6 +218,46 @@ public final class SourceCoreCommand extends SimpleCommand {
             }
             default -> msg().error(sender, "commands.sourcecore.modules-usage");
         }
+    }
+
+    private void audit(CommandSender sender, String[] args) {
+        if (plugin.audit() == null) {
+            msg().error(sender, "errors.database");
+            return;
+        }
+        int limit = 20;
+        java.util.UUID actor = null;
+        if (args.length > 0) {
+            if (args[0].equalsIgnoreCase("recent")) {
+                if (args.length > 1) {
+                    try { limit = Integer.parseInt(args[1]); }
+                    catch (NumberFormatException invalid) { msg().send(sender, "commands.sourcecore.audit-usage"); return; }
+                }
+            } else if (args[0].equalsIgnoreCase("player") && args.length > 1) {
+                Player target = Bukkit.getPlayerExact(args[1]);
+                if (target == null) { msg().send(sender, "commands.sourcecore.audit-player-online-only"); return; }
+                actor = target.getUniqueId();
+                if (args.length > 2) {
+                    try { limit = Integer.parseInt(args[2]); }
+                    catch (NumberFormatException invalid) { msg().send(sender, "commands.sourcecore.audit-usage"); return; }
+                }
+            } else { msg().send(sender, "commands.sourcecore.audit-usage"); return; }
+        }
+        final int requested = Math.max(1, Math.min(100, limit));
+        final java.util.UUID selectedActor = actor;
+        var query = selectedActor == null ? plugin.audit().recent(requested) : plugin.audit().byActor(selectedActor, requested);
+        query.whenComplete((entries, failure) -> plugin.runSync(() -> {
+            if (failure != null || entries == null) { msg().error(sender, "errors.database"); return; }
+            msg().send(sender, "commands.sourcecore.audit-header", Messenger.p("count", entries.size()));
+            if (entries.isEmpty()) { msg().send(sender, "commands.sourcecore.audit-empty"); return; }
+            java.time.format.DateTimeFormatter format = java.time.format.DateTimeFormatter
+                    .ofPattern("yyyy-MM-dd HH:mm:ss").withZone(java.time.ZoneId.systemDefault());
+            for (var entry : entries) {
+                String time = format.format(java.time.Instant.ofEpochMilli(entry.createdAt()));
+                sender.sendMessage(Component.text("[" + time + "] " + entry.outcome() + " "
+                        + entry.actorName() + " -> " + entry.action() + " (" + entry.target() + "): " + entry.details()));
+            }
+        }));
     }
 
     // ---- performance ----
@@ -620,6 +661,9 @@ public final class SourceCoreCommand extends SimpleCommand {
                 }
                 case "alerts" -> {
                     return filter(args[1], List.of("clear"));
+                }
+                case "audit" -> {
+                    return filter(args[1], List.of("recent", "player"));
                 }
                 case "stacker" -> {
                     return filter(args[1], List.of("stats", "scan"));
