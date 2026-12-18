@@ -41,6 +41,8 @@ public final class EconomyLedger implements EconomyService {
         String from = account(fromAccount);
         String to = account(toAccount);
         if (from.equals(to)) throw new IllegalArgumentException("Source and destination accounts must differ.");
+        if (SYSTEM_ACCOUNT.equals(from) || SYSTEM_ACCOUNT.equals(to))
+            throw new IllegalArgumentException("The system mint/burn account is not available to direct transfers.");
         return apply(from, to, currency(currencyId), amount, operation(operationId), reason(reason));
     }
 
@@ -157,9 +159,11 @@ public final class EconomyLedger implements EconomyService {
     }
 
     private static BigDecimal amount(BigDecimal value) {
-        if (value == null || value.signum() <= 0 || value.scale() > 8
-                || value.precision() - value.scale() > 24)
+        if (value == null || value.signum() <= 0)
             throw new IllegalArgumentException("Amount must be positive and within supported precision.");
-        return value.stripTrailingZeros();
+        BigDecimal normalized = value.stripTrailingZeros();
+        if (normalized.scale() > 8 || normalized.precision() - normalized.scale() > 24)
+            throw new IllegalArgumentException("Amount must be positive and within supported precision.");
+        return normalized;
     }
 }
