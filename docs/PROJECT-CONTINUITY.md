@@ -412,3 +412,15 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Creation is escrow-funded with durable purchase recovery; defaults: miner 1000 coins, farmer 1500 coins. Config `minions.yml` controls costs, max per player, production interval/output, catch-up bounds and upgrade prices.
 - Remaining minion limitations: virtual production only (no block/crop interaction), fixed miner/farmer outputs, no fuel/storage tiers, and no dedicated upgrade operation journal yet (stable ledger operation IDs make retries idempotent).
 - Continue with static review and remaining SourceCore/legacy module migrations; do not start tests until final QA.
+
+## Resume checkpoint — 2026-12-18 — minion storage and recovery
+
+- Branch: integration/unified-platform-foundation; PR #21 remains open, Draft and unmerged. Latest code/documentation checkpoint before this entry: 86dc781dbb8499785babcff265a25b19b82fc05d. Re-fetch the branch ref before any further write.
+- Migrations 22–24 now add persisted next-cycle timestamps, a complete minion upgrade journal, virtual storage capacity/content, and durable collection recovery.
+- Production accrues into bounded SQLite-backed storage rather than immediately delivering every cycle. Defaults: 576 stored units, +288 capacity per upgrade. /minion collect <id> transfers the stored resource into the shared mailbox using a stable operation ID and crash recovery.
+- Pause/resume uses next_cycle_at and no longer accrues production while paused. Production no longer depends on mailbox availability. Full stores advance cycles without accumulating an unbounded backlog.
+- Upgrade payment, target level, output amount, interval and storage capacity are journaled before charging; recovery replays the stable ledger operation and applies the target atomically. Purchase, upgrade, pending production-delivery and collection recovery are isolated per operation.
+- English/Spanish messages and GUI labels were added. Configuration and work log were updated.
+- Supported virtual outputs remain COBBLESTONE and WHEAT. No world blocks/crops are changed, no entities are spawned, and no chunks are loaded. Actual world-interaction modes and richer recipes remain unimplemented.
+- No builds/tests/simulations run. User requested programming first and tests last; continue implementation and static review without launching QA until programming freeze.
+- Next action: continue the SourceCore feature inventory/migration and complete the remaining auction item/funds lifecycle and legacy module contracts; do not merge to main.
