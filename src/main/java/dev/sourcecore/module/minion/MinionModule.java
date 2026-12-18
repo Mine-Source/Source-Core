@@ -104,6 +104,19 @@ public final class MinionModule extends AbstractModule {
                                 ? "minions.not-found" : "minions.empty-storage");
                     }));
                 }
+                case "refuel" -> {
+                    if (args.length != 3) { usage(sender); return; }
+                    int hours;
+                    try { hours = Integer.parseInt(args[2]); }
+                    catch (NumberFormatException invalid) { plugin.messenger().sendRaw(sender, "minions.refuel-failed",
+                            dev.sourcecore.lang.Messenger.p("detail", "hours must be a whole number")); return; }
+                    service.refuel(player.getUniqueId(), args[1], hours).whenComplete((until, failure) -> plugin.runSync(() -> {
+                        if (failure != null) plugin.messenger().sendRaw(sender, "minions.refuel-failed",
+                                dev.sourcecore.lang.Messenger.p("detail", message(failure)));
+                        else plugin.messenger().sendRaw(sender, "minions.refueled",
+                                dev.sourcecore.lang.Messenger.p("hours", hours));
+                    }));
+                }
                 case "upgrade" -> {
                     if (args.length != 2) { usage(sender); return; }
                     service.upgrade(player.getUniqueId(), args[1]).whenComplete((level, failure) -> plugin.runSync(() -> {
@@ -176,6 +189,7 @@ public final class MinionModule extends AbstractModule {
                                             dev.sourcecore.lang.Messenger.p("material", minion.type().output().name())),
                                     plugin.messenger().item(viewer, "minions.gui.interval",
                                             dev.sourcecore.lang.Messenger.p("seconds", minion.intervalSeconds())),
+                                    fuelLore(viewer, minion),
                                     plugin.messenger().item(viewer, "minions.storage",
                                             dev.sourcecore.lang.Messenger.p("stored", minion.storedAmount()),
                                             dev.sourcecore.lang.Messenger.p("capacity", minion.storageCapacity())),
@@ -241,13 +255,24 @@ public final class MinionModule extends AbstractModule {
             }
         }
 
+        private net.kyori.adventure.text.Component fuelLore(Player viewer, MinionService.Minion minion) {
+            if (!plugin.configs().get("minions.yml").getBoolean("fuel.enabled", false)) {
+                return plugin.messenger().item(viewer, "minions.gui.fuel-unlimited");
+            }
+            long remainingMillis = Math.max(0L, minion.fuelUntil() - System.currentTimeMillis());
+            if (remainingMillis <= 0L) return plugin.messenger().item(viewer, "minions.gui.fuel-empty");
+            long hours = Math.max(1L, (remainingMillis + 3_599_999L) / 3_600_000L);
+            return plugin.messenger().item(viewer, "minions.gui.fuel-hours",
+                    dev.sourcecore.lang.Messenger.p("hours", hours));
+        }
+
         private void refreshMenu(Player player, int page) {
             if (service != null && player.isOnline()) openMenu(player, page);
         }
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("place", "list", "pause", "resume", "collect", "upgrade", "remove", "help"));
+            if (args.length == 1) return filter(args[0], List.of("place", "list", "pause", "resume", "collect", "refuel", "upgrade", "remove", "help"));
             if (args.length == 2 && args[0].equalsIgnoreCase("place")) {
                 return filter(args[1], List.of("miner", "farmer"));
             }
