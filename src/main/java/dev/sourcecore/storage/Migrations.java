@@ -110,7 +110,12 @@ public final class Migrations {
                             + "table_name TEXT PRIMARY KEY,"
                             + "row_count INTEGER NOT NULL,"
                             + "status TEXT NOT NULL,"
-                            + "recorded_at INTEGER NOT NULL)"))
+                            + "recorded_at INTEGER NOT NULL)")),
+            new Migration(6, List.of(
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_from_history "
+                            + "ON sourcecore_economy_transactions(from_account,currency_id,id DESC)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_to_history "
+                            + "ON sourcecore_economy_transactions(to_account,currency_id,id DESC)"))
     );
 
     private Migrations() {
