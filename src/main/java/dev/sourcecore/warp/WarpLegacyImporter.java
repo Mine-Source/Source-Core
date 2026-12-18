@@ -28,7 +28,7 @@ import java.util.Properties;
 import java.util.UUID;
 import java.util.logging.Level;
 
-/** One-time, read-only import of Source-Warp personal homes. The legacy database is never modified. */
+/** One-time, read-only import of Source-Warp homes, spawns, server warps and player warps. The legacy database is never modified. */
 public final class WarpLegacyImporter {
     private static final int MAX_HOMES = 100_000;
     private static final int MAX_SPAWNS = 10_000;
@@ -57,7 +57,7 @@ public final class WarpLegacyImporter {
             importHomes(plugin);
         } catch (Exception failure) {
             plugin.getLogger().log(Level.SEVERE,
-                    "SourceWarp homes import failed. SourceCore will continue; the legacy database was not modified.", failure);
+                    "SourceWarp data import failed. SourceCore will continue; the legacy database was not modified.", failure);
         }
     }
 
@@ -100,10 +100,24 @@ public final class WarpLegacyImporter {
 
         Path realSource = source.toRealPath(LinkOption.NOFOLLOW_LINKS);
         String sourcePath = realSource.toString();
-        String sourceKey = "sourcewarp:homes:v1:" + sourcePath;
+        String sourceKey = "sourcewarp:full:v2:" + sourcePath;
         String fingerprintBefore = fingerprint(realSource);
         Database target = plugin.database();
 
+        String previousHomesFingerprint = target.supply(connection -> {
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT source_fingerprint FROM sourcecore_legacy_imports WHERE source_key=?")) {
+                query.setString(1, "sourcewarp:homes:v1:" + sourcePath);
+                try (ResultSet row = query.executeQuery()) {
+                    return row.next() ? row.getString(1) : null;
+                }
+            }
+        }).join();
+        if (previousHomesFingerprint != null && !previousHomesFingerprint.equals(fingerprintBefore)) {
+            plugin.getLogger().warning("SourceWarp changed after the previous homes import. The expanded warp import was skipped "
+                    + "to avoid restoring deleted or superseded records; reconcile legacy changes manually.");
+            return;
+        }
         String existing = target.supply(connection -> {
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT source_fingerprint FROM sourcecore_legacy_imports WHERE source_key=?")) {
@@ -115,10 +129,10 @@ public final class WarpLegacyImporter {
         }).join();
         if (existing != null) {
             if (!existing.equals(fingerprintBefore)) {
-                plugin.getLogger().warning("SourceWarp database changed after its one-time homes import. "
+                plugin.getLogger().warning("SourceWarp database changed after its one-time full warp import. "
                         + "The source file remains untouched; no automatic re-import will be attempted.");
             } else {
-                plugin.getLogger().info("SourceWarp homes import already recorded; skipping duplicate import.");
+                plugin.getLogger().info("SourceWarp full data import already recorded; skipping duplicate import.");
             }
             return;
         }
@@ -334,7 +348,7 @@ public final class WarpLegacyImporter {
             }
             return importedRows;
         }).join();
-        plugin.getLogger().info("Imported " + imported + " SourceWarp home/spawn record(s) into SourceCore. "
+        plugin.getLogger().info("Imported " + imported + " SourceWarp home, spawn, server-warp and player-warp record(s) into SourceCore. "
                 + "The legacy database was opened read-only and left unchanged.");
     }
 
