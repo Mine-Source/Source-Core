@@ -231,6 +231,7 @@ modules:
   performance: true
   entity-limiter: true
   item-stacking: true
+  mob-stacking: false
   redstone-limiter: true
   block-limiter: false
   cleanup: true
