@@ -416,16 +416,47 @@ public final class HomeService {
         long now = System.currentTimeMillis();
         plugin.database().transaction(connection -> {
             List<BackEntry> history = new ArrayList<>();
+            boolean corruptHistory = false;
+            int historyRows = 0;
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT world,x,y,z,yaw,pitch,reason,created_at FROM sourcecore_warp_back_history "
-                            + "WHERE owner=? ORDER BY idx ASC LIMIT ?")) {
+                            + "WHERE owner=? ORDER BY idx ASC LIMIT 51")) {
                 query.setString(1, owner.toString());
-                query.setInt(2, maxHistory);
                 try (ResultSet rows = query.executeQuery()) {
                     while (rows.next()) {
+                        historyRows++;
                         BackLocation saved = new BackLocation(rows.getString(1), rows.getDouble(2), rows.getDouble(3),
                                 rows.getDouble(4), rows.getFloat(5), rows.getFloat(6));
-                        if (validBack(saved)) history.add(new BackEntry(saved, rows.getString(7), rows.getLong(8)));
+                        if (validBack(saved)) {
+                            String savedReason = rows.getString(7);
+                            history.add(new BackEntry(saved, savedReason == null || savedReason.isBlank()
+                                    ? "UNKNOWN" : savedReason, rows.getLong(8)));
+                        } else {
+                            corruptHistory = true;
+                        }
+                    }
+                }
+            }
+            if (historyRows > 50 || corruptHistory) {
+                plugin.getLogger().severe("Back history for " + owner
+                        + " contains invalid or excessive rows; it was preserved and not rewritten.");
+                return null;
+            }
+            if (history.isEmpty()) {
+                try (PreparedStatement legacy = connection.prepareStatement(
+                        "SELECT world,x,y,z,yaw,pitch,updated_at FROM sourcecore_warp_back WHERE owner=?")) {
+                    legacy.setString(1, owner.toString());
+                    try (ResultSet row = legacy.executeQuery()) {
+                        if (row.next()) {
+                            BackLocation saved = new BackLocation(row.getString(1), row.getDouble(2), row.getDouble(3),
+                                    row.getDouble(4), row.getFloat(5), row.getFloat(6));
+                            if (!validBack(saved)) {
+                                plugin.getLogger().severe("Legacy back location for " + owner
+                                        + " is corrupt; history was preserved and not rewritten.");
+                                return null;
+                            }
+                            history.add(new BackEntry(saved, "LEGACY", row.getLong(7)));
+                        }
                     }
                 }
             }
