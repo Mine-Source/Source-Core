@@ -25,6 +25,7 @@ public final class MinionModule extends AbstractModule {
     @Override
     protected void start() {
         service = new MinionService(plugin);
+        plugin.services().register(MinionService.class, service, id());
         service.start();
         commands(new MinionCommand());
         repeat(() -> service.tick().exceptionally(failure -> {
