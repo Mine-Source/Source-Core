@@ -589,3 +589,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added `/helpop view <id>` to display the bounded 200-message ticket transcript.
 - Transcript access is restricted to staff with `sourcecore.helpop.manage` or the ticket owner; unrelated players are denied.
 - No build/tests/simulations run.
+
+## 2026-12-18 — Mail and community workflow refinements
+
+- Offline mail now enforces both 100 unread messages per recipient and 100 sent messages per sender per rolling 24 hours, in addition to recipient ignore rules.
+- Ignore list joins the shared player directory to display known names rather than raw UUIDs.
+- HelpOP transcript viewing and report resolution notifications were added; player notes are persisted separately from audit metadata.
+- No build/tests/simulations run.
