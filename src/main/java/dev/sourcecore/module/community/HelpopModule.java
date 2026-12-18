@@ -52,6 +52,7 @@ public final class HelpopModule implements Module {
             }
             switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "reply" -> reply(sender, args);
+                case "view" -> view(sender, args);
                 case "list" -> list(sender, args);
                 case "close" -> close(sender, args);
                 default -> create(sender, args);
@@ -180,6 +181,53 @@ public final class HelpopModule implements Module {
             }));
         }
 
+        private void view(CommandSender sender, String[] args) {
+            if (args.length != 2) {
+                sender.sendMessage(Component.text("Uso: /helpop view <id>", NamedTextColor.YELLOW));
+                return;
+            }
+            long id = parseId(sender, args[1]);
+            if (id <= 0) return;
+            boolean staff = sender.hasPermission("sourcecore.helpop.manage");
+            UUID actor = sender instanceof Player player ? player.getUniqueId() : null;
+            plugin.database().supply(connection -> {
+                String owner;
+                String playerName;
+                String status;
+                try (PreparedStatement ticket = connection.prepareStatement(
+                        "SELECT player_uuid,player_name,status FROM sourcecore_helpop_tickets WHERE id=?")) {
+                    ticket.setLong(1, id);
+                    try (ResultSet row = ticket.executeQuery()) {
+                        if (!row.next()) return null;
+                        owner = row.getString(1);
+                        playerName = row.getString(2);
+                        status = row.getString(3);
+                    }
+                }
+                if (!staff && (actor == null || !actor.toString().equals(owner))) return List.of("DENIED");
+                List<String> transcript = new ArrayList<>();
+                transcript.add("Ticket #" + id + " — " + playerName + " [" + status + "]");
+                try (PreparedStatement messages = connection.prepareStatement(
+                        "SELECT author_name,staff,message,created_at FROM sourcecore_helpop_messages "
+                                + "WHERE ticket_id=? ORDER BY id ASC LIMIT 200")) {
+                    messages.setLong(1, id);
+                    try (ResultSet rows = messages.executeQuery()) {
+                        while (rows.next()) {
+                            String role = rows.getInt(2) == 1 ? "STAFF" : "PLAYER";
+                            transcript.add("[" + role + "] " + rows.getString(1) + ": " + rows.getString(3));
+                        }
+                    }
+                }
+                return List.copyOf(transcript);
+            }).whenComplete((transcript, failure) -> plugin.runSync(() -> {
+                if (failure != null) sender.sendMessage(Component.text("No se pudo cargar la conversación.", NamedTextColor.RED));
+                else if (transcript == null) sender.sendMessage(Component.text("Ticket no encontrado.", NamedTextColor.RED));
+                else if (transcript.size() == 1 && transcript.get(0).equals("DENIED")) {
+                    sender.sendMessage(Component.text("No tienes acceso a ese ticket.", NamedTextColor.RED));
+                } else transcript.forEach(line -> sender.sendMessage(Component.text(line, NamedTextColor.YELLOW)));
+            }));
+        }
+
         private void list(CommandSender sender, String[] args) {
             if (!sender.hasPermission("sourcecore.helpop.manage")) {
                 sender.sendMessage(Component.text("No tienes permiso para consultar la cola de soporte.", NamedTextColor.RED));
@@ -284,7 +332,7 @@ public final class HelpopModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return List.of("reply", "list", "close").stream()
+            if (args.length == 1) return List.of("reply", "view", "list", "close").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
             return List.of();
         }
