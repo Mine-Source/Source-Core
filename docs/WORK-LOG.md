@@ -511,3 +511,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added `/suggestions [cantidad]`, `/suggestions vote <id>` and staff-only `/suggestions status <id> <OPEN|PLANNED|IMPLEMENTED|DECLINED> [respuesta]`.
 - Suggestions never grant rewards automatically. Submission/status changes are audit logged; voting is idempotent and one vote per player per suggestion.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Maintenance mode and countdown
+
+- Added a dedicated `maintenance.yml` registered with ConfigManager; state is persisted with the existing atomic config-save/backup path before it becomes active.
+- Added `/maintenance on [segundos]`, `/maintenance off`, `/maintenance cancel` and `/maintenance status`.
+- Countdown is bounded to one hour, cancellable, displays a BossBar and periodic broadcast/sound cues, and applies maintenance only after the durable state write succeeds.
+- Active maintenance kicks online non-bypass players and rejects non-bypass joins. `sourcecore.maintenance.bypass` is separate from the management permission.
+- Start, cancel and toggle operations are written to the shared audit journal. Module is enabled by default.
+- No build/tests/simulations run.
