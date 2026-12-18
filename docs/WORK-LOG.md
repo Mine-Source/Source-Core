@@ -313,3 +313,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Spawn processing is queued/bounded; manual existing-mob scan is opt-in, capped at 8,192 loaded chunks and never force-loads chunks. The recovery listener remains registered when the merge module is disabled so existing stacks keep their reward conservation.
 - Added English/Spanish command and GUI translations and configuration documentation.
 - No build/tests/simulations run. The code was ported from the separate MobStacking work branch into the single-JAR SourceCore integration branch; final integration/QA remains pending.
+
+## 2026-12-18 — Cleanup GUI and MobStacking administration polish
+
+- Added an administrator GUI toggle for automatic cleanup. Saving the toggle reloads only the active CleanupModule scheduler; interval, countdown and world scope remain configurable in performance.yml.
+- Hardened automatic cleanup task failure handling so a preview/countdown exception cannot leave a stale task reference or accidentally execute a partially prepared cleanup.
+- Added the MobStacking editor to the Tools menu and the Modules manager right-click action; corrected English/Spanish labels for both locations and the module card.
+- Kept MobStacking disabled by default and retained the separate permanent reward listener for already-persisted stacks.
+- No build/tests/simulations run; programming continues before final QA.
