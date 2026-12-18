@@ -909,3 +909,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - A reserve operation that completes after its PREPARED journal row was recovered is immediately refunded, avoiding orphaned escrow.
 - Enabling Economy now reconciles dependent modules so the independent WarpPaymentsModule starts and its periodic recovery task is active.
 - No tests/builds/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-18 — warp privacy and quote validation
+
+- Code head before this checkpoint: dae00734fa7df0c9c03c15cbcbe183d833715ab9; docs commit follows.
+- Server warp list/tab completion filters by PUBLIC/RESTRICTED/PRIVATE visibility and custom permission.
+- Server use reservations recheck price in the same transaction. Paid player-warp preparation rechecks price, owner, public visibility, active and suspension state.
+- Player-warp price/visibility edits and deletion are blocked during an active visit. Unresolved payment journal entries block duplicate charges for the same payer/warp/beneficiary.
+- No tests/builds/simulations/merge performed.
