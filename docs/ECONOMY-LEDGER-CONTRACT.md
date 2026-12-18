@@ -15,6 +15,7 @@ Implemented in this branch:
 - Offline player lookup and multi-currency balance reads.
 - Internal bank module: personal/shared accounts, member roles, deposits, withdrawals, bank/player transfers, statements, closure settlement and scheduled idempotent interest.
 - GUI workflows and localized messages for the bank module.
+- Durable mailbox delivery service for pending items, with idempotent receipts, per-player delivery claims, inventory PDC markers, playerdata saves, bounded batches, recovery reconciliation and quarantine on ambiguous claims. The service is lifecycle-registered for other internal modules.
 
 ## Account and currency identifiers
 
@@ -41,7 +42,7 @@ Copying legacy domain data is not the same as completing each domain's runtime b
 
 ## Remaining programming
 
-The following feature implementations still need to be migrated and wired into the shared API/GUI/lifecycle: auction house, markets and shops, bazaar order book, traders/NPC offers, treasury budgets/projects/rewards/subsidies, companies/payroll/products, stock exchange/dividends, player shops, showcases, vault pages/items, and remaining mailbox/escrow recovery workflows. Vault and PlaceholderAPI integrations also remain to be completed. These domains must use the shared ledger, storage, GUI, localization and permission services rather than creating parallel infrastructure.
+The following feature implementations still need to be migrated and wired into the shared API/GUI/lifecycle: auction house, markets and shops, bazaar order book, traders/NPC offers, treasury budgets/projects/rewards/subsidies, companies/payroll/products, stock exchange/dividends, player shops, showcases, vault pages/items, and escrow/item-removal recovery workflows. Pending mailbox delivery itself is now implemented; safe item-removal reservations for listings/trades are still pending. Vault and PlaceholderAPI integrations also remain to be completed. These domains must use the shared ledger, storage, GUI, localization and permission services rather than creating parallel infrastructure.
 
 ## Final assurance
 
