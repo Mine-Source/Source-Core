@@ -317,3 +317,14 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Added player command `/mailbox` with permission `sourcecore.economy.mailbox`, localized English/Spanish empty/pending messages and automatic delivery on join.
 - Hardened mailbox retry scheduling so asynchronous callbacks do not try to create Bukkit tasks after plugin shutdown.
 - Programming remains in progress. No comprehensive tests/simulations were run; all final QA remains deferred until the programming and migrations are complete.
+
+## Checkpoint 2026-12-18 — personal vault runtime
+
+- Added `VaultService` and `VaultModule` to SourceCore, with lifecycle-managed service registration and an explicit dependency on Economy.
+- Implemented `/vault`, `/vault <page>`, `/vault <player>` (admin), `/vault unlock <page>`, and `/vault unlock <player> <page>` (admin/free).
+- Added configurable page count, free pages, currency, per-page prices, blacklist and shulker-box restriction. Default: one free page, eight total pages, prices 1k/2k/4k/8k/16k/32k/64k coins.
+- Uses the existing `sourcecore_economy_vault_pages` and `sourcecore_economy_vault_items` schema. Unlock payment uses an idempotency key so a crash after debit but before page-row creation can be retried without a second charge.
+- Added paginated 54-slot GUI with 45 storage slots, one-editor lock per owner, click/drag/shift-click persistence, corrupt-item placeholders, and retry of failed page snapshots.
+- Added plugin permissions and English/Spanish command/messages. Module is enabled by default and depends on Economy.
+- This is not a complete Source-Economy migration: auction house, markets/shops, bazaar, traders, treasury, companies, stocks, player shops and showcases still require runtime migration.
+- Comprehensive tests/simulations/load/soak remain deferred until programming and migrations are complete. No PRs merged; `main` unchanged.
