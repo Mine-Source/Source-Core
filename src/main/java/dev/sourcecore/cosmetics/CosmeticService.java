@@ -36,6 +36,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -252,6 +253,16 @@ public final class CosmeticService implements Listener {
     public boolean equipped(UUID owner, Item item) {
         return item != null && item.id().equals(profile(owner).equippedId(item.type()));
     }
+    public Optional<Item> equipped(Player player, Type type) {
+        Item item = equippedItem(player.getUniqueId(), type);
+        return visibleTo(player, item) ? Optional.ofNullable(item) : Optional.empty();
+    }
+
+    public boolean owns(UUID owner, Type type, String id) {
+        Item item = item(type, id);
+        return item != null && owns(owner, item);
+    }
+
     public String value(UUID owner, Type type) {
         String id = profile(owner).equippedId(type);
         Item item = id == null ? null : item(type, id);
