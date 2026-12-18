@@ -3,6 +3,10 @@
 spawn:
   # Ordered permission groups: sourcecore.warp.spawn.group.<group>
   group-priority: []
+player-warps:
+  default-limit: 3
+  default-public: true
+  name-max-length: 32
 rtp:
   # Empty means only the player's current world is eligible.
   enabled-worlds: []
