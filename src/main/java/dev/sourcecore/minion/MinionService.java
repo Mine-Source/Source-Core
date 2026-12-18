@@ -261,7 +261,9 @@ public final class MinionService {
                 var config = plugin.configs().get("minions.yml");
                 base = new java.math.BigDecimal(config.getString("upgrades.base-cost", "500"));
                 multiplier = new java.math.BigDecimal(config.getString("upgrades.cost-multiplier", "2"));
-                if (base.signum() <= 0 || multiplier.compareTo(java.math.BigDecimal.ONE) < 0) {
+                if (base.signum() <= 0 || base.compareTo(new java.math.BigDecimal("1000000000")) > 0
+                        || multiplier.compareTo(java.math.BigDecimal.ONE) < 0
+                        || multiplier.compareTo(new java.math.BigDecimal("10")) > 0) {
                     throw new NumberFormatException("invalid upgrade price");
                 }
             } catch (RuntimeException invalid) {
