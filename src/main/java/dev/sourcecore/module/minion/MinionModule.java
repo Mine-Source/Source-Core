@@ -97,8 +97,8 @@ public final class MinionModule extends AbstractModule {
                     service.collect(player.getUniqueId(), args[1]).whenComplete((collected, failure) -> plugin.runSync(() -> {
                         if (failure != null) plugin.messenger().sendRaw(sender, "minions.collect-failed",
                                 dev.sourcecore.lang.Messenger.p("detail", message(failure)));
-                        else if (Boolean.TRUE.equals(collected)) plugin.messenger().sendRaw(sender, "minions.collected",
-                                dev.sourcecore.lang.Messenger.p("amount", "stored resources"));
+                        else if (collected != null && collected > 0) plugin.messenger().sendRaw(sender, "minions.collected",
+                                dev.sourcecore.lang.Messenger.p("amount", collected));
                         else plugin.messenger().sendRaw(sender, "minions.empty-storage");
                     }));
                 }
