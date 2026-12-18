@@ -482,6 +482,7 @@ public final class WarpLegacyImporter {
                     int ratingSum = rows.getInt(22), ratingCount = rows.getInt(23), favorites = rows.getInt(24);
                     if (rawId == null || rawId.isBlank() || rawId.length() > 32
                             || ownerName == null || ownerName.isBlank() || ownerName.length() > 32
+                            || ownerName.chars().anyMatch(Character::isISOControl)
                             || name == null || !name.matches("[\\p{L}\\p{N}_-]{1,48}")
                             || nameKey == null || !nameKey.equals(name.toLowerCase(Locale.ROOT))
                             || description == null || description.length() > 256
@@ -779,6 +780,7 @@ public final class WarpLegacyImporter {
                     if (name == null || !name.matches("[\\p{L}\\p{N}_-]{1,48}")
                             || world == null || world.isBlank() || world.length() > 64
                             || minX > maxX || minY > maxY || minZ > maxZ
+                            || minY < -4096 || maxY > 4096
                             || Math.abs((long) minX) > 30_000_000L || Math.abs((long) maxX) > 30_000_000L
                             || Math.abs((long) minZ) > 30_000_000L || Math.abs((long) maxZ) > 30_000_000L
                             || destType == null || !List.of("WARP", "PLAYER_WARP", "SPAWN", "WORLD_SPAWN", "LOCATION", "NONE")
@@ -833,6 +835,7 @@ public final class WarpLegacyImporter {
         return x != null && y != null && z != null && yaw != null && pitch != null
                 && Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z)
                 && Math.abs(x) <= 30_000_000 && Math.abs(z) <= 30_000_000
+                && y >= -4096 && y <= 4096
                 && Float.isFinite(yaw) && Float.isFinite(pitch);
     }
 
