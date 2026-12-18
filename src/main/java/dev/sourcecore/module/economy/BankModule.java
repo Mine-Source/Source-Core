@@ -135,6 +135,10 @@ public final class BankModule implements Module {
     private final class BankMainMenu extends Menu {
         private final List<Account> accounts;
 
+        private BankMainMenu(Player viewer) {
+            this(viewer, null);
+        }
+
         private BankMainMenu(Player viewer, List<Account> accounts) {
             super(plugin, viewer, 6);
             this.accounts = accounts;
@@ -147,6 +151,14 @@ public final class BankModule implements Module {
 
         @Override
         protected void build() {
+            if (accounts == null) {
+                set(4, icon(Material.CLOCK, "gui.bank.loading"), null);
+                service.mine(viewer.getUniqueId()).whenComplete((loaded, failure) -> plugin.runSync(() -> {
+                    if (failure != null) showError(viewer, failure);
+                    else new BankMainMenu(viewer, loaded).open();
+                }));
+                return;
+            }
             set(4, icon(Material.GOLD_BLOCK, "gui.bank.header",
                     Messenger.p("count", accounts.size())), null);
             int[] slots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34};
@@ -231,7 +243,7 @@ public final class BankModule implements Module {
             if ("OWNER".equals(account.role()) || viewer.hasPermission("sourcecore.economy.bank.admin")) {
                 set(42, icon(Material.BARRIER, "gui.bank.close"), click -> promptClose(viewer));
             }
-            backButton(45, () -> { openMain(viewer); return null; });
+            backButton(45, () -> new BankMainMenu(viewer));
             closeButton(53);
             fillEmpty();
         }
@@ -359,7 +371,7 @@ public final class BankModule implements Module {
                                             openMembers(viewer);
                                         })), () -> openMembers(viewer)));
             }
-            backButton(45, () -> { openAccount(viewer, account.id()); return null; });
+            backButton(45, () -> new BankAccountMenu(viewer, account));
             closeButton(53);
             fillEmpty();
         }
