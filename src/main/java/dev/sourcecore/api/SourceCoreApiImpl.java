@@ -3,6 +3,7 @@ package dev.sourcecore.api;
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.economy.EconomyLedger;
 import dev.sourcecore.economy.EconomyCurrencyRegistry;
+import dev.sourcecore.economy.MailboxService;
 import dev.sourcecore.module.afk.AfkModule;
 import dev.sourcecore.module.playerutils.PlayerUtilitiesModule;
 import dev.sourcecore.module.preferences.PreferencesModule;
@@ -21,11 +22,43 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import org.bukkit.inventory.ItemStack;
 
 /** Implementación de {@link SourceCoreApi}. Cada servicio es seguro si su módulo está desactivado. */
 public final class SourceCoreApiImpl implements SourceCoreApi {
 
     private final SourceCorePlugin plugin;
+
+    private final ItemDeliveryService itemDelivery = new ItemDeliveryService() {
+        private MailboxService service() {
+            return plugin.services().find(MailboxService.class).orElse(null);
+        }
+
+        @Override
+        public boolean isAvailable() {
+            MailboxService service = service();
+            return service != null && service.isAvailable();
+        }
+
+        @Override
+        public CompletableFuture<Void> enqueue(UUID owner, ItemStack item, int amount, String source, String operationId) {
+            MailboxService service = service();
+            return service == null
+                    ? CompletableFuture.failedFuture(new IllegalStateException("The Economy mailbox module is not active."))
+                    : service.enqueue(owner, item, amount, source, operationId);
+        }
+
+        @Override
+        public CompletableFuture<Integer> pendingCount(UUID owner) {
+            MailboxService service = service();
+            return service == null
+                    ? CompletableFuture.failedFuture(new IllegalStateException("The Economy mailbox module is not active."))
+                    : service.pendingCount(owner);
+        }
+    };
+
     private final EconomyLedger economy;
     private final EconomyCurrencyRegistry currencies;
     private final ModuleService modules = new ModuleService() {
@@ -306,6 +339,11 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
     @Override
     public EconomyService economy() {
         return economy;
+    }
+
+    @Override
+    public ItemDeliveryService itemDelivery() {
+        return itemDelivery;
     }
 
     /** Internal module access to the transaction-scoped ledger implementation. */
