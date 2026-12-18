@@ -245,7 +245,8 @@ public final class MailboxService implements Listener {
             return;
         }
         if (index >= rows.size()) {
-            finish(player, deliveredTotal);
+            if (rows.size() >= MAX_ROWS_PER_PASS) loadPending(player, deliveredTotal, 0);
+            else finish(player, deliveredTotal);
             return;
         }
         Row row = rows.get(index);
