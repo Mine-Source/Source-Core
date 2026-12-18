@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
@@ -48,10 +49,10 @@ public final class PortalsModule implements Module {
         }
     }
 
-    private record Destination(String world, double x, double y, double z, float yaw, float pitch, String label) { }
+    private record Destination(String world, double x, double y, double z, float yaw, float pitch, String label, String permission) { }
 
     private final SourceCorePlugin plugin;
-    private final Map<String, Portal> portals = new ConcurrentHashMap<>();
+    private final Map<String, Portal> portals = new java.util.concurrent.ConcurrentSkipListMap<>();
     private final Map<String, Long> cooldowns = new ConcurrentHashMap<>();
     private final Map<UUID, Long> playerThrottle = new ConcurrentHashMap<>();
     private Listener listener;
@@ -242,11 +243,11 @@ public final class PortalsModule implements Module {
             if (portal.destWorld() == null || portal.destX() == null || portal.destY() == null || portal.destZ() == null
                     || portal.destYaw() == null || portal.destPitch() == null) return CompletableFuture.completedFuture(null);
             return CompletableFuture.completedFuture(new Destination(portal.destWorld(), portal.destX(), portal.destY(),
-                    portal.destZ(), portal.destYaw(), portal.destPitch(), portal.name()));
+                    portal.destZ(), portal.destYaw(), portal.destPitch(), portal.name(), null));
         }
         if ("WORLD_SPAWN".equals(type) || "SPAWN".equals(type)) {
             String world = portal.destWorld() == null || portal.destWorld().isBlank() ? portal.world() : portal.destWorld();
-            return CompletableFuture.completedFuture(new Destination(world, 0, 0, 0, 0, 0, "spawn"));
+            return CompletableFuture.completedFuture(new Destination(world, 0, 0, 0, 0, 0, "spawn", null));
         }
         if ("WARP".equals(type)) {
             return plugin.database().supply(connection -> {
@@ -262,7 +263,7 @@ public final class PortalsModule implements Module {
                         if (!"PUBLIC".equalsIgnoreCase(visibility)) return null;
                         String required = row.getString(10);
                         return new Destination(row.getString(2), row.getDouble(3), row.getDouble(4), row.getDouble(5),
-                                row.getFloat(6), row.getFloat(7), row.getString(1));
+                                row.getFloat(6), row.getFloat(7), row.getString(1), row.getString(10));
                     }
                 }
             });
@@ -278,7 +279,7 @@ public final class PortalsModule implements Module {
                         BigDecimal destinationCost = new BigDecimal(row.getString(8) == null ? "0" : row.getString(8));
                         if (destinationCost.signum() > 0) return null;
                         return new Destination(row.getString(2), row.getDouble(3), row.getDouble(4), row.getDouble(5),
-                                row.getFloat(6), row.getFloat(7), row.getString(1));
+                                row.getFloat(6), row.getFloat(7), row.getString(1), null);
                     }
                 }
             });
@@ -337,11 +338,11 @@ public final class PortalsModule implements Module {
                 delete(sender, args[1]);
                 return;
             }
-            if (args.length == 3 && args[0].equalsIgnoreCase("enable")) {
+            if (args.length == 2 && args[0].equalsIgnoreCase("enable")) {
                 setEnabled(sender, args[1], true);
                 return;
             }
-            if (args.length == 3 && args[0].equalsIgnoreCase("disable")) {
+            if (args.length == 2 && args[0].equalsIgnoreCase("disable")) {
                 setEnabled(sender, args[1], false);
                 return;
             }
