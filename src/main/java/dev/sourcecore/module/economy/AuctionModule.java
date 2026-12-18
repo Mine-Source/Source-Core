@@ -58,39 +58,39 @@ public final class AuctionModule implements Module {
                                 sender.sendMessage(Component.text("No se pudo consultar la casa de subastas."));
                                 return;
                             }
-                            sender.sendMessage(Component.text("§dCasa de subastas §7(" + list.size() + ")"));
+                            sender.sendMessage(Component.text("Casa de subastas (" + list.size() + ")"));
                             if (list.isEmpty()) {
-                                sender.sendMessage(Component.text("§7No hay publicaciones activas."));
+                                sender.sendMessage(Component.text("No hay publicaciones activas."));
                                 return;
                             }
                             for (AuctionService.Listing item : list) {
                                 BigDecimal shown = item.currentBid() == null ? item.startPrice() : item.currentBid();
-                                sender.sendMessage(Component.text("§f#" + item.id() + " §e" + item.amount()
-                                        + "x " + item.itemName() + " §7— §a" + shown
-                                        + " " + item.currency() + " §8(" + item.type() + ")"));
+                                sender.sendMessage(Component.text("#" + item.id() + " " + item.amount()
+                                        + "x " + item.itemName() + " — " + shown
+                                        + " " + item.currency() + " (" + item.type() + ")"));
                             }
                         }));
                 return;
             }
             if (args[0].equalsIgnoreCase("view") && args.length == 2) {
-                int id = parseInt(args[1]);
-                if (id <= 0) { sender.sendMessage(Component.text("§cID inválido.")); return; }
+                long id = parseListingId(args[1]);
+                if (id <= 0L) { sender.sendMessage(Component.text("ID inválido.")); return; }
                 auctions.find(id).whenComplete((item, failure) -> plugin.runSync(() -> {
                     if (failure != null || item == null) {
-                        sender.sendMessage(Component.text("§cNo se encontró esa publicación."));
+                        sender.sendMessage(Component.text("No se encontró esa publicación."));
                         return;
                     }
-                    sender.sendMessage(Component.text("§dSubasta #" + item.id() + " §f" + item.itemName()));
-                    sender.sendMessage(Component.text("§7Vendedor: §f" + item.sellerName()));
-                    sender.sendMessage(Component.text("§7Cantidad: §f" + item.amount() + " §7| Categoría: §f" + item.category()));
-                    sender.sendMessage(Component.text("§7Tipo: §f" + item.type() + " §7| Estado: §f" + item.state()));
-                    sender.sendMessage(Component.text("§7Precio inicial: §a" + item.startPrice() + " " + item.currency()));
+                    sender.sendMessage(Component.text("Subasta #" + item.id() + " " + item.itemName()));
+                    sender.sendMessage(Component.text("Vendedor: " + item.sellerName()));
+                    sender.sendMessage(Component.text("Cantidad: " + item.amount() + " | Categoría: " + item.category()));
+                    sender.sendMessage(Component.text("Tipo: " + item.type() + " | Estado: " + item.state()));
+                    sender.sendMessage(Component.text("Precio inicial: " + item.startPrice() + " " + item.currency()));
                     if (item.currentBid() != null)
-                        sender.sendMessage(Component.text("§7Puja actual: §a" + item.currentBid() + " " + item.currency()));
+                        sender.sendMessage(Component.text("Puja actual: " + item.currentBid() + " " + item.currency()));
                     if (item.buyNow() != null)
-                        sender.sendMessage(Component.text("§7Compra directa: §a" + item.buyNow() + " " + item.currency()));
-                    sender.sendMessage(Component.text("§7Pujas: §f" + item.bidCount()));
-                    sender.sendMessage(Component.text("§e/ah favorite " + item.id() + " §7— guardar/quitar favorito"));
+                        sender.sendMessage(Component.text("Compra directa: " + item.buyNow() + " " + item.currency()));
+                    sender.sendMessage(Component.text("Pujas: " + item.bidCount()));
+                    sender.sendMessage(Component.text("/ah favorite " + item.id() + " — guardar/quitar favorito"));
                 }));
                 return;
             }
@@ -98,11 +98,11 @@ public final class AuctionModule implements Module {
                 Player player = requirePlayer(sender);
                 if (player == null) return;
                 int id = parseInt(args[1]);
-                if (id <= 0) { sender.sendMessage(Component.text("§cID inválido.")); return; }
+                if (id <= 0) { sender.sendMessage(Component.text("ID inválido.")); return; }
                 auctions.toggleFavorite(player.getUniqueId(), id).whenComplete((added, failure) ->
                         plugin.runSync(() -> sender.sendMessage(Component.text(failure == null
-                                ? (added ? "§aSubasta añadida a favoritos." : "§eSubasta quitada de favoritos.")
-                                : "§cNo se pudo actualizar el favorito."))));
+                                ? (added ? "Subasta añadida a favoritos." : "Subasta quitada de favoritos.")
+                                : "No se pudo actualizar el favorito."))));
                 return;
             }
             if (args[0].equalsIgnoreCase("favorites")) {
@@ -111,20 +111,29 @@ public final class AuctionModule implements Module {
                 auctions.favorites(player.getUniqueId(), 20).whenComplete((list, failure) ->
                         plugin.runSync(() -> {
                             if (failure != null) {
-                                sender.sendMessage(Component.text("§cNo se pudieron consultar tus favoritos."));
+                                sender.sendMessage(Component.text("No se pudieron consultar tus favoritos."));
                                 return;
                             }
-                            sender.sendMessage(Component.text("§dTus subastas favoritas §7(" + list.size() + ")"));
+                            sender.sendMessage(Component.text("Tus subastas favoritas (" + list.size() + ")"));
                             for (AuctionService.Listing item : list) {
                                 BigDecimal shown = item.currentBid() == null ? item.startPrice() : item.currentBid();
-                                sender.sendMessage(Component.text("§f#" + item.id() + " §e" + item.amount()
-                                        + "x " + item.itemName() + " §7— §a" + shown
+                                sender.sendMessage(Component.text("#" + item.id() + " " + item.amount()
+                                        + "x " + item.itemName() + " — " + shown
                                         + " " + item.currency()));
                             }
                         }));
                 return;
             }
-            sender.sendMessage(Component.text("§7Uso: /ah [list [categoría]|view <id>|favorite <id>|favorites]"));
+            sender.sendMessage(Component.text("Uso: /ah [list [categoría]|view <id>|favorite <id>|favorites]"));
+        }
+
+        private long parseListingId(String value) {
+            try {
+                long parsed = Long.parseLong(value);
+                return parsed > 0 ? parsed : -1L;
+            } catch (NumberFormatException ignored) {
+                return -1L;
+            }
         }
 
         @Override
