@@ -185,7 +185,7 @@ public final class HomesModule implements Module {
                 return;
             }
             service.find(player.getUniqueId(), args[0]).whenComplete((home, failure) -> plugin.runSync(() -> {
-                if (!player.isOnline()) return;
+                if (!player.isOnline() || service == null) return;
                 if (failure != null) {
                     plugin.messenger().error(player, "homes.operation-failed");
                     return;
@@ -194,8 +194,9 @@ public final class HomesModule implements Module {
                     plugin.messenger().error(player, "homes.not-found", Messenger.p("name", args[0]));
                     return;
                 }
-                new ConfirmMenu(plugin, player, "gui.homes.confirm-delete", () ->
-                        service.delete(player.getUniqueId(), home.name()).whenComplete((deleted, deleteFailure) ->
+                new ConfirmMenu(plugin, player, "gui.homes.confirm-delete", () -> {
+                    if (service == null) return;
+                    service.delete(player.getUniqueId(), home.name()).whenComplete((deleted, deleteFailure) ->
                                 plugin.runSync(() -> {
                                     if (!player.isOnline()) return;
                                     if (deleteFailure != null) plugin.messenger().error(player, "homes.operation-failed");
@@ -204,8 +205,10 @@ public final class HomesModule implements Module {
                                                 "home.delete", home.id(), "SUCCESS", "name=" + home.name());
                                         plugin.messenger().ok(player, "homes.deleted", Messenger.p("name", home.name()));
                                     } else plugin.messenger().error(player, "homes.not-found", Messenger.p("name", home.name()));
-                                })), () -> HomesMenu.openFor(plugin, player, service),
-                        Messenger.p("name", home.name())).open();
+                                }));
+                }, () -> {
+                    if (service != null) HomesMenu.openFor(plugin, player, service);
+                }, Messenger.p("name", home.name())).open();
             }));
         }
 
