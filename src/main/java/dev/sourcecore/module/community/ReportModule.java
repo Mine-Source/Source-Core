@@ -83,7 +83,12 @@ public final class ReportModule implements Module {
             }
             cooldowns.put(reporter.getUniqueId(), now);
             Location location = target.getLocation();
-            String description = "Ubicación al reportar: " + location.getWorld().getName() + " "
+            UUID reporterId = reporter.getUniqueId();
+            String reporterName = reporter.getName();
+            UUID targetId = target.getUniqueId();
+            String targetName = target.getName();
+            String worldName = location.getWorld().getName();
+            String description = "Ubicación al reportar: " + worldName + " "
                     + location.getBlockX() + " " + location.getBlockY() + " " + location.getBlockZ();
             plugin.database().transaction(connection -> {
                 try (PreparedStatement count = connection.prepareStatement(
@@ -112,7 +117,7 @@ public final class ReportModule implements Module {
                     insert.setString(4, target.getName());
                     insert.setString(5, reason);
                     insert.setString(6, description);
-                    insert.setString(7, location.getWorld().getName());
+                    insert.setString(7, worldName);
                     insert.setDouble(8, location.getX());
                     insert.setDouble(9, location.getY());
                     insert.setDouble(10, location.getZ());
@@ -275,13 +280,15 @@ public final class ReportModule implements Module {
                     sender.sendMessage(Component.text("ID o resolución inválidos.", NamedTextColor.RED));
                     return;
                 }
+                UUID actorId = sender instanceof Player player ? player.getUniqueId() : null;
+                String actorName = sender.getName();
                 plugin.database().transaction(connection -> {
                     try (PreparedStatement update = connection.prepareStatement(
                             "UPDATE sourcecore_reports SET status='RESOLVED',resolution=?,assigned_uuid=?,assigned_name=?,updated_at=? "
                                     + "WHERE id=? AND status IN ('OPEN','IN_REVIEW')")) {
                         update.setString(1, resolution);
-                        update.setString(2, sender instanceof Player player ? player.getUniqueId().toString() : null);
-                        update.setString(3, sender.getName());
+                        update.setString(2, actorId == null ? null : actorId.toString());
+                        update.setString(3, actorName);
                         update.setLong(4, System.currentTimeMillis());
                         update.setLong(5, id);
                         return update.executeUpdate();
