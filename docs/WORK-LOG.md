@@ -603,3 +603,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Channel selection is transient per player and cleared on quit/module disable. Staff channel membership is permission-checked both when joining and sending; recipients are filtered by channel permissions.
 - Public channels are global, trade and help. This is an explicit `/ch` workflow and does not override the server's normal chat event pipeline.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Offline mail retention
+
+- Added a lifecycle-managed daily cleanup task that prunes only read or recipient-deleted mail older than 90 days.
+- Unread messages are never removed by retention. Cleanup runs through the SQLite transaction executor and is cancelled when the chat module stops.
+- No builds/tests/simulations run.
