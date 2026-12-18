@@ -3,6 +3,13 @@
 spawn:
   # Ordered permission groups: sourcecore.warp.spawn.group.<group>
   group-priority: []
+rtp:
+  # Empty means only the player's current world is eligible.
+  enabled-worlds: []
+  min-radius: 500
+  max-radius: 5000
+  max-attempts: 20
+  cooldown-seconds: 300
 tpa:
   expiry-seconds: 60
   cooldown-seconds: 30
