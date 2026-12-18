@@ -100,7 +100,8 @@ public final class MinionModule extends AbstractModule {
                                 dev.sourcecore.lang.Messenger.p("detail", message(failure)));
                         else if (collected != null && collected > 0) plugin.messenger().sendRaw(sender, "minions.collected",
                                 dev.sourcecore.lang.Messenger.p("amount", collected));
-                        else plugin.messenger().sendRaw(sender, "minions.empty-storage");
+                        else plugin.messenger().sendRaw(sender, collected != null && collected < 0
+                                ? "minions.not-found" : "minions.empty-storage");
                     }));
                 }
                 case "upgrade" -> {
