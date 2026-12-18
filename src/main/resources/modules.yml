@@ -16,7 +16,8 @@ modules:
   performance: true
   entity-limiter: true
   item-stacking: true
-  mob-stacking: true
+  # Cambia el comportamiento de aparición y recompensas; requiere activación explícita.
+  mob-stacking: false
   redstone-limiter: true
   # Desactivado por defecto: solo tiene sentido en servidores que quieran limitar bloques.
   block-limiter: false
