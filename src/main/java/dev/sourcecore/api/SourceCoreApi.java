@@ -8,6 +8,7 @@ import org.bukkit.entity.Player;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.Map;
 import java.util.Optional;
@@ -163,6 +164,9 @@ public interface SourceCoreApi {
     record EconomyTopBalance(String accountId, String playerName, BigDecimal balance) {
     }
 
+    record EconomyPlayer(UUID uuid, String name) {
+    }
+
     interface EconomyService {
         Collection<CurrencyInfo> currencies();
 
@@ -176,6 +180,10 @@ public interface SourceCoreApi {
 
         /** Creates missing player currency accounts exactly once, applying configured start balances. */
         CompletableFuture<Void> initializePlayer(UUID playerId);
+
+        CompletableFuture<Optional<EconomyPlayer>> player(String name);
+
+        CompletableFuture<Map<String, BigDecimal>> balances(UUID playerId);
 
         /** Newest-first journal entries touching the account. Limit is clamped to 1-100. */
         CompletableFuture<List<EconomyTransaction>> history(String accountId, String currencyId,
