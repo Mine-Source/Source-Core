@@ -150,3 +150,9 @@ La GUI de copias de seguridad permite restaurar la copia más reciente de un arc
 - Prueba con jugadores de prueba.
 - Observa avisos y comportamiento normal.
 - Revierte si afecta mecánicas legítimas.
+
+## Administrative audit journal
+
+SourceCore keeps an append-only SQLite audit journal for privileged operational changes. The `/sourcecore audit recent [amount]` command displays recent entries; `/sourcecore audit player <online-player> [amount]` filters by actor. Results are bounded to 100 rows and do not block the server thread while querying SQLite. The `sourcecore.audit` permission is granted to `sourcecore.admin` by default.
+
+The journal stores actor UUID/name (console is represented without a UUID), action, target, outcome, bounded details and timestamp. Retention removes records older than 90 days and caps the table at 100,000 rows. Audit storage is separate from economy ledger history; it does not replace transaction receipts or security event evidence.
