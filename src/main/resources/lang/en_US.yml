@@ -155,6 +155,10 @@ commands:
   sourcecore:
     alerts-line: "<dark_gray>[<severity>/<category>] <gray><message>"
     alerts-none: "<gray>No alerts recorded."
+    audit-header: "<aqua>Audit log: <white><count> entries"
+    audit-empty: "<gray>No audit entries found."
+    audit-usage: "<yellow>Usage: /sourcecore audit [recent [amount]|player <player> [amount]]"
+    audit-player-online-only: "<red>The player must be online to inspect their audit history."
     chunk-info: "<aqua>Chunk <white><world> [<x>, <z>]</white>: <white><total></white> tracked entities"
     chunks-line: "<dark_gray> - <white><world> <gray>[<x>, <z>] <white><total> <gray>entities (<category>)"
     chunks-none: "<green>No chunks with entity build-up."
