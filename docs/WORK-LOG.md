@@ -321,3 +321,13 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added the MobStacking editor to the Tools menu and the Modules manager right-click action; corrected English/Spanish labels for both locations and the module card.
 - Kept MobStacking disabled by default and retained the separate permanent reward listener for already-persisted stacks.
 - No build/tests/simulations run; programming continues before final QA.
+
+## 2026-12-18 — Optional economy-backed minion fuel
+
+- Added migration 25 for persisted fuel expiry and a durable per-minion fuel purchase journal.
+- Added configurable virtual fuel time, paid through the shared economy ledger. It is disabled by default; when enabled, owners use /minion refuel <id> <hours>, with a configurable currency, hourly price and maximum purchase duration.
+- Fuel purchases journal the exact expiry, duration, currency and cost before transfer. Stable operation IDs make retries idempotent; interrupted purchases recover immediately after restart. Minion removal is blocked while fuel, upgrade, purchase or collection operations remain pending.
+- Production cycles are compared with the persisted fuel expiry. Cycles covered by fuel produce into bounded storage; cycles without fuel are recorded as NO_FUEL and advance the schedule without generating resources or accumulating offline backlog.
+- GUI displays unlimited, remaining or empty fuel state. Added English/Spanish messages and configuration documentation.
+- This is economy-backed virtual fuel, not coal/item consumption. It is opt-in and does not alter existing minion behavior unless enabled.
+- No build/tests/simulations run; final QA remains deferred.
