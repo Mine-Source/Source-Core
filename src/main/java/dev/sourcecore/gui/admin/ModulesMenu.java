@@ -49,7 +49,11 @@ public final class ModulesMenu extends PagedMenu<Module> {
     @Override
     protected void onSelect(Module module, MenuItem.MenuClick click) {
         if (click.isRight()) {
-            new SettingsMenu(plugin, viewer, Ui.settingsCategory(module.id()), () -> new ModulesMenu(plugin, viewer)).open();
+            if (module.id().equals("mob-stacking")) {
+                new MobStackingMenu(plugin, viewer).open();
+            } else {
+                new SettingsMenu(plugin, viewer, Ui.settingsCategory(module.id()), () -> new ModulesMenu(plugin, viewer)).open();
+            }
             return;
         }
         boolean enable = !plugin.modules().isActive(module.id());
