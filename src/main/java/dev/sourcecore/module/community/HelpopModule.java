@@ -77,10 +77,12 @@ public final class HelpopModule implements Module {
                 return;
             }
             cooldowns.put(player.getUniqueId(), now);
+            UUID playerId = player.getUniqueId();
+            String playerName = player.getName();
             plugin.database().transaction(connection -> {
                 try (PreparedStatement count = connection.prepareStatement(
                         "SELECT COUNT(*) FROM sourcecore_helpop_tickets WHERE player_uuid=? AND status IN ('OPEN','IN_PROGRESS')")) {
-                    count.setString(1, player.getUniqueId().toString());
+                    count.setString(1, playerId.toString());
                     try (ResultSet rows = count.executeQuery()) {
                         if (rows.next() && rows.getInt(1) >= 3) return -1L;
                     }
@@ -89,8 +91,8 @@ public final class HelpopModule implements Module {
                 try (PreparedStatement insert = connection.prepareStatement(
                         "INSERT INTO sourcecore_helpop_tickets(player_uuid,player_name,subject,created_at,updated_at) VALUES(?,?,?,?,?)",
                         java.sql.Statement.RETURN_GENERATED_KEYS)) {
-                    insert.setString(1, player.getUniqueId().toString());
-                    insert.setString(2, player.getName());
+                    insert.setString(1, playerId.toString());
+                    insert.setString(2, playerName);
                     insert.setString(3, message.length() > 100 ? message.substring(0, 100) : message);
                     insert.setLong(4, now);
                     insert.setLong(5, now);
@@ -100,7 +102,7 @@ public final class HelpopModule implements Module {
                         id = keys.getLong(1);
                     }
                 }
-                insertMessage(connection, id, player.getUniqueId(), player.getName(), false, message, now);
+                insertMessage(connection, id, playerId, playerName, false, message, now);
                 return id;
             }).whenComplete((id, failure) -> plugin.runSync(() -> {
                 if (failure != null) {
@@ -133,6 +135,7 @@ public final class HelpopModule implements Module {
             }
             boolean staff = sender.hasPermission("sourcecore.helpop.manage");
             UUID actor = sender instanceof Player player ? player.getUniqueId() : null;
+            String actorName = sender.getName();
             plugin.database().transaction(connection -> {
                 String owner;
                 String status;
@@ -147,7 +150,7 @@ public final class HelpopModule implements Module {
                 }
                 if (!staff && (actor == null || !actor.toString().equals(owner))) return -1;
                 if (!status.equals("OPEN") && !status.equals("IN_PROGRESS")) return -2;
-                insertMessage(connection, id, actor, sender.getName(), staff, message, System.currentTimeMillis());
+                insertMessage(connection, id, actor, actorName, staff, message, System.currentTimeMillis());
                 try (PreparedStatement update = connection.prepareStatement(
                         "UPDATE sourcecore_helpop_tickets SET status='IN_PROGRESS',updated_at=?,"
                                 + "assigned_uuid=CASE WHEN ?=1 THEN COALESCE(assigned_uuid,?) ELSE assigned_uuid END,"
@@ -156,7 +159,7 @@ public final class HelpopModule implements Module {
                     update.setInt(2, staff ? 1 : 0);
                     update.setString(3, actor == null ? null : actor.toString());
                     update.setInt(4, staff ? 1 : 0);
-                    update.setString(5, staff ? sender.getName() : null);
+                    update.setString(5, staff ? actorName : null);
                     update.setLong(6, id);
                     update.executeUpdate();
                 }
