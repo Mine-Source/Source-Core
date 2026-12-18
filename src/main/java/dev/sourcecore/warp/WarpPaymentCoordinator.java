@@ -187,6 +187,7 @@ public final class WarpPaymentCoordinator {
         if (!recoveryInFlight.compareAndSet(false, true)) return CompletableFuture.completedFuture(0);
         CompletableFuture<Integer> recovery = plugin.database().supply(connection -> {
             List<Operation> operations = new ArrayList<>();
+            List<String> corruptIds = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT operation_id,owner_uuid,warp_name,escrow_id,amount,currency,beneficiary_account,state "
                             + "FROM sourcecore_warp_payment_operations WHERE state IN "
@@ -199,9 +200,22 @@ public final class WarpPaymentCoordinator {
                                 rows.getString(3), rows.getString(4), new BigDecimal(rows.getString(5)),
                                 rows.getString(6), rows.getString(7), rows.getString(8)));
                     } catch (RuntimeException corrupt) {
+                        String corruptId = rows.getString(1);
+                        if (corruptId != null && !corruptId.isBlank()) corruptIds.add(corruptId);
                         plugin.getLogger().log(Level.SEVERE, "Corrupt warp payment journal row; preserved for manual review.", corrupt);
                     }
                 }
+            }
+            try (PreparedStatement quarantine = connection.prepareStatement(
+                    "UPDATE sourcecore_warp_payment_operations SET state='MANUAL_REVIEW',updated_at=?,last_error=? "
+                            + "WHERE operation_id=? AND state IN ('PREPARED','RESERVED','TELEPORTING','TELEPORTED','REFUND_PENDING')")) {
+                for (String id : corruptIds) {
+                    quarantine.setLong(1, System.currentTimeMillis());
+                    quarantine.setString(2, "Corrupt journal data; manual database reconciliation required.");
+                    quarantine.setString(3, id);
+                    quarantine.addBatch();
+                }
+                if (!corruptIds.isEmpty()) quarantine.executeBatch();
             }
             return operations;
         }).thenCompose(operations -> {
