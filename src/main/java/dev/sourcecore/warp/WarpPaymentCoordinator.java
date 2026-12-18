@@ -185,6 +185,83 @@ public final class WarpPaymentCoordinator {
         };
     }
 
+    public record PaymentReview(String operationId, UUID owner, String warp, BigDecimal amount,
+                                String currency, String state, long updatedAt, String lastError) { }
+
+    public CompletableFuture<List<PaymentReview>> manualReview(int requestedLimit) {
+        int limit = Math.max(1, Math.min(50, requestedLimit));
+        return plugin.database().supply(connection -> {
+            List<PaymentReview> entries = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT operation_id,owner_uuid,warp_name,amount,currency,state,updated_at,last_error "
+                            + "FROM sourcecore_warp_payment_operations WHERE state='MANUAL_REVIEW' "
+                            + "ORDER BY updated_at ASC LIMIT ?")) {
+                query.setInt(1, limit);
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) {
+                        try {
+                            entries.add(new PaymentReview(rows.getString(1), UUID.fromString(rows.getString(2)),
+                                    rows.getString(3), new BigDecimal(rows.getString(4)), rows.getString(5),
+                                    rows.getString(6), rows.getLong(7), rows.getString(8)));
+                        } catch (RuntimeException corrupt) {
+                            plugin.getLogger().log(Level.SEVERE,
+                                    "Corrupt paid-warp manual-review row; it remains preserved.", corrupt);
+                        }
+                    }
+                }
+            }
+            return List.copyOf(entries);
+        });
+    }
+
+    /** Resolves an ambiguous crash only after staff verifies whether the player reached the destination. */
+    public CompletableFuture<Void> resolveManual(String operationId, boolean playerArrived) {
+        return find(operationId).thenCompose(operation -> {
+            if (operation == null || !"MANUAL_REVIEW".equals(operation.state())) {
+                return CompletableFuture.failedFuture(new IllegalStateException("Operation is not awaiting manual review."));
+            }
+            return plugin.api().economy().escrow(operation.escrow()).thenCompose(found -> {
+                if (found.isEmpty()) return CompletableFuture.failedFuture(
+                        new IllegalStateException("The payment escrow is missing; manual ledger reconciliation is required."));
+                EconomyEscrow escrow = found.get();
+                validateEscrow(operation, escrow);
+                if (playerArrived) {
+                    if ("REFUNDED".equals(escrow.state())) return CompletableFuture.failedFuture(
+                            new IllegalStateException("The escrow was already refunded; a separate recovery charge is required."));
+                    CompletableFuture<?> settlement;
+                    if ("SETTLED".equals(escrow.state())) {
+                        if (!EconomyAccounts.treasury().equals(escrow.beneficiaryAccount())) {
+                            return CompletableFuture.failedFuture(new IllegalStateException("Unexpected settlement beneficiary."));
+                        }
+                        settlement = CompletableFuture.completedFuture(null);
+                    } else if ("HELD".equals(escrow.state())) {
+                        settlement = plugin.api().economy().settle(operation.escrow(), EconomyAccounts.treasury(),
+                                "manual recovery: player arrived at warp " + operation.warp());
+                    } else {
+                        return CompletableFuture.failedFuture(new IllegalStateException("Unknown escrow state."));
+                    }
+                    return settlement.thenCompose(ignored -> transition(operationId, "MANUAL_REVIEW", "SETTLED",
+                            "Resolved by staff: player confirmed at destination.")).thenApply(changed -> {
+                        if (!changed) throw new IllegalStateException("Manual-review state changed concurrently.");
+                        return null;
+                    });
+                }
+                if ("SETTLED".equals(escrow.state())) return CompletableFuture.failedFuture(
+                        new IllegalStateException("The payment is already settled; refund requires a separate ledger correction."));
+                CompletableFuture<?> refund;
+                if ("REFUNDED".equals(escrow.state())) refund = CompletableFuture.completedFuture(null);
+                else if ("HELD".equals(escrow.state())) refund = plugin.api().economy().refund(operation.escrow(),
+                        "manual recovery: player did not reach warp " + operation.warp());
+                else return CompletableFuture.failedFuture(new IllegalStateException("Unknown escrow state."));
+                return refund.thenCompose(ignored -> transition(operationId, "MANUAL_REVIEW", "REFUNDED",
+                        "Resolved by staff: player confirmed not at destination.")).thenApply(changed -> {
+                    if (!changed) throw new IllegalStateException("Manual-review state changed concurrently.");
+                    return null;
+                });
+            });
+        });
+    }
+
     private static void validateEscrow(Operation operation, EconomyEscrow escrow) {
         String expectedOwner = EconomyAccounts.player(operation.owner());
         if (!operation.escrow().equals(escrow.id())
