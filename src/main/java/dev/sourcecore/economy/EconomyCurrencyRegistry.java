@@ -172,6 +172,27 @@ public final class EconomyCurrencyRegistry {
         return find(id).orElseThrow(() -> new IllegalArgumentException("Unknown economy currency: " + id));
     }
 
+    /** Fixed-width decimal key: lexical SQLite ordering is exact for non-negative balances. */
+    public static String balanceSortKey(BigDecimal value) {
+        if (value == null || value.signum() < 0) {
+            throw new IllegalArgumentException("Economy balance must be non-negative.");
+        }
+        BigDecimal normalized;
+        try {
+            normalized = value.setScale(8, java.math.RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException ex) {
+            throw new IllegalArgumentException("Economy balance exceeds eight decimal places.", ex);
+        }
+        if (normalized.precision() - normalized.scale() > 24) {
+            throw new IllegalArgumentException("Economy balance exceeds supported integral precision.");
+        }
+        String plain = normalized.toPlainString();
+        int separator = plain.indexOf('.');
+        String integral = separator < 0 ? plain : plain.substring(0, separator);
+        String fraction = separator < 0 ? "" : plain.substring(separator + 1);
+        return "0".repeat(24 - integral.length()) + integral + fraction + "0".repeat(8 - fraction.length());
+    }
+
     public static BigDecimal normalizeAmount(CurrencyInfo currency, BigDecimal amount) {
         if (amount == null || amount.signum() <= 0) {
             throw new IllegalArgumentException("Economy amount must be positive.");
