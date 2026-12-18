@@ -43,6 +43,7 @@ import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.sql.SQLException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -71,6 +72,8 @@ public final class SourceCorePlugin extends JavaPlugin {
     private PapiHook papiHook;
     private StorageSettings activeStorageSettings;
     private volatile boolean storageRestartPending;
+    private volatile BigDecimal economyMinTransfer = new BigDecimal("0.01");
+    private volatile BigDecimal economyTransferFeePercent = BigDecimal.ZERO;
 
     @Override
     public void onEnable() {
@@ -168,6 +171,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules.register(new CleanupModule(this));
         modules.register(new ProtectionModule(this));
 
+        refreshEconomyPolicy();
         api = new SourceCoreApiImpl(this);
         registerCoreServices();
         commands.register("core", new SourceCoreCommand(this));
@@ -268,6 +272,7 @@ public final class SourceCorePlugin extends JavaPlugin {
             return errors;
         }
         validateSettings();
+        refreshEconomyPolicy();
         storageRestartPending = activeStorageSettings != null
                 && !activeStorageSettings.equals(storageSettingsSnapshot());
         if (storageRestartPending) {
@@ -278,6 +283,36 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules.reconcile();
         modules.reloadActive();
         return errors;
+    }
+
+    public BigDecimal economyMinTransfer() {
+        return economyMinTransfer;
+    }
+
+    public BigDecimal economyTransferFeePercent() {
+        return economyTransferFeePercent;
+    }
+
+    private void refreshEconomyPolicy() {
+        YamlConfiguration economy = configs.get("economy.yml");
+        try {
+            BigDecimal minimum = new BigDecimal(economy.getString("min-transfer", "0.01"));
+            if (minimum.signum() < 0) throw new NumberFormatException("negative minimum");
+            economyMinTransfer = minimum;
+        } catch (RuntimeException invalid) {
+            economyMinTransfer = new BigDecimal("0.01");
+            getLogger().warning("economy.yml min-transfer is invalid; using 0.01.");
+        }
+        try {
+            BigDecimal fee = new BigDecimal(economy.getString("transfer-fee-percent", "0"));
+            if (fee.signum() < 0 || fee.compareTo(BigDecimal.valueOf(100)) > 0) {
+                throw new NumberFormatException("fee outside 0..100");
+            }
+            economyTransferFeePercent = fee;
+        } catch (RuntimeException invalid) {
+            economyTransferFeePercent = BigDecimal.ZERO;
+            getLogger().warning("economy.yml transfer-fee-percent is invalid; using 0.");
+        }
     }
 
     /** Programa una devolución al hilo principal sin fallar si el plugin ya está apagándose. */
