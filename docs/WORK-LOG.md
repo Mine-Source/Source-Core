@@ -556,3 +556,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Player warp travel reuses the shared safe teleport pipeline with its own permission and audit action. Visit counters are incremented transactionally.
 - Advanced Source-Warp features still pending: paid entry, ratings, favorites, categories/ranking, moderation/suspension, and richer GUI catalog.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Community/chat/warp async-safety review
+
+- Hardened new module DB boundaries: player UUID/name, permission decisions, world identifiers and destination coordinates are captured on the server thread before SQLite worker operations.
+- HelpOP owner notifications and report resolution notifications now perform Bukkit player lookups only after returning to the server thread.
+- Public warp tab-completion cache is invalidated on module shutdown and ignores stale asynchronous refreshes.
+- Player warp visits read the row before issuing the counter update, avoiding overlapping result-set mutation on the same SQLite connection.
+- RTP timeout cleanup cancels scheduled tasks on quit, cancellation and module disable.
+- Static review only. No compile/build/tests/simulations run.
