@@ -53,7 +53,8 @@ public final class TpaService {
             plugin.messenger().error(requester, "errors.no-permission");
             return false;
         }
-        if (target.hasPermission("sourcecore.warp.tpa.ignore")) {
+        if (target.hasPermission("sourcecore.warp.tpa.ignore")
+                || !target.hasPermission("sourcecore.warp.tpa.accept")) {
             plugin.messenger().error(requester, "tpa.ignored");
             return false;
         }
