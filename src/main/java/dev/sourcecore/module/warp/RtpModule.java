@@ -153,9 +153,13 @@ public final class RtpModule implements Module, Listener {
                 return;
             }
             clearSearch(id);
-            if (!player.hasPermission("sourcecore.warp.rtp.bypass")) cooldowns.put(id, System.currentTimeMillis());
-            homes.teleportLocation(player, safe, "sourcecore.warp.rtp.use", "rtp.teleport",
+            boolean accepted = homes.teleportLocation(player, safe, "sourcecore.warp.rtp.use", "rtp.teleport",
                     world.getName() + ":" + x + "," + y + "," + z);
+            if (accepted && !player.hasPermission("sourcecore.warp.rtp.bypass")) {
+                cooldowns.put(id, System.currentTimeMillis());
+            } else if (!accepted && player.isOnline()) {
+                player.sendMessage(Component.text("No se pudo iniciar el teletransporte.", NamedTextColor.RED));
+            }
         }));
     }
 
