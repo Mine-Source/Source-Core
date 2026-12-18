@@ -584,3 +584,18 @@ fuel:
 - `tpa.cooldown-seconds`: minimum delay between outgoing requests (0–3600 seconds).
 - `tpa.max-pending`: global pending request cap (1–2000).
 - Permissions: `sourcecore.warp.tpa.use`, `sourcecore.warp.tpa.accept`, and optional `sourcecore.warp.tpa.ignore`.
+
+## Cosmetics — cosmetics.yml
+
+The shared cosmetics catalog is configured in `cosmetics.yml`. Set the shared economy currency with `currency`, choose whether purchases equip automatically with `auto-equip-after-purchase`, then define entries under `catalog.<type>.<id>`.
+
+Each item supports:
+- `display`: player-facing item name (MiniMessage).
+- `value`: prefix/tag/message/title value (MiniMessage except chat color, which uses bounded legacy codes such as `&a`).
+- `subtitle`: optional join-title subtitle.
+- `price`: non-negative decimal amount in the selected currency.
+- `icon`: Bukkit item material.
+- `permission`: optional permission required to see and use the item.
+- `enabled`: whether it is available in the catalog.
+
+The importer may add missing supported catalog entries from SourceCosmetics/SourceChat. Review the generated backup before manually deleting imported entries.
