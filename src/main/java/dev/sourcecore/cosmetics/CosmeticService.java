@@ -46,7 +46,7 @@ public final class CosmeticService implements Listener {
     }
 
     public record Item(Type type, String id, String display, String value, String subtitle,
-                       BigDecimal price, Material icon, boolean enabled) { }
+                       BigDecimal price, Material icon, String permission, boolean enabled) { }
 
     public record Profile(Set<String> owned, Map<Type, String> equipped) {
         public Profile {
@@ -131,7 +131,9 @@ public final class CosmeticService implements Listener {
                     }
                     Material icon = Material.matchMaterial(entry.getString("icon", "NAME_TAG"));
                     if (icon == null || !icon.isItem() || icon.isAir()) icon = Material.NAME_TAG;
-                    items.put(id, new Item(type, id, display, value, subtitle, price, icon,
+                    String permission = bounded(entry.getString("permission", ""), 128);
+                    if (!permission.isEmpty() && !permission.matches("[a-zA-Z0-9._-]+")) permission = "";
+                    items.put(id, new Item(type, id, display, value, subtitle, price, icon, permission,
                             entry.getBoolean("enabled", true)));
                     total++;
                 }
@@ -151,6 +153,9 @@ public final class CosmeticService implements Listener {
     }
     public Profile profile(UUID owner) { return profiles.getOrDefault(owner, new Profile(Set.of(), Map.of())); }
     public boolean owns(UUID owner, Item item) { return item != null && profile(owner).owns(item.type(), item.id()); }
+    public boolean visibleTo(Player player, Item item) {
+        return item != null && (item.permission().isBlank() || player.hasPermission(item.permission()));
+    }
     public boolean equipped(UUID owner, Item item) {
         return item != null && item.id().equals(profile(owner).equippedId(item.type()));
     }
@@ -192,8 +197,8 @@ public final class CosmeticService implements Listener {
     }
 
     public CompletableFuture<EconomyOperationResult> buy(Player player, Item item) {
-        if (item == null || !item.enabled()) return CompletableFuture.failedFuture(
-                new IllegalArgumentException("Cosmetic is unavailable."));
+        if (item == null || !item.enabled() || !visibleTo(player, item)) return CompletableFuture.failedFuture(
+                new IllegalArgumentException("Cosmetic is unavailable or not permitted."));
         UUID owner = player.getUniqueId();
         if (owns(owner, item)) return CompletableFuture.completedFuture(EconomyOperationResult.ALREADY_APPLIED);
         String operationId = "cosmetic-buy:" + owner + ":" + item.type().name().toLowerCase(Locale.ROOT) + ":" + item.id();
@@ -224,7 +229,7 @@ public final class CosmeticService implements Listener {
     }
 
     public CompletableFuture<Boolean> equip(Player player, Item item) {
-        if (item == null || !item.enabled()) return CompletableFuture.completedFuture(false);
+        if (item == null || !item.enabled() || !visibleTo(player, item)) return CompletableFuture.completedFuture(false);
         UUID owner = player.getUniqueId();
         return plugin.database().transaction(connection -> {
             try (PreparedStatement owned = connection.prepareStatement(
