@@ -20,9 +20,9 @@ import java.util.logging.Level;
 
 /** Read-only, repeatable migration of the supported SourceCosmetics/SourceChat catalog and player state. */
 final class CosmeticLegacyImporter {
-    private static final long MAX_FILE_BYTES = 8L * 1024L * 1024L;
+    private static final long MAX_FILE_BYTES = 4L * 1024L * 1024L;
     private static final int MAX_PLAYERS = 100_000;
-    private static final int MAX_OWNED_PER_PLAYER = 500;
+    private static final int MAX_OWNED_PER_PLAYER = 5000;
 
     private CosmeticLegacyImporter() { }
 
@@ -248,7 +248,7 @@ final class CosmeticLegacyImporter {
         });
     }
 
-    private record LegacyYaml(Path path, String content, String fingerprint, YamlConfiguration yaml) { }
+    private record LegacyYaml(Path path, String fingerprint, YamlConfiguration yaml) { }
 
     private static LegacyYaml readLegacyYaml(SourceCorePlugin plugin, Path file) {
         if (Files.isSymbolicLink(file) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) return null;
@@ -263,7 +263,7 @@ final class CosmeticLegacyImporter {
             YamlConfiguration yaml = new YamlConfiguration();
             yaml.loadFromString(content);
             Path real = file.toRealPath(LinkOption.NOFOLLOW_LINKS);
-            return new LegacyYaml(real, content, java.util.HexFormat.of().formatHex(
+            return new LegacyYaml(real, java.util.HexFormat.of().formatHex(
                     java.security.MessageDigest.getInstance("SHA-256").digest(bytes)), yaml);
         } catch (IOException | InvalidConfigurationException | java.security.NoSuchAlgorithmException failure) {
             plugin.getLogger().log(Level.WARNING, "Could not parse legacy cosmetics file " + file.getFileName()
