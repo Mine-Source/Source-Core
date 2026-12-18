@@ -17,6 +17,7 @@ import dev.sourcecore.lang.Localization;
 import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.module.afk.AfkModule;
 import dev.sourcecore.module.economy.EconomyModule;
+import dev.sourcecore.module.economy.BankModule;
 import dev.sourcecore.module.guide.GuideModule;
 import dev.sourcecore.module.interactions.InteractionsModule;
 import dev.sourcecore.module.playerinfo.PlayerInfoModule;
@@ -156,6 +157,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(new CoreListener(this), this);
 
         modules.register(new EconomyModule(this));
+        modules.register(new BankModule(this));
         modules.register(new PlayerUtilitiesModule(this));
         modules.register(new PlayerInfoModule(this));
         modules.register(new PreferencesModule(this));
