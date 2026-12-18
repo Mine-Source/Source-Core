@@ -334,7 +334,9 @@ public final class Migrations {
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_audit_actor_time "
                             + "ON sourcecore_audit_log(actor_uuid,created_at DESC)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_audit_action_time "
-                            + "ON sourcecore_audit_log(action,created_at DESC)"))
+                            + "ON sourcecore_audit_log(action,created_at DESC)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_audit_created_at "
+                            + "ON sourcecore_audit_log(created_at DESC)"))
     );
 
     private Migrations() {
