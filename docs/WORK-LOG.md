@@ -669,3 +669,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 ## 2026-12-18 — Snapshot restore outcome correctness
 
 - Snapshot restore now reports/audits success only when every payload is decoded and the inventory application completes. Corrupt/incompatible snapshots retain the pre-restore backup and report failure instead of recording a false success.
+
+## 2026-12-18 — Persistent staff freeze
+
+- Added migration 41 and `player-freeze` module with `/freeze <jugador> [motivo]`, `/unfreeze <jugador>` and `/frozen`.
+- Supports online and previously seen offline players through PlayerRepository. Freeze state persists across restarts and is restored on join.
+- Frozen players can still chat, but movement, inventory changes, block interaction, item use/drop/pickup, combat, projectiles and fishing are blocked. Staff can bypass via `sourcecore.admin.freeze.bypass`.
+- Create/remove operations are audit logged without storing the moderation reason in audit details.
+- This is a SourceCore moderation freeze, not a replacement for LiteBans/AdvancedBan/LibertyBans punishment history.
+- No builds/tests/simulations run.
