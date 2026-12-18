@@ -497,3 +497,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Batched production revalidates amount, interval, fuel expiry, processed-cycle counter and next due timestamp inside the same SQLite transaction. Concurrent upgrade/refuel/pause/resume causes a safe no-op and fresh retry, not stale output or schedule drift.
 - Per-minion cycle journals retain the latest 1,000 terminal rows; PREPARED legacy deliveries are never pruned. Removing a minion deletes terminal cycle rows only after checking pending operation journals.
 - Initial storage display is clamped consistently with the database value. No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — mailbox and collection idempotency
+
+- Code head before this entry: bc4a9277bc51fb8689dcb7b846b1f73d9562c8b9. Re-fetch branch ref before further writes.
+- Mailbox idempotency identity is operation ID, owner, serialized payload hash and amount; source label is immutable provenance only. Recovery may use another label without conflict or duplicate delivery.
+- Minion collection retry first resumes an existing PREPARED collection journal, then returns empty only when no pending collection exists and stored amount is zero.
+- Corrupt collection/fuel journal entries are quarantined MANUAL_REVIEW and isolated from unrelated recovery. Minion deletion remains blocked while PREPARED or MANUAL_REVIEW operations reference it.
+- No builds/tests/simulations run.
