@@ -46,6 +46,12 @@ permissions:
   sourcecore.economy.auction.use:
     description: Consultar publicaciones y administrar favoritos de la casa de subastas
     default: true
+  sourcecore.warp.home.use:
+    description: Crear, listar y usar hogares personales
+    default: true
+  sourcecore.warp.home.unlimited:
+    description: No tener límite de hogares personales
+    default: op
   sourcecore.minions.use:
     description: Crear y administrar minions virtuales propios
     default: true
