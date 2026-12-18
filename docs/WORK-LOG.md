@@ -215,3 +215,13 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - This is the shared financial primitive for future auction bids, market purchases, bazaar orders, trader transactions and player-shop checkout. Those user-facing domains are not yet migrated or complete.
 - No build, tests, simulations or load tests were run. Comprehensive QA remains deferred until implementation freeze; workflows were not disabled or weakened.
 - PR #21 remains open Draft and unmerged; `main` unchanged.
+
+
+## 2026-12-18 — auction-house read-side migration slice
+
+- Audited the legacy Source-Economy auction service/module and confirmed the imported namespaced schema already contains listings, bid history and favorites. The read-side implementation uses those existing tables; no duplicate auction schema was introduced.
+- Added `AuctionService` with bounded listing queries, category validation, listing lookup and transactional favorite toggling/listing. Queries run through SourceCore's serialized SQLite executor.
+- Added the lifecycle-managed `auction-house` module, dependent on `economy`, with `/ah list`, `/ah view <id>`, `/ah favorite <id>` and `/ah favorites`.
+- Registered the module, enabled it in `modules.yml`, and declared `sourcecore.economy.auction.use`.
+- **Safety boundary:** listing, bidding, buy-now, cancellation, settlement and item movement are intentionally not enabled yet. They require a crash-recoverable multi-step saga coordinating escrow, auction state and mailbox delivery. Exposing those mutations before recovery is implemented could duplicate or lose currency/items.
+- No build, tests or simulations were run. Final QA remains deferred until implementation freeze; no workflows were disabled or weakened and `main` was not changed.
