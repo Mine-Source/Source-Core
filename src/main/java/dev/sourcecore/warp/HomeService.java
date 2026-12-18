@@ -504,6 +504,11 @@ public final class HomeService {
         }));
     }
 
+    /** Returns a safe landing spot only when its chunk is already loaded; never loads terrain. */
+    public Location findSafeLanding(Location target) {
+        return safeLocation(target);
+    }
+
     private Location safeLocation(Location target) {
         World world = target.getWorld();
         if (world == null) return null;
