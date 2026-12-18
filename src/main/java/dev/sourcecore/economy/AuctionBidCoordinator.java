@@ -11,7 +11,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -263,9 +262,6 @@ public final class AuctionBidCoordinator {
         }
         if ((snapshot.bidder() == null) != (snapshot.currentEscrowId() == null)) {
             throw new IllegalStateException("La publicación tiene un depósito inconsistente y requiere revisión.");
-        }
-        if (snapshot.bidder() != null && snapshot.currentEscrowId() == null) {
-            throw new IllegalStateException("Esta subasta contiene una puja heredada cuyo depósito requiere reconciliación administrativa.");
         }
         int decimals = plugin.api().economy().currency(snapshot.currency())
                 .orElseThrow(() -> new IllegalArgumentException("Moneda desconocida.")).decimals();
