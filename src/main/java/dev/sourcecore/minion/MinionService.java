@@ -861,6 +861,17 @@ public final class MinionService {
                     }
                 }
             }
+            long lastCycle = firstCycle + cycles - 1L;
+            long pruneBefore = lastCycle - 1_000L;
+            if (pruneBefore > 0) {
+                try (PreparedStatement prune = connection.prepareStatement(
+                        "DELETE FROM sourcecore_minion_operations WHERE minion_id=? AND cycle<? "
+                                + "AND state IN ('STORED','NO_FUEL','DELIVERED')")) {
+                    prune.setString(1, minion.id());
+                    prune.setLong(2, pruneBefore);
+                    prune.executeUpdate();
+                }
+            }
             return cycles;
         });
     }
