@@ -31,6 +31,12 @@ permissions:
   sourcecore.admin.snapshots:
     description: Crear, listar y restaurar snapshots de inventario
     default: op
+  sourcecore.admin.freeze:
+    description: Inmovilizar y liberar jugadores
+    default: op
+  sourcecore.admin.freeze.bypass:
+    description: Omitir las restricciones de inmovilización
+    default: op
   sourcecore.maintenance:
     description: Activar y gestionar el modo mantenimiento
     default: op
