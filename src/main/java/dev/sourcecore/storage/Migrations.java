@@ -411,7 +411,14 @@ public final class Migrations {
                             + "owner_uuid TEXT NOT NULL,ignored_uuid TEXT NOT NULL,created_at INTEGER NOT NULL,"
                             + "PRIMARY KEY(owner_uuid,ignored_uuid),CHECK(owner_uuid<>ignored_uuid))",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_chat_ignores_ignored "
-                            + "ON sourcecore_chat_ignores(ignored_uuid,owner_uuid)"))
+                            + "ON sourcecore_chat_ignores(ignored_uuid,owner_uuid)")),
+            new Migration(36, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_server_warps ("
+                            + "id TEXT PRIMARY KEY,name TEXT NOT NULL,name_key TEXT NOT NULL UNIQUE,world TEXT NOT NULL,"
+                            + "x REAL NOT NULL,y REAL NOT NULL,z REAL NOT NULL,yaw REAL NOT NULL,pitch REAL NOT NULL,"
+                            + "created_by TEXT NOT NULL,created_at INTEGER NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_warp_server_warps_created "
+                            + "ON sourcecore_warp_server_warps(created_at DESC)"))
     );
 
     private Migrations() {
