@@ -547,3 +547,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Minion command and GUI actions now record create/pause/resume/collect/refuel/upgrade/remove outcomes in the shared audit journal; raw exception messages are not copied into audit details.
 
 - Settings editor saves and failed writes are also captured in the shared audit journal with category/files/setting IDs; raw exception contents are excluded.
+
+## Resume checkpoint — 2026-12-18 — minion journal and row quarantine
+
+- Migration 27 adds `sourcecore_minions.health_state`, `last_error` and a due-work index.
+- Minion row mapping now validates UUIDs, world UUID, type, level, interval, production amount, cycle counters, timestamps and storage bounds. Invalid rows are disabled and quarantined as MANUAL_REVIEW; they are not deleted.
+- List/due queries isolate corrupt rows and continue with valid rows. Manual-review minions are excluded from summaries, scheduling and player modifications/removal.
+- Production, purchase, upgrade, fuel and collection recovery validate journal payloads and quarantine malformed records independently. Retry paths do not replay MANUAL_REVIEW financial operations.
