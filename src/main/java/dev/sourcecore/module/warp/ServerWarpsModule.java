@@ -208,6 +208,7 @@ public final class ServerWarpsModule implements Module {
             player.sendMessage(Component.text("El mundo de destino no está disponible.", NamedTextColor.RED));
             return;
         }
+        final World destinationWorld = world;
         String currency = plugin.configs().get("warps.yml").getString("economy.currency", "coins");
         if (currency != null) currency = currency.trim().toLowerCase(Locale.ROOT);
         if (currency == null || !currency.matches("[a-z0-9_-]{1,32}")) {
@@ -268,7 +269,7 @@ public final class ServerWarpsModule implements Module {
                     return;
                 }
                 homes.teleportLocationAsync(player,
-                        new Location(world, warp.home().x(), warp.home().y(), warp.home().z(),
+                        new Location(destinationWorld, warp.home().x(), warp.home().y(), warp.home().z(),
                                 warp.home().yaw(), warp.home().pitch()),
                         "sourcecore.warp.warp.use", "warp.teleport", warp.home().name())
                         .whenComplete((moved, teleportFailure) -> {
