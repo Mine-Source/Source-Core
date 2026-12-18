@@ -222,19 +222,24 @@ public final class EconomyModule implements Module {
             String from = EconomyAccounts.player(payer.getUniqueId());
             String to = EconomyAccounts.player(target.getUniqueId());
             String operationId = "pay:" + UUID.randomUUID();
-            economy.transfer(from, to, currency.id(), amount, operationId,
+            economy.pay(from, to, currency.id(), amount, operationId,
                     "player-pay:" + payer.getUniqueId() + "->" + target.getUniqueId())
-                    .whenComplete((result, failure) -> plugin.runSync(() -> {
+                    .whenComplete((payment, failure) -> plugin.runSync(() -> {
                         if (failure != null) {
                             plugin.getLogger().warning("Economy payment failed: " + failure.getMessage());
                             plugin.messenger().error(payer, "errors.internal");
                             return;
                         }
-                        if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                        if (payment.result() == EconomyOperationResult.INSUFFICIENT_FUNDS) {
                             plugin.messenger().error(payer, "errors.insufficient-funds");
                             return;
                         }
-                        String formatted = economy.format(currency.id(), amount);
+                        String formatted = economy.format(currency.id(), payment.amount());
+                        if (payment.fee().signum() > 0 || payment.tax().signum() > 0) {
+                            plugin.messenger().send(payer, "economy.pay-fees",
+                                    Messenger.p("fee", economy.format(currency.id(), payment.fee())),
+                                    Messenger.p("tax", economy.format(currency.id(), payment.tax())));
+                        }
                         plugin.messenger().send(payer, "economy.pay-sent",
                                 Messenger.p("amount", formatted), Messenger.p("player", target.getName()));
                         plugin.messenger().send(target, "economy.pay-received",
