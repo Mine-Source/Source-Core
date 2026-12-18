@@ -98,6 +98,7 @@ public final class SocialChatModule implements Module, Listener {
                 return;
             }
             UUID senderId = sender instanceof Player player ? player.getUniqueId() : null;
+            UUID targetId = target.getUniqueId();
             if (senderId == null) {
                 deliver(sender, senderId, target, message);
                 return;
@@ -105,7 +106,7 @@ public final class SocialChatModule implements Module, Listener {
             plugin.database().supply(connection -> {
                 try (PreparedStatement query = connection.prepareStatement(
                         "SELECT 1 FROM sourcecore_chat_ignores WHERE owner_uuid=? AND ignored_uuid=?")) {
-                    query.setString(1, target.getUniqueId().toString());
+                    query.setString(1, targetId.toString());
                     query.setString(2, senderId.toString());
                     try (ResultSet rows = query.executeQuery()) { return rows.next(); }
                 }
@@ -166,11 +167,13 @@ public final class SocialChatModule implements Module, Listener {
                 sender.sendMessage(Component.text("Espera un momento antes de enviar otro mensaje.", NamedTextColor.RED));
                 return;
             }
+            UUID playerId = player.getUniqueId();
+            UUID targetId = target.getUniqueId();
             plugin.database().supply(connection -> {
                 try (PreparedStatement query = connection.prepareStatement(
                         "SELECT 1 FROM sourcecore_chat_ignores WHERE owner_uuid=? AND ignored_uuid=?")) {
-                    query.setString(1, target.getUniqueId().toString());
-                    query.setString(2, player.getUniqueId().toString());
+                    query.setString(1, targetId.toString());
+                    query.setString(2, playerId.toString());
                     try (ResultSet rows = query.executeQuery()) { return rows.next(); }
                 }
             }).whenComplete((ignored, failure) -> plugin.runSync(() -> {
@@ -197,11 +200,12 @@ public final class SocialChatModule implements Module, Listener {
                 return;
             }
             if (args.length == 0 || args[0].equalsIgnoreCase("list")) {
+                UUID ownerId = player.getUniqueId();
                 plugin.database().supply(connection -> {
                     List<String> ignored = new ArrayList<>();
                     try (PreparedStatement query = connection.prepareStatement(
                             "SELECT ignored_uuid FROM sourcecore_chat_ignores WHERE owner_uuid=? ORDER BY created_at DESC LIMIT 100")) {
-                        query.setString(1, player.getUniqueId().toString());
+                        query.setString(1, ownerId.toString());
                         try (ResultSet rows = query.executeQuery()) { while (rows.next()) ignored.add(rows.getString(1)); }
                     }
                     return List.copyOf(ignored);
@@ -220,17 +224,19 @@ public final class SocialChatModule implements Module, Listener {
                 sender.sendMessage(Component.text("Indica un jugador conectado distinto a ti.", NamedTextColor.RED));
                 return;
             }
+            UUID ownerId = player.getUniqueId();
+            UUID ignoredId = target.getUniqueId();
             plugin.database().transaction(connection -> {
                 try (PreparedStatement query = connection.prepareStatement(
                         "SELECT 1 FROM sourcecore_chat_ignores WHERE owner_uuid=? AND ignored_uuid=?")) {
-                    query.setString(1, player.getUniqueId().toString());
-                    query.setString(2, target.getUniqueId().toString());
+                    query.setString(1, ownerId.toString());
+                    query.setString(2, ignoredId.toString());
                     try (ResultSet rows = query.executeQuery()) {
                         if (rows.next()) {
                             try (PreparedStatement delete = connection.prepareStatement(
                                     "DELETE FROM sourcecore_chat_ignores WHERE owner_uuid=? AND ignored_uuid=?")) {
-                                delete.setString(1, player.getUniqueId().toString());
-                                delete.setString(2, target.getUniqueId().toString());
+                                delete.setString(1, ownerId.toString());
+                                delete.setString(2, ignoredId.toString());
                                 delete.executeUpdate();
                             }
                             return false;
@@ -239,8 +245,8 @@ public final class SocialChatModule implements Module, Listener {
                 }
                 try (PreparedStatement insert = connection.prepareStatement(
                         "INSERT INTO sourcecore_chat_ignores(owner_uuid,ignored_uuid,created_at) VALUES(?,?,?)")) {
-                    insert.setString(1, player.getUniqueId().toString());
-                    insert.setString(2, target.getUniqueId().toString());
+                    insert.setString(1, ownerId.toString());
+                    insert.setString(2, ignoredId.toString());
                     insert.setLong(3, System.currentTimeMillis());
                     insert.executeUpdate();
                 }
