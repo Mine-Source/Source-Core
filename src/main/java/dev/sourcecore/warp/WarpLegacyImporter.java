@@ -71,13 +71,8 @@ public final class WarpLegacyImporter {
 
     private WarpLegacyImporter() { }
 
-    public static void importIfPresent(SourceCorePlugin plugin) {
-        try {
-            importHomes(plugin);
-        } catch (Exception failure) {
-            plugin.getLogger().log(Level.SEVERE,
-                    "SourceWarp data import failed. SourceCore will continue; the legacy database was not modified.", failure);
-        }
+    public static void importIfPresent(SourceCorePlugin plugin) throws Exception {
+        importHomes(plugin);
     }
 
     private static void importHomes(SourceCorePlugin plugin) throws Exception {
