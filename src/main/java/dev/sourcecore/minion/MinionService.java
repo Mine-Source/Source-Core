@@ -1350,18 +1350,20 @@ public final class MinionService {
         int interval = row.getInt(9);
         int amount = row.getInt(10);
         long lastCycle = row.getLong(11);
+        int enabled = row.getInt(12);
         long created = row.getLong(13);
         long next = row.getLong(14);
         int stored = row.getInt(15);
         int capacity = row.getInt(16);
         long fuelUntil = row.getLong(17);
         if (level < 1 || level > 10 || interval < 30 || interval > 86_400 || amount < 1 || amount > 64
-                || lastCycle < 0 || created <= 0 || next <= 0 || stored < 0 || capacity < 64
+                || lastCycle < 0 || (enabled != 0 && enabled != 1) || created <= 0 || next <= 0
+                || stored < 0 || capacity < 64
                 || capacity > 100_000 || stored > capacity || fuelUntil < 0) {
             throw new IllegalArgumentException("Minion numeric fields are outside supported bounds.");
         }
         return new Minion(id, owner, world, row.getInt(4), row.getInt(5), row.getInt(6), type,
-                level, interval, amount, lastCycle, row.getInt(12) == 1, created, next, stored, capacity, fuelUntil);
+                level, interval, amount, lastCycle, enabled == 1, created, next, stored, capacity, fuelUntil);
     }
 
     private record MinionCycle(String operationId, String minionId, long cycle, UUID owner, Type type, int amount, int intervalSeconds) { }
