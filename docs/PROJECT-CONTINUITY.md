@@ -577,3 +577,5 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Home deletion requires confirmation. Home creation, deletion, rename, favorite changes and successful teleports are written to AuditService.
 - No legacy Source-Warp database import has been implemented yet; do not claim full Warp parity. Remaining Warp features include costs/discounts, warmups/cooldowns, /back, TPA, RTP, spawn, server/player warps and portals.
 - No tests/builds/simulations run; continue programming before final QA.
+
+- Migration 29 stores one durable back location per player. HomesModule records previous locations for successful PlayerTeleportEvent transitions, and external teleports invalidate pending home/back requests so they cannot unexpectedly override a newer destination.
