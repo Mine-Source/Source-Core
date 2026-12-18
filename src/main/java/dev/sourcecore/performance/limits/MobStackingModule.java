@@ -171,7 +171,8 @@ public final class MobStackingModule extends AbstractModule implements Listener 
             return;
         }
 
-        radius = Math.max(1.0, Math.min(16.0, section.getDouble("merge-radius", 4.0)));
+        double configuredRadius = section.getDouble("merge-radius", 4.0);
+        radius = Double.isFinite(configuredRadius) ? Math.max(1.0, Math.min(16.0, configuredRadius)) : 4.0;
         maxStackSize = Math.max(2, Math.min(MAX_STACK_HARD_LIMIT,
                 section.getInt("max-stack-size", 64)));
         batchSize = Math.max(1, Math.min(256, section.getInt("batch-size", 64)));
