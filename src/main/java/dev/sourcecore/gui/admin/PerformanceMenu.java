@@ -7,9 +7,12 @@ import dev.sourcecore.gui.Menu;
 import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.performance.Diagnostics;
 import dev.sourcecore.performance.PerformanceModule;
+import dev.sourcecore.performance.PerformanceBudget;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+
+import java.util.Locale;
 
 /** Dashboard de rendimiento: TPS, MSPT, memoria, GC, CPU, chunks, entidades y mundos. */
 public final class PerformanceMenu extends Menu {
@@ -77,6 +80,22 @@ public final class PerformanceMenu extends Menu {
                     .lore(msg().itemLines(viewer, langWorldTotals + ".lore", Messenger.p("chunks", snap.loadedChunks()),
                             Messenger.p("entities", snap.entities()), Messenger.p("players", snap.onlinePlayers())))));
         }
+
+        PerformanceBudget budget = plugin.performanceBudget();
+        String adaptiveKey = langKey("adaptive", null, "gui.performance.adaptive", ".name", ".lore");
+        String tierName = budget.tier().name().toLowerCase(Locale.ROOT);
+        String tierLabel = msg().item(viewer, "gui.performance.adaptive." + tierName);
+        Material adaptiveMaterial = switch (budget.tier()) {
+            case NORMAL -> Material.EMERALD_BLOCK;
+            case DEGRADED -> Material.GOLD_BLOCK;
+            case CRITICAL -> Material.REDSTONE_BLOCK;
+        };
+        set(16, styled("adaptive", ItemBuilder.of(adaptiveMaterial)
+                .name(msg().item(viewer, adaptiveKey + ".name"))
+                .lore(msg().itemLines(viewer, adaptiveKey + ".lore",
+                        Messenger.p("tier", tierLabel),
+                        Messenger.p("reason", budget.reason()),
+                        Messenger.p("multiplier", (int) Math.round(budget.tier().workMultiplier() * 100.0))))));
 
         int slot = 19;
         for (PerformanceModule.WorldStats ws : perf.worldStats()) {
