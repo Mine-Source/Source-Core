@@ -25,3 +25,10 @@ storage:
   # Stored resources are virtual inventory units, not world entities.
   base-capacity: 576
   per-level-increase: 288
+
+fuel:
+  # Optional virtual fuel measured in production time and paid through the shared economy ledger.
+  enabled: false
+  currency: coins
+  cost-per-hour: "25"
+  max-hours-per-refuel: 168
