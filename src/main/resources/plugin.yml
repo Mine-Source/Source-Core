@@ -25,6 +25,9 @@ permissions:
   sourcecore.suggestions.manage:
     description: Cambiar el estado y responder sugerencias
     default: op
+  sourcecore.admin.notes:
+    description: Crear, consultar y eliminar notas privadas de jugadores
+    default: op
   sourcecore.maintenance:
     description: Activar y gestionar el modo mantenimiento
     default: op
