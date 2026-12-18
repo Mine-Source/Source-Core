@@ -251,3 +251,18 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - CI has started for the diagnostic head: Build and Release PR run `50225893276` queued; simulated-player PR run `50225893223` in progress; push-triggered simulated-player run `50225890668` queued. Inspect these exact-head runs and the updated artifact before any production behavior change.
 - PR #21 head `9a96135ede3ffb9717feaf6a65fe8b712064c210` passed Build and Release run `50222612564` and simulated-player load run `50222612554`. The latter completed its workload, SQLite integrity/persistence checks, and restart verification successfully.
 - No PRs merged; `main` unchanged. MobStacking is not certified; the six legacy feature domains have not yet been migrated into SourceCore.
+
+
+## Checkpoint 2026-12-18 — implementation-first sequencing
+
+- User explicitly changed the execution order: complete the SourceCore programming scope first; defer the comprehensive test/simulation/certification campaign until the implementation is functionally complete.
+- During implementation, retain only essential compile/static feedback and avoid spending work sessions repeatedly diagnosing full runtime/load-test failures. Do not hide or weaken workflows; let existing CI run, record failures, and return to them during the final assurance phase unless a failure blocks safe continued development.
+- Implementation order:
+  1. Finish shared core contracts and lifecycle: module/service registry, commands/permissions, storage/repositories/migrations, player/profile, localization, GUI, scheduler/platform capabilities, integration/event/audit APIs.
+  2. Finish SourceCore-native systems: adaptive performance protection, entity engine and item/mob stacking, native-first cleanup/alerts, exploit protection, block/redstone/hopper/piston/dispenser controls.
+  3. Migrate the six legacy domains into internal modules in this order: Economy (financial contracts), Warp (teleport), Admin (permissions/moderation), Chat, Cosmetics, Games. Each migration preserves command/permission/GUI/config/data behavior and includes an importer design; no legacy repository/data is deleted.
+  4. Implement minions only after economy transaction, storage and offline-idempotency contracts are in place.
+  5. Complete docs/config/locales and compatibility adapters; then freeze feature work and run the full test matrix.
+- Programming is not considered complete merely because interfaces or menu placeholders exist: each feature must have real command/event/service/GUI behavior, persistence, permissions, configuration, localization and safe module lifecycle as applicable.
+- Keep all work on PR branches. Do not merge or modify `main` without explicit approval. Keep a single canonical resume pointer in this file and append work-log checkpoints.
+- Current PR #21 head before this checkpoint: `4a0eafbd59a64b185917703fc56f5ef5ef0fc5eb`. Current PR #20 diagnostic commits are on `feature/sourcecore-mob-stacking`; its latest CI is still in progress. Comprehensive tests are deferred by the new sequencing policy; no production certification is claimed.
