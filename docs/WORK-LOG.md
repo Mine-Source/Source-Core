@@ -273,3 +273,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Minions now require configured purchase costs (defaults: miner 1000 coins, farmer 1500 coins). Purchase uses a dedicated economy escrow; the minion row and CREATED purchase state are inserted atomically, then escrow settles to the treasury.
 - Failed creation refunds held funds. Startup/tick recovery rolls back stale PREPARED/RESERVED purchases, completes CREATED purchases, recognizes already-settled escrow, and marks unexpected escrow states for manual review. Recovery ignores operations younger than five minutes to avoid racing an active purchase.
 - No test/build run; programming continues before final QA.
+
+
+## 2026-12-18 — Minion tiers and management GUI
+
+- Added a six-row minion management GUI. Players can create miner/farmer workers, pause/resume, remove, and upgrade from the inventory interface; command equivalents remain available.
+- Added `/minion upgrade <id>` with stable ledger operation IDs per minion/target level. The transfer to treasury is idempotent, and the DB level update can be safely retried if persistence fails after charging.
+- Upgrade policy is configurable: maximum level, base price and cost multiplier. Each level increases output per cycle (capped at 64) and reduces the cycle interval by 15 seconds (floor 30 seconds).
+- No build/tests run; continue implementation before QA.
