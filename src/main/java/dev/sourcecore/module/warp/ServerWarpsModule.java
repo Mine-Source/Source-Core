@@ -178,7 +178,7 @@ public final class ServerWarpsModule implements Module {
                 reserveUse(warp, player.getUniqueId(), bypassLimit).whenComplete((reserved, reserveFailure) -> plugin.runSync(() -> {
                     if (!active) {
                         pendingUses.remove(useKey);
-                        if (Boolean.TRUE.equals(reserved)) releaseUse(warp, player.getUniqueId(), !bypassLimit);
+                        if (Boolean.TRUE.equals(reserved)) releaseUse(warp, player.getUniqueId(), true);
                         return;
                     }
                     if (reserveFailure != null || !Boolean.TRUE.equals(reserved)) {
@@ -366,14 +366,12 @@ public final class ServerWarpsModule implements Module {
                 update.setString(1, warp.key());
                 if (update.executeUpdate() != 1) return false;
             }
-            if (warp.maxUses() > 0 && !bypassLimit) {
-                try (PreparedStatement update = connection.prepareStatement(
-                        "INSERT INTO sourcecore_warp_server_uses(warp_name,player_uuid,uses) VALUES(?,?,1) "
-                                + "ON CONFLICT(warp_name,player_uuid) DO UPDATE SET uses=uses+1")) {
-                    update.setString(1, warp.key());
-                    update.setString(2, playerId.toString());
-                    update.executeUpdate();
-                }
+            try (PreparedStatement update = connection.prepareStatement(
+                    "INSERT INTO sourcecore_warp_server_uses(warp_name,player_uuid,uses) VALUES(?,?,1) "
+                            + "ON CONFLICT(warp_name,player_uuid) DO UPDATE SET uses=uses+1")) {
+                update.setString(1, warp.key());
+                update.setString(2, playerId.toString());
+                update.executeUpdate();
             }
             return true;
         });
@@ -381,7 +379,7 @@ public final class ServerWarpsModule implements Module {
 
     private void releaseUse(WarpAccess warp, UUID player, boolean decrementUsage) {
         plugin.database().transaction(connection -> {
-            if (warp.maxUses() > 0 && decrementUsage) {
+            if (decrementUsage) {
                 try (PreparedStatement update = connection.prepareStatement(
                         "UPDATE sourcecore_warp_server_uses SET uses=MAX(0,uses-1) WHERE warp_name=? AND player_uuid=?")) {
                     update.setString(1, warp.key());
