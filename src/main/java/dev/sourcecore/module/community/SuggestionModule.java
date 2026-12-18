@@ -128,7 +128,7 @@ public final class SuggestionModule implements Module {
                         }
                     }
                     if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
-                            "suggestion.create", Long.toString(id), "SUCCESS", category + ": " + idea);
+                            "suggestion.create", Long.toString(id), "SUCCESS", "category=" + category);
                 }
             }));
         }
