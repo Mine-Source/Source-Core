@@ -554,3 +554,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Minion row mapping now validates UUIDs, world UUID, type, level, interval, production amount, cycle counters, timestamps and storage bounds. Invalid rows are disabled and quarantined as MANUAL_REVIEW; they are not deleted.
 - List/due queries isolate corrupt rows and continue with valid rows. Manual-review minions are excluded from summaries, scheduling and player modifications/removal.
 - Production, purchase, upgrade, fuel and collection recovery validate journal payloads and quarantine malformed records independently. Retry paths do not replay MANUAL_REVIEW financial operations.
+
+## Resume checkpoint — 2026-12-18 — latest minion data integrity
+
+- Current branch head: `e94c533d8183c26c12d1a95eec486cb4a7075ef7`.
+- Migration 27 is present and adds minion `health_state`, `last_error` and the bounded due-work index.
+- `MinionService.map` validates persisted UUIDs, world UUID, type, level, interval, amount, enabled flag, cycle, timestamps, storage and fuel bounds. List and due queries quarantine invalid rows transactionally and continue processing valid rows.
+- Quarantined minions are hidden from normal player lists/summaries, cannot be re-enabled, collected, upgraded, refueled or removed automatically. Manual review is required.
+- Production, purchase, upgrade, fuel and collection journals have independent corruption quarantine and retry guards. No tests/builds/simulations run.
