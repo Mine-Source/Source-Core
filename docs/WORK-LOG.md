@@ -642,3 +642,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Uses Bukkit's native gamerule storage, so the setting persists with each world and remains independent per world. Changes are permission-gated and audit logged.
 - Added Spanish and English messages and `sourcecore.world.gamerule`.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Generic per-world gamerule editor
+
+- Added `/worldrule [world] <rule> [value]` to query or set any native Bukkit GameRule independently for each loaded world.
+- Values are validated by Bukkit's native `World#setGameRuleValue`; invalid rules/values fail without mutation. Native world data persists the values.
+- Added tab completion for loaded worlds and available gamerules, audit records for changes, bilingual messages and shared `sourcecore.world.gamerule` permission.
+- `/sleepingpercentage` remains as a focused convenience command for the previously missing `playersSleepingPercentage` rule.
+- No builds/tests/simulations run.
