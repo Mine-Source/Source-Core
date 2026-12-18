@@ -856,3 +856,13 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Existing player-warp earnings are backfilled into the normalized per-currency ledger by migration 51; new paid earnings are credited by canonical warp ID.
 - Server warp lifetime usage counters now continue accumulating even when max_uses=0 or the user has bypass permission. The limit check is bypassed, but usage history is retained and failed teleports roll back the reservation.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Regional portals runtime
+
+- Added PortalsModule with world-indexed region lookup, block-entry detection, per-player/per-portal cooldowns, duplicate-trigger suppression, bounded portal count and overlap rejection.
+- Supports world spawn, imported custom spawn keys, explicit locations, public free server-warps and public active/unsuspended free player-warps as destinations. Destination custom permissions are enforced.
+- Paid portals use the shared durable escrow journal with target_type=PORTAL and settle to treasury; failed safe teleports refund. Portal deletion/edits are blocked while payments or teleports are unresolved.
+- Added /portal create/list/delete/enable/disable/destination/permission/cooldown/price administration.
+- Imported command, fill, particle, sound and insecure metadata remains preserved but is not executed/applied. Arbitrary portal commands are deliberately disabled until a separate allowlisted executor and effect budget exist. Paid destinations are rejected to prevent bypassing destination warp prices.
+- Added migration 52 for portal currency and payment target type.
+- No builds/tests/simulations run.
