@@ -76,9 +76,10 @@ public final class WarpPaymentsModule implements Module {
                     }
                     sender.sendMessage(Component.text("Pagos de warps que requieren revisión:", NamedTextColor.GOLD));
                     for (var entry : entries) {
-                        sender.sendMessage(Component.text(entry.operationId() + " | " + entry.owner()
-                                + " | " + entry.warp() + " | " + entry.amount() + " " + entry.currency()
-                                + " | " + entry.state() + " | " + entry.lastError(), NamedTextColor.YELLOW));
+                        sender.sendMessage(Component.text(entry.operationId() + " | " + entry.targetType()
+                                + " | " + entry.owner() + " | " + entry.warp() + " | "
+                                + entry.amount() + " " + entry.currency() + " | " + entry.state()
+                                + " | " + entry.lastError(), NamedTextColor.YELLOW));
                     }
                 }));
                 return;
