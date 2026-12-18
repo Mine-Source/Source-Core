@@ -2,6 +2,7 @@
 # Cada módulo es independiente. Al desactivar uno se liberan sus comandos, listeners y tareas.
 modules:
   economy: true
+  bank: true
   player-utilities: true
   player-info: true
   preferences: true
