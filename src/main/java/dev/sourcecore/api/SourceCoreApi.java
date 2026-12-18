@@ -7,6 +7,7 @@ import org.bukkit.entity.Player;
 
 import java.math.BigDecimal;
 import java.util.Collection;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.Map;
 import java.util.Optional;
@@ -145,7 +146,19 @@ public interface SourceCoreApi {
      * are lowercase registry keys. Callers must not block the server thread on returned futures.
      * Each mutation requires a stable operation ID; replaying the same operation is idempotent.
      */
+    record CurrencyInfo(String id, String name, String symbol, int decimals, BigDecimal startBalance,
+                        boolean transferable, boolean isDefault) {
+    }
+
     interface EconomyService {
+        Collection<CurrencyInfo> currencies();
+
+        Optional<CurrencyInfo> currency(String currencyId);
+
+        String defaultCurrency();
+
+        String format(String currencyId, BigDecimal amount);
+
         CompletableFuture<BigDecimal> balance(String accountId, String currencyId);
 
         /** Atomic account-to-account transfer. The internal mint/burn account is not a valid endpoint. */
