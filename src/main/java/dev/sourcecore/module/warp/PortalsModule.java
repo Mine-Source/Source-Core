@@ -24,6 +24,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -53,6 +55,7 @@ public final class PortalsModule implements Module {
 
     private final SourceCorePlugin plugin;
     private final Map<String, Portal> portals = new java.util.concurrent.ConcurrentSkipListMap<>();
+    private volatile Map<String, List<Portal>> portalsByWorld = Map.of();
     private final Map<String, Long> cooldowns = new ConcurrentHashMap<>();
     private final Map<UUID, Long> playerThrottle = new ConcurrentHashMap<>();
     private Listener listener;
@@ -81,6 +84,7 @@ public final class PortalsModule implements Module {
         listener = null;
         plugin.commands().unregisterAll(id());
         portals.clear();
+        portalsByWorld = Map.of();
         cooldowns.clear();
         playerThrottle.clear();
     }
@@ -120,8 +124,22 @@ public final class PortalsModule implements Module {
             else {
                 portals.clear();
                 for (Portal portal : loaded) portals.put(key(portal.name()), portal);
+                rebuildIndex();
             }
         });
+    }
+
+    private void rebuildIndex() {
+        Map<String, List<Portal>> grouped = new HashMap<>();
+        for (Portal portal : portals.values()) {
+            grouped.computeIfAbsent(key(portal.world()), ignored -> new ArrayList<>()).add(portal);
+        }
+        Map<String, List<Portal>> snapshot = new HashMap<>();
+        grouped.forEach((world, entries) -> {
+            entries.sort(Comparator.comparing(portal -> key(portal.name())));
+            snapshot.put(world, List.copyOf(entries));
+        });
+        portalsByWorld = Map.copyOf(snapshot);
     }
 
     private static Double nullableDouble(ResultSet rows, int index) throws SQLException {
@@ -157,7 +175,7 @@ public final class PortalsModule implements Module {
     private Portal portalAt(Location location) {
         if (location.getWorld() == null) return null;
         int x = location.getBlockX(), y = location.getBlockY(), z = location.getBlockZ();
-        for (Portal portal : portals.values()) {
+        for (Portal portal : portalsByWorld.getOrDefault(key(location.getWorld().getName()), List.of())) {
             if (portal.enabled() && portal.contains(location.getWorld().getName(), x, y, z)) return portal;
         }
         return null;
@@ -575,6 +593,7 @@ public final class PortalsModule implements Module {
                     "Portal inexistente o con pagos pendientes; resuelve los pagos antes de eliminarlo.", NamedTextColor.RED));
             else {
                 portals.remove(portalKey);
+                rebuildIndex();
                 cooldowns.keySet().removeIf(value -> value.endsWith(":" + portalKey));
                 sender.sendMessage(Component.text("Portal eliminado.", NamedTextColor.GREEN));
             }
@@ -637,6 +656,7 @@ public final class PortalsModule implements Module {
             if (failure != null) sender.sendMessage(Component.text("No se pudo guardar el portal: " + safeFailure(failure), NamedTextColor.RED));
             else {
                 portals.put(key(portal.name()), portal);
+                rebuildIndex();
                 sender.sendMessage(Component.text("Portal guardado: " + portal.name(), NamedTextColor.GREEN));
             }
         }));
