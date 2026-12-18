@@ -338,6 +338,7 @@ public final class MinionService {
     private CompletableFuture<Integer> recoverCollections() {
         return plugin.database().supply(connection -> {
             List<Collection> pending = new ArrayList<>();
+            List<String> invalidCollections = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT collection_id,owner,resource,amount FROM sourcecore_minion_collections "
                             + "WHERE state='PREPARED' ORDER BY created_at ASC LIMIT ?")) {
@@ -350,17 +351,28 @@ public final class MinionService {
                             UUID owner = UUID.fromString(rows.getString(2));
                             int amount = rows.getInt(4);
                             if (material == null || !material.isItem() || material.isAir() || amount <= 0) {
-                                plugin.getLogger().severe("Minion collection " + collectionId
-                                        + " has an invalid resource payload; preserved for manual recovery.");
+                                invalidCollections.add(collectionId);
                                 continue;
                             }
                             pending.add(new Collection(collectionId, owner, material, amount));
                         } catch (RuntimeException invalid) {
+                            invalidCollections.add(collectionId);
                             plugin.getLogger().log(java.util.logging.Level.SEVERE,
                                     "Minion collection " + collectionId + " has corrupt journal data; preserved for manual recovery.", invalid);
                         }
                     }
                 }
+            }
+            try (PreparedStatement quarantine = connection.prepareStatement(
+                    "UPDATE sourcecore_minion_collections SET state='MANUAL_REVIEW',updated_at=?,last_error=? "
+                            + "WHERE collection_id=? AND state='PREPARED'")) {
+                for (String invalidId : invalidCollections) {
+                    quarantine.setLong(1, System.currentTimeMillis());
+                    quarantine.setString(2, "Invalid resource payload or owner UUID; manual recovery required.");
+                    quarantine.setString(3, invalidId);
+                    quarantine.addBatch();
+                }
+                if (!invalidCollections.isEmpty()) quarantine.executeBatch();
             }
             return pending;
         }).thenCompose(pending -> {
