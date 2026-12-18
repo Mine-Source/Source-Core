@@ -18,6 +18,7 @@ import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.module.afk.AfkModule;
 import dev.sourcecore.module.economy.EconomyModule;
 import dev.sourcecore.module.economy.BankModule;
+import dev.sourcecore.module.economy.AuctionModule;
 import dev.sourcecore.module.economy.VaultModule;
 import dev.sourcecore.module.guide.GuideModule;
 import dev.sourcecore.module.interactions.InteractionsModule;
@@ -160,6 +161,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules.register(new EconomyModule(this));
         modules.register(new BankModule(this));
         modules.register(new VaultModule(this));
+        modules.register(new AuctionModule(this));
         modules.register(new PlayerUtilitiesModule(this));
         modules.register(new PlayerInfoModule(this));
         modules.register(new PreferencesModule(this));
