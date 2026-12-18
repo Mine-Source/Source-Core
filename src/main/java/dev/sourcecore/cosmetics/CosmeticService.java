@@ -9,8 +9,14 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import dev.sourcecore.util.Platform;
 import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Player;
+import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
@@ -64,7 +70,15 @@ public final class CosmeticService implements Listener {
     private volatile Map<Type, Map<String, Item>> catalog = Map.of();
     private final Map<UUID, Profile> profiles = new ConcurrentHashMap<>();
     private final Set<UUID> appliedGlow = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, ArrowTrail> arrowTrails = new HashMap<>();
     private volatile String currency = "coins";
+    private volatile boolean particlesEnabled;
+    private volatile boolean arrowTrailsEnabled;
+    private volatile int particlesPerPlayer = 4;
+    private volatile int maxTrackedProjectiles = 512;
+    private BukkitTask effectsTask;
+
+    private record ArrowTrail(AbstractArrow arrow, UUID owner, Particle particle) { }
     private volatile boolean autoEquip;
     private volatile boolean running;
     private volatile long generation;
@@ -88,6 +102,11 @@ public final class CosmeticService implements Listener {
         running = false;
         generation++;
         HandlerList.unregisterAll(this);
+        if (effectsTask != null) {
+            effectsTask.cancel();
+            effectsTask = null;
+        }
+        arrowTrails.clear();
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (appliedGlow.remove(player.getUniqueId()) && player.isGlowing()) player.setGlowing(false);
         }
@@ -106,6 +125,10 @@ public final class CosmeticService implements Listener {
             currency = configuredCurrency.toLowerCase(Locale.ROOT);
         }
         autoEquip = config.getBoolean("auto-equip-after-purchase", true);
+        particlesEnabled = config.getBoolean("effects.particles.enabled", true);
+        arrowTrailsEnabled = config.getBoolean("effects.arrow-trails.enabled", true);
+        particlesPerPlayer = Math.max(1, Math.min(24, config.getInt("effects.particles.count-per-player", 4)));
+        maxTrackedProjectiles = Math.max(1, Math.min(4096, config.getInt("effects.arrow-trails.max-tracked-projectiles", 512)));
         Map<Type, Map<String, Item>> next = new EnumMap<>(Type.class);
         int total = 0;
         ConfigurationSection root = config.getConfigurationSection("catalog");
@@ -146,6 +169,59 @@ public final class CosmeticService implements Listener {
             next.put(type, Map.copyOf(items));
         }
         catalog = Map.copyOf(next);
+        refreshEffectsTask();
+    }
+
+    private void refreshEffectsTask() {
+        if (effectsTask != null) {
+            effectsTask.cancel();
+            effectsTask = null;
+        }
+        if (running && (particlesEnabled || arrowTrailsEnabled)) {
+            effectsTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tickEffects, 5L, 5L);
+        }
+    }
+
+    private void tickEffects() {
+        if (!running) return;
+        if (particlesEnabled) {
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                Item item = equippedItem(player.getUniqueId(), Type.PARTICLE);
+                if (item == null || !visibleTo(player, item)) continue;
+                Particle particle = parseParticle(item.value());
+                if (particle == null) continue;
+                Location location = player.getLocation().add(0, 1.0, 0);
+                location.getWorld().spawnParticle(particle, location, particlesPerPlayer, 0.25, 0.35, 0.25, 0.0);
+            }
+        }
+        if (arrowTrailsEnabled && !arrowTrails.isEmpty()) {
+            var iterator = arrowTrails.entrySet().iterator();
+            while (iterator.hasNext()) {
+                ArrowTrail trail = iterator.next().getValue();
+                AbstractArrow arrow = trail.arrow();
+                if (!arrow.isValid() || arrow.isDead()) {
+                    iterator.remove();
+                    continue;
+                }
+                Location location = arrow.getLocation();
+                if (location.getWorld() == null || !location.getWorld().isChunkLoaded(
+                        location.getBlockX() >> 4, location.getBlockZ() >> 4)) {
+                    iterator.remove();
+                    continue;
+                }
+                location.getWorld().spawnParticle(trail.particle(), location, 1, 0, 0, 0, 0);
+            }
+        }
+    }
+
+    private static Particle parseParticle(String value) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            Particle particle = Particle.valueOf(value.trim().toUpperCase(Locale.ROOT));
+            return particle.getDataType() == Void.class ? particle : null;
+        } catch (IllegalArgumentException invalid) {
+            return null;
+        }
     }
 
     public String currency() { return currency; }
@@ -363,11 +439,28 @@ public final class CosmeticService implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
+        arrowTrails.entrySet().removeIf(entry -> entry.getValue().owner().equals(player.getUniqueId()));
         Item quit = equippedItem(player.getUniqueId(), Type.QUITMSG);
         if (quit != null && visibleTo(player, quit)) event.setQuitMessage(Platform.legacy(plugin.localization().parse(quit.value(),
                 Placeholder.unparsed("player", player.getName()))));
         appliedGlow.remove(player.getUniqueId());
         profiles.remove(player.getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onProjectileLaunch(ProjectileLaunchEvent event) {
+        if (!running || !arrowTrailsEnabled || !(event.getEntity() instanceof AbstractArrow arrow)
+                || !(arrow.getShooter() instanceof Player shooter)) return;
+        if (arrowTrails.size() >= maxTrackedProjectiles) return;
+        Item item = equippedItem(shooter.getUniqueId(), Type.ARROWTRAIL);
+        if (item == null || !visibleTo(shooter, item)) return;
+        Particle particle = parseParticle(item.value());
+        if (particle != null) arrowTrails.put(arrow.getUniqueId(), new ArrowTrail(arrow, shooter.getUniqueId(), particle));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onProjectileHit(ProjectileHitEvent event) {
+        arrowTrails.remove(event.getEntity().getUniqueId());
     }
 
     @SuppressWarnings("deprecation")
