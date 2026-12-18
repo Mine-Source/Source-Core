@@ -210,7 +210,7 @@ public final class PortalsModule implements Module {
             }
             Destination resolved = destination;
             String destinationType = portal.destType() == null ? "NONE" : portal.destType().toUpperCase(Locale.ROOT);
-            if ("SPAWN".equals(destinationType) || "WORLD_SPAWN".equals(destinationType)) {
+            if ("WORLD_SPAWN".equals(destinationType)) {
                 Location spawn = world.getSpawnLocation();
                 resolved = new Destination(world.getName(), spawn.getX(), spawn.getY(), spawn.getZ(),
                         spawn.getYaw(), spawn.getPitch(), "spawn", null);
@@ -291,9 +291,32 @@ public final class PortalsModule implements Module {
             return CompletableFuture.completedFuture(new Destination(portal.destWorld(), portal.destX(), portal.destY(),
                     portal.destZ(), portal.destYaw(), portal.destPitch(), portal.name(), null));
         }
-        if ("WORLD_SPAWN".equals(type) || "SPAWN".equals(type)) {
+        if ("WORLD_SPAWN".equals(type)) {
             String world = portal.destWorld() == null || portal.destWorld().isBlank() ? portal.world() : portal.destWorld();
-            return CompletableFuture.completedFuture(new Destination(world, 0, 0, 0, 0, 0, "spawn", null));
+            return CompletableFuture.completedFuture(new Destination(world, 0, 0, 0, 0, 0, "world-spawn", null));
+        }
+        if ("SPAWN".equals(type)) {
+            String preferred = portal.destRef() == null || portal.destRef().isBlank() ? "global" : key(portal.destRef());
+            return plugin.database().supply(connection -> {
+                List<String> candidates = new ArrayList<>();
+                candidates.add(preferred);
+                if (!"global".equals(preferred)) candidates.add("global");
+                if (portal.destWorld() != null && !portal.destWorld().isBlank()) {
+                    candidates.add("world:" + key(portal.destWorld()));
+                    candidates.add(key(portal.destWorld()));
+                }
+                for (String spawnKey : candidates) {
+                    try (PreparedStatement query = connection.prepareStatement(
+                            "SELECT world,x,y,z,yaw,pitch FROM sourcecore_warp_spawns WHERE spawn_key=?")) {
+                        query.setString(1, spawnKey);
+                        try (ResultSet row = query.executeQuery()) {
+                            if (row.next()) return new Destination(row.getString(1), row.getDouble(2), row.getDouble(3),
+                                    row.getDouble(4), row.getFloat(5), row.getFloat(6), "spawn", null);
+                        }
+                    }
+                }
+                return null;
+            });
         }
         if ("WARP".equals(type)) {
             return plugin.database().supply(connection -> {
