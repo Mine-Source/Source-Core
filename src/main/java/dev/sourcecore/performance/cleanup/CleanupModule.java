@@ -82,6 +82,7 @@ public final class CleanupModule extends AbstractModule {
     private static final int MAX_PENDING_CONFIRMATIONS = 32;
     /** Límite poka-yoke para que una vista previa no retenga cientos de miles de UUID en memoria. */
     private static final int MAX_PREVIEW_CANDIDATES = 20_000;
+    private static final int MAX_PREVIEW_SCANNED_ENTITIES = 100_000;
     /** Recursos valiosos protegidos también en instalaciones que conservan un performance.yml antiguo. */
     private static final Set<Material> SAFE_VALUABLE_ITEMS = Set.of(
             Material.DIAMOND, Material.EMERALD, Material.LAPIS_LAZULI, Material.REDSTONE, Material.COAL,
@@ -277,13 +278,19 @@ public final class CleanupModule extends AbstractModule {
         Map<EntityCategory, Integer> mobsProtected = new EnumMap<>(EntityCategory.class);
         List<UUID> candidateIds = new ArrayList<>();
         boolean exceedsSafeLimit = false;
+        int scannedEntities = 0;
         List<World> selectedWorlds = worlds(selection);
         Map<UUID, List<Location>> playerPositions = playerLocations(selectedWorlds, near);
         // Una sola pasada por mundo: evita construir y recorrer dos colecciones filtradas
         // (Items y LivingEntities) sobre la misma población de entidades.
         if (selection.items || !selection.mobs.isEmpty()) {
+            worldLoop:
             for (World world : selectedWorlds) {
                 for (Entity entity : world.getEntities()) {
+                    if (++scannedEntities > MAX_PREVIEW_SCANNED_ENTITIES) {
+                        exceedsSafeLimit = true;
+                        break worldLoop;
+                    }
                     if (selection.items && entity instanceof Item item) {
                         if (protectedItem(item, excluded, minAge) || nearPlayer(item, near, playerPositions)) {
                             itemsProtected++;
@@ -293,6 +300,7 @@ public final class CleanupModule extends AbstractModule {
                                 candidateIds.add(item.getUniqueId());
                             } else {
                                 exceedsSafeLimit = true;
+                                break worldLoop;
                             }
                         }
                     } else if (!selection.mobs.isEmpty() && entity instanceof LivingEntity mob) {
@@ -308,6 +316,7 @@ public final class CleanupModule extends AbstractModule {
                                 candidateIds.add(mob.getUniqueId());
                             } else {
                                 exceedsSafeLimit = true;
+                                break worldLoop;
                             }
                         }
                     }
@@ -336,7 +345,8 @@ public final class CleanupModule extends AbstractModule {
         }
         m.sendRaw(sender, "cleanup.preview-total", Messenger.p("count", preview.totalToRemove()));
         if (preview.exceedsSafeCandidateLimit()) {
-            m.error(sender, "cleanup.too-many", Messenger.p("limit", MAX_PREVIEW_CANDIDATES));
+            m.error(sender, "cleanup.preview-limit", Messenger.p("limit", MAX_PREVIEW_CANDIDATES),
+                    Messenger.p("scanned", MAX_PREVIEW_SCANNED_ENTITIES));
         }
     }
 
@@ -425,7 +435,8 @@ public final class CleanupModule extends AbstractModule {
                 Math.max(0L, (long) cfg().getInt("cleanup.item-min-age-seconds", 60)) * 20L);
         double configuredNear = cfg().getDouble("cleanup.protect-near-players-radius", 32.0);
         double near = Double.isFinite(configuredNear) ? Math.max(0.0, Math.min(256.0, configuredNear)) : 32.0;
-        int batch = Math.max(10, Math.min(2_000, cfg().getInt("cleanup.batch-size", 200)));
+        int configuredBatch = Math.max(10, Math.min(2_000, cfg().getInt("cleanup.batch-size", 200)));
+        int batch = plugin.performanceBudget().scaleWork(configuredBatch, 10);
 
         List<Entity> candidates = new ArrayList<>(candidateIds.size());
         for (UUID id : candidateIds) {
