@@ -26,12 +26,12 @@ public final class HomeService {
     public record Home(String id, UUID owner, String name, String world, double x, double y, double z,
                        float yaw, float pitch, String description, String icon, boolean favorite, long createdAt) { }
     private record BackLocation(String world, double x, double y, double z, float yaw, float pitch) { }
+    private record BackEntry(BackLocation location, String reason, long createdAt) { }
 
     private static final Map<Integer, List<int[]>> SAFE_OFFSETS = new ConcurrentHashMap<>();
 
     private final SourceCorePlugin plugin;
     private final Map<UUID, List<Home>> cache = new ConcurrentHashMap<>();
-    private final Map<UUID, BackLocation> backCache = new ConcurrentHashMap<>();
     private final java.util.Set<UUID> teleporting = ConcurrentHashMap.newKeySet();
     private final java.util.Set<UUID> internalTeleports = ConcurrentHashMap.newKeySet();
 
@@ -328,31 +328,54 @@ public final class HomeService {
     }
 
     public void back(Player player) {
+        back(player, 1);
+    }
+
+    /** History index is one-based: 1 is the most recent saved location. */
+    public void back(Player player, int historyIndex) {
         if (player == null || !player.isOnline()) return;
         if (!player.hasPermission("sourcecore.warp.back.use")) {
             plugin.messenger().error(player, "errors.no-permission");
             return;
         }
+        if (historyIndex < 1 || historyIndex > 50) {
+            plugin.messenger().error(player, "homes.back-invalid-index");
+            return;
+        }
         UUID owner = player.getUniqueId();
-        BackLocation cached = backCache.get(owner);
-        CompletableFuture<BackLocation> locationFuture = cached == null
-                ? plugin.database().supply(connection -> {
-                    try (PreparedStatement query = connection.prepareStatement(
-                            "SELECT world,x,y,z,yaw,pitch FROM sourcecore_warp_back WHERE owner=?")) {
-                        query.setString(1, owner.toString());
-                        try (ResultSet row = query.executeQuery()) {
-                            if (!row.next()) return null;
-                            BackLocation location = new BackLocation(row.getString(1), row.getDouble(2), row.getDouble(3),
-                                    row.getDouble(4), row.getFloat(5), row.getFloat(6));
-                            if (!validBack(location)) {
-                                plugin.getLogger().severe("Stored back location for " + owner
-                                        + " is corrupt; the row is preserved for manual review.");
-                                return null;
-                            }
-                            return location;
-                        }
+        CompletableFuture<BackLocation> locationFuture = plugin.database().supply(connection -> {
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT world,x,y,z,yaw,pitch FROM sourcecore_warp_back_history WHERE owner=? AND idx=?")) {
+                query.setString(1, owner.toString());
+                query.setInt(2, historyIndex - 1);
+                try (ResultSet row = query.executeQuery()) {
+                    if (row.next()) {
+                        BackLocation location = new BackLocation(row.getString(1), row.getDouble(2), row.getDouble(3),
+                                row.getDouble(4), row.getFloat(5), row.getFloat(6));
+                        if (validBack(location)) return location;
+                        plugin.getLogger().severe("Stored back history entry " + historyIndex + " for " + owner
+                                + " is corrupt; the row is preserved for manual review.");
+                        return null;
                     }
-                }) : CompletableFuture.completedFuture(cached);
+                }
+            }
+            if (historyIndex != 1) return null;
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT world,x,y,z,yaw,pitch FROM sourcecore_warp_back WHERE owner=?")) {
+                query.setString(1, owner.toString());
+                try (ResultSet row = query.executeQuery()) {
+                    if (!row.next()) return null;
+                    BackLocation location = new BackLocation(row.getString(1), row.getDouble(2), row.getDouble(3),
+                            row.getDouble(4), row.getFloat(5), row.getFloat(6));
+                    if (!validBack(location)) {
+                        plugin.getLogger().severe("Stored back location for " + owner
+                                + " is corrupt; the row is preserved for manual review.");
+                        return null;
+                    }
+                    return location;
+                }
+            }
+        });
         locationFuture.whenComplete((location, failure) -> plugin.runSync(() -> {
             if (!player.isOnline() || !plugin.modules().isActive("homes")) return;
             if (failure != null) {
@@ -372,34 +395,93 @@ public final class HomeService {
     public void clearTransient(UUID playerId) {
         if (playerId == null) return;
         cache.remove(playerId);
-        backCache.remove(playerId);
         teleporting.remove(playerId);
         internalTeleports.remove(playerId);
     }
 
     public void recordBack(UUID owner, Location location) {
+        recordBack(owner, location, "TELEPORT");
+    }
+
+    public void recordBack(UUID owner, Location location, String reason) {
         if (owner == null || location == null || location.getWorld() == null) return;
-        BackLocation back = new BackLocation(location.getWorld().getUID().toString(), location.getX(),
+        String normalizedReason = reason == null || reason.isBlank() ? "TELEPORT"
+                : reason.trim().toUpperCase(Locale.ROOT).substring(0, Math.min(32, reason.trim().length()));
+        var config = plugin.configs().get("warps.yml");
+        if ("DEATH".equals(normalizedReason) && !config.getBoolean("back.save-on-death", true)) return;
+        if (!"DEATH".equals(normalizedReason) && !config.getBoolean("back.save-on-teleport", true)) return;
+        BackLocation current = new BackLocation(location.getWorld().getUID().toString(), location.getX(),
                 location.getY(), location.getZ(), location.getYaw(), location.getPitch());
-        backCache.put(owner, back);
+        int maxHistory = Math.max(1, Math.min(50, config.getInt("back.history-size", 10)));
+        long now = System.currentTimeMillis();
         plugin.database().transaction(connection -> {
+            List<BackEntry> history = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT world,x,y,z,yaw,pitch,reason,created_at FROM sourcecore_warp_back_history "
+                            + "WHERE owner=? ORDER BY idx ASC LIMIT ?")) {
+                query.setString(1, owner.toString());
+                query.setInt(2, maxHistory);
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) {
+                        BackLocation saved = new BackLocation(rows.getString(1), rows.getDouble(2), rows.getDouble(3),
+                                rows.getDouble(4), rows.getFloat(5), rows.getFloat(6));
+                        if (validBack(saved)) history.add(new BackEntry(saved, rows.getString(7), rows.getLong(8)));
+                    }
+                }
+            }
+            if (!history.isEmpty()) {
+                BackEntry latest = history.get(0);
+                BackLocation previous = latest.location();
+                boolean sameLocation = previous.world().equals(current.world())
+                        && Math.abs(previous.x() - current.x()) < 0.01
+                        && Math.abs(previous.y() - current.y()) < 0.01
+                        && Math.abs(previous.z() - current.z()) < 0.01;
+                if (sameLocation && now - latest.createdAt() < 1_000L) return null;
+            }
+            history.add(0, new BackEntry(current, normalizedReason, now));
+            if (history.size() > maxHistory) history = new ArrayList<>(history.subList(0, maxHistory));
+            try (PreparedStatement delete = connection.prepareStatement(
+                    "DELETE FROM sourcecore_warp_back_history WHERE owner=?")) {
+                delete.setString(1, owner.toString());
+                delete.executeUpdate();
+            }
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_warp_back_history(owner,idx,world,x,y,z,yaw,pitch,reason,created_at) "
+                            + "VALUES(?,?,?,?,?,?,?,?,?,?)")) {
+                for (int index = 0; index < history.size(); index++) {
+                    BackEntry entry = history.get(index);
+                    BackLocation saved = entry.location();
+                    insert.setString(1, owner.toString());
+                    insert.setInt(2, index);
+                    insert.setString(3, saved.world());
+                    insert.setDouble(4, saved.x());
+                    insert.setDouble(5, saved.y());
+                    insert.setDouble(6, saved.z());
+                    insert.setFloat(7, saved.yaw());
+                    insert.setFloat(8, saved.pitch());
+                    insert.setString(9, entry.reason());
+                    insert.setLong(10, entry.createdAt());
+                    insert.addBatch();
+                }
+                insert.executeBatch();
+            }
             try (PreparedStatement upsert = connection.prepareStatement(
                     "INSERT INTO sourcecore_warp_back(owner,world,x,y,z,yaw,pitch,updated_at) VALUES(?,?,?,?,?,?,?,?) "
                             + "ON CONFLICT(owner) DO UPDATE SET world=excluded.world,x=excluded.x,y=excluded.y,z=excluded.z,"
                             + "yaw=excluded.yaw,pitch=excluded.pitch,updated_at=excluded.updated_at")) {
                 upsert.setString(1, owner.toString());
-                upsert.setString(2, back.world());
-                upsert.setDouble(3, back.x());
-                upsert.setDouble(4, back.y());
-                upsert.setDouble(5, back.z());
-                upsert.setFloat(6, back.yaw());
-                upsert.setFloat(7, back.pitch());
-                upsert.setLong(8, System.currentTimeMillis());
+                upsert.setString(2, current.world());
+                upsert.setDouble(3, current.x());
+                upsert.setDouble(4, current.y());
+                upsert.setDouble(5, current.z());
+                upsert.setFloat(6, current.yaw());
+                upsert.setFloat(7, current.pitch());
+                upsert.setLong(8, now);
                 upsert.executeUpdate();
             }
             return null;
         }).exceptionally(failure -> {
-            plugin.getLogger().warning("Could not persist back location for " + owner + ": "
+            plugin.getLogger().warning("Could not persist back history for " + owner + ": "
                     + failure.getClass().getSimpleName());
             return null;
         });
