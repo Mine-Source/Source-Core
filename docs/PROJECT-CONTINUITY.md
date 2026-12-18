@@ -424,3 +424,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Supported virtual outputs remain COBBLESTONE and WHEAT. No world blocks/crops are changed, no entities are spawned, and no chunks are loaded. Actual world-interaction modes and richer recipes remain unimplemented.
 - No builds/tests/simulations run. User requested programming first and tests last; continue implementation and static review without launching QA until programming freeze.
 - Next action: continue the SourceCore feature inventory/migration and complete the remaining auction item/funds lifecycle and legacy module contracts; do not merge to main.
+
+## Resume checkpoint — 2026-12-18 — automatic cleanup
+
+- Branch: integration/unified-platform-foundation; PR #21 remains open, Draft and unmerged. Code head before this documentation entry: 0d1fddf8aa3b99e9c806a59612f7f9a29c9468a8. Re-fetch the branch ref before the next edit.
+- Cleanup now supports optional automatic runs, disabled by default. Config: cleanup.auto.enabled, interval-minutes, countdown-seconds, world (empty means all loaded worlds), items and mobs.
+- Each automatic run uses the same bounded preview, candidate cap, valuable-item/proximity protections, final per-entity revalidation and adaptive batch execution as manual cleanup. Exceeding preview safety bounds skips the run; no partial destructive execution.
+- Countdown warnings are localized in English/Spanish and sent to online players (respecting notification preferences) and console. Manual cleanup remains preview-and-confirm.
+- Scheduler is replaced safely on reload and canceled on module shutdown; no test/build/simulation has been run.
+- Continue coding the remaining SourceCore systems and six legacy-domain migrations. Do not merge main or start final QA until programming freeze.
