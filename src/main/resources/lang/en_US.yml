@@ -1810,3 +1810,7 @@ bank:
   currency-mismatch: "<red>Bank accounts use different currencies."
   not-shared: "<red>Only shared accounts support members."
   owner-fixed: "<red>The account owner cannot be changed."
+
+mailbox:
+  full: "<yellow>Your inventory is full. Remaining items stay in the mailbox."
+  delivered: "<green>Received <white><amount></white> item(s) from your mailbox."
