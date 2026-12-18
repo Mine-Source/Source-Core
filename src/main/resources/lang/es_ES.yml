@@ -337,6 +337,7 @@ tpa:
 homes:
   name-prompt: "nombre del hogar"
   back-none: "<red>No tienes una ubicación anterior guardada."
+  back-invalid-index: "<red>Índice inválido. Usa /back <1-50>."
   spawn-not-set: "<red>Este mundo todavía no tiene un punto de aparición configurado."
   spawn-set: "<green>Punto de aparición actualizado: <white><key></white>."
   spawn-invalid-key: "<red>Clave inválida. Usa global o group:<grupo>."
