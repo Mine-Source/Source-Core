@@ -753,3 +753,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - HomeService.teleportLocation now returns boolean for immediate acceptance/rejection.
 - RTP only starts its cooldown after acceptance; rejected/busy teleports do not consume cooldown.
 - No tests/builds/simulations run.
+
+## Resume checkpoint — 2026-12-18 — player snapshots
+
+- Added migration 40 and `player-snapshots` module, enabled by default; permission `sourcecore.admin.snapshots`.
+- Commands: `/snapshot create <player> [reason]`, `/snapshot list <player>`, `/snapshot restore <player> <id> confirm`.
+- Snapshot captures storage/armor/offhand/ender chest with version-aware ItemStack bytes, max 8 MiB total and max 50 retained per target.
+- Restore validates owner UUID and all item payloads before mutation; writes automatic rollback snapshot first. Inventory interactions are locked during the restore window (15s hard timeout); disconnect/disable aborts.
+- Audit records snapshot IDs/actions only, not item contents. No tests/builds/simulations run.
