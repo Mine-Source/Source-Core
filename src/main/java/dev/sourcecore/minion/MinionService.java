@@ -538,14 +538,35 @@ public final class MinionService {
     private CompletableFuture<Integer> recoverFuelPurchases() {
         return plugin.database().supply(connection -> {
             List<FuelRecovery> pending = new ArrayList<>();
+            List<String> invalid = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT operation_id,owner,currency,cost FROM sourcecore_minion_fuel_operations "
                             + "WHERE state='PREPARED' ORDER BY created_at ASC LIMIT ?")) {
                 query.setInt(1, MAX_BATCH);
                 try (ResultSet rows = query.executeQuery()) {
-                    while (rows.next()) pending.add(new FuelRecovery(rows.getString(1), UUID.fromString(rows.getString(2)),
-                            rows.getString(3), new java.math.BigDecimal(rows.getString(4))));
+                    while (rows.next()) {
+                        String operationId = rows.getString(1);
+                        try {
+                            pending.add(new FuelRecovery(operationId, UUID.fromString(rows.getString(2)),
+                                    rows.getString(3), new java.math.BigDecimal(rows.getString(4))));
+                        } catch (RuntimeException corrupt) {
+                            invalid.add(operationId);
+                            plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                    "Minion fuel journal " + operationId + " is corrupt; manual recovery required.", corrupt);
+                        }
+                    }
                 }
+            }
+            try (PreparedStatement quarantine = connection.prepareStatement(
+                    "UPDATE sourcecore_minion_fuel_operations SET state='MANUAL_REVIEW',updated_at=?,last_error=? "
+                            + "WHERE operation_id=? AND state='PREPARED'")) {
+                for (String operationId : invalid) {
+                    quarantine.setLong(1, System.currentTimeMillis());
+                    quarantine.setString(2, "Invalid owner UUID or cost; manual recovery required.");
+                    quarantine.setString(3, operationId);
+                    quarantine.addBatch();
+                }
+                if (!invalid.isEmpty()) quarantine.executeBatch();
             }
             return pending;
         }).thenCompose(operations -> {
