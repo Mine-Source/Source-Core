@@ -79,6 +79,8 @@ public final class CosmeticService implements Listener {
     private BukkitTask effectsTask;
 
     private record ArrowTrail(AbstractArrow arrow, UUID owner, Particle particle) { }
+    private record Purchase(String id, UUID owner, Type type, String cosmeticId, String currency,
+                            BigDecimal amount, boolean autoEquip) { }
     private volatile boolean autoEquip;
     private volatile boolean running;
     private volatile long generation;
@@ -93,7 +95,9 @@ public final class CosmeticService implements Listener {
         running = true;
         CosmeticLegacyImporter.importCatalog(plugin);
         reload();
-        legacyImport = CosmeticLegacyImporter.importPlayers(plugin, this).thenApply(count -> (Void) null);
+        legacyImport = CosmeticLegacyImporter.importPlayers(plugin, this)
+                .thenCompose(count -> recoverPendingPurchases())
+                .thenApply(count -> (Void) null);
         Bukkit.getPluginManager().registerEvents(this, plugin);
         for (Player player : Bukkit.getOnlinePlayers()) refresh(player.getUniqueId());
     }
@@ -316,34 +320,135 @@ public final class CosmeticService implements Listener {
         if (item == null || !item.enabled() || !visibleTo(player, item)) return CompletableFuture.failedFuture(
                 new IllegalArgumentException("Cosmetic is unavailable or not permitted."));
         UUID owner = player.getUniqueId();
-        // Do not charge until the one-time legacy ownership import has completed successfully.
         return refresh(owner).thenCompose(ignored -> {
             if (owns(owner, item)) return CompletableFuture.completedFuture(EconomyOperationResult.ALREADY_APPLIED);
-            String operationId = "cosmetic-buy:" + owner + ":" + item.type().name().toLowerCase(Locale.ROOT) + ":" + item.id();
-            CompletableFuture<EconomyOperationResult> payment;
-            if (item.price().signum() == 0) {
-                payment = CompletableFuture.completedFuture(EconomyOperationResult.APPLIED);
-            } else {
-                payment = plugin.api().economy().transfer(EconomyAccounts.player(owner), EconomyAccounts.treasury(),
-                        currency, item.price(), operationId, "Cosmetic purchase " + item.type() + "/" + item.id());
-            }
-            return payment.thenCompose(result -> {
-                if (result != EconomyOperationResult.APPLIED && result != EconomyOperationResult.ALREADY_APPLIED) {
-                    return CompletableFuture.completedFuture(result);
+            return preparePurchase(owner, item).thenCompose(purchase -> purchase == null
+                    ? CompletableFuture.completedFuture(EconomyOperationResult.ALREADY_APPLIED)
+                    : settlePurchase(purchase));
+        }).thenCompose(result -> refreshIfOnline(owner).thenApply(ignored -> result));
+    }
+
+    private CompletableFuture<Purchase> preparePurchase(UUID owner, Item item) {
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement owned = connection.prepareStatement(
+                    "SELECT 1 FROM sourcecore_cosmetics_owned WHERE owner_uuid=? AND cosmetic_type=? AND cosmetic_id=?")) {
+                owned.setString(1, owner.toString());
+                owned.setString(2, item.type().name());
+                owned.setString(3, item.id());
+                try (ResultSet rows = owned.executeQuery()) {
+                    if (rows.next()) return null;
                 }
-                return plugin.database().transaction(connection -> {
-                    try (PreparedStatement insert = connection.prepareStatement(
-                            "INSERT OR IGNORE INTO sourcecore_cosmetics_owned(owner_uuid,cosmetic_type,cosmetic_id,created_at) VALUES(?,?,?,?)")) {
-                        insert.setString(1, owner.toString());
-                        insert.setString(2, item.type().name());
-                        insert.setString(3, item.id());
-                        insert.setLong(4, System.currentTimeMillis());
-                        insert.executeUpdate();
+            }
+            try (PreparedStatement pending = connection.prepareStatement(
+                    "SELECT purchase_id,owner_uuid,cosmetic_type,cosmetic_id,currency,amount,auto_equip,state "
+                            + "FROM sourcecore_cosmetics_purchases WHERE owner_uuid=? AND cosmetic_type=? AND cosmetic_id=? "
+                            + "AND state IN ('PREPARED','MANUAL_REVIEW') ORDER BY created_at DESC LIMIT 1")) {
+                pending.setString(1, owner.toString());
+                pending.setString(2, item.type().name());
+                pending.setString(3, item.id());
+                try (ResultSet rows = pending.executeQuery()) {
+                    if (rows.next()) {
+                        if ("MANUAL_REVIEW".equals(rows.getString(8))) {
+                            throw new java.sql.SQLException("Cosmetic purchase is quarantined for manual review.");
+                        }
+                        return new Purchase(rows.getString(1), UUID.fromString(rows.getString(2)),
+                                Type.valueOf(rows.getString(3)), rows.getString(4), rows.getString(5),
+                                new BigDecimal(rows.getString(6)), rows.getInt(7) != 0);
                     }
-                    if (autoEquip) equipWithin(connection, owner, item);
+                }
+            }
+            String purchaseId = UUID.randomUUID().toString();
+            long now = System.currentTimeMillis();
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_cosmetics_purchases(purchase_id,owner_uuid,cosmetic_type,cosmetic_id,"
+                            + "currency,amount,auto_equip,state,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'PREPARED',?,?)")) {
+                insert.setString(1, purchaseId);
+                insert.setString(2, owner.toString());
+                insert.setString(3, item.type().name());
+                insert.setString(4, item.id());
+                insert.setString(5, currency);
+                insert.setString(6, item.price().toPlainString());
+                insert.setInt(7, autoEquip ? 1 : 0);
+                insert.setLong(8, now);
+                insert.setLong(9, now);
+                insert.executeUpdate();
+            }
+            return new Purchase(purchaseId, owner, item.type(), item.id(), currency, item.price(), autoEquip);
+        });
+    }
+
+    private CompletableFuture<EconomyOperationResult> settlePurchase(Purchase purchase) {
+        String operationId = "cosmetic-buy:" + purchase.id();
+        return plugin.api().economy().transfer(EconomyAccounts.player(purchase.owner()), EconomyAccounts.treasury(),
+                purchase.currency(), purchase.amount(), operationId,
+                "Cosmetic purchase " + purchase.type() + "/" + purchase.cosmeticId())
+                .thenCompose(result -> plugin.database().transaction(connection -> {
+                    String state;
+                    String error = null;
+                    if (result == EconomyOperationResult.APPLIED || result == EconomyOperationResult.ALREADY_APPLIED) {
+                        try (PreparedStatement insert = connection.prepareStatement(
+                                "INSERT OR IGNORE INTO sourcecore_cosmetics_owned(owner_uuid,cosmetic_type,cosmetic_id,created_at) VALUES(?,?,?,?)")) {
+                            insert.setString(1, purchase.owner().toString());
+                            insert.setString(2, purchase.type().name());
+                            insert.setString(3, purchase.cosmeticId());
+                            insert.setLong(4, System.currentTimeMillis());
+                            insert.executeUpdate();
+                        }
+                        Item current = item(purchase.type(), purchase.cosmeticId());
+                        if (purchase.autoEquip() && current != null) equipWithin(connection, purchase.owner(), current);
+                        state = "COMPLETED";
+                    } else if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                        state = "FAILED";
+                        error = "Insufficient funds; no ownership was granted.";
+                    } else {
+                        state = "MANUAL_REVIEW";
+                        error = "Unexpected economy result: " + result;
+                    }
+                    try (PreparedStatement update = connection.prepareStatement(
+                            "UPDATE sourcecore_cosmetics_purchases SET state=?,updated_at=?,last_error=? "
+                                    + "WHERE purchase_id=? AND state='PREPARED'")) {
+                        update.setString(1, state);
+                        update.setLong(2, System.currentTimeMillis());
+                        update.setString(3, error);
+                        update.setString(4, purchase.id());
+                        update.executeUpdate();
+                    }
                     return result;
-                }).thenCompose(saved -> refreshIfOnline(owner).thenApply(ignoredRefresh -> saved));
-            });
+                }));
+    }
+
+    private CompletableFuture<Integer> recoverPendingPurchases() {
+        return plugin.database().supply(connection -> {
+            List<Purchase> pending = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT purchase_id,owner_uuid,cosmetic_type,cosmetic_id,currency,amount,auto_equip "
+                            + "FROM sourcecore_cosmetics_purchases WHERE state='PREPARED' ORDER BY created_at ASC LIMIT 100");
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    try {
+                        pending.add(new Purchase(rows.getString(1), UUID.fromString(rows.getString(2)),
+                                Type.valueOf(rows.getString(3)), rows.getString(4), rows.getString(5),
+                                new BigDecimal(rows.getString(6)), rows.getInt(7) != 0));
+                    } catch (RuntimeException corrupt) {
+                        plugin.getLogger().log(Level.SEVERE,
+                                "Corrupt cosmetic purchase journal row was preserved for manual review.", corrupt);
+                    }
+                }
+            }
+            return pending;
+        }).thenCompose(pending -> {
+            CompletableFuture<Integer> chain = CompletableFuture.completedFuture(0);
+            for (Purchase purchase : pending) {
+                chain = chain.thenCompose(count -> settlePurchase(purchase).handle((result, failure) -> {
+                    if (failure != null) {
+                        plugin.getLogger().log(Level.SEVERE,
+                                "Cosmetic purchase recovery remains pending for " + purchase.id(), failure);
+                        return count;
+                    }
+                    return count + 1;
+                }));
+            }
+            return chain;
         });
     }
 
