@@ -55,6 +55,9 @@ public final class CosmeticService implements Listener {
     public record Item(Type type, String id, String display, String value, String subtitle,
                        BigDecimal price, Material icon, String permission, boolean enabled) { }
 
+    public record PurchaseStatus(String purchaseId, String state, String currency, BigDecimal amount,
+                                 String lastError, long updatedAt) { }
+
     public record Profile(Set<String> owned, Map<Type, String> equipped) {
         public Profile {
             owned = Set.copyOf(owned);
@@ -519,6 +522,27 @@ public final class CosmeticService implements Listener {
             equipWithin(connection, owner, item);
             return true;
         })).thenCompose(changed -> refresh(owner).thenApply(ignored -> changed));
+    }
+
+    public CompletableFuture<Optional<PurchaseStatus>> purchaseStatus(UUID owner, Type type, String id) {
+        if (owner == null || type == null || id == null) return CompletableFuture.completedFuture(Optional.empty());
+        return plugin.database().supply(connection -> {
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT purchase_id,state,currency,amount,last_error,updated_at FROM sourcecore_cosmetics_purchases "
+                            + "WHERE owner_uuid=? AND cosmetic_type=? AND cosmetic_id=? ORDER BY created_at DESC LIMIT 1")) {
+                query.setString(1, owner.toString());
+                query.setString(2, type.name());
+                query.setString(3, id);
+                try (ResultSet rows = query.executeQuery()) {
+                    if (!rows.next()) return Optional.empty();
+                    BigDecimal amount;
+                    try { amount = new BigDecimal(rows.getString(4)); }
+                    catch (RuntimeException invalid) { amount = BigDecimal.ZERO; }
+                    return Optional.of(new PurchaseStatus(rows.getString(1), rows.getString(2), rows.getString(3),
+                            amount, rows.getString(5), rows.getLong(6)));
+                }
+            }
+        });
     }
 
     public CompletableFuture<Boolean> grant(UUID owner, Item item) {
