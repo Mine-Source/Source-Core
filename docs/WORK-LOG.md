@@ -426,3 +426,5 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added shared audit entries for privileged inspection of another player's vault and page-unlock attempts, including success/failure, target UUID, page and paid/free mode.
 - Failure records store only exception class, not raw exception messages or potentially sensitive database details.
 - Added chronological index to the audit journal for recent-history queries and retention pruning.
+
+- Extended audit coverage to minion create/pause/resume/collect/refuel/upgrade/remove actions from both commands and GUI, including outcome and bounded non-sensitive context.
