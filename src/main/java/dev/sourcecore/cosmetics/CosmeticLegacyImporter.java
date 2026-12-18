@@ -142,7 +142,11 @@ final class CosmeticLegacyImporter {
                         CosmeticService.Type type = parseType(rawType);
                         String id = equipped.getString(rawType);
                         if (type != null && id != null && service.item(type, id) != null) {
-                            equippedItems.add(new Owned(type, id.toLowerCase(Locale.ROOT)));
+                            Owned equippedItem = new Owned(type, id.toLowerCase(Locale.ROOT));
+                            equippedItems.add(equippedItem);
+                            // In the legacy plugin, zero-price items could be equipped without an explicit owned row.
+                            // Treat an equipped item as owned so paid legacy selections remain valid after migration too.
+                            if (!ownedItems.contains(equippedItem)) ownedItems.add(equippedItem);
                         }
                     }
                 }
