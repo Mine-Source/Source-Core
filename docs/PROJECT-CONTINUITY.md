@@ -901,3 +901,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Module is enabled in modules.yml and registered by SourceCorePlugin. No duplicate command ownership remains in ServerWarpsModule.
 - ModuleManager starts recovery when Economy is active, including direct enable and reconcile/reload paths.
 - No tests/builds/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-18 — payment recovery concurrency
+
+- Code head before this checkpoint: d941195c9dd576e6e62f3de01bd7701fbb91a03a; docs commit follows.
+- Payment recovery scans only journal rows idle for at least five minutes and runs no overlapping scan. WarpPaymentsModule retries stale work every minute.
+- A reserve operation that completes after its PREPARED journal row was recovered is immediately refunded, avoiding orphaned escrow.
+- Enabling Economy now reconciles dependent modules so the independent WarpPaymentsModule starts and its periodic recovery task is active.
+- No tests/builds/simulations/merge performed.
