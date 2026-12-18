@@ -78,3 +78,9 @@ Auction bids use a dedicated escrow per bid, never the legacy shared `escrow:AH`
 On startup, unfinished bid operations are replayed in bounded batches. Uncommitted reservations are refunded; applied bids complete the previous-bid refund. If an escrow is missing, settled unexpectedly, or does not match the bidder recorded in auction history, recovery fails closed and leaves the operation for manual review.
 
 Imported auctions with an existing bidder but no per-bid escrow reference cannot accept further bids until the legacy shared escrow is reconciled. The new workflow does not guess ownership or split the old shared balance. Buy-now, listing creation, cancellation, expiry settlement and item movement are not enabled by the bid implementation.
+
+## Mailbox delivery idempotency
+
+Mailbox enqueue operations are idempotent by operation ID, owner, serialized item payload hash and amount. The source string is provenance metadata and is not part of the idempotency identity; a recovery worker may use a different source label without creating a second delivery or conflicting with an already accepted operation. The original receipt source remains unchanged.
+
+Player delivery uses a claim-token handshake: the claim and inventory baseline are persisted before inventory mutation, inventory tokens are reconciled before pending rows are acknowledged, and ambiguous claims are quarantined rather than reissued. This avoids blindly duplicating items after an interrupted delivery.
