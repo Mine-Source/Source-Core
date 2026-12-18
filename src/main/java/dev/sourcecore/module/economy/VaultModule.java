@@ -93,6 +93,10 @@ public final class VaultModule implements Module, Listener {
     }
 
     private void openPage(Player viewer, UUID owner, String ownerName, int page) {
+        if (!viewer.getUniqueId().equals(owner) && plugin.audit() != null) {
+            plugin.audit().record(viewer.getUniqueId(), viewer.getName(), "vault.inspect", owner.toString(),
+                    "INFO", "Inspected vault page " + page + " for " + ownerName + ".");
+        }
         if (page < 1 || page > service.maxPages()) {
             plugin.messenger().error(viewer, "vault.invalid-page",
                     Messenger.p("max", service.maxPages()));
@@ -453,6 +457,9 @@ public final class VaultModule implements Module, Listener {
             service.unlock(payer.getUniqueId(), owner, page, free, payer.getName())
                     .whenComplete((unlocked, failure) -> plugin.runSync(() -> {
                         if (failure != null) {
+                            if (plugin.audit() != null) plugin.audit().record(payer.getUniqueId(), payer.getName(),
+                                    "vault.page.unlock", owner.toString(), "FAILURE", "page=" + page
+                                            + ", free=" + free + ", failure=" + failure.getMessage());
                             if (hasCause(failure, "insufficient-funds")) {
                                 plugin.messenger().error(payer, "vault.insufficient");
                             } else {
@@ -462,6 +469,8 @@ public final class VaultModule implements Module, Listener {
                             return;
                         }
                         if (Boolean.TRUE.equals(unlocked)) {
+                            if (plugin.audit() != null) plugin.audit().record(payer.getUniqueId(), payer.getName(),
+                                    "vault.page.unlock", owner.toString(), "SUCCESS", "page=" + page + ", free=" + free);
                             plugin.messenger().send(payer, "vault.unlocked", Messenger.p("page", page));
                         } else {
                             plugin.messenger().send(payer, "vault.already-unlocked", Messenger.p("page", page));
