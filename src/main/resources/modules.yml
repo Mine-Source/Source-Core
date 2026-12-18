@@ -14,6 +14,7 @@ modules:
   homes: true
   warps: true
   player-warps: true
+  warp-payments: true
   rtp: true
   tpa: true
   economy: true
