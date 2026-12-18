@@ -311,6 +311,10 @@ gui:
     disabled-worlds:
       name: "<red>Excluded worlds"
       lore: "<gray>Excluded worlds: <white><count>\n<yellow>Select to toggle."
+  audit:
+    entry:
+      name: "<aqua><action> <dark_gray>| <white><outcome>"
+    title: "<dark_aqua>Audit journal"
   alerts:
     clear:
       lore: "<gray>Deletes all stored alerts."
