@@ -3,6 +3,7 @@
 modules:
   reports: true
   helpop: true
+  suggestions: true
   homes: true
   tpa: true
   economy: true
