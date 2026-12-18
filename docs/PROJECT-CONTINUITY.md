@@ -331,7 +331,7 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 
 ## Current resume pointer — 2026-12-18 (implementation-first)
 
-- Active branch: `integration/unified-platform-foundation`; Source-Core PR #21 is open, Draft and unmerged. Latest verified head before this pointer: `f22f7592bfb77cb1a5a631c18c7761c6e6a57221`.
+- Active branch: `integration/unified-platform-foundation`; Source-Core PR #21 is open, Draft and unmerged. Latest verified head after the auction read-side migration: `8f95b81af5ef5935e1adbd60ce4c2e7e2c97d64d`.
 - Do not run comprehensive tests/simulations/load/soak until programming and migrations are complete. Do not disable or weaken workflows, modify `main`, or merge the PR.
 - Economy foundation now includes shared exact-decimal ledger/currencies/payments, bank, mailbox delivery/API, transaction history, personal vault and the new durable escrow lifecycle (reserve, settle, refund, read). Migration 16 creates the escrow table. Escrow account balances are blocked from direct transfer/deposit/withdraw/set and nested routing.
 - Escrow is only a shared primitive; auction house, market/shops, bazaar, traders, treasury, companies, stock exchange, player shops, showcases, analytics and provider bridges still need actual runtime migration (commands/events/GUI/persistence/permissions/config/locales/lifecycle).
