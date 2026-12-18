@@ -84,16 +84,17 @@ public final class PerformanceMenu extends Menu {
         PerformanceBudget budget = plugin.performanceBudget();
         String adaptiveKey = langKey("adaptive", null, "gui.performance.adaptive", ".name", ".lore");
         String tierName = budget.tier().name().toLowerCase(Locale.ROOT);
-        String tierLabel = msg().item(viewer, "gui.performance.adaptive." + tierName);
+        Component adaptiveName = msg().item(viewer, adaptiveKey + ".name")
+                .append(Component.text(" "))
+                .append(msg().item(viewer, "gui.performance.adaptive." + tierName));
         Material adaptiveMaterial = switch (budget.tier()) {
             case NORMAL -> Material.EMERALD_BLOCK;
             case DEGRADED -> Material.GOLD_BLOCK;
             case CRITICAL -> Material.REDSTONE_BLOCK;
         };
         set(16, styled("adaptive", ItemBuilder.of(adaptiveMaterial)
-                .name(msg().item(viewer, adaptiveKey + ".name"))
+                .name(adaptiveName)
                 .lore(msg().itemLines(viewer, adaptiveKey + ".lore",
-                        Messenger.p("tier", tierLabel),
                         Messenger.p("reason", budget.reason()),
                         Messenger.p("multiplier", (int) Math.round(budget.tier().workMultiplier() * 100.0))))));
 
