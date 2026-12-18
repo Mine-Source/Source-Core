@@ -565,3 +565,13 @@ fuel:
 - El combustible virtual es opcional y está desactivado por defecto. Al activarlo, /minion refuel <id> <hours> compra horas mediante el ledger compartido; el vencimiento y el pago tienen recuperación idempotente. Los ciclos sin combustible avanzan sin producir ni acumular backlog.
 - La compra se reserva en escrow y solo se liquida al tesoro después de guardar el minion. Fallos interrumpidos se recuperan automáticamente.
 - La producción es virtual: no mina bloques ni cosecha cultivos del mundo. Los límites de almacenamiento y recuperación no implican que el mundo o sus chunks deban cargarse.
+
+## warps.yml
+
+- `homes.default-limit`: default personal-home cap (1–1000); permission `sourcecore.warp.home.limit.<n>` raises the player's cap to the highest granted tier, while `sourcecore.warp.home.unlimited` grants the safety ceiling.
+- `homes.name-max-length`: maximum home name length; names accept Unicode letters/numbers, underscore and hyphen.
+- `homes.denied-worlds`: worlds where new homes cannot be created.
+- `homes.teleport.safe-search-radius`: bounded search radius for a safe feet/head/floor position.
+- `homes.teleport.allow-cross-world`: whether saved homes may teleport across worlds.
+- `spawn.group-priority`: ordered permission-group spawn keys; players with `sourcecore.warp.spawn.group.<group>` use the first matching group, then current-world spawn, global spawn, and the world's native spawn.
+- On Paper, unloaded destination chunks are loaded asynchronously. On Spigot, unloaded chunks are refused rather than synchronously loaded on the server thread.
