@@ -203,3 +203,15 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added 45-slot storage GUI, page header, per-owner editing lock, click/drag/shift-click support, blacklisted-item and shulker-box restrictions, version-aware Bukkit item serialization, and preservation placeholders for undecodable stored payloads.
 - Vault snapshots are replaced in a single SQLite transaction; failed writes retain the captured snapshot for bounded retries. Added English/Spanish messages and permission declarations.
 - Comprehensive tests and simulations not run; they remain for the final phase.
+
+
+## 2026-12-18 — shared transactional economy escrow
+
+- Extended the public `SourceCoreApi.EconomyService` contract with durable escrow reservation, settlement, refund and lookup operations, plus an immutable escrow snapshot record.
+- Added SQLite migration 16 for `sourcecore_economy_escrows`, including owner/state and state/update indexes. Earlier migrations remain unchanged.
+- Implemented escrow reserve/settle/refund in `EconomyLedger`, with the ledger movement and escrow state transition performed in the same serialized SQLite transaction.
+- Reservation uses a dedicated `escrow:<id>` account and stable operation IDs. Replaying an identical reservation, settlement or refund is idempotent; conflicting escrow-ID reuse, settlement redirection, settlement-after-refund and refund-after-settlement fail closed.
+- Direct transfer, deposit, withdrawal, balance-set and nested escrow routing are blocked for managed escrow accounts so callers cannot bypass the lifecycle. Escrow reads expose state and timestamps without exposing mutable storage.
+- This is the shared financial primitive for future auction bids, market purchases, bazaar orders, trader transactions and player-shop checkout. Those user-facing domains are not yet migrated or complete.
+- No build, tests, simulations or load tests were run. Comprehensive QA remains deferred until implementation freeze; workflows were not disabled or weakened.
+- PR #21 remains open Draft and unmerged; `main` unchanged.
