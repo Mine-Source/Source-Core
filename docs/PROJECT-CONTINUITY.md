@@ -39,32 +39,49 @@ Do not run concurrent edits against the same file, module contract, database sch
 
 ## Current verified checkpoint
 
-**Checkpoint date:** 2026-12-17  
+**Checkpoint date:** 2026-12-17 (Panama local date)  
 **Repository:** `Mine-Source/Source-Core`  
 **Default branch:** `main`  
 **Working branch:** `integration/unified-platform-foundation`  
-**Working branch head at checkpoint:** `2ca0c4caa460d5adb8ae5f17f514d74615216689`  
-**Architecture document:** `docs/UNIFIED-PLATFORM-INTEGRATION.md`  
-**Architecture PR:** [#21](https://github.com/Mine-Source/Source-Core/pull/21) — open, Draft, not merged. It contains documentation only; no runtime foundation has been implemented by that PR.
+**Current working branch head:** `6891a7f3d8bd7b6e63bab7fd37ba486188488831`  
+**Architecture PR:** [#21](https://github.com/Mine-Source/Source-Core/pull/21) — open, Draft, not merged. It now contains runtime foundation work, not just documentation.
+
+### Verified implementation in PR #21
+
+- Owner-scoped typed `ServiceRegistry`; core services are registered before module startup.
+- Dependency-aware module lifecycle: declared dependency graph, topological startup, missing/cycle blocking, reverse-order shutdown, and module-owned service cleanup. Existing modules still declare no dependencies until their actual service contracts are audited.
+- Adaptive performance budget with NORMAL / DEGRADED / CRITICAL tiers, configurable thresholds, sustained samples, minimum tier duration and per-signal recovery hysteresis.
+- Adaptive budget scales only SourceCore-owned work: entity tracker scan/population budgets, item-stacking queue batches and cleanup batches. Critical tier defers non-critical hotspot ranking; gameplay rules and entity state are not automatically changed.
+- Performance GUI displays adaptive tier, reason and work percentage; Spanish and English strings are present.
+- Cleanup preview scans are bounded to 100,000 inspected entities and 20,000 candidates. A limit hit blocks confirmation/execution rather than silently cleaning a partial result.
+
+### PR #21 CI evidence
+
+- Previous head `8dc1a69d4bdfa94cdaeaf6c39b6d695516eea13`: Build and Release passed, including build, Spigot smoke, Paper 1.26.3 smoke and ARM64 smoke; release was skipped as expected. Simulated-player load passed (runs 50191103682 and 50191103771).
+- Current head `6891a7f3d8bd7b6e63bab7fd37ba486188488831`: new adaptive-recovery hysteresis change is awaiting fresh CI. Simulated-player load run 50207068678 was queued at the last check. Do not inherit the previous head's success as proof for this new SHA.
 
 ### Related open work (re-check before acting)
 
-- [Source-Core PR #20 — virtual MobStacker](https://github.com/Mine-Source/Source-Core/pull/20): observed open, Draft, head `67b1cc8a972a0999af7e7854c9db88eb08249d5c`. Review and verify current CI before relying on it.
-- [MineSource-Universe PR #4 — assurance runner v3](https://github.com/Mine-Source/MineSource-Universe/pull/4): observed open, Draft, head `ad73184cd4b8525f0358d7411136346f90c72908`. It is not a completed certification system; re-audit its current code and checks.
-- The six source repositories remain migration references. Their current heads and PRs must be re-fetched before each migration begins.
+- [Source-Core PR #15 — shared production assurance runner](https://github.com/Mine-Source/Source-Core/pull/15): open, not merged; head `681be8b96cef5799703a462fa11a7a18a006a699`. Fixed over-escaped numeric regex in `/list` player-count assertion. Assurance-kit validation passed; build and security analysis were still running (50206946759 / 50206946787). Confirm runtime assertion on this exact SHA.
+- [Source-Core PR #20 — virtual MobStacker](https://github.com/Mine-Source/Source-Core/pull/20): open, Draft; observed head `d404d401e8de530d095ac36b443ebf354bb1b417`. Re-fetch checks and inspect recovery/drop behavior before treating it as ready.
+- [Source-Chat PR #52 — assurance manifest](https://github.com/Mine-Source/Source-Chat/pull/52): open, not merged; head `4c421a4e1a1d7e71b275df060b3d4ad355f339d0`. Build, security analysis and assurance-kit validation passed at that head; this is not full cross-plugin certification.
+- [MineSource-Universe PR #4 — universal assurance runner](https://github.com/Mine-Source/MineSource-Universe/pull/4): open, Draft; observed head `ad73184cd4b8525f0358d7411136346f90c72908`. Not a complete certification system.
+- The six legacy source repositories remain migration references. Re-fetch their current heads before beginning each migration.
 
-### Phase status at this checkpoint
+### Phase status
 
-- Phase 1 — **IN PROGRESS**: initial audit exists, but complete feature/data inventories and Universe validation are not finished.
-- Phase 2 — **PLANNED / DESIGN DOCUMENTED**: architecture has been documented in PR #21; shared runtime foundations are not yet proven implemented by that PR.
-- Phases 3–6 — **NOT STARTED** as unified migration/delivery phases. Existing standalone code or separate feature PRs do not count as completed migration.
+- Phase 1 — **IN PROGRESS**: initial structural audit and first QA triage are recorded; full feature/data/permission/command inventories and Universe validation remain incomplete.
+- Phase 2 — **IN PROGRESS**: service registry and dependency-aware lifecycle exist; shared API contracts, storage migration framework, command/permission boundaries and Paper/Spigot adapter architecture remain to be completed.
+- Phase 3 — **NOT STARTED** as a unified migration: no legacy feature domain has been fully migrated into SourceCore.
+- Phase 4 — **IN PROGRESS**: adaptive performance budget and bounded cleanup preview are implemented; entity engine, native-first cleanup integration, per-world controls and measured sustained-load evidence remain incomplete.
+- Phases 5–6 — **NOT STARTED** as delivery phases. Existing standalone features/PRs do not count as completed unified migrations or certification.
 
 ### Immediate next actions
 
-1. Re-fetch PR #21, PR #20, Universe PR #4, branch heads and latest workflow runs.
-2. Continue Phase 1 with commit-pinned inventories for Source-Core, Source-Economy, Source-Warp, Source-Admin, Source-Chat, Source-Cosmetics, Source-Games and MineSource-Universe.
-3. Audit Universe PR #4 against its claimed scenarios; record pass/fail/unsupported rather than assuming coverage.
-4. Establish the Phase 1 feature-parity and compatibility matrix; only then finalize Phase 2 implementation tasks.
+1. Verify PR #21 CI for head `6891a7f3d8bd7b6e63bab7fd37ba486188488831` and PR #15 CI for head `681be8b96cef5799703a462fa11a7a18a006a699`.
+2. Continue Phase 1 triage of Economy/Warp/Cosmetics/Games GUI replay, configuration diagnostics and test-manifest coverage without weakening QA gates.
+3. Finish commit-pinned feature, command, permission, storage and integration inventories across all six legacy repositories.
+4. Audit Paper-only API usage and design Spigot adapters before moving any module code.
 
 ## Recovery protocol
 
