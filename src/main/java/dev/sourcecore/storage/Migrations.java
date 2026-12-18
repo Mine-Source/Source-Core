@@ -459,7 +459,13 @@ public final class Migrations {
                             + "container TEXT NOT NULL,slot INTEGER NOT NULL,item_data BLOB NOT NULL,"
                             + "PRIMARY KEY(snapshot_id,container,slot))",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_player_snapshot_items_id "
-                            + "ON sourcecore_player_snapshot_items(snapshot_id)"))
+                            + "ON sourcecore_player_snapshot_items(snapshot_id)")),
+            new Migration(41, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_player_freezes ("
+                            + "player_uuid TEXT PRIMARY KEY,player_name TEXT NOT NULL,actor_uuid TEXT,actor_name TEXT NOT NULL,"
+                            + "reason TEXT NOT NULL,created_at INTEGER NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_player_freezes_actor "
+                            + "ON sourcecore_player_freezes(actor_uuid,created_at DESC)"))
     );
 
     private Migrations() {
