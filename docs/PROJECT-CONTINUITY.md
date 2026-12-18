@@ -385,3 +385,13 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Verified Git ref `refs/heads/integration/unified-platform-foundation` and PR #21 head: `33120981154b42a0a852dbcfd92db12e682b520e`.
 - GitHub PR endpoint reports `mergeable=true`, `mergeable_state=clean`; the wrapper PR-info endpoint returned a stale `mergeable=false`/older head during the same check. Treat the exact branch ref above as authoritative and re-check before any future branch operation.
 - PR #21 remains open, Draft and unmerged. No writes were made to `main`.
+
+
+## Resume checkpoint — 2026-12-18 — virtual minion engine
+
+- Migration 18 creates `sourcecore_minions` and `sourcecore_minion_operations`; migration 19 adds a unique world-coordinate index.
+- Added `MinionService` + `MinionModule`, registered as module `minions` depending on `economy`; enabled by default. Config file `minions.yml` is registered in `ConfigManager.FILES`.
+- Commands: `/minion place miner|farmer`, `list`, `pause <id>`, `resume <id>`, `remove <id>`. Minions are virtual DB records, not spawned entities. Offline output is elapsed-cycle math; no chunk loads/entity ticking. Output uses the shared durable mailbox with per-cycle idempotency keys and startup recovery.
+- Bounded: 100 minions scanned per pass, 4 catch-up cycles per minion per pass by default, 288 max catch-up cycles; one production pass in flight. Item enqueue runs on the server thread.
+- Current supported outputs are COBBLESTONE (miner) and WHEAT (farmer). This is a virtual resource generator, not block mining or crop simulation. Still to implement: GUI, upgrades, recipe/production configuration, and any actual world-interaction mode (must remain opt-in and safe).
+- No tests/builds/simulations run. Continue programming first.
