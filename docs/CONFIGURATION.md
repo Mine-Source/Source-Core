@@ -486,3 +486,28 @@ auction-house:
 ```
 
 The minimum increment is applied to the current bid and rounded up to the currency's smallest unit. Anti-sniping extends an auction only while it is inside the configured window and has not reached the extension cap. These settings reload with the auction module. Buy-now, listing creation, cancellation and expiry settlement remain disabled until their item/funds recovery workflows are implemented.
+
+
+### Virtual minions
+
+`minions.yml` configures database-backed virtual workers. They never spawn ticking entities or load chunks for offline simulation.
+
+```yaml
+limits:
+  per-player: 5
+production:
+  interval-seconds: 300
+  amount-per-cycle: 1
+  max-catchup-cycles: 288
+  max-cycles-per-pass: 4
+costs:
+  currency: coins
+  miner: "1000"
+  farmer: "1500"
+upgrades:
+  max-level: 5
+  base-cost: "500"
+  cost-multiplier: "2"
+```
+
+Purchases reserve funds in economy escrow and settle to the treasury only after the minion record is committed. Miner and farmer outputs are virtual resource generation (cobblestone and wheat); this mode does not mine or modify world blocks. Upgrade charges use deterministic ledger operation IDs so a persistence retry cannot charge the same level twice.
