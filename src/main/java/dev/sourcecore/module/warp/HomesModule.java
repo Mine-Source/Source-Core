@@ -88,7 +88,7 @@ public final class HomesModule implements Module, Listener {
     public void onPlayerDeath(PlayerDeathEvent event) {
         HomeService current = service;
         if (current == null || !plugin.modules().isActive("homes")) return;
-        current.recordBack(event.getEntity().getUniqueId(), event.getEntity().getLocation());
+        current.recordBack(event.getEntity().getUniqueId(), event.getEntity().getLocation(), "DEATH");
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -117,7 +117,7 @@ public final class HomesModule implements Module, Listener {
         if (!current.isInternalTeleport(event.getPlayer().getUniqueId())) {
             current.cancelPendingTeleport(event.getPlayer().getUniqueId());
         }
-        current.recordBack(event.getPlayer().getUniqueId(), from);
+        current.recordBack(event.getPlayer().getUniqueId(), from, event.getCause().name());
     }
 
     private final class HomeCommand extends SimpleCommand {
