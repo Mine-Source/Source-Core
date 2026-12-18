@@ -127,7 +127,7 @@ public final class AuctionOperationJournal {
                     "SELECT operation_id,auction_id,kind,actor,escrow_id,previous_escrow_id,amount,currency,payload_hash,"
                             + "expected_bid_count,state,created_at,updated_at,last_error "
                             + "FROM sourcecore_economy_auction_operations "
-                            + "WHERE state NOT IN ('REFUNDED','COMPLETED','MANUAL_REVIEW') "
+                            + "WHERE kind='BID' AND state NOT IN ('REFUNDED','COMPLETED','MANUAL_REVIEW') "
                             + "ORDER BY created_at ASC,operation_id ASC LIMIT ?")) {
                 query.setInt(1, limit);
                 try (ResultSet rows = query.executeQuery()) {
