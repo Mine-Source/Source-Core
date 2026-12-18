@@ -1931,6 +1931,12 @@ server:
   rules:
     header: "<gradient:#4facfe:#00f2fe><bold>Server rules</bold></gradient>"
     lines: "<gray>1. Respect other players.\n<gray>2. Do not cheat or use exploits.\n<gray>3. Do not grief or steal.\n<gray>4. Follow staff instructions.\n<dark_gray>(Administrators can edit these rules in lang/en_US.yml)"
+  sleeping:
+    changed: "<green>playersSleepingPercentage for <world> set to <percentage>%."
+    current: "<gray>playersSleepingPercentage for <world>: <white><percentage>%"
+    failed: "<red>Could not change playersSleepingPercentage."
+    invalid: "<red>Percentage must be between 0 and 100."
+    world-unknown: "<red>That world does not exist or is not loaded."
   world:
     border: "<gray>Border: <white><size> blocks"
     chunks: "<gray>Chunks: <white><chunks> <dark_gray>| <gray>Entities: <white><entities> <dark_gray>| <gray>Tiles: <white><tiles>"
