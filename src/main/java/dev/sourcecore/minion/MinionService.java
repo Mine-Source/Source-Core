@@ -280,6 +280,15 @@ public final class MinionService {
     public CompletableFuture<Integer> collect(UUID owner, String id) {
         String collectionId = UUID.randomUUID().toString();
         return plugin.database().transaction(connection -> {
+            try (PreparedStatement review = connection.prepareStatement(
+                    "SELECT collection_id FROM sourcecore_minion_collections "
+                            + "WHERE minion_id=? AND owner=? AND state='MANUAL_REVIEW' LIMIT 1")) {
+                review.setString(1, id);
+                review.setString(2, owner.toString());
+                try (ResultSet row = review.executeQuery()) {
+                    if (row.next()) throw new SQLException("A prior collection requires manual review: " + row.getString(1));
+                }
+            }
             try (PreparedStatement pending = connection.prepareStatement(
                     "SELECT collection_id,resource,amount FROM sourcecore_minion_collections "
                             + "WHERE minion_id=? AND owner=? AND state='PREPARED' ORDER BY created_at ASC LIMIT 1")) {
