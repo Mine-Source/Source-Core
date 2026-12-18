@@ -12,6 +12,12 @@
 
 # SourceCore — Work Log
 
+## 2026-12-17 Panama / 2026-12-18 UTC — refreshed compatibility audit
+
+- Pinned six legacy repository main commit SHAs and exact pom.xml blob SHAs in docs/audits/PHASE-1-INITIAL-REPOSITORY-AUDIT.md.
+- Confirmed from Maven profile blocks: Warp, Chat, Cosmetics and Games declare Paper API directly without profiles; Admin declares Spigot and Purpur profiles; Economy declares Paper and Spigot profiles. This is a POM-level finding only; source-level API scan remains open.
+- Current SourceCore PR #21 remains open and Draft; no legacy repo or main branch was modified.
+
 ## 2026-12-17 Panama / 2026-12-18 UTC — Quantitative load artifact review
 
 - Inspected artifact `sourcecore-load-test-50207153114.zip` for exact PR #21 head `e07cc57216c0276c04273e3c9ff90dd1aa6b396e`.
