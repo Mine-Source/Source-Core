@@ -529,3 +529,13 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Staff chat is permission-gated and is not written to the audit log with message contents; only a metadata event is recorded.
 - This is the first shared chat slice; channels, filters, chat formatting, mail and Discord transport remain to be migrated.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Public server warps
+
+- Added migration 36 for namespaced public server warp records and indexed creation order.
+- Added `/warp <nombre>`, `/warps`, `/setwarp <nombre>`, `/delwarp <nombre>` under the `warps` module, dependent on the shared Homes teleport engine.
+- Public warps store world UUIDs and precise location/orientation; teleport reuses the shared asynchronous chunk-load and safe-landing validation rather than introducing a second teleport engine.
+- Added asynchronous warp-name cache for tab completion; it never queries SQLite synchronously from the command completion path.
+- Permissions separate player use from staff create/delete. Create/delete are audited.
+- Current slice is public server warp CRUD; player-owned warps, categories/visibility, cost, usage limits, ratings/favorites and portals/RTP remain to be ported.
+- No builds/tests/simulations run.
