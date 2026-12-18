@@ -432,7 +432,7 @@ public final class HomeService {
             try {
                 world = Bukkit.getWorld(UUID.fromString(home.world()));
             } catch (IllegalArgumentException legacyWorldName) {
-                // Source-Warp stored Bukkit world names; newly created SourceCore homes store UUIDs.
+                // Legacy Source-Warp records stored Bukkit world names.
             }
             if (world == null) world = Bukkit.getWorld(home.world());
         } catch (RuntimeException invalidWorld) {
@@ -442,6 +442,26 @@ public final class HomeService {
             plugin.messenger().error(player, "homes.world-unavailable");
             return;
         }
+        Location target = new Location(world, home.x(), home.y(), home.z(), home.yaw(), home.pitch());
+        String action = home.id().equals("back") ? "back.teleport"
+                : home.id().equals("spawn") ? "spawn.teleport"
+                : (home.id().equals("tpa") || home.id().equals("tpa-here")) ? "tpa.teleport"
+                : home.id().startsWith("server-warp:") ? "warp.teleport" : "home.teleport";
+        teleportLocation(player, target, permission, action, home.name());
+    }
+
+    /**
+     * Shared safe teleport entry point for other SourceCore modules. Destination chunks are loaded asynchronously,
+     * and the same bounded landing search/teleport lock is used for homes, warps and random teleport.
+     */
+    public void teleportLocation(Player player, Location target, String permission, String auditAction, String label) {
+        if (player == null || target == null || target.getWorld() == null || !player.isOnline()
+                || !plugin.modules().isActive("homes")) return;
+        if (!player.hasPermission(permission)) {
+            plugin.messenger().error(player, "errors.no-permission");
+            return;
+        }
+        World world = target.getWorld();
         boolean allowCrossWorld = plugin.configs().get("warps.yml").getBoolean("homes.teleport.allow-cross-world", true);
         if (!allowCrossWorld && !player.getWorld().equals(world)) {
             plugin.messenger().error(player, "homes.cross-world-disabled");
@@ -452,9 +472,9 @@ public final class HomeService {
             plugin.messenger().error(player, "homes.teleport-pending");
             return;
         }
-        Location target = new Location(world, home.x(), home.y(), home.z(), home.yaw(), home.pitch());
-        int chunkX = target.getBlockX() >> 4;
-        int chunkZ = target.getBlockZ() >> 4;
+        Location destination = target.clone();
+        int chunkX = destination.getBlockX() >> 4;
+        int chunkZ = destination.getBlockZ() >> 4;
         Platform.loadChunkAsync(world, chunkX, chunkZ).whenComplete((loaded, failure) -> plugin.runSync(() -> {
             if (!teleporting.remove(playerId)) return;
             if (!player.isOnline() || !plugin.modules().isActive("homes")) return;
@@ -462,7 +482,7 @@ public final class HomeService {
                 plugin.messenger().error(player, "homes.chunk-unavailable");
                 return;
             }
-            Location safe = safeLocation(target);
+            Location safe = safeLocation(destination);
             if (safe == null) {
                 plugin.messenger().error(player, "homes.no-safe-location");
                 return;
@@ -476,11 +496,8 @@ public final class HomeService {
             }
             if (moved) {
                 if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
-                        home.id().equals("back") ? "back.teleport"
-                                : home.id().equals("spawn") ? "spawn.teleport"
-                                : (home.id().equals("tpa") || home.id().equals("tpa-here")) ? "tpa.teleport" : "home.teleport",
-                        home.id(), "SUCCESS", "name=" + home.name() + ", world=" + home.world());
-                plugin.messenger().ok(player, "homes.teleported", dev.sourcecore.lang.Messenger.p("name", home.name()));
+                        auditAction, label, "SUCCESS", "world=" + world.getName());
+                plugin.messenger().ok(player, "homes.teleported", dev.sourcecore.lang.Messenger.p("name", label));
             } else {
                 plugin.messenger().error(player, "homes.teleport-failed");
             }
