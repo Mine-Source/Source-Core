@@ -650,3 +650,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added tab completion for loaded worlds and available gamerules, audit records for changes, bilingual messages and shared `sourcecore.world.gamerule` permission.
 - `/sleepingpercentage` remains as a focused convenience command for the previously missing `playersSleepingPercentage` rule.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Teleport acceptance result
+
+- Shared HomeService.teleportLocation now returns whether the safe teleport pipeline accepted a request (permission/world/lock checks).
+- RTP starts its cooldown only after the shared teleport pipeline accepts the request; a busy/pending teleport no longer consumes the player's RTP cooldown.
+- No build/tests/simulations run.
