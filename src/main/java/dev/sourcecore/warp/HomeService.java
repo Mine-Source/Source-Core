@@ -573,6 +573,21 @@ public final class HomeService {
      * and the same bounded landing search/teleport lock is used for homes, warps and random teleport.
      */
     public boolean teleportLocation(Player player, Location target, String permission, String auditAction, String label) {
+        return beginTeleport(player, target, permission, auditAction, label, null);
+    }
+
+    /** Completes only after the landing check and Bukkit teleport have actually succeeded or failed. */
+    public CompletableFuture<Boolean> teleportLocationAsync(Player player, Location target, String permission,
+                                                              String auditAction, String label) {
+        CompletableFuture<Boolean> completion = new CompletableFuture<>();
+        if (!beginTeleport(player, target, permission, auditAction, label, completion)) {
+            completion.complete(false);
+        }
+        return completion;
+    }
+
+    private boolean beginTeleport(Player player, Location target, String permission, String auditAction,
+                                  String label, CompletableFuture<Boolean> completion) {
         if (player == null || target == null || target.getWorld() == null || !player.isOnline()
                 || !plugin.modules().isActive("homes")) return false;
         if (!player.hasPermission(permission)) {
@@ -593,33 +608,49 @@ public final class HomeService {
         Location destination = target.clone();
         int chunkX = destination.getBlockX() >> 4;
         int chunkZ = destination.getBlockZ() >> 4;
-        Platform.loadChunkAsync(world, chunkX, chunkZ).whenComplete((loaded, failure) -> plugin.runSync(() -> {
-            if (!teleporting.remove(playerId)) return;
-            if (!player.isOnline() || !plugin.modules().isActive("homes")) return;
-            if (failure != null || !Boolean.TRUE.equals(loaded)) {
-                plugin.messenger().error(player, "homes.chunk-unavailable");
-                return;
-            }
-            Location safe = safeLocation(destination);
-            if (safe == null) {
-                plugin.messenger().error(player, "homes.no-safe-location");
-                return;
-            }
-            boolean moved;
-            internalTeleports.add(playerId);
-            try {
-                moved = player.teleport(safe);
-            } finally {
-                internalTeleports.remove(playerId);
-            }
-            if (moved) {
-                if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
-                        auditAction, label, "SUCCESS", "world=" + world.getName());
-                plugin.messenger().ok(player, "homes.teleported", dev.sourcecore.lang.Messenger.p("name", label));
-            } else {
-                plugin.messenger().error(player, "homes.teleport-failed");
-            }
-        }));
+        try {
+            Platform.loadChunkAsync(world, chunkX, chunkZ).whenComplete((loaded, failure) -> plugin.runSync(() -> {
+                if (!teleporting.remove(playerId)) {
+                    if (completion != null) completion.complete(false);
+                    return;
+                }
+                if (!player.isOnline() || !plugin.modules().isActive("homes")) {
+                    if (completion != null) completion.complete(false);
+                    return;
+                }
+                if (failure != null || !Boolean.TRUE.equals(loaded)) {
+                    plugin.messenger().error(player, "homes.chunk-unavailable");
+                    if (completion != null) completion.complete(false);
+                    return;
+                }
+                Location safe = safeLocation(destination);
+                if (safe == null) {
+                    plugin.messenger().error(player, "homes.no-safe-location");
+                    if (completion != null) completion.complete(false);
+                    return;
+                }
+                boolean moved;
+                internalTeleports.add(playerId);
+                try {
+                    moved = player.teleport(safe);
+                } finally {
+                    internalTeleports.remove(playerId);
+                }
+                if (moved) {
+                    if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                            auditAction, label, "SUCCESS", "world=" + world.getName());
+                    plugin.messenger().ok(player, "homes.teleported", dev.sourcecore.lang.Messenger.p("name", label));
+                } else {
+                    plugin.messenger().error(player, "homes.teleport-failed");
+                }
+                if (completion != null) completion.complete(moved);
+            }));
+        } catch (RuntimeException schedulingFailure) {
+            teleporting.remove(playerId);
+            plugin.getLogger().log(java.util.logging.Level.WARNING, "Could not schedule safe teleport.", schedulingFailure);
+            if (completion != null) completion.complete(false);
+            return false;
+        }
         return true;
     }
 
