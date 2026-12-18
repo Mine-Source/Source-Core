@@ -37,6 +37,10 @@ public final class PerformanceBudget {
     private int degradedStreak;
     private int criticalStreak;
     private int recoveryStreak;
+    private boolean msptPressureActive;
+    private boolean tpsPressureActive;
+    private boolean memoryPressureActive;
+    private boolean cpuPressureActive;
 
     public Tier tier() {
         return tier;
@@ -134,20 +138,27 @@ public final class PerformanceBudget {
                 || (valid(tps) && tps <= degradedTps + 1.0));
         boolean memoryPressure = valid(gcPercent) && gcPercent >= degradedGc
                 && valid(heapPercent) && heapPercent >= degradedHeap;
-        boolean degraded = critical || (valid(mspt) && mspt >= degradedMspt)
-                || (valid(tps) && tps <= degradedTps) || memoryPressure || cpuPressure;
 
-        boolean recovered = (!valid(mspt) || mspt <= recoverMspt)
-                && (!valid(tps) || tps >= recoverTps)
-                && (!valid(heapPercent) || heapPercent <= recoverHeap)
-                && (!valid(gcPercent) || gcPercent <= recoverGc)
-                && (!valid(cpuLoad) || cpuLoad <= recoverCpu);
+        msptPressureActive = updatePressure(msptPressureActive,
+                valid(mspt) && mspt >= degradedMspt, valid(mspt) && mspt <= recoverMspt);
+        tpsPressureActive = updatePressure(tpsPressureActive,
+                valid(tps) && tps <= degradedTps, valid(tps) && tps >= recoverTps);
+        memoryPressureActive = updatePressure(memoryPressureActive, memoryPressure,
+                valid(gcPercent) && gcPercent <= recoverGc
+                        && valid(heapPercent) && heapPercent <= recoverHeap);
+        cpuPressureActive = updatePressure(cpuPressureActive, cpuPressure,
+                valid(cpuLoad) && cpuLoad <= recoverCpu);
+
+        boolean degraded = critical || msptPressureActive || tpsPressureActive
+                || memoryPressureActive || cpuPressureActive;
+        boolean recovered = !msptPressureActive && !tpsPressureActive
+                && !memoryPressureActive && !cpuPressureActive;
 
         String pressureReason = pressureReason(tps, mspt, heapPercent, gcPercent, cpuLoad,
-                msptCritical || (valid(mspt) && mspt >= degradedMspt),
-                tpsCritical || (valid(tps) && tps <= degradedTps),
-                memoryCritical || memoryPressure,
-                cpuCritical || cpuPressure);
+                msptCritical || msptPressureActive,
+                tpsCritical || tpsPressureActive,
+                memoryCritical || memoryPressureActive,
+                cpuCritical || cpuPressureActive);
 
         criticalStreak = critical ? criticalStreak + 1 : 0;
         degradedStreak = degraded && !critical ? degradedStreak + 1 : 0;
@@ -179,11 +190,22 @@ public final class PerformanceBudget {
         degradedStreak = 0;
         criticalStreak = 0;
         recoveryStreak = 0;
+        msptPressureActive = false;
+        tpsPressureActive = false;
+        memoryPressureActive = false;
+        cpuPressureActive = false;
         if (tier == Tier.NORMAL) {
             reason = "estable";
             return Optional.empty();
         }
         return transition(Tier.NORMAL, "monitor adaptativo desactivado");
+    }
+
+    private static boolean updatePressure(boolean active, boolean pressure, boolean recovered) {
+        if (pressure) {
+            return true;
+        }
+        return active && !recovered;
     }
 
     private Optional<Transition> transition(Tier next, String nextReason) {
