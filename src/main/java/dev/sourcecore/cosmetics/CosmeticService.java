@@ -149,6 +149,11 @@ public final class CosmeticService implements Listener {
                     String value = bounded(entry.getString("value", ""), 256);
                     String subtitle = bounded(entry.getString("subtitle", ""), 128);
                     if (value.isBlank()) continue;
+                    if ((type == Type.PARTICLE || type == Type.ARROWTRAIL) && parseParticle(value) == null) {
+                        plugin.getLogger().warning("Skipping cosmetic " + type + "/" + id
+                                + ": unsupported particle value (only simple Bukkit particle names are supported).");
+                        continue;
+                    }
                     BigDecimal price;
                     try {
                         price = new BigDecimal(entry.getString("price", "0"));
