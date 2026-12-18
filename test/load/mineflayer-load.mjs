@@ -106,12 +106,14 @@ try {
   // Real Paper integration probe for the opt-in MobStacking module.
   // The workflow enables the module in its isolated data directory only.
   admin.chat('/gamerule doMobLoot false');
-  await sleep(500);
+  await sleep(300);
+  admin.chat('/gamerule doMobSpawning false');
+  await sleep(300);
   admin.chat('/difficulty normal');
+  await sleep(300);
+  admin.chat('/summon minecraft:cow ~ ~ ~ {NoAI:1b}');
   await sleep(500);
-  admin.chat('/summon minecraft:zombie ~ ~ ~');
-  await sleep(500);
-  admin.chat('/summon minecraft:zombie ~ ~ ~');
+  admin.chat('/summon minecraft:cow ~ ~ ~ {NoAI:1b}');
   await sleep(1_500);
   admin.chat('/sourcecore stacker scan');
   await sleep(6_000);
@@ -121,11 +123,11 @@ try {
   const stackStats = commandMessages.slice(stackStatsStart).join(' ').replace(/§[0-9a-fk-or]/gi, '');
   const stackMatch = stackStats.match(/(?:Merges|Fusiones):\s*(\d+).*?(?:absorbed creatures|criaturas absorbidas):\s*(\d+)/i);
   if (!stackMatch || Number(stackMatch[1]) < 1 || Number(stackMatch[2]) < 1) {
-    failures.push('MobStacking failed to merge two nearby summoned zombies; stats=' + stackStats.slice(-1200));
+    failures.push('MobStacking failed to merge two nearby summoned cows; stats=' + stackStats.slice(-1200));
   } else {
     console.log(JSON.stringify({event:'mob-stacking-pass', merges:Number(stackMatch[1]), absorbed:Number(stackMatch[2])}));
   }
-  admin.chat('/kill @e[type=minecraft:zombie,distance=..8]');
+  admin.chat('/kill @e[type=minecraft:cow,distance=..8]');
   await sleep(500);
 
   let guiWindows = 0;
