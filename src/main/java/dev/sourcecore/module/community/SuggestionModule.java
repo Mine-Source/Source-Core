@@ -250,9 +250,12 @@ public final class SuggestionModule implements Module {
                                 + "GROUP BY s.id ORDER BY COUNT(v.voter_uuid) DESC,s.created_at DESC LIMIT ?")) {
                     query.setInt(1, requested);
                     try (ResultSet rows = query.executeQuery()) {
-                        while (rows.next()) entries.add("#" + rows.getLong(1) + " " + rows.getString(2) + " ["
-                                + rows.getString(3) + "/" + rows.getString(4) + ", votos=" + rows.getInt(6) + "] "
-                                + rows.getString(5));
+                        while (rows.next()) {
+                            String body = rows.getString(5);
+                            if (body.length() > 180) body = body.substring(0, 180) + "…";
+                            entries.add("#" + rows.getLong(1) + " " + rows.getString(2) + " ["
+                                    + rows.getString(3) + "/" + rows.getString(4) + ", votos=" + rows.getInt(6) + "] " + body);
+                        }
                     }
                 }
                 return List.copyOf(entries);
