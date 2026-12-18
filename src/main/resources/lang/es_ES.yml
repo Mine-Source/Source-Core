@@ -41,6 +41,7 @@ cleanup:
   preview-total: "<gray>Total a eliminar: <white><count>"
   running: "<yellow>Limpiando <white><count></white> entidades en lotes..."
   too-many: "<red>La vista previa supera el máximo seguro de <white><limit></white> entidades. Reduce el alcance o divide la limpieza."
+  preview-limit: "<yellow>Vista previa detenida por el límite seguro: <white><limit></white> candidatos o <white><scanned></white> entidades inspeccionadas. Reduce el área o las categorías y vuelve a previsualizar."
 commands:
   afk:
     description: "Activa o desactiva tu estado AFK."
