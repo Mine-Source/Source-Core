@@ -536,6 +536,7 @@ public final class EconomyLedger implements EconomyService {
             String currencyId, BigDecimal rawAmount, String rawReason) {
         String id = escrowId(rawEscrowId);
         String owner = account(rawOwner);
+        if (managedEscrowAccount(owner)) throw new IllegalArgumentException("An escrow cannot own another escrow.");
         CurrencyInfo currency = currencies.require(currencyId);
         BigDecimal amount = EconomyCurrencyRegistry.normalizeAmount(currency, rawAmount);
         String transactionReason = reason(rawReason);
@@ -579,6 +580,8 @@ public final class EconomyLedger implements EconomyService {
             String rawReason) {
         String id = escrowId(rawEscrowId);
         String beneficiary = account(rawBeneficiary);
+        if (managedEscrowAccount(beneficiary))
+            throw new IllegalArgumentException("Escrow funds cannot be settled into another escrow account.");
         String transactionReason = reason(rawReason);
         return database.transaction(connection -> {
             String owner;
