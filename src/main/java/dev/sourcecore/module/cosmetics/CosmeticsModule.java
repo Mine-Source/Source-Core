@@ -55,7 +55,7 @@ public final class CosmeticsModule implements Module {
 
         @Override
         protected void run(CommandSender sender, String label, String[] args) {
-            if (args.length > 0 && Set.of("reload", "grant", "revoke").contains(args[0].toLowerCase(Locale.ROOT))) {
+            if (args.length > 0 && Set.of("reload", "grant", "revoke", "status").contains(args[0].toLowerCase(Locale.ROOT))) {
                 if (!sender.hasPermission("sourcecore.cosmetics.admin")) {
                     plugin.messenger().error(sender, "errors.no-permission");
                     return;
@@ -67,6 +67,7 @@ public final class CosmeticsModule implements Module {
                         plugin.messenger().ok(sender, "cosmetics.reloaded");
                     }
                     case "grant", "revoke" -> administer(sender, args, args[0].equalsIgnoreCase("grant"));
+                    case "status" -> inspectPurchase(sender, args);
                     default -> { }
                 }
                 return;
@@ -80,6 +81,53 @@ public final class CosmeticsModule implements Module {
                 return;
             }
             new CosmeticsMenu(plugin, service, player).open();
+        }
+
+        private void inspectPurchase(CommandSender sender, String[] args) {
+            if (args.length != 4) {
+                plugin.messenger().send(sender, "cosmetics.admin-usage");
+                return;
+            }
+            CosmeticService.Type type;
+            try { type = CosmeticService.Type.valueOf(args[2].toUpperCase(Locale.ROOT)); }
+            catch (IllegalArgumentException invalid) {
+                plugin.messenger().error(sender, "cosmetics.item-not-found");
+                return;
+            }
+            String targetName = args[1];
+            UUID actor = sender instanceof Player player ? player.getUniqueId() : null;
+            Player online = Bukkit.getPlayerExact(targetName);
+            CompletableFuture<UUID> lookup;
+            if (online != null) lookup = CompletableFuture.completedFuture(online.getUniqueId());
+            else {
+                try { lookup = CompletableFuture.completedFuture(UUID.fromString(targetName)); }
+                catch (IllegalArgumentException invalidUuid) {
+                    lookup = plugin.players().repository().findByName(targetName)
+                            .thenApply(found -> found.map(data -> data.uuid()).orElse(null));
+                }
+            }
+            lookup.thenCompose(owner -> owner == null ? CompletableFuture.completedFuture(java.util.Optional.empty())
+                    : service.purchaseStatus(owner, type, args[3]))
+                    .whenComplete((status, failure) -> plugin.runSync(() -> {
+                        if (failure != null) {
+                            plugin.messenger().error(sender, "errors.database");
+                        } else if (status == null || status.isEmpty()) {
+                            plugin.messenger().send(sender, "cosmetics.admin-no-change");
+                        } else {
+                            CosmeticService.PurchaseStatus value = status.get();
+                            plugin.messenger().send(sender, "cosmetics.admin-status",
+                                    dev.sourcecore.lang.Messenger.p("player", targetName),
+                                    dev.sourcecore.lang.Messenger.p("item", args[3]),
+                                    dev.sourcecore.lang.Messenger.p("state", value.state()),
+                                    dev.sourcecore.lang.Messenger.p("amount", value.amount().toPlainString()),
+                                    dev.sourcecore.lang.Messenger.p("currency", value.currency()),
+                                    dev.sourcecore.lang.Messenger.p("operation", value.purchaseId()),
+                                    dev.sourcecore.lang.Messenger.p("error", value.lastError() == null ? "-" : value.lastError()));
+                            if (plugin.audit() != null) plugin.audit().record(actor, sender.getName(),
+                                    "cosmetics.purchase-status", targetName, "SUCCESS",
+                                    type.name().toLowerCase(Locale.ROOT) + ":" + args[3] + ":" + value.state());
+                        }
+                    }));
         }
 
         private void administer(CommandSender sender, String[] args, boolean grant) {
@@ -133,7 +181,7 @@ public final class CosmeticsModule implements Module {
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
             if (args.length == 1 && sender.hasPermission("sourcecore.cosmetics.admin")) {
-                return filter(args[0], List.of("reload", "grant", "revoke"));
+                return filter(args[0], List.of("reload", "grant", "revoke", "status"));
             }
             if (args.length == 3 && sender.hasPermission("sourcecore.cosmetics.admin")
                     && (args[0].equalsIgnoreCase("grant") || args[0].equalsIgnoreCase("revoke"))) {
