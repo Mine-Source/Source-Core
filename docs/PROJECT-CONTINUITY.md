@@ -281,7 +281,7 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 
 ## Checkpoint 2026-12-18 — shared economy ledger foundation
 
-- PR #21 remains open Draft and unmerged. Latest code checkpoint: `3c8ed7821767ee207d2223d306ae8b2f8eae560f` (economy contract documentation); verify the live PR head before resuming.
+- PR #21 remains open Draft and unmerged. Latest PR head after the economy ledger work: `b7dce0efe6d1f2d918b8c2a9b6683312592e4769` before the continuity update below; verify the live PR head before resuming.
 - Added a functional shared account ledger in `dev.sourcecore.economy.EconomyLedger`, exposed through `SourceCoreApi.EconomyService` and registered in the internal typed service registry.
 - Added SQLite schema migration 3 with isolated `sourcecore_economy_accounts` and `sourcecore_economy_transactions` tables. Existing SourceCore and legacy Source-Economy tables are not rewritten.
 - Ledger supports asynchronous exact-`BigDecimal` balance reads, atomic account transfers, explicit deposit/mint and withdrawal/burn, insufficient-funds rejection, and idempotency keys. Reusing a key with different transaction details fails closed. Direct transfers cannot access the internal mint/burn account.
