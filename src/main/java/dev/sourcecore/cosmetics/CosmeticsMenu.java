@@ -48,7 +48,7 @@ public final class CosmeticsMenu extends Menu {
     }
 
     private void buildCategories() {
-        int[] slots = {10, 12, 14, 16, 28, 30, 32};
+        int[] slots = {10, 12, 14, 16, 28, 30, 32, 34};
         for (int i = 0; i < TYPES.size(); i++) {
             CosmeticService.Type type = TYPES.get(i);
             ItemStack icon = new ItemStack(categoryIcon(type));
@@ -170,6 +170,7 @@ public final class CosmeticsMenu extends Menu {
             case JOINMSG -> Material.OAK_DOOR;
             case QUITMSG -> Material.IRON_DOOR;
             case JOINTITLE -> Material.ENCHANTED_BOOK;
+            case GLOW -> Material.GLOW_INK_SAC;
         };
     }
 
