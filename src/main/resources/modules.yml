@@ -8,6 +8,7 @@ modules:
   player-notes: true
   player-snapshots: true
   player-freeze: true
+  cosmetics: true
   chat: true
   chat-filters: true
   homes: true
