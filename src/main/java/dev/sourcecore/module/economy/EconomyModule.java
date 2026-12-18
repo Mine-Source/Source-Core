@@ -5,6 +5,7 @@ import dev.sourcecore.api.EconomyAccounts;
 import dev.sourcecore.api.SourceCoreApi.CurrencyInfo;
 import dev.sourcecore.api.SourceCoreApi.EconomyOperationResult;
 import dev.sourcecore.api.SourceCoreApi.EconomyPlayer;
+import dev.sourcecore.api.SourceCoreApi.EconomyTransaction;
 import dev.sourcecore.api.SourceCoreApi.EconomyService;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
@@ -406,12 +407,17 @@ public final class EconomyModule implements Module, Listener {
 
         @Override
         protected void run(CommandSender sender, String label, String[] args) {
-            if (args.length < 3 || args.length > 4) {
+            if (args.length == 0) {
                 usage(sender);
                 return;
             }
             String action = args[0].toLowerCase(java.util.Locale.ROOT);
-            if (!action.equals("give") && !action.equals("take") && !action.equals("set")) {
+            if (action.equals("history")) {
+                showHistory(sender, args);
+                return;
+            }
+            if (args.length < 3 || args.length > 4
+                    || (!action.equals("give") && !action.equals("take") && !action.equals("set"))) {
                 usage(sender);
                 return;
             }
@@ -471,9 +477,58 @@ public final class EconomyModule implements Module, Listener {
             }));
         }
 
+        private void showHistory(CommandSender sender, String[] args) {
+            if (args.length < 2 || args.length > 3) {
+                usage(sender);
+                return;
+            }
+            EconomyService economy = plugin.api().economy();
+            CurrencyInfo currency = resolveCurrency(economy, args.length == 3 ? args[2] : null);
+            if (currency == null) {
+                plugin.messenger().error(sender, "economy.unknown-currency",
+                        Messenger.p("currency", args.length == 3 ? args[2] : ""));
+                return;
+            }
+            economy.player(args[1]).whenComplete((target, lookupFailure) -> plugin.runSync(() -> {
+                if (lookupFailure != null) {
+                    plugin.getLogger().warning("Could not resolve economy history target: " + lookupFailure.getMessage());
+                    plugin.messenger().error(sender, "errors.internal");
+                    return;
+                }
+                if (target.isEmpty()) {
+                    plugin.messenger().error(sender, "errors.player-not-found", Messenger.p("player", args[1]));
+                    return;
+                }
+                EconomyPlayer player = target.get();
+                economy.history(EconomyAccounts.player(player.uuid()), currency.id(), 10, 0)
+                        .whenComplete((entries, failure) -> plugin.runSync(() -> {
+                            if (failure != null) {
+                                plugin.getLogger().warning("Could not read economy history: " + failure.getMessage());
+                                plugin.messenger().error(sender, "errors.internal");
+                                return;
+                            }
+                            if (entries.isEmpty()) {
+                                plugin.messenger().send(sender, "economy.history-empty",
+                                        Messenger.p("player", player.name()), Messenger.p("currency", currency.name()));
+                                return;
+                            }
+                            plugin.messenger().sendRaw(sender, "economy.history-header",
+                                    Messenger.p("player", player.name()), Messenger.p("currency", currency.name()));
+                            for (EconomyTransaction entry : entries) {
+                                plugin.messenger().sendRaw(sender, "economy.history-line",
+                                        Messenger.p("type", entry.operationType()),
+                                        Messenger.p("amount", economy.format(currency.id(), entry.amount())),
+                                        Messenger.p("from", entry.fromAccount()),
+                                        Messenger.p("to", entry.toAccount()),
+                                        Messenger.p("reason", entry.reason()));
+                            }
+                        }));
+            }));
+        }
+
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("give", "take", "set"));
+            if (args.length == 1) return filter(args[0], List.of("give", "take", "set", "history"));
             if (args.length == 2) return onlineNames(sender, args[1]);
             if (args.length == 4) {
                 return filter(args[3], plugin.api().economy().currencies().stream().map(CurrencyInfo::id).toList());
