@@ -391,6 +391,10 @@ gui:
       name: "<white><world> <gray>[<x>, <z>]"
     title: "<dark_aqua>Analizador de chunks"
   cleanup:
+    auto-saved: "<green>Configuración de limpieza automática guardada."
+    auto:
+      name: "<gold>Limpieza automática"
+      lore: "<gray>Estado: <state>\n<gray>Intervalo: <interval> min\n<gray>Cuenta atrás: <countdown> s\n<yellow>Clic para activar o desactivar."
     all-worlds:
       lore: "<gray>Limpia en todos los mundos."
       name: "<aqua>Todos los mundos"
