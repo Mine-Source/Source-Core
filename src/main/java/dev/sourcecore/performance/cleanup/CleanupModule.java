@@ -150,7 +150,16 @@ public final class CleanupModule extends AbstractModule {
         if (!cfg().getBoolean("cleanup.auto.enabled", false)) return;
         long intervalMinutes = Math.max(1, Math.min(1440, cfg().getLong("cleanup.auto.interval-minutes", 30)));
         long intervalTicks = intervalMinutes * 60L * 20L;
-        autoTask = repeat(this::beginAutomaticCleanup, intervalTicks, intervalTicks);
+        autoTask = repeat(this::beginAutomaticCleanupSafely, intervalTicks, intervalTicks);
+    }
+
+    private void beginAutomaticCleanupSafely() {
+        try {
+            beginAutomaticCleanup();
+        } catch (RuntimeException failure) {
+            plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                    "La limpieza automática no pudo preparar su vista previa; se reintentará en el siguiente intervalo.", failure);
+        }
     }
 
     private void beginAutomaticCleanup() {
@@ -189,23 +198,31 @@ public final class CleanupModule extends AbstractModule {
         }
         int[] remaining = {countdown};
         countdownTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            if (!isActive() || !cfg().getBoolean("cleanup.auto.enabled", false) || running != null) {
-                if (countdownTask != null) countdownTask.cancel();
-                countdownTask = null;
-                return;
-            }
-            int seconds = remaining[0];
-            if (seconds == countdown || seconds == 10 || seconds == 5 || seconds == 3 || seconds == 2 || seconds == 1) {
-                broadcastAutomaticWarning(seconds, preview.totalToRemove());
-            }
-            if (seconds <= 0) {
+            try {
+                if (!isActive() || !cfg().getBoolean("cleanup.auto.enabled", false) || running != null) {
+                    if (countdownTask != null) countdownTask.cancel();
+                    countdownTask = null;
+                    return;
+                }
+                int seconds = remaining[0];
+                if (seconds == countdown || seconds == 10 || seconds == 5 || seconds == 3 || seconds == 2 || seconds == 1) {
+                    broadcastAutomaticWarning(seconds, preview.totalToRemove());
+                }
+                if (seconds <= 0) {
+                    BukkitTask task = countdownTask;
+                    countdownTask = null;
+                    if (task != null) task.cancel();
+                    execute(Bukkit.getConsoleSender(), selection, preview.candidateIds());
+                    return;
+                }
+                remaining[0]--;
+            } catch (RuntimeException failure) {
                 BukkitTask task = countdownTask;
                 countdownTask = null;
                 if (task != null) task.cancel();
-                execute(Bukkit.getConsoleSender(), selection, preview.candidateIds());
-                return;
+                plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                        "La cuenta atrás de limpieza automática se interrumpió; no se ejecutará la limpieza.", failure);
             }
-            remaining[0]--;
         }, 0L, 20L);
     }
 
