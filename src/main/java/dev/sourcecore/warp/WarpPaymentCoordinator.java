@@ -100,7 +100,7 @@ public final class WarpPaymentCoordinator {
                 }
             } else {
                 try (PreparedStatement target = connection.prepareStatement(
-                        "SELECT cost,cost_currency FROM sourcecore_warp_portals WHERE name=? AND enabled=1")) {
+                        "SELECT cost,cost_currency FROM sourcecore_warp_portals WHERE lower(name)=? AND enabled=1")) {
                     target.setString(1, warp);
                     try (ResultSet row = target.executeQuery()) {
                         if (!row.next()) throw new SQLException("Portal no longer exists or is disabled.");
