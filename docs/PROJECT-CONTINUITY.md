@@ -613,3 +613,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Creation cooldown: 30 seconds; transactional open-ticket cap: three per player. Players can reply only to their own open tickets; staff need `sourcecore.helpop.manage` to list/reply/close any ticket.
 - Staff are notified of new tickets and player replies; ticket owners receive staff replies and closure notifications. All ticket actions are audit logged.
 - No build/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — suggestions module
+
+- Added migration 34 for `sourcecore_suggestions` and `sourcecore_suggestion_votes`; composite primary key enforces one vote per player.
+- Registered `suggestions` module, enabled by default. Commands: `/suggest <categoría> <idea>`, `/suggestions [cantidad]`, `/suggestions vote <id>`, staff-only `/suggestions status <id> <OPEN|PLANNED|IMPLEMENTED|DECLINED> [respuesta]`.
+- Submissions have a 2-minute cooldown, maximum five open/planned suggestions per author, normalized duplicate prevention and 1,000-character cap. Votes are idempotent. Staff triage and submission are audit logged.
+- Community modules now include reports, HelpOP and suggestions; no build/test/simulation run.
