@@ -539,7 +539,12 @@ public final class Migrations {
             new Migration(49, List.of(
                     "ALTER TABLE sourcecore_warp_payment_operations ADD COLUMN beneficiary_account TEXT NOT NULL DEFAULT 'treasury:main'")),
             new Migration(50, List.of(
-                    "ALTER TABLE sourcecore_warp_payment_operations ADD COLUMN stats_applied INTEGER NOT NULL DEFAULT 0"))
+                    "ALTER TABLE sourcecore_warp_payment_operations ADD COLUMN stats_applied INTEGER NOT NULL DEFAULT 0")),
+            new Migration(51, List.of(
+                    "ALTER TABLE sourcecore_warp_server_warps ADD COLUMN cost_currency TEXT NOT NULL DEFAULT 'coins'",
+                    "ALTER TABLE sourcecore_warp_player_warps ADD COLUMN price_currency TEXT NOT NULL DEFAULT 'coins'",
+                    "ALTER TABLE sourcecore_warp_player_warps ADD COLUMN earnings_currency TEXT NOT NULL DEFAULT 'coins'",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_player_earnings (warp_id TEXT NOT NULL,currency TEXT NOT NULL,amount TEXT NOT NULL DEFAULT '0',PRIMARY KEY(warp_id,currency))"))
     );
 
     private Migrations() {
