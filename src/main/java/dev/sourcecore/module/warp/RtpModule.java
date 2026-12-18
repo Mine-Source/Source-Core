@@ -16,6 +16,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.util.List;
 import java.util.Locale;
@@ -31,6 +32,7 @@ public final class RtpModule implements Module, Listener {
     private final SourceCorePlugin plugin;
     private final Set<UUID> searching = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Long> cooldowns = new ConcurrentHashMap<>();
+    private final Map<UUID, BukkitTask> searchTimeouts = new ConcurrentHashMap<>();
 
     public RtpModule(SourceCorePlugin plugin) { this.plugin = plugin; }
 
@@ -47,14 +49,22 @@ public final class RtpModule implements Module, Listener {
     public void disable() {
         HandlerList.unregisterAll(this);
         plugin.commands().unregisterAll(id());
+        for (BukkitTask task : searchTimeouts.values()) task.cancel();
+        searchTimeouts.clear();
         searching.clear();
         cooldowns.clear();
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        searching.remove(event.getPlayer().getUniqueId());
+        clearSearch(event.getPlayer().getUniqueId());
         cooldowns.remove(event.getPlayer().getUniqueId());
+    }
+
+    private void clearSearch(UUID id) {
+        searching.remove(id);
+        BukkitTask timeout = searchTimeouts.remove(id);
+        if (timeout != null) timeout.cancel();
     }
 
     private void start(Player player, String requestedWorld) {
@@ -102,6 +112,12 @@ public final class RtpModule implements Module, Listener {
                 plugin.configs().get("warps.yml").getInt("rtp.max-attempts", 20)));
         Location center = world.getSpawnLocation();
         player.sendMessage(Component.text("Buscando un lugar seguro...", NamedTextColor.YELLOW));
+        searchTimeouts.put(id, Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (searching.contains(id)) {
+                clearSearch(id);
+                if (player.isOnline()) player.sendMessage(Component.text("La búsqueda RTP superó el tiempo máximo y fue cancelada.", NamedTextColor.RED));
+            }
+        }, 20L * 15L));
         search(player, world, center.getX(), center.getZ(), min, max, attempts, 0);
     }
 
@@ -110,7 +126,7 @@ public final class RtpModule implements Module, Listener {
         UUID id = player.getUniqueId();
         if (!searching.contains(id) || !player.isOnline() || !plugin.modules().isActive("rtp")) return;
         if (attempt >= attempts) {
-            searching.remove(id);
+            clearSearch(id);
             player.sendMessage(Component.text("No se encontró un destino seguro. Inténtalo de nuevo.", NamedTextColor.RED));
             return;
         }
@@ -136,7 +152,7 @@ public final class RtpModule implements Module, Listener {
                 search(player, world, centerX, centerZ, min, max, attempts, attempt + 1);
                 return;
             }
-            searching.remove(id);
+            clearSearch(id);
             if (!player.hasPermission("sourcecore.warp.rtp.bypass")) cooldowns.put(id, System.currentTimeMillis());
             homes.teleportLocation(player, safe, "sourcecore.warp.rtp.use", "rtp.teleport",
                     world.getName() + ":" + x + "," + y + "," + z);
@@ -153,7 +169,8 @@ public final class RtpModule implements Module, Listener {
                 return;
             }
             if (args.length > 0 && args[0].equalsIgnoreCase("cancel")) {
-                if (searching.remove(player.getUniqueId())) {
+                if (searching.contains(player.getUniqueId())) {
+                    clearSearch(player.getUniqueId());
                     player.sendMessage(Component.text("Búsqueda cancelada.", NamedTextColor.YELLOW));
                 } else {
                     player.sendMessage(Component.text("No tienes una búsqueda activa.", NamedTextColor.GRAY));
