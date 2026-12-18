@@ -145,3 +145,14 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - The bridge supports single/any/all permission checks and operator status. It intentionally does not claim to create or manage groups; provider-specific rank administration belongs to Source-Admin migration.
 - Commit: `dbad8c108cc0811df9cc106b304d7f313d75f22e`.
 - Current PR #21 checks are pending on this exact head. Comprehensive test work remains deferred until implementation is complete.
+
+
+## 2026-12-18 — shared economy ledger foundation
+
+- Added `EconomyLedger` as a real asynchronous SQLite-backed account transaction engine, using the existing bounded serialized database executor.
+- Added public `SourceCoreApi.EconomyService` operations for balance, transfer, deposit, and withdrawal, plus explicit outcomes (`APPLIED`, `ALREADY_APPLIED`, `INSUFFICIENT_FUNDS`).
+- Added idempotency-key verification against the complete operation identity and exact decimal amount storage; system mint/burn account is not exposed through direct transfers.
+- Added schema migration 3 with separate SourceCore-prefixed account and transaction tables; legacy data remains untouched.
+- Added `docs/ECONOMY-LEDGER-CONTRACT.md` to define guarantees and clearly enumerate the incomplete migration scope.
+- No comprehensive runtime test campaign was run, per the implementation-first sequencing instruction. Existing workflows remain enabled.
+- PR #21 remains open Draft. No PRs merged; `main` unchanged.
