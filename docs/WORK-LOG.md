@@ -656,3 +656,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Shared HomeService.teleportLocation now returns whether the safe teleport pipeline accepted a request (permission/world/lock checks).
 - RTP starts its cooldown only after the shared teleport pipeline accepts the request; a busy/pending teleport no longer consumes the player's RTP cooldown.
 - No build/tests/simulations run.
+
+## 2026-12-18 — Safe player inventory snapshots
+
+- Added migration 40 for snapshot metadata and per-container item payloads.
+- Added `/snapshot create <jugador> [motivo]`, `/snapshot list <jugador>`, and `/snapshot restore <jugador> <id> confirm`.
+- Captures storage, armor, offhand and ender chest using Bukkit version-aware `ItemStack.serializeAsBytes`; no Java object deserialization is used. Per-item and total payloads are bounded, and the newest 50 snapshots per target are retained.
+- Restore verifies the snapshot belongs to the target UUID, decodes all items before mutating any inventory, and first saves a rollback snapshot. Inventory interactions are temporarily locked during restore with a 15-second timeout; disconnect/module shutdown aborts the operation.
+- Audit records contain snapshot IDs and actions, not inventory contents.
+- No builds/tests/simulations run.
