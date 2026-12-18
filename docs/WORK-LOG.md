@@ -265,3 +265,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added `/minion place <miner|farmer>`, `list`, `pause`, `resume`, `remove`; registered the module with an Economy dependency and enabled it by default. Added `minions.yml` and registered it with ConfigManager.
 - Production is virtual: it does not claim to mine blocks or harvest crops in-world. It generates configured resource outputs without ticking entities or loading chunks. GUI, upgrades, block-interaction simulation, and richer production recipes remain future implementation scope.
 - No builds/tests/simulations run; QA deferred until programming freeze.
+
+
+## 2026-12-18 — Minion economy and purchase recovery hardening
+
+- Added migration 20 with a durable minion purchase journal and recovery index.
+- Minions now require configured purchase costs (defaults: miner 1000 coins, farmer 1500 coins). Purchase uses a dedicated economy escrow; the minion row and CREATED purchase state are inserted atomically, then escrow settles to the treasury.
+- Failed creation refunds held funds. Startup/tick recovery rolls back stale PREPARED/RESERVED purchases, completes CREATED purchases, recognizes already-settled escrow, and marks unexpected escrow states for manual review. Recovery ignores operations younger than five minutes to avoid racing an active purchase.
+- No test/build run; programming continues before final QA.
