@@ -315,7 +315,9 @@ public final class Migrations {
                             + "resource TEXT NOT NULL,amount INTEGER NOT NULL,state TEXT NOT NULL,"
                             + "created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,last_error TEXT)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_minion_collections_recovery "
-                            + "ON sourcecore_minion_collections(state,created_at)"))
+                            + "ON sourcecore_minion_collections(state,created_at)")),
+            new Migration(24, List.of(
+                    "ALTER TABLE sourcecore_minion_upgrades ADD COLUMN storage_capacity INTEGER NOT NULL DEFAULT 576"))
     );
 
     private Migrations() {
