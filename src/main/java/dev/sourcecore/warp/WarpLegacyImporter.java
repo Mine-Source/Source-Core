@@ -655,7 +655,7 @@ public final class WarpLegacyImporter {
                     UUID actor = actorText == null || actorText.isBlank() ? null : UUID.fromString(actorText);
                     String actorName = rows.getString(4), action = rows.getString(5), detail = rows.getString(6);
                     long id = rows.getLong(1), ts = rows.getLong(2);
-                    if (id <= 0 || ts <= 0 || actorName == null || actorName.length() > 32
+                    if (id <= 0 || ts <= 0 || (actorName != null && actorName.length() > 32)
                             || action == null || action.isBlank() || action.length() > 32
                             || detail == null || detail.length() > 256) throw new IllegalArgumentException("Invalid activity row.");
                     values.add(new LegacyActivity(id, ts, actor, actorName, action, detail));
