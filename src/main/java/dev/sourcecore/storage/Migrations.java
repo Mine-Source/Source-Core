@@ -447,7 +447,19 @@ public final class Migrations {
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_player_notes_target "
                             + "ON sourcecore_player_notes(target_uuid,created_at DESC,id DESC)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_player_notes_author "
-                            + "ON sourcecore_player_notes(author_uuid,created_at DESC)"))
+                            + "ON sourcecore_player_notes(author_uuid,created_at DESC)")),
+            new Migration(40, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_player_snapshots ("
+                            + "id INTEGER PRIMARY KEY AUTOINCREMENT,target_uuid TEXT NOT NULL,target_name TEXT NOT NULL,"
+                            + "actor_uuid TEXT,actor_name TEXT NOT NULL,reason TEXT NOT NULL,created_at INTEGER NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_player_snapshots_target "
+                            + "ON sourcecore_player_snapshots(target_uuid,created_at DESC,id DESC)",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_player_snapshot_items ("
+                            + "snapshot_id INTEGER NOT NULL REFERENCES sourcecore_player_snapshots(id) ON DELETE CASCADE,"
+                            + "container TEXT NOT NULL,slot INTEGER NOT NULL,item_data BLOB NOT NULL,"
+                            + "PRIMARY KEY(snapshot_id,container,slot))",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_player_snapshot_items_id "
+                            + "ON sourcecore_player_snapshot_items(snapshot_id)"))
     );
 
     private Migrations() {
