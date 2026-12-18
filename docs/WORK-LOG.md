@@ -503,3 +503,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Staff queue prioritizes urgent/high tickets when those priorities are present; default tickets remain NORMAL. New requests and player replies notify staff; staff replies/closure notify the ticket owner.
 - Ticket creation, replies and closure write to the shared audit journal. No automatic sanctions.
 - No build/tests/simulations run; programming remains ahead of final QA.
+
+## 2026-12-18 — Community suggestions and voting
+
+- Added migration 34 for namespaced suggestions and votes, with status/author indexes and a composite primary key preventing duplicate votes by the same player.
+- Added `/suggest <categoría> <idea>` with 2-minute cooldown, five-open/planned suggestion cap, normalized duplicate detection and a 1,000-character bound.
+- Added `/suggestions [cantidad]`, `/suggestions vote <id>` and staff-only `/suggestions status <id> <OPEN|PLANNED|IMPLEMENTED|DECLINED> [respuesta]`.
+- Suggestions never grant rewards automatically. Submission/status changes are audit logged; voting is idempotent and one vote per player per suggestion.
+- No builds/tests/simulations run.
