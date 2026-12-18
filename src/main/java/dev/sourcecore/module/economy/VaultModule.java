@@ -138,28 +138,32 @@ public final class VaultModule implements Module, Listener {
     private void renderHeader(VaultSession session, Set<Integer> unlocked) {
         for (int page = 1; page <= 8; page++) {
             Material material;
-            String name;
+            Component name;
             if (page > service.maxPages()) {
                 material = Material.GRAY_STAINED_GLASS_PANE;
-                name = "<dark_gray>—";
+                name = plugin.messenger().component(session.viewer, "vault.gui.unavailable");
             } else if (unlocked.contains(page)) {
                 material = page == session.page ? Material.LIME_STAINED_GLASS_PANE : Material.ENDER_CHEST;
-                name = (page == session.page ? "<green>▶ " : "<yellow>") + "Page " + page;
+                name = plugin.messenger().component(session.viewer,
+                        page == session.page ? "vault.gui.page-current" : "vault.gui.page-open",
+                        Messenger.p("page", page));
             } else {
                 material = Material.RED_STAINED_GLASS_PANE;
-                name = "<red>Page " + page + " · " + plugin.api().economy().format(
-                        service.currency(), service.price(page));
+                name = plugin.messenger().component(session.viewer, "vault.gui.page-locked",
+                        Messenger.p("page", page), Messenger.p("price", plugin.api().economy().format(
+                                service.currency(), service.price(page))));
             }
             session.inventory.setItem(page - 1, named(material, name));
         }
-        session.inventory.setItem(8, named(Material.BARRIER, "<red>Close"));
+        session.inventory.setItem(8, named(Material.BARRIER,
+                plugin.messenger().component(session.viewer, "vault.gui.close")));
     }
 
-    private ItemStack named(Material material, String miniMessage) {
+    private ItemStack named(Material material, Component displayName) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            meta.displayName(plugin.localization().parse(miniMessage));
+            meta.displayName(displayName);
             item.setItemMeta(meta);
         }
         return item;
@@ -218,17 +222,23 @@ public final class VaultModule implements Module, Listener {
             return;
         }
         VaultService currentService = service;
-        if (currentService != null) persistSnapshot(currentService, session, snapshot, 0);
+        if (currentService != null) {
+            long version = ++session.snapshotVersion;
+            persistSnapshot(currentService, session, snapshot, version, 0);
+        }
     }
 
-    private void persistSnapshot(VaultService currentService, VaultSession session, String[] snapshot, int attempt) {
+    private void persistSnapshot(VaultService currentService, VaultSession session, String[] snapshot,
+                                 long version, int attempt) {
+        if (session.snapshotVersion != version) return;
         currentService.save(session.owner, session.page, snapshot).whenComplete((ignored, failure) -> {
-            if (failure == null) return;
+            if (failure == null || session.snapshotVersion != version) return;
             plugin.getLogger().log(java.util.logging.Level.SEVERE,
-                    "Could not persist vault page " + session.page + " for " + session.owner
-                            + " (attempt " + (attempt + 1) + ")", failure);
-            if (plugin.isEnabled() && attempt < 10) {
-                scheduleLater(() -> persistSnapshot(currentService, session, snapshot, attempt + 1), 20L);
+                    "Could not persist latest vault snapshot for " + session.owner + " page " + session.page
+                            + " (attempt " + (attempt + 1) + "); retaining it for retry.", failure);
+            if (plugin.isEnabled()) {
+                long delay = Math.min(1200L, 20L << Math.min(attempt, 6));
+                scheduleLater(() -> persistSnapshot(currentService, session, snapshot, version, attempt + 1), delay);
             }
         });
     }
@@ -338,6 +348,7 @@ public final class VaultModule implements Module, Listener {
         private Inventory inventory;
         private boolean dirty;
         private boolean saveScheduled;
+        private long snapshotVersion;
 
         private VaultSession(Player viewer, UUID owner, String ownerName, int page) {
             this.viewer = viewer;
