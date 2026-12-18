@@ -685,3 +685,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Frozen players cannot open new inventories or switch hotbar slots, in addition to the existing click/drag/drop/pickup/use restrictions.
 - All enforcement remains event-driven; no per-player polling tasks are introduced.
 - No build/tests/simulations run.
+
+## 2026-12-18 — Offline administrative audit lookup
+
+- /sourcecore audit player now accepts an online player, an offline player name from the persistent player directory, or a UUID.
+- Name resolution and audit retrieval remain asynchronous; results are delivered on the server thread and bounded to 100 entries.
+- Added dedicated Spanish/English not-found messages and updated the administration guide.
+- No build/tests/simulations run.
