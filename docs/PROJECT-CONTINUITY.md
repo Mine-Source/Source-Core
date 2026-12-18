@@ -328,3 +328,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Added plugin permissions and English/Spanish command/messages. Module is enabled by default and depends on Economy.
 - This is not a complete Source-Economy migration: auction house, markets/shops, bazaar, traders, treasury, companies, stocks, player shops and showcases still require runtime migration.
 - Comprehensive tests/simulations/load/soak remain deferred until programming and migrations are complete. No PRs merged; `main` unchanged.
+
+## Current resume pointer — 2026-12-18
+
+- Active implementation branch: `integration/unified-platform-foundation` (Source-Core PR #21, Draft, open, not merged).
+- Latest implementation commit: `27fbf62a462b2386815b27d2cf045dd4d605a0de`; work-log update: `89f49a30b8b63e515b63c3e14cac57759440685a`.
+- Continue implementation-first. Do not run comprehensive tests/simulations/load/soak yet; do not disable workflows; do not modify or merge `main`.
+- Economy progress includes shared ledger, currencies, player payments, bank, mailbox delivery/API, history, personal vault. Remaining Economy migrations: auction house, market/shops, bazaar, traders, treasury, companies, stock exchange, player shops, showcases, analytics and provider bridges. Do not call Economy migrated until each runtime domain, data contract, permissions, commands/GUI, config, localization and lifecycle are implemented.
+- Latest vault changes: localized GUI; versioned latest-snapshot retries with capped exponential backoff; staff access to another player's vault is read-only; duplicate array clone removed. These changes have not been built or tested.
+- Next: continue actual Economy domain implementation against the pinned legacy source and imported namespaced tables; then Warp, Admin, Chat, Cosmetics and Games; then SourceCore-native minions and remaining protection systems; final QA only after implementation freeze.
