@@ -142,9 +142,12 @@ public final class HomesModule implements Module {
                 service.create(player, name).whenComplete((home, failure) -> plugin.runSync(() -> {
                     if (!player.isOnline()) return;
                     if (failure != null) {
-                        if (message(failure).toLowerCase(Locale.ROOT).contains("limit")) {
+                        String detail = message(failure).toLowerCase(Locale.ROOT);
+                        if (detail.contains("unique")) {
+                            plugin.messenger().error(player, "homes.exists");
+                        } else if (detail.contains("limit")) {
                             plugin.messenger().error(player, "homes.limit-reached");
-                        } else if (message(failure).toLowerCase(Locale.ROOT).contains("world")) {
+                        } else if (detail.contains("world")) {
                             plugin.messenger().error(player, "homes.world-denied");
                         } else {
                             plugin.messenger().error(player, "homes.operation-failed");
@@ -208,8 +211,13 @@ public final class HomesModule implements Module {
             try {
                 service.rename(player.getUniqueId(), args[0], args[1]).whenComplete((renamed, failure) -> plugin.runSync(() -> {
                     if (!player.isOnline()) return;
-                    if (failure != null) plugin.messenger().error(player, "homes.operation-failed");
-                    else if (Boolean.TRUE.equals(renamed)) {
+                    if (failure != null) {
+                        if (message(failure).toLowerCase(Locale.ROOT).contains("unique")) {
+                            plugin.messenger().error(player, "homes.exists");
+                        } else {
+                            plugin.messenger().error(player, "homes.operation-failed");
+                        }
+                    } else if (Boolean.TRUE.equals(renamed)) {
                         if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
                                 "home.rename", args[0], "SUCCESS", "newName=" + args[1]);
                         plugin.messenger().ok(player, "homes.renamed", Messenger.p("name", args[1]));
