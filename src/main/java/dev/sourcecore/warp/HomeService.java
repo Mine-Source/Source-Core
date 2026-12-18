@@ -401,8 +401,9 @@ public final class HomeService {
             }
             if (moved) {
                 if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
-                        home.id().equals("back") ? "back.teleport" : "home.teleport", home.id(), "SUCCESS",
-                        "name=" + home.name() + ", world=" + home.world());
+                        home.id().equals("back") ? "back.teleport"
+                                : home.id().equals("spawn") ? "spawn.teleport" : "home.teleport",
+                        home.id(), "SUCCESS", "name=" + home.name() + ", world=" + home.world());
                 plugin.messenger().ok(player, "homes.teleported", dev.sourcecore.lang.Messenger.p("name", home.name()));
             } else {
                 plugin.messenger().error(player, "homes.teleport-failed");
