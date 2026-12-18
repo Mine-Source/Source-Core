@@ -295,6 +295,23 @@ public final class CosmeticService implements Listener {
         });
     }
 
+    private CompletableFuture<Void> refreshIfOnline(UUID owner) {
+        CompletableFuture<Void> result = new CompletableFuture<>();
+        plugin.runSync(() -> {
+            Player online = Bukkit.getPlayer(owner);
+            if (online == null) {
+                profiles.remove(owner);
+                result.complete(null);
+                return;
+            }
+            refresh(owner).whenComplete((ignored, failure) -> {
+                if (failure == null) result.complete(null);
+                else result.completeExceptionally(failure);
+            });
+        });
+        return result;
+    }
+
     public CompletableFuture<EconomyOperationResult> buy(Player player, Item item) {
         if (item == null || !item.enabled() || !visibleTo(player, item)) return CompletableFuture.failedFuture(
                 new IllegalArgumentException("Cosmetic is unavailable or not permitted."));
@@ -325,7 +342,7 @@ public final class CosmeticService implements Listener {
                     }
                     if (autoEquip) equipWithin(connection, owner, item);
                     return result;
-                }).thenCompose(saved -> refresh(owner).thenApply(ignoredRefresh -> saved));
+                }).thenCompose(saved -> refreshIfOnline(owner).thenApply(ignoredRefresh -> saved));
             });
         });
     }
@@ -370,7 +387,7 @@ public final class CosmeticService implements Listener {
                 insert.setLong(4, System.currentTimeMillis());
                 return insert.executeUpdate() > 0;
             }
-        })).thenCompose(changed -> refresh(owner).thenApply(ignored -> changed));
+        })).thenCompose(changed -> refreshIfOnline(owner).thenApply(ignored -> changed));
     }
 
     public CompletableFuture<Boolean> revoke(UUID owner, Item item) {
@@ -390,7 +407,7 @@ public final class CosmeticService implements Listener {
                 deleteOwned.setString(3, item.id());
                 return deleteOwned.executeUpdate() > 0;
             }
-        })).thenCompose(changed -> refresh(owner).thenApply(ignored -> changed));
+        })).thenCompose(changed -> refreshIfOnline(owner).thenApply(ignored -> changed));
     }
 
     private static void equipWithin(java.sql.Connection connection, UUID owner, Item item) throws java.sql.SQLException {
