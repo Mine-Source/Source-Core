@@ -250,6 +250,16 @@ public final class MinionService {
 
     public CompletableFuture<Boolean> remove(UUID owner, String id) {
         return plugin.database().transaction(connection -> {
+            try (PreparedStatement health = connection.prepareStatement(
+                    "SELECT health_state FROM sourcecore_minions WHERE id=? AND owner=?")) {
+                health.setString(1, id);
+                health.setString(2, owner.toString());
+                try (ResultSet row = health.executeQuery()) {
+                    if (row.next() && !"ACTIVE".equals(row.getString(1))) {
+                        throw new SQLException("Este minion está en revisión manual y no puede eliminarse automáticamente.");
+                    }
+                }
+            }
             try (PreparedStatement pending = connection.prepareStatement(
                     "SELECT COUNT(*) FROM sourcecore_minion_operations WHERE minion_id=? AND state IN ('PREPARED','MANUAL_REVIEW')")) {
                 pending.setString(1, id);
@@ -794,7 +804,7 @@ public final class MinionService {
             try (PreparedStatement update = connection.prepareStatement(
                     "UPDATE sourcecore_minions SET enabled=?,updated_at=?,"
                             + "next_cycle_at=CASE WHEN ?=1 THEN ?+(interval_seconds*1000) ELSE next_cycle_at END "
-                            + "WHERE id=? AND owner=? AND enabled<>?")) {
+                            + "WHERE id=? AND owner=? AND health_state='ACTIVE' AND enabled<>?")) {
                 long now = System.currentTimeMillis();
                 update.setInt(1, enabled ? 1 : 0);
                 update.setLong(2, now);
@@ -820,7 +830,7 @@ public final class MinionService {
             Map<UUID, MinionSummary> next = new java.util.HashMap<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT owner,COUNT(*),SUM(CASE WHEN enabled=1 THEN 1 ELSE 0 END),COALESCE(SUM(stored_amount),0) "
-                            + "FROM sourcecore_minions GROUP BY owner");
+                            + "FROM sourcecore_minions WHERE health_state='ACTIVE' GROUP BY owner");
                  ResultSet rows = query.executeQuery()) {
                 while (rows.next()) {
                     try {
