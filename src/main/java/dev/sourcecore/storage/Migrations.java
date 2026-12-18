@@ -465,7 +465,18 @@ public final class Migrations {
                             + "player_uuid TEXT PRIMARY KEY,player_name TEXT NOT NULL,actor_uuid TEXT,actor_name TEXT NOT NULL,"
                             + "reason TEXT NOT NULL,created_at INTEGER NOT NULL)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_player_freezes_actor "
-                            + "ON sourcecore_player_freezes(actor_uuid,created_at DESC)"))
+                            + "ON sourcecore_player_freezes(actor_uuid,created_at DESC)")),
+            new Migration(42, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_cosmetics_owned ("
+                            + "owner_uuid TEXT NOT NULL,cosmetic_type TEXT NOT NULL,cosmetic_id TEXT NOT NULL,created_at INTEGER NOT NULL,"
+                            + "PRIMARY KEY(owner_uuid,cosmetic_type,cosmetic_id))",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_cosmetics_owned_owner "
+                            + "ON sourcecore_cosmetics_owned(owner_uuid,cosmetic_type)",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_cosmetics_equipped ("
+                            + "owner_uuid TEXT NOT NULL,cosmetic_type TEXT NOT NULL,cosmetic_id TEXT NOT NULL,updated_at INTEGER NOT NULL,"
+                            + "PRIMARY KEY(owner_uuid,cosmetic_type))",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_cosmetics_equipped_id "
+                            + "ON sourcecore_cosmetics_equipped(cosmetic_type,cosmetic_id)"))
     );
 
     private Migrations() {
