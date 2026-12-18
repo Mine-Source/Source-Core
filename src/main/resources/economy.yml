@@ -22,3 +22,27 @@ bank:
     shared-percent: "0.25"
     max-balance: "1000000"
     source: SYSTEM
+
+personal-vault:
+  max-pages: 8
+  free-pages: 1
+  currency: coins
+  deny-shulker-boxes: true
+  blacklist:
+    - BEDROCK
+    - BARRIER
+    - COMMAND_BLOCK
+    - CHAIN_COMMAND_BLOCK
+    - REPEATING_COMMAND_BLOCK
+    - STRUCTURE_BLOCK
+    - STRUCTURE_VOID
+    - JIGSAW
+    - DEBUG_STICK
+  page-prices:
+    2: "1000"
+    3: "2000"
+    4: "4000"
+    5: "8000"
+    6: "16000"
+    7: "32000"
+    8: "64000"
