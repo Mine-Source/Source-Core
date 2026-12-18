@@ -354,3 +354,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Minion catch-up writes all cycles for a minion in one SQLite transaction, preserving atomicity and reducing database churn.
 - Fuel purchase races are blocked by snapshot validation and a single pending purchase per minion. Recovery retries the same ledger idempotency key.
 - No build/tests/simulations run.
+
+## 2026-12-18 — Minion service registry integration
+
+- Published the active MinionService instance through SourceCore's owner-scoped typed ServiceRegistry under the minions module ID.
+- Other internal SourceCore modules can now discover the service through the shared registry; ModuleManager removes the provider when minions stop or fail.
+- No tests/builds/simulations run.
