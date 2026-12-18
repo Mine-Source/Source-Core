@@ -28,11 +28,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.IllegalPluginAccessException;
-import org.bukkit.util.io.BukkitObjectInputStream;
-import org.bukkit.util.io.BukkitObjectOutputStream;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -572,15 +568,12 @@ public final class MailboxService implements Listener, ItemDeliveryService {
         try {
             ItemStack item = template.clone();
             item.setAmount(1);
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            try (BukkitObjectOutputStream out = new BukkitObjectOutputStream(bytes)) {
-                out.writeObject(item);
-            }
-            if (bytes.size() <= 0 || bytes.size() > MAX_ITEM_BYTES) {
+            byte[] bytes = item.serializeAsBytes();
+            if (bytes.length <= 0 || bytes.length > MAX_ITEM_BYTES) {
                 throw new IllegalArgumentException("Serialized item exceeds one MiB.");
             }
-            return Base64.getEncoder().encodeToString(bytes.toByteArray());
-        } catch (Exception failure) {
+            return Base64.getEncoder().encodeToString(bytes);
+        } catch (RuntimeException failure) {
             throw new IllegalArgumentException("Could not serialize mailbox item.", failure);
         }
     }
@@ -589,12 +582,9 @@ public final class MailboxService implements Listener, ItemDeliveryService {
         if (data == null || data.isBlank() || data.length() > (MAX_ITEM_BYTES * 4L / 3L) + 8L) return null;
         try {
             byte[] bytes = Base64.getDecoder().decode(data);
-            if (bytes.length > MAX_ITEM_BYTES) return null;
-            try (BukkitObjectInputStream in = new BukkitObjectInputStream(new ByteArrayInputStream(bytes))) {
-                Object value = in.readObject();
-                return value instanceof ItemStack item ? item : null;
-            }
-        } catch (Exception failure) {
+            if (bytes.length <= 0 || bytes.length > MAX_ITEM_BYTES) return null;
+            return ItemStack.deserializeBytes(bytes);
+        } catch (RuntimeException failure) {
             return null;
         }
     }
