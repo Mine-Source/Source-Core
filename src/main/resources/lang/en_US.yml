@@ -2088,6 +2088,8 @@ cosmetics:
     quitmsg: "Quit message"
     jointitle: "Join title"
     glow: "Glow"
+    particle: "Particles"
+    arrowtrail: "Arrow trails"
   gui:
     title: "<gold>Cosmetics"
     category-title: "<gold>Cosmetics · <category>"
