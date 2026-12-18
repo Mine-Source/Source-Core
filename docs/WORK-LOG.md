@@ -720,3 +720,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Insufficient-funds attempts are marked FAILED and may be retried with a new purchase ID. Unexpected/corrupt operations are quarantined as MANUAL_REVIEW and block duplicate charges.
 - Buy/equip/grant/revoke are gated on successful legacy reconciliation; name-derived identity, unreadable/changed sources, missing catalog entries and safety-cap overflow fail closed.
 - No build/tests/simulations run.
+
+## 2026-12-18 — Public cosmetics API
+
+- Extended SourceCoreApi with an optional CosmeticsService bridge for permitted equipped cosmetic metadata/value and durable ownership checks.
+- SourceCoreApiImpl resolves CosmeticService dynamically through the shared ServiceRegistry and returns neutral values while the module is disabled.
+- The public bridge does not expose mutable config/catalog state or bypass purchases and staff permissions.
+- No build/tests/simulations run.
