@@ -629,13 +629,15 @@ public final class PortalsModule implements Module {
         ps.setInt(3, p.minX()); ps.setInt(4, p.minY()); ps.setInt(5, p.minZ());
         ps.setInt(6, p.maxX()); ps.setInt(7, p.maxY()); ps.setInt(8, p.maxZ());
         ps.setString(9, p.destType()); ps.setString(10, p.destRef());
-        if (p.destWorld() == null) {
-            ps.setNull(11, java.sql.Types.VARCHAR); ps.setNull(12, java.sql.Types.REAL);
-            ps.setNull(13, java.sql.Types.REAL); ps.setNull(14, java.sql.Types.REAL);
-            ps.setNull(15, java.sql.Types.REAL); ps.setNull(16, java.sql.Types.REAL);
+        ps.setString(11, p.destWorld());
+        if (p.destX() == null || p.destY() == null || p.destZ() == null
+                || p.destYaw() == null || p.destPitch() == null) {
+            ps.setNull(12, java.sql.Types.REAL); ps.setNull(13, java.sql.Types.REAL);
+            ps.setNull(14, java.sql.Types.REAL); ps.setNull(15, java.sql.Types.REAL);
+            ps.setNull(16, java.sql.Types.REAL);
         } else {
-            ps.setString(11, p.destWorld()); ps.setDouble(12, p.destX()); ps.setDouble(13, p.destY());
-            ps.setDouble(14, p.destZ()); ps.setFloat(15, p.destYaw()); ps.setFloat(16, p.destPitch());
+            ps.setDouble(12, p.destX()); ps.setDouble(13, p.destY()); ps.setDouble(14, p.destZ());
+            ps.setFloat(15, p.destYaw()); ps.setFloat(16, p.destPitch());
         }
         ps.setInt(17, p.enabled() ? 1 : 0); ps.setInt(18, p.cooldown());
         ps.setString(19, p.permission()); ps.setString(20, p.cost()); ps.setString(21, p.costCurrency());
