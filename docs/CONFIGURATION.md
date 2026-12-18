@@ -347,6 +347,36 @@ per-world:
 
 Esto desactiva el límite heredado de hostiles en el mundo `recursos`. No significa que se desactiven todos los límites de entidades de ese mundo.
 
+### MobStacking
+
+`mob-stacking` está desactivado por defecto porque cambia el comportamiento de las criaturas. Al activarlo, una entidad compatible puede representar un grupo lógico; las recompensas se multiplican por el tamaño del grupo. Se excluyen jefes, mobs con estado personalizado, domesticados, heridos, con equipo, objetivo, pasajeros o etiquetas/PDC de otros plugins.
+
+```yaml
+mob-stacking:
+  merge-radius: 4.0
+  max-stack-size: 64
+  batch-size: 64
+  allowed-spawn-reasons:
+    - NATURAL
+    - SPAWNER
+  disabled-worlds: []
+  disabled-entities:
+    - VILLAGER
+    - IRON_GOLEM
+    - SNOW_GOLEM
+    - WARDEN
+    - WITHER
+    - ENDER_DRAGON
+  multiply-drops: true
+  multiply-experience: true
+```
+
+- Actívalo desde el panel de módulos o cambia `modules.mob-stacking` a `true`.
+- Solo se fusionan nuevas apariciones permitidas automáticamente. Para procesar mobs de chunks ya cargados, un administrador puede usar `/sourcecore stacker scan`; el escaneo es manual, acotado y nunca fuerza cargas.
+- `/sourcecore stacker stats` muestra fusiones, criaturas absorbidas, cola y rechazos de elegibilidad.
+- La recuperación de recompensas permanece activa aunque el módulo se desactive, para conservar los drops/XP de stacks que ya existen.
+- El tamaño máximo está limitado a 256. La cola y el escaneo se procesan por lotes para limitar el trabajo por tick.
+
 ### ItemStacking
 
 ```yaml
