@@ -129,3 +129,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Corrected the platform scope in the unified architecture: Paper primary, Spigot mandatory; Purpur/other forks deferred; Folia unsupported.
 - No runtime code changed and no PR was merged as part of this checkpoint.
 - **Next action:** refresh all relevant GitHub state and continue the commit-pinned audit (Phase 1).
+
+## 2026-12-18 — Implementation-first execution order
+
+- User requested that all SourceCore programming be completed before the comprehensive test campaign.
+- Updated the canonical continuity plan and decision register. Full runtime/load-test triage is deferred unless a failure blocks safe coding or exposes an immediate data-loss/security issue. Existing workflows remain enabled and are not weakened.
+- Refreshed PR state: PR #21 remains open Draft at `4a0eafbd59a64b185917703fc56f5ef5ef0fc5eb`; PR #20 remains open Draft with MobStacking diagnostics added and its CI runs `50225893223` / `50225893276` still running at the last check.
+- Scope remains large: PR #21 is shared architecture foundation, not six completed migrations. Economy, Warp, Admin, Chat, Cosmetics and Games still require actual feature migrations; SourceCore-native protection/limiter/minion systems also remain incomplete.
+- Next coding focus: complete shared contracts required by the first financial domain migration, then migrate Economy end-to-end without replacing its existing persistence or deleting the legacy repo. After Economy, proceed Warp, Admin, Chat, Cosmetics and Games.
+- No PRs merged; `main` unchanged.
