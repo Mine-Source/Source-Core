@@ -35,6 +35,7 @@ public final class WarpLegacyImporter {
     private record LegacyHome(UUID owner, String name, String nameKey, String description, String icon,
                               String world, double x, double y, double z, float yaw, float pitch,
                               boolean favorite, long createdAt) { }
+    private record LegacySpawn(String key, String world, double x, double y, double z, float yaw, float pitch) { }
 
     private WarpLegacyImporter() { }
 
@@ -110,6 +111,7 @@ public final class WarpLegacyImporter {
         }
 
         List<LegacyHome> homes;
+        List<LegacySpawn> spawns;
         try (Connection legacy = openReadOnly(realSource)) {
             legacy.setAutoCommit(false);
             if (!tableExists(legacy, "sw_homes")) {
@@ -172,6 +174,36 @@ public final class WarpLegacyImporter {
                     }
                 }
             }
+            spawns = new ArrayList<>();
+            if (tableExists(legacy, "sw_spawns")) {
+                try (Statement statement = legacy.createStatement();
+                     ResultSet rows = statement.executeQuery("SELECT skey,world,x,y,z,yaw,pitch FROM sw_spawns")) {
+                    while (rows.next()) {
+                        try {
+                            String key = rows.getString(1);
+                            String world = rows.getString(2);
+                            double x = rows.getDouble(3);
+                            double y = rows.getDouble(4);
+                            double z = rows.getDouble(5);
+                            float yaw = rows.getFloat(6);
+                            float pitch = rows.getFloat(7);
+                            if (key == null || key.isBlank() || key.length() > 80
+                                    || key.chars().anyMatch(Character::isISOControl)
+                                    || world == null || world.isBlank() || world.length() > 64
+                                    || world.chars().anyMatch(Character::isISOControl)
+                                    || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
+                                    || Math.abs(x) > 30_000_000 || Math.abs(z) > 30_000_000
+                                    || !Float.isFinite(yaw) || !Float.isFinite(pitch)) {
+                                throw new IllegalArgumentException("Invalid spawn data.");
+                            }
+                            spawns.add(new LegacySpawn(key, world, x, y, z, yaw, pitch));
+                        } catch (RuntimeException invalidRow) {
+                            plugin.getLogger().log(Level.WARNING,
+                                    "Skipping corrupt SourceWarp spawn row " + rows.getRow() + "; legacy data preserved.", invalidRow);
+                        }
+                    }
+                }
+            }
             legacy.rollback();
             String fingerprintAfter = fingerprint(realSource);
             if (!fingerprintBefore.equals(fingerprintAfter)) {
@@ -184,7 +216,7 @@ public final class WarpLegacyImporter {
         }
 
         int imported = target.transaction(connection -> {
-            int inserted = 0;
+            int insertedHomes = 0;
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT OR IGNORE INTO sourcecore_warp_homes(id,owner,name,name_key,world,x,y,z,yaw,pitch,"
                             + "description,icon,favorite,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
@@ -204,20 +236,38 @@ public final class WarpLegacyImporter {
                     insert.setInt(13, home.favorite() ? 1 : 0);
                     insert.setLong(14, home.createdAt());
                     insert.setLong(15, home.createdAt());
-                    inserted += insert.executeUpdate();
+                    insertedHomes += insert.executeUpdate();
                 }
             }
+            int insertedSpawns = 0;
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT OR IGNORE INTO sourcecore_warp_spawns(spawn_key,world,x,y,z,yaw,pitch,set_by,updated_at) "
+                            + "VALUES(?,?,?,?,?,?,?,?,?)")) {
+                for (LegacySpawn spawn : spawns) {
+                    insert.setString(1, spawn.key());
+                    insert.setString(2, spawn.world());
+                    insert.setDouble(3, spawn.x());
+                    insert.setDouble(4, spawn.y());
+                    insert.setDouble(5, spawn.z());
+                    insert.setFloat(6, spawn.yaw());
+                    insert.setFloat(7, spawn.pitch());
+                    insert.setString(8, "legacy-import");
+                    insert.setLong(9, System.currentTimeMillis());
+                    insertedSpawns += insert.executeUpdate();
+                }
+            }
+            int importedRows = insertedHomes + insertedSpawns;
             try (PreparedStatement marker = connection.prepareStatement(
                     "INSERT INTO sourcecore_legacy_imports(source_key,imported_at,imported_rows,source_path,source_fingerprint) "
                             + "VALUES(?,?,?,?,?)")) {
                 marker.setString(1, sourceKey);
                 marker.setLong(2, System.currentTimeMillis());
-                marker.setInt(3, inserted);
+                marker.setInt(3, importedRows);
                 marker.setString(4, sourcePath);
                 marker.setString(5, fingerprintBefore);
                 marker.executeUpdate();
             }
-            return inserted;
+            return importedRows;
         }).join();
         plugin.getLogger().info("Imported " + imported + " SourceWarp home(s) into SourceCore. "
                 + "The legacy database was opened read-only and left unchanged.");
