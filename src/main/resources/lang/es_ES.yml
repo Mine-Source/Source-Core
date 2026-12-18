@@ -203,6 +203,7 @@ commands:
       performance: "Panel de rendimiento (TPS, MSPT, memoria...)."
       reload: "Recarga configuración e idiomas."
       settings: "Editor de configuración en la GUI."
+      stacker: "Apila mobs virtualmente y muestra estadísticas de fusión."
       setup: "Abre el asistente de configuración."
     tracker-initializing: "<yellow>El seguimiento de entidades se está inicializando (<percent>%). Los recuentos pueden estar incompletos."
     unknown: "<red>Subcomando desconocido: <white><sub></white>. Usa <white>/sourcecore help</white>."
