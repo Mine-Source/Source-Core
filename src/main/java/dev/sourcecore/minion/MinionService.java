@@ -41,7 +41,7 @@ public final class MinionService {
 
     public record Minion(String id, UUID owner, String world, int x, int y, int z, Type type,
                          int level, int intervalSeconds, int amountPerCycle, long lastProcessedCycle,
-                         boolean enabled, long createdAt, long nextCycleAt, int storedAmount, int storageCapacity) { }
+                         boolean enabled, long createdAt, long nextCycleAt, int storedAmount, int storageCapacity, long fuelUntil) { }
 
     private static final int MAX_BATCH = 100;
     private final SourceCorePlugin plugin;
@@ -153,7 +153,7 @@ public final class MinionService {
                             if (update.executeUpdate() != 1) throw new SQLException("Minion purchase journal changed unexpectedly.");
                         }
                         return new Minion(id, ownerId, worldId, x, y, z, type, 1, interval, amount, 0, true, now, now + interval * 1000L, 0,
-                                Math.max(64, plugin.configs().get("minions.yml").getInt("storage.base-capacity", 576)));
+                                Math.max(64, plugin.configs().get("minions.yml").getInt("storage.base-capacity", 576)), 0L);
                     }).handle((minion, failure) -> {
                         if (failure != null) {
                             return refundPurchase(purchaseId, escrowId, failure).thenCompose(ignoredRefund ->
@@ -216,7 +216,7 @@ public final class MinionService {
             List<Minion> result = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT id,owner,world,x,y,z,type,level,interval_seconds,amount_per_cycle,"
-                            + "last_processed_cycle,enabled,created_at,next_cycle_at,stored_amount,storage_capacity FROM sourcecore_minions "
+                            + "last_processed_cycle,enabled,created_at,next_cycle_at,stored_amount,storage_capacity,fuel_until FROM sourcecore_minions "
                             + "WHERE owner=? ORDER BY created_at DESC LIMIT 100")) {
                 query.setString(1, owner.toString());
                 try (ResultSet rows = query.executeQuery()) {
@@ -544,7 +544,7 @@ public final class MinionService {
             List<Minion> result = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT id,owner,world,x,y,z,type,level,interval_seconds,amount_per_cycle,"
-                            + "last_processed_cycle,enabled,created_at,next_cycle_at,stored_amount,storage_capacity FROM sourcecore_minions "
+                            + "last_processed_cycle,enabled,created_at,next_cycle_at,stored_amount,storage_capacity,fuel_until FROM sourcecore_minions "
                             + "WHERE enabled=1 AND next_cycle_at>0 AND next_cycle_at<=? ORDER BY next_cycle_at ASC LIMIT ?")) {
                 query.setLong(1, now);
                 query.setInt(2, MAX_BATCH);
@@ -834,7 +834,7 @@ public final class MinionService {
         return new Minion(row.getString(1), UUID.fromString(row.getString(2)), row.getString(3),
                 row.getInt(4), row.getInt(5), row.getInt(6), Type.valueOf(row.getString(7)),
                 row.getInt(8), row.getInt(9), row.getInt(10), row.getLong(11),
-                row.getInt(12) == 1, row.getLong(13), row.getLong(14), row.getInt(15), row.getInt(16));
+                row.getInt(12) == 1, row.getLong(13), row.getLong(14), row.getInt(15), row.getInt(16), row.getLong(17));
     }
 
     private record MinionCycle(String operationId, String minionId, long cycle, UUID owner, Type type, int amount, int intervalSeconds) { }
