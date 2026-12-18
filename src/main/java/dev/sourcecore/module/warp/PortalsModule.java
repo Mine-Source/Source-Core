@@ -40,6 +40,7 @@ import java.util.logging.Level;
  * module until an explicit allowlisted command/effect implementation is available.
  */
 public final class PortalsModule implements Module {
+    private static final int MAX_PORTALS = 1000;
     private record Portal(String name, String world, int minX, int minY, int minZ, int maxX, int maxY, int maxZ,
                           String destType, String destRef, String destWorld, Double destX, Double destY, Double destZ,
                           Float destYaw, Float destPitch, boolean enabled, int cooldown, String permission,
@@ -655,6 +656,14 @@ public final class PortalsModule implements Module {
         }
         plugin.database().transaction(connection -> {
             if (!update) {
+                try (PreparedStatement count = connection.prepareStatement(
+                        "SELECT COUNT(*) FROM sourcecore_warp_portals")) {
+                    try (ResultSet row = count.executeQuery()) {
+                        if (row.next() && row.getInt(1) >= MAX_PORTALS) {
+                            throw new SQLException("Portal limit reached.");
+                        }
+                    }
+                }
                 try (PreparedStatement exists = connection.prepareStatement(
                         "SELECT 1 FROM sourcecore_warp_portals WHERE lower(name)=?")) {
                     exists.setString(1, key(portal.name()));
