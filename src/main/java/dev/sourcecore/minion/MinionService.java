@@ -564,6 +564,10 @@ public final class MinionService {
                             return markPurchase(purchase.purchaseId(), "MANUAL_REVIEW",
                                     "Unexpected interrupted-purchase escrow state: " + escrow.state())
                                     .thenApply(ignored -> count);
+                        }).exceptionally(failure -> {
+                            plugin.getLogger().warning("Minion purchase recovery pending for "
+                                    + purchase.purchaseId() + ": " + unwrap(failure).getMessage());
+                            return count;
                         }));
             }
             return chain;
