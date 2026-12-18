@@ -138,7 +138,7 @@ SourceCore **no**:
 
 ## Cosméticos unificados
 
-El módulo `cosmetics` ofrece un catálogo GUI con prefijos, tags, colores de nombre/chat, mensajes de entrada/salida y títulos de entrada. La propiedad y el cosmético equipado se guardan por UUID en SQLite; las compras usan el ledger compartido de SourceCore. Configura el catálogo en `cosmetics.yml`.
+El módulo `cosmetics` ofrece un catálogo GUI con prefijos, tags, colores de nombre/chat, mensajes de entrada/salida, títulos de entrada, glow vanilla, partículas ambientales y estelas básicas de proyectiles. La propiedad y el cosmético equipado se guardan por UUID en SQLite; las compras usan el ledger compartido de SourceCore. Configura el catálogo en `cosmetics.yml`.
 
 `/cosmetics` abre la tienda. `/cosmetics reload` recarga el catálogo para administradores con `sourcecore.cosmetics.admin`.
 
