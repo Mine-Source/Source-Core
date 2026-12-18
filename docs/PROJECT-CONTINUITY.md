@@ -329,11 +329,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - This is not a complete Source-Economy migration: auction house, markets/shops, bazaar, traders, treasury, companies, stocks, player shops and showcases still require runtime migration.
 - Comprehensive tests/simulations/load/soak remain deferred until programming and migrations are complete. No PRs merged; `main` unchanged.
 
-## Current resume pointer — 2026-12-18
+## Current resume pointer — 2026-12-18 (implementation-first)
 
-- Active implementation branch: `integration/unified-platform-foundation` (Source-Core PR #21, Draft, open, not merged).
-- Latest implementation commit: `27fbf62a462b2386815b27d2cf045dd4d605a0de`; work-log update: `89f49a30b8b63e515b63c3e14cac57759440685a`.
-- Continue implementation-first. Do not run comprehensive tests/simulations/load/soak yet; do not disable workflows; do not modify or merge `main`.
-- Economy progress includes shared ledger, currencies, player payments, bank, mailbox delivery/API, history, personal vault. Remaining Economy migrations: auction house, market/shops, bazaar, traders, treasury, companies, stock exchange, player shops, showcases, analytics and provider bridges. Do not call Economy migrated until each runtime domain, data contract, permissions, commands/GUI, config, localization and lifecycle are implemented.
-- Latest vault changes: localized GUI; versioned latest-snapshot retries with capped exponential backoff; staff access to another player's vault is read-only; duplicate array clone removed. These changes have not been built or tested.
-- Next: continue actual Economy domain implementation against the pinned legacy source and imported namespaced tables; then Warp, Admin, Chat, Cosmetics and Games; then SourceCore-native minions and remaining protection systems; final QA only after implementation freeze.
+- Active branch: `integration/unified-platform-foundation`; Source-Core PR #21 is open, Draft and unmerged. Latest verified head before this pointer: `f22f7592bfb77cb1a5a631c18c7761c6e6a57221`.
+- Do not run comprehensive tests/simulations/load/soak until programming and migrations are complete. Do not disable or weaken workflows, modify `main`, or merge the PR.
+- Economy foundation now includes shared exact-decimal ledger/currencies/payments, bank, mailbox delivery/API, transaction history, personal vault and the new durable escrow lifecycle (reserve, settle, refund, read). Migration 16 creates the escrow table. Escrow account balances are blocked from direct transfer/deposit/withdraw/set and nested routing.
+- Escrow is only a shared primitive; auction house, market/shops, bazaar, traders, treasury, companies, stock exchange, player shops, showcases, analytics and provider bridges still need actual runtime migration (commands/events/GUI/persistence/permissions/config/locales/lifecycle).
+- The six legacy projects are not yet fully unified in SourceCore. Continue Economy first, then Warp, Admin, Chat, Cosmetics and Games; implement the SourceCore-native performance/entity/cleanup/exploit/limiter/minion systems as specified. Do not claim feature parity until each domain is genuinely implemented.
+- Latest vault work remains unbuilt and untested. No tests/builds were run for the escrow change; final QA remains deferred by user instruction.
+- Next coding step: migrate auction lifecycle against the audited legacy Source-Economy implementation, using the new escrow and mailbox contracts for bid reservation, outbid refunds, settlement and item delivery; then continue remaining Economy domains.
