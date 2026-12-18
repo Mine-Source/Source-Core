@@ -291,6 +291,7 @@ general:
   prefix: "<dark_gray>[<gradient:#4facfe:#00f2fe>SourceCore</gradient>]</dark_gray> "
 homes:
   name-prompt: "nombre del hogar"
+  back-none: "<red>No tienes una ubicación anterior guardada."
   created: "<green>Hogar <white><name></white> guardado."
   deleted: "<green>Hogar <white><name></white> eliminado."
   renamed: "<green>Hogar renombrado a <white><name></white>."
