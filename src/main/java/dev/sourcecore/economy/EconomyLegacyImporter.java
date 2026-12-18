@@ -31,7 +31,7 @@ import java.util.logging.Level;
  * Domain tables not yet migrated are inventoried and deliberately left in the untouched legacy file.
  */
 public final class EconomyLegacyImporter {
-    private static final Set<String> CORE_TABLES = Set.of("currencies", "balances", "transactions", "audit", "meta");
+    private static final Set<String> CORE_TABLES = Set.of("currencies", "balances", "transactions", "audit", "players", "tax_brackets", "tax_exemptions", "meta");
     private static final String SOURCE_KEY_PREFIX = "legacy-economy:";
 
     private EconomyLegacyImporter() {
@@ -76,14 +76,17 @@ public final class EconomyLegacyImporter {
             Counts counts = target.transaction(destination -> {
                 ensureDestinationIsEmpty(destination);
                 int currencyCount = importCurrencies(legacy, destination);
+                int playerCount = importPlayers(legacy, destination);
                 int balanceCount = importBalances(legacy, destination);
                 int transactionCount = importTransactions(legacy, destination);
                 int auditCount = importAudit(legacy, destination);
+                int taxBracketCount = importTaxBrackets(legacy, destination);
+                int taxExemptionCount = importTaxExemptions(legacy, destination);
                 inventoryRemainingTables(legacy, destination);
                 try (PreparedStatement marker = destination.prepareStatement(
                         "INSERT INTO sourcecore_economy_imports"
-                                + "(source_key,fingerprint,imported_at,currencies,balances,transactions,audit_rows)"
-                                + " VALUES(?,?,?,?,?,?,?)")) {
+                                + "(source_key,fingerprint,imported_at,currencies,balances,transactions,audit_rows,players,tax_brackets,tax_exemptions)"
+                                + " VALUES(?,?,?,?,?,?,?,?,?,?)")) {
                     marker.setString(1, sourceKey);
                     marker.setString(2, fingerprint);
                     marker.setLong(3, System.currentTimeMillis());
@@ -91,14 +94,19 @@ public final class EconomyLegacyImporter {
                     marker.setInt(5, balanceCount);
                     marker.setInt(6, transactionCount);
                     marker.setInt(7, auditCount);
+                    marker.setInt(8, playerCount);
+                    marker.setInt(9, taxBracketCount);
+                    marker.setInt(10, taxExemptionCount);
                     marker.executeUpdate();
                 }
-                return new Counts(currencyCount, balanceCount, transactionCount, auditCount);
+                return new Counts(currencyCount, playerCount, balanceCount, transactionCount,
+                        auditCount, taxBracketCount, taxExemptionCount);
             }).join();
             legacy.rollback();
             plugin.getLogger().info("Importación inicial de Source-Economy completada: "
                     + counts.currencies() + " monedas, " + counts.balances() + " saldos, "
-                    + counts.transactions() + " transacciones y " + counts.auditRows() + " registros de auditoría.");
+                    + counts.transactions() + " transacciones, " + counts.auditRows() + " registros de auditoría, "
+                    + counts.players() + " perfiles y " + counts.taxBrackets() + " tramos fiscales.");
             plugin.getLogger().warning("Los datos de mercados, subastas, bancos, empresas, bolsa, tesorería, tiendas, "
                     + "buzón y demás módulos siguen intactos en la base antigua y quedan inventariados para su migración por dominio.");
         } catch (java.util.concurrent.CompletionException ex) {
@@ -154,7 +162,7 @@ public final class EconomyLegacyImporter {
                 throw new SQLException("Legacy Source-Economy database failed PRAGMA integrity_check.");
             }
         }
-        for (String table : Set.of("currencies", "balances", "transactions", "audit")) {
+        for (String table : Set.of("currencies", "balances", "transactions", "audit", "players", "tax_brackets", "tax_exemptions")) {
             if (!tableExists(legacy, table)) {
                 throw new SQLException("Legacy Source-Economy database is missing required table: " + table);
             }
@@ -211,6 +219,71 @@ public final class EconomyLegacyImporter {
         }
         if (count == 0 || defaults != 1) {
             throw new SQLException("Legacy currency registry must contain currencies and exactly one default currency.");
+        }
+        return count;
+    }
+
+    private static int importPlayers(Connection legacy, Connection destination) throws SQLException {
+        int count = 0;
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery("SELECT uuid,name,first_seen,last_seen FROM players ORDER BY uuid");
+             PreparedStatement insert = destination.prepareStatement(
+                     "INSERT INTO player_data(uuid,name,name_lower,first_join,last_seen) VALUES(?,?,?,?,?) "
+                             + "ON CONFLICT(uuid) DO UPDATE SET name=excluded.name,name_lower=excluded.name_lower,"
+                             + "first_join=CASE WHEN player_data.first_join=0 THEN excluded.first_join ELSE player_data.first_join END,"
+                             + "last_seen=MAX(player_data.last_seen,excluded.last_seen)")) {
+            while (rows.next()) {
+                String uuid = required(rows.getString("uuid"), "player UUID");
+                try { uuid = java.util.UUID.fromString(uuid).toString(); }
+                catch (IllegalArgumentException invalid) { throw new SQLException("Invalid legacy player UUID: " + uuid, invalid); }
+                String name = required(rows.getString("name"), "player name");
+                long firstSeen = Math.max(0L, rows.getLong("first_seen"));
+                long lastSeen = Math.max(firstSeen, rows.getLong("last_seen"));
+                insert.setString(1, uuid);
+                insert.setString(2, name);
+                insert.setString(3, name.toLowerCase(Locale.ROOT));
+                insert.setLong(4, firstSeen);
+                insert.setLong(5, lastSeen);
+                insert.executeUpdate();
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static int importTaxBrackets(Connection legacy, Connection destination) throws SQLException {
+        int count = 0;
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery("SELECT id,kind,currency,min_amount,rate FROM tax_brackets ORDER BY id");
+             PreparedStatement insert = destination.prepareStatement(
+                     "INSERT INTO sourcecore_economy_tax_brackets(id,kind,currency,min_amount,rate) VALUES(?,?,?,?,?)")) {
+            while (rows.next()) {
+                insert.setLong(1, rows.getLong("id"));
+                insert.setString(2, required(rows.getString("kind"), "tax bracket kind").toUpperCase(Locale.ROOT));
+                insert.setString(3, required(rows.getString("currency"), "tax bracket currency").toLowerCase(Locale.ROOT));
+                insert.setString(4, decimal(rows.getString("min_amount"), "tax bracket threshold").toPlainString());
+                insert.setString(5, decimal(rows.getString("rate"), "tax bracket rate").toPlainString());
+                insert.executeUpdate();
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static int importTaxExemptions(Connection legacy, Connection destination) throws SQLException {
+        int count = 0;
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery("SELECT id,subject,kind,note FROM tax_exemptions ORDER BY id");
+             PreparedStatement insert = destination.prepareStatement(
+                     "INSERT INTO sourcecore_economy_tax_exemptions(id,subject,kind,note) VALUES(?,?,?,?)")) {
+            while (rows.next()) {
+                insert.setLong(1, rows.getLong("id"));
+                insert.setString(2, required(rows.getString("subject"), "tax exemption subject"));
+                insert.setString(3, required(rows.getString("kind"), "tax exemption kind").toUpperCase(Locale.ROOT));
+                insert.setString(4, safeText(rows.getString("note")));
+                insert.executeUpdate();
+                count++;
+            }
         }
         return count;
     }
@@ -455,6 +528,7 @@ public final class EconomyLegacyImporter {
         }
     }
 
-    private record Counts(int currencies, int balances, int transactions, int auditRows) {
+    private record Counts(int currencies, int players, int balances, int transactions, int auditRows,
+                          int taxBrackets, int taxExemptions) {
     }
 }
