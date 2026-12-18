@@ -342,6 +342,11 @@ gui:
       name: "<red>Excluded worlds"
       lore: "<gray>Excluded worlds: <white><count>\n<yellow>Select to toggle."
   homes:
+    confirm-delete:
+      title: "<dark_red>Delete home <name>?"
+      info:
+        name: "<yellow>Delete <white><name>"
+        lore: "<gray>This action cannot be undone."
     entry:
       name: "<aqua><name> <dark_gray><favorite>"
       location: "<gray><world> <white><x>, <y>, <z>"
