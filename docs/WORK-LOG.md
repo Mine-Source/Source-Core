@@ -255,3 +255,13 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added configurable minimum increment and anti-sniping settings; module reload refreshes policy. Documented the settings and the escrow/recovery contract.
 - Remaining auction scope: listing creation, buy-now, cancel, expiry settlement, item-delivery saga and safe conversion of legacy serialized item payloads. These remain disabled rather than risking item/fund loss.
 - No build/test/simulation was run; QA deferred as requested.
+
+
+## 2026-12-18 — Virtual minion engine implementation (QA deferred)
+
+- Added migrations 18-19 for persistent virtual minions and their per-cycle idempotency journal, including a unique world-coordinate anchor index.
+- Added `MinionService`: database-backed anchors (no spawned entities, chunk tickets or forced world loads), bounded offline elapsed-cycle simulation, per-player limits, miner/farmer outputs, pause/resume timing, ownership-scoped removal, and durable mailbox deliveries using stable `minion:<id>:<cycle>` operation keys.
+- Added recovery for PREPARED production deliveries, a single-flight tick guard, bounded batch size and bounded cycles per scheduler pass. All ItemStack construction and mailbox enqueue calls are marshalled to the server thread.
+- Added `/minion place <miner|farmer>`, `list`, `pause`, `resume`, `remove`; registered the module with an Economy dependency and enabled it by default. Added `minions.yml` and registered it with ConfigManager.
+- Production is virtual: it does not claim to mine blocks or harvest crops in-world. It generates configured resource outputs without ticking entities or loading chunks. GUI, upgrades, block-interaction simulation, and richer production recipes remain future implementation scope.
+- No builds/tests/simulations run; QA deferred until programming freeze.
