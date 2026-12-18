@@ -46,7 +46,15 @@ public final class HomeService {
                             + "FROM sourcecore_warp_homes WHERE owner=? ORDER BY favorite DESC,created_at ASC LIMIT 100")) {
                 query.setString(1, owner.toString());
                 try (ResultSet rows = query.executeQuery()) {
-                    while (rows.next()) homes.add(map(rows));
+                    while (rows.next()) {
+                        String id = rows.getString(1);
+                        try {
+                            homes.add(map(rows));
+                        } catch (SQLException | RuntimeException invalid) {
+                            plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                    "Home record " + id + " is corrupt and was skipped without deleting its data.", invalid);
+                        }
+                    }
                 }
             }
             return List.copyOf(homes);
@@ -65,7 +73,14 @@ public final class HomeService {
                 query.setString(1, owner.toString());
                 query.setString(2, key);
                 try (ResultSet rows = query.executeQuery()) {
-                    return rows.next() ? map(rows) : null;
+                    if (!rows.next()) return null;
+                    try {
+                        return map(rows);
+                    } catch (SQLException | RuntimeException invalid) {
+                        plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                "Requested home record is corrupt and was preserved.", invalid);
+                        return null;
+                    }
                 }
             }
         });
