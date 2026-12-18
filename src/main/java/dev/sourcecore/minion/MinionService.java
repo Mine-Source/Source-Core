@@ -8,12 +8,14 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -220,17 +222,28 @@ public final class MinionService {
     }
 
     public CompletableFuture<List<Minion>> list(UUID owner) {
-        return plugin.database().supply(connection -> {
+        return plugin.database().transaction(connection -> {
             List<Minion> result = new ArrayList<>();
+            List<String> corrupt = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT id,owner,world,x,y,z,type,level,interval_seconds,amount_per_cycle,"
-                            + "last_processed_cycle,enabled,created_at,next_cycle_at,stored_amount,storage_capacity,fuel_until FROM sourcecore_minions "
-                            + "WHERE owner=? ORDER BY created_at DESC LIMIT 100")) {
+                            + "last_processed_cycle,enabled,created_at,next_cycle_at,stored_amount,storage_capacity,fuel_until "
+                            + "FROM sourcecore_minions WHERE owner=? AND health_state='ACTIVE' ORDER BY created_at DESC LIMIT 100")) {
                 query.setString(1, owner.toString());
                 try (ResultSet rows = query.executeQuery()) {
-                    while (rows.next()) result.add(map(rows));
+                    while (rows.next()) {
+                        String id = rows.getString(1);
+                        try {
+                            result.add(map(rows));
+                        } catch (SQLException | RuntimeException invalid) {
+                            corrupt.add(id);
+                            plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                    "Minion " + id + " has invalid persisted data; quarantining it.", invalid);
+                        }
+                    }
                 }
             }
+            quarantineMinions(connection, corrupt);
             return List.copyOf(result);
         });
     }
@@ -861,24 +874,31 @@ public final class MinionService {
 
     private CompletableFuture<List<Minion>> dueMinions() {
         long now = System.currentTimeMillis();
-        return plugin.database().supply(connection -> {
+        return plugin.database().transaction(connection -> {
             List<Minion> result = new ArrayList<>();
+            List<String> corrupt = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT id,owner,world,x,y,z,type,level,interval_seconds,amount_per_cycle,"
-                            + "last_processed_cycle,enabled,created_at,next_cycle_at,stored_amount,storage_capacity,fuel_until FROM sourcecore_minions "
-                            + "WHERE enabled=1 AND next_cycle_at>0 AND next_cycle_at<=? ORDER BY next_cycle_at ASC LIMIT ?")) {
+                            + "last_processed_cycle,enabled,created_at,next_cycle_at,stored_amount,storage_capacity,fuel_until "
+                            + "FROM sourcecore_minions WHERE enabled=1 AND health_state='ACTIVE' "
+                            + "AND next_cycle_at>0 AND next_cycle_at<=? ORDER BY next_cycle_at ASC LIMIT ?")) {
                 query.setLong(1, now);
                 query.setInt(2, MAX_BATCH);
                 try (ResultSet rows = query.executeQuery()) {
                     while (rows.next()) {
-                        Minion minion = map(rows);
-                        long offlineCap = Math.max(1, Math.min(10_000, plugin.configs().get("minions.yml")
-                                .getLong("production.max-catchup-cycles", 288)));
-                        if (minion.nextCycleAt() > 0 && minion.nextCycleAt() <= now
-                                && offlineCap > 0) result.add(minion);
+                        String id = rows.getString(1);
+                        try {
+                            Minion minion = map(rows);
+                            result.add(minion);
+                        } catch (SQLException | RuntimeException invalid) {
+                            corrupt.add(id);
+                            plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                    "Due minion " + id + " has invalid persisted data; quarantining it.", invalid);
+                        }
                     }
                 }
             }
+            quarantineMinions(connection, corrupt);
             return result;
         });
     }
@@ -1283,11 +1303,44 @@ public final class MinionService {
         lastSummaryRefreshAt = 0L;
     }
 
+    private static void quarantineMinions(Connection connection, List<String> ids) throws SQLException {
+        if (ids.isEmpty()) return;
+        try (PreparedStatement update = connection.prepareStatement(
+                "UPDATE sourcecore_minions SET health_state='MANUAL_REVIEW',enabled=0,"
+                        + "last_error='Invalid persisted minion data; manual recovery required.',updated_at=? "
+                        + "WHERE id=? AND health_state='ACTIVE'")) {
+            for (String id : ids) {
+                update.setLong(1, System.currentTimeMillis());
+                update.setString(2, id);
+                update.addBatch();
+            }
+            update.executeBatch();
+        }
+    }
+
     private static Minion map(ResultSet row) throws SQLException {
-        return new Minion(row.getString(1), UUID.fromString(row.getString(2)), row.getString(3),
-                row.getInt(4), row.getInt(5), row.getInt(6), Type.valueOf(row.getString(7)),
-                row.getInt(8), row.getInt(9), row.getInt(10), row.getLong(11),
-                row.getInt(12) == 1, row.getLong(13), row.getLong(14), row.getInt(15), row.getInt(16), row.getLong(17));
+        String id = row.getString(1);
+        UUID.fromString(id);
+        UUID owner = UUID.fromString(row.getString(2));
+        String world = row.getString(3);
+        UUID.fromString(world);
+        Type type = Type.valueOf(row.getString(7));
+        int level = row.getInt(8);
+        int interval = row.getInt(9);
+        int amount = row.getInt(10);
+        long lastCycle = row.getLong(11);
+        long created = row.getLong(13);
+        long next = row.getLong(14);
+        int stored = row.getInt(15);
+        int capacity = row.getInt(16);
+        long fuelUntil = row.getLong(17);
+        if (level < 1 || level > 10 || interval < 30 || interval > 86_400 || amount < 1 || amount > 64
+                || lastCycle < 0 || created <= 0 || next <= 0 || stored < 0 || capacity < 64
+                || capacity > 100_000 || stored > capacity || fuelUntil < 0) {
+            throw new IllegalArgumentException("Minion numeric fields are outside supported bounds.");
+        }
+        return new Minion(id, owner, world, row.getInt(4), row.getInt(5), row.getInt(6), type,
+                level, interval, amount, lastCycle, row.getInt(12) == 1, created, next, stored, capacity, fuelUntil);
     }
 
     private record MinionCycle(String operationId, String minionId, long cycle, UUID owner, Type type, int amount, int intervalSeconds) { }
