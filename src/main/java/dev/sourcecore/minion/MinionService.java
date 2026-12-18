@@ -1174,7 +1174,7 @@ public final class MinionService {
             List<String> invalid = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT o.operation_id,o.minion_id,o.cycle,m.owner,m.type,m.amount_per_cycle,m.interval_seconds "
-                            + "FROM sourcecore_minion_operations o JOIN sourcecore_minions m ON m.id=o.minion_id "
+                            + "FROM sourcecore_minion_operations o LEFT JOIN sourcecore_minions m ON m.id=o.minion_id "
                             + "WHERE o.state='PREPARED' ORDER BY o.created_at ASC LIMIT ?")) {
                 query.setInt(1, MAX_BATCH);
                 try (ResultSet rows = query.executeQuery()) {
