@@ -168,6 +168,7 @@ commands:
     stacker-scan: "<green>Escaneo incremental iniciado: <white><chunks></white> chunks cargados en cola."
     stacker-usage: "<yellow>Uso: /sourcecore stacker [stats|scan]"
     description: "Panel de administración de SourceCore."
+    sub.audit: "Consulta el registro de acciones administrativas y seguridad."
     diagnose-header: "<aqua>Diagnóstico del servidor:"
     entities-line: "<dark_gray> - <gray><category>: <white><count>"
     entities-type-line: "<dark_gray>   <gray><type>: <white><count>"
