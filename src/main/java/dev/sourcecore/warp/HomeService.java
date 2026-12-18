@@ -216,19 +216,22 @@ public final class HomeService {
         }
         Location location = player.getLocation().clone();
         String worldId = location.getWorld().getUID().toString();
+        String key = "world:" + worldId;
         return plugin.database().transaction(connection -> {
             try (PreparedStatement upsert = connection.prepareStatement(
-                    "INSERT INTO sourcecore_warp_spawns(world,x,y,z,yaw,pitch,set_by,updated_at) VALUES(?,?,?,?,?,?,?,?) "
-                            + "ON CONFLICT(world) DO UPDATE SET x=excluded.x,y=excluded.y,z=excluded.z,"
-                            + "yaw=excluded.yaw,pitch=excluded.pitch,set_by=excluded.set_by,updated_at=excluded.updated_at")) {
-                upsert.setString(1, worldId);
-                upsert.setDouble(2, location.getX());
-                upsert.setDouble(3, location.getY());
-                upsert.setDouble(4, location.getZ());
-                upsert.setFloat(5, location.getYaw());
-                upsert.setFloat(6, location.getPitch());
-                upsert.setString(7, player.getUniqueId().toString());
-                upsert.setLong(8, System.currentTimeMillis());
+                    "INSERT INTO sourcecore_warp_spawns(spawn_key,world,x,y,z,yaw,pitch,set_by,updated_at) "
+                            + "VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(spawn_key) DO UPDATE SET "
+                            + "world=excluded.world,x=excluded.x,y=excluded.y,z=excluded.z,yaw=excluded.yaw,"
+                            + "pitch=excluded.pitch,set_by=excluded.set_by,updated_at=excluded.updated_at")) {
+                upsert.setString(1, key);
+                upsert.setString(2, worldId);
+                upsert.setDouble(3, location.getX());
+                upsert.setDouble(4, location.getY());
+                upsert.setDouble(5, location.getZ());
+                upsert.setFloat(6, location.getYaw());
+                upsert.setFloat(7, location.getPitch());
+                upsert.setString(8, player.getUniqueId().toString());
+                upsert.setLong(9, System.currentTimeMillis());
                 upsert.executeUpdate();
             }
             return true;
@@ -242,34 +245,49 @@ public final class HomeService {
             return;
         }
         String worldId = player.getWorld().getUID().toString();
+        List<String> keys = new ArrayList<>();
+        for (String group : plugin.configs().get("warps.yml").getStringList("spawn.group-priority")) {
+            String normalized = group == null ? "" : group.trim().toLowerCase(Locale.ROOT);
+            if (!normalized.isEmpty() && player.hasPermission("sourcecore.warp.spawn.group." + normalized)) {
+                keys.add("group:" + normalized);
+            }
+        }
+        keys.add("world:" + worldId);
+        keys.add("world:" + player.getWorld().getName());
+        keys.add("global");
         plugin.database().supply(connection -> {
-            try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT x,y,z,yaw,pitch FROM sourcecore_warp_spawns WHERE world=?")) {
-                query.setString(1, worldId);
-                try (ResultSet row = query.executeQuery()) {
-                    if (!row.next()) return null;
-                    BackLocation saved = new BackLocation(worldId, row.getDouble(1), row.getDouble(2), row.getDouble(3),
-                            row.getFloat(4), row.getFloat(5));
-                    if (!validBack(saved)) {
-                        plugin.getLogger().severe("Spawn data for world " + worldId
-                                + " is corrupt; the row is preserved for manual review.");
-                        return null;
+            for (String key : keys) {
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT world,x,y,z,yaw,pitch FROM sourcecore_warp_spawns WHERE spawn_key=?")) {
+                    query.setString(1, key);
+                    try (ResultSet row = query.executeQuery()) {
+                        if (!row.next()) continue;
+                        BackLocation saved = new BackLocation(row.getString(1), row.getDouble(2), row.getDouble(3),
+                                row.getDouble(4), row.getFloat(5), row.getFloat(6));
+                        if (!validBack(saved)) {
+                            plugin.getLogger().severe("Spawn data for key " + key
+                                    + " is corrupt; the row is preserved for manual review.");
+                            continue;
+                        }
+                        return saved;
                     }
-                    return new double[]{saved.x(), saved.y(), saved.z(), saved.yaw(), saved.pitch()};
                 }
             }
-        }).whenComplete((values, failure) -> plugin.runSync(() -> {
+            return null;
+        }).whenComplete((saved, failure) -> plugin.runSync(() -> {
             if (!player.isOnline() || !plugin.modules().isActive("homes")) return;
             if (failure != null) {
                 plugin.messenger().error(player, "homes.operation-failed");
                 return;
             }
-            if (values == null) {
-                plugin.messenger().error(player, "homes.spawn-not-set");
-                return;
+            BackLocation destination = saved;
+            if (destination == null) {
+                Location fallback = player.getWorld().getSpawnLocation().clone().add(0.5, 0, 0.5);
+                destination = new BackLocation(player.getWorld().getUID().toString(), fallback.getX(),
+                        fallback.getY(), fallback.getZ(), fallback.getYaw(), fallback.getPitch());
             }
-            Home spawn = new Home("spawn", player.getUniqueId(), "spawn", worldId,
-                    values[0], values[1], values[2], (float) values[3], (float) values[4],
+            Home spawn = new Home("spawn", player.getUniqueId(), "spawn", destination.world(),
+                    destination.x(), destination.y(), destination.z(), destination.yaw(), destination.pitch(),
                     "", "COMPASS", false, System.currentTimeMillis());
             teleport(player, spawn);
         }));
@@ -474,12 +492,8 @@ public final class HomeService {
     }
 
     private static boolean validBack(BackLocation location) {
-        if (location == null || location.world() == null) return false;
-        try {
-            UUID.fromString(location.world());
-        } catch (IllegalArgumentException invalid) {
-            return false;
-        }
+        if (location == null || location.world() == null || location.world().isBlank()
+                || location.world().length() > 64 || location.world().chars().anyMatch(Character::isISOControl)) return false;
         return Double.isFinite(location.x()) && Double.isFinite(location.y()) && Double.isFinite(location.z())
                 && Math.abs(location.x()) <= 30_000_000 && Math.abs(location.z()) <= 30_000_000
                 && Float.isFinite(location.yaw()) && Float.isFinite(location.pitch());
