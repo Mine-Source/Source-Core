@@ -763,3 +763,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Existing homes-only import fingerprints are checked before the expanded pass. If the legacy source changed since that prior import, startup fails with a reconciliation message rather than re-importing and potentially restoring records intentionally removed from SourceCore.
 - SourceWarp itself remains opened read-only; all normalized imports are transactionally committed with the versioned import marker.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Server warp access enforcement
+
+- Server warp use now respects imported visibility modes (PUBLIC/RESTRICTED/PRIVATE), custom permissions, per-player cooldowns and per-player maximum-use counters.
+- Usage reservations are transactional and rolled back when the safe teleport cannot complete. HomeService.teleportLocationAsync now reports the actual landing/teleport result rather than only whether a task was queued.
+- Paid legacy warps fail closed instead of becoming free while the escrow-backed warp-payment workflow is unfinished. The player is told that no free access will be granted.
+- Added the explicit sourcecore.warp.bypass.limit permission for staff bypass of per-player usage caps.
+- No builds/tests/simulations run.
