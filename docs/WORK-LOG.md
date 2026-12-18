@@ -842,3 +842,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Paid server/player warp preparation revalidates both price and currency in the transaction before reserving funds.
 - Player-warp owner earnings are accumulated in sourcecore_warp_player_earnings by canonical warp ID and currency; the legacy aggregate is updated only when its recorded currency matches.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Existing player-warp earnings backfill
+
+- Migration 51 now seeds the normalized per-currency earnings table from all existing player-warp rows before new payments are applied. Existing historical totals are not lost when upgrading.
+- Imported legacy records receive the configured warp currency identity; existing Core records without explicit currency metadata receive the safe default and remain blocked from paid use if the active configured currency differs.
+- No builds/tests/simulations run.
