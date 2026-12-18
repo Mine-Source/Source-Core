@@ -49,6 +49,23 @@ public interface SourceCoreApi {
 
     EconomyService economy();
 
+    /** Optional cosmetics catalog and equipped profile bridge. */
+    CosmeticsService cosmetics();
+
+    record CosmeticInfo(String type, String id, String display, String value, String subtitle,
+                        String permission, boolean enabled) { }
+
+    interface CosmeticsService {
+        /** Returns the player's currently equipped cosmetic only when its permission is satisfied. */
+        Optional<CosmeticInfo> equipped(Player player, String type);
+
+        /** Checks durable ownership (zero-price cosmetics are freely ownable). */
+        boolean owns(UUID owner, String type, String id);
+
+        /** Returns the raw catalog value, or an empty string when no permitted cosmetic is equipped. */
+        String value(Player player, String type);
+    }
+
     /** Shared durable item-delivery queue. Available while the Economy module is active. */
     ItemDeliveryService itemDelivery();
 
