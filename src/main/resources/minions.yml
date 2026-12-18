@@ -15,3 +15,8 @@ costs:
   currency: coins
   miner: "1000"
   farmer: "1500"
+
+upgrades:
+  max-level: 5
+  base-cost: "500"
+  cost-multiplier: "2"
