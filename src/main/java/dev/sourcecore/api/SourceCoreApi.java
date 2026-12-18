@@ -150,6 +150,11 @@ public interface SourceCoreApi {
                         boolean transferable, boolean isDefault) {
     }
 
+    record EconomyTransaction(long id, String operationId, String fromAccount, String toAccount,
+                              String currencyId, BigDecimal amount, String reason, long createdAt,
+                              String operationType, BigDecimal fee, BigDecimal tax) {
+    }
+
     interface EconomyService {
         Collection<CurrencyInfo> currencies();
 
@@ -160,6 +165,10 @@ public interface SourceCoreApi {
         String format(String currencyId, BigDecimal amount);
 
         CompletableFuture<BigDecimal> balance(String accountId, String currencyId);
+
+        /** Newest-first journal entries touching the account. Limit is clamped to 1-100. */
+        CompletableFuture<List<EconomyTransaction>> history(String accountId, String currencyId,
+                int limit, long beforeId);
 
         /** Atomic account-to-account transfer. The internal mint/burn account is not a valid endpoint. */
         CompletableFuture<EconomyOperationResult> transfer(String fromAccount, String toAccount,
