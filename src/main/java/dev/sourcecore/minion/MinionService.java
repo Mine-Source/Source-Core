@@ -353,9 +353,10 @@ public final class MinionService {
             List<Minion> result = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT id,owner,world,x,y,z,type,level,interval_seconds,amount_per_cycle,"
-                            + "last_processed_cycle,enabled,created_at FROM sourcecore_minions "
-                            + "WHERE enabled=1 ORDER BY updated_at ASC LIMIT ?")) {
-                query.setInt(1, MAX_BATCH);
+                            + "last_processed_cycle,enabled,created_at,next_cycle_at FROM sourcecore_minions "
+                            + "WHERE enabled=1 AND next_cycle_at>0 AND next_cycle_at<=? ORDER BY next_cycle_at ASC LIMIT ?")) {
+                query.setLong(1, now);
+                query.setInt(2, MAX_BATCH);
                 try (ResultSet rows = query.executeQuery()) {
                     while (rows.next()) {
                         Minion minion = map(rows);
@@ -418,7 +419,9 @@ public final class MinionService {
                 update.setLong(3, System.currentTimeMillis());
                 update.setString(4, minion.id());
                 update.setLong(5, cycle - 1);
-                update.executeUpdate();
+                if (update.executeUpdate() != 1) {
+                    throw new SQLException("Minion cycle changed concurrently; delivery remains recoverable.");
+                }
             }
             return null;
         })).thenCompose(ignored -> cycle < target ? processCycle(minion, cycle + 1, target)
