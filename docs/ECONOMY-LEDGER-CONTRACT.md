@@ -70,3 +70,11 @@ The initial personal-vault runtime is now implemented on the shared Economy ledg
 - Admins can inspect another player's vault and unlock a page without charging the target.
 
 This is the first runtime slice of the broader Economy migration. Auctions, markets, bazaar, traders, treasury projects, companies, stock exchange, player shops and showcases remain pending.
+
+## Auction bid escrow workflow
+
+Auction bids use a dedicated escrow per bid, never the legacy shared `escrow:AH` account. A bid first persists a `PREPARED` operation intent, then reserves the bidder's funds with a stable escrow ID. The auction row, bid-history row and `APPLIED` journal transition are committed in one SQLite transaction using the expected bid count and current escrow pointer as compare-and-set guards. Only after that commit is the previous bidder's escrow refunded. The journal's `APPLIED` state remains recoverable until that refund is confirmed.
+
+On startup, unfinished bid operations are replayed in bounded batches. Uncommitted reservations are refunded; applied bids complete the previous-bid refund. If an escrow is missing, settled unexpectedly, or does not match the bidder recorded in auction history, recovery fails closed and leaves the operation for manual review.
+
+Imported auctions with an existing bidder but no per-bid escrow reference cannot accept further bids until the legacy shared escrow is reconciled. The new workflow does not guess ownership or split the old shared balance. Buy-now, listing creation, cancellation, expiry settlement and item movement are not enabled by the bid implementation.
