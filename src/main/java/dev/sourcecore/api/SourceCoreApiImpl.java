@@ -16,8 +16,6 @@ import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -309,26 +307,4 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
     public EconomyService economy() {
         return economy;
     }
-    @Override
-    public Collection<CurrencyInfo> currencies() {
-        return currencies.all();
-    }
-
-    @Override
-    public Optional<CurrencyInfo> currency(String currencyId) {
-        return currencies.find(currencyId);
-    }
-
-    @Override
-    public String defaultCurrency() {
-        return currencies.defaultCurrency();
-    }
-
-    @Override
-    public String format(String currencyId, BigDecimal amount) {
-        CurrencyInfo currency = currencies.require(currencyId);
-        if (amount == null) throw new IllegalArgumentException("Amount cannot be null.");
-        return currency.symbol() + amount.setScale(currency.decimals(), RoundingMode.HALF_UP).toPlainString();
-    }
-
 }
