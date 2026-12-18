@@ -117,7 +117,26 @@ public final class Migrations {
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_to_history "
                             + "ON sourcecore_economy_transactions(to_account,currency_id,id DESC)")),
             new Migration(7, List.of(
-                    "ALTER TABLE sourcecore_economy_currencies ADD COLUMN color TEXT NOT NULL DEFAULT '&e'"))
+                    "ALTER TABLE sourcecore_economy_currencies ADD COLUMN color TEXT NOT NULL DEFAULT '&e'")),
+            new Migration(8, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_economy_tax_brackets ("
+                            + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                            + "kind TEXT NOT NULL,"
+                            + "currency TEXT NOT NULL,"
+                            + "min_amount TEXT NOT NULL,"
+                            + "rate TEXT NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_tax_brackets "
+                            + "ON sourcecore_economy_tax_brackets(kind,currency)",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_economy_tax_exemptions ("
+                            + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                            + "subject TEXT NOT NULL,"
+                            + "kind TEXT NOT NULL,"
+                            + "note TEXT NOT NULL,"
+                            + "UNIQUE(subject,kind))")),
+            new Migration(9, List.of(
+                    "ALTER TABLE sourcecore_economy_imports ADD COLUMN players INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_economy_imports ADD COLUMN tax_brackets INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_economy_imports ADD COLUMN tax_exemptions INTEGER NOT NULL DEFAULT 0"))
     );
 
     private Migrations() {
