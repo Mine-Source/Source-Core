@@ -16,6 +16,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitTask;
@@ -65,6 +66,8 @@ public final class CosmeticService implements Listener {
     private final Map<UUID, Profile> profiles = new ConcurrentHashMap<>();
     private volatile String currency = "coins";
     private volatile boolean autoEquip;
+    private volatile boolean running;
+    private volatile long generation;
     private BukkitTask refreshTask;
 
     public CosmeticService(SourceCorePlugin plugin) {
@@ -72,15 +75,20 @@ public final class CosmeticService implements Listener {
     }
 
     public void start() {
+        generation++;
+        running = true;
         reload();
         Bukkit.getPluginManager().registerEvents(this, plugin);
-        for (Player player : Bukkit.getOnlinePlayers()) refresh(player);
-        refreshTask = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, () -> {
-            for (Player player : Bukkit.getOnlinePlayers()) refresh(player);
+        for (Player player : Bukkit.getOnlinePlayers()) refresh(player.getUniqueId());
+        // Bukkit player iteration stays on the server thread; each refresh moves SQL to the database executor.
+        refreshTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            for (Player player : Bukkit.getOnlinePlayers()) refresh(player.getUniqueId());
         }, 1200L, 1200L);
     }
 
     public void stop() {
+        running = false;
+        generation++;
         if (refreshTask != null) {
             refreshTask.cancel();
             refreshTask = null;
@@ -159,8 +167,8 @@ public final class CosmeticService implements Listener {
         return item == null || !item.enabled() ? "" : item.value();
     }
 
-    public CompletableFuture<Void> refresh(Player player) {
-        UUID owner = player.getUniqueId();
+    public CompletableFuture<Void> refresh(UUID owner) {
+        long requestedGeneration = generation;
         return plugin.database().supply(connection -> {
             Set<String> owned = new HashSet<>();
             Map<Type, String> equipped = new EnumMap<>(Type.class);
@@ -186,7 +194,7 @@ public final class CosmeticService implements Listener {
             }
             return new Profile(owned, equipped);
         }).thenAccept(profile -> {
-            if (plugin.isEnabled()) profiles.put(owner, profile);
+            if (running && requestedGeneration == generation) profiles.put(owner, profile);
         });
     }
 
@@ -266,9 +274,14 @@ public final class CosmeticService implements Listener {
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
+    public void onPreLogin(AsyncPlayerPreLoginEvent event) {
+        refresh(event.getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        refresh(player).whenComplete((ignored, failure) -> plugin.runSync(() -> {
+        refresh(player.getUniqueId()).whenComplete((ignored, failure) -> plugin.runSync(() -> {
             if (!player.isOnline() || !plugin.modules().isActive("cosmetics")) return;
             if (failure != null) {
                 plugin.getLogger().log(Level.WARNING, "Could not load cosmetics for " + player.getName(), failure);
