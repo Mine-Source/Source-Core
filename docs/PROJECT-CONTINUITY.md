@@ -741,3 +741,9 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Reads/sets native `GameRule.PLAYERS_SLEEPING_PERCENTAGE` independently per world; changes persist through world data and are audit logged.
 - Spanish/English language keys and `sourcecore.world.gamerule` permission added.
 - No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — world gamerules
+
+- ServerUtilitiesModule includes `/worldrule [world] <rule> [value]` for all native Bukkit GameRules per world, plus `/sleepingpercentage [world] [0-100]` for playersSleepingPercentage.
+- Uses native World game-rule methods; invalid rule/value is rejected. World data persists settings. Added tab completion, audit events, bilingual keys and permission.
+- No build/tests/simulations run.
