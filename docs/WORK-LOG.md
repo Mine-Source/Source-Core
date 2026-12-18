@@ -1,3 +1,12 @@
+## 2026-12-18 — vault safety and localization follow-up
+
+- Corrected the personal-vault page snapshot record to clone its item array once rather than twice.
+- Localized the vault page tabs, locked-page price labels, close control and preserved-corrupt-item marker in both bundled Spanish and English languages.
+- Reworked failed page-snapshot persistence: the newest snapshot is versioned, stale retries are discarded, and the latest failed snapshot is retained for retry with capped exponential backoff while the plugin remains enabled. This avoids a bounded ten-attempt retry silently abandoning the newest in-memory snapshot.
+- Closed an authorization/data-integrity gap: staff opening another player's vault can inspect and navigate pages but cannot move items, drag items, or cause a write-back of the target's page.
+- Implementation-only change. No builds, tests, simulations or load tests were run, per the requested sequencing. The PR remains open and unmerged.
+- Latest implementation commit: 27fbf62a462b2386815b27d2cf045dd4d605a0de.
+
 ## 2026-12-17 Panama / 2026-12-18 UTC — MobStacking behavioral coverage review
 
 - Reviewed the full MobStacking merge path, recovery listener, and current Mineflayer load fixture on PR #20 head d404d401e8de530d095ac36b443ebf354bb1b417.
