@@ -750,6 +750,9 @@ gui:
     removed: "<yellow><white><value></white> removed."
     text-prompt: "the value to add"
   modules:
+    mob-stacking:
+      desc: "<gray>Stacks compatible mobs into one logical entity while preserving rewards."
+      name: "<aqua>Mob stacking"
     afk:
       desc: "<gray>Timestamp-based idle detection, no per-player tasks."
       name: "<aqua>AFK"
