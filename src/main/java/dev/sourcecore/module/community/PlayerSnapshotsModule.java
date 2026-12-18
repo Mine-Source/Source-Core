@@ -11,6 +11,20 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -22,11 +36,13 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /** Version-aware inventory/ender-chest snapshots with automatic pre-restore rollback snapshots. */
-public final class PlayerSnapshotsModule implements Module {
+public final class PlayerSnapshotsModule implements Module, Listener {
     private static final int MAX_REASON = 200;
     private static final int MAX_ITEM_BYTES = 1_048_576;
     private static final int MAX_TOTAL_BYTES = 8 * 1_048_576;
     private final SourceCorePlugin plugin;
+    private final Set<UUID> restoring = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final java.util.concurrent.ConcurrentHashMap<UUID, BukkitTask> restoreTimeouts = new java.util.concurrent.ConcurrentHashMap<>();
 
     private record ItemBlob(String container, int slot, byte[] data) { }
     private record SnapshotData(long id, UUID target, String targetName, String reason,
@@ -39,12 +55,68 @@ public final class PlayerSnapshotsModule implements Module {
 
     @Override
     public void enable() {
+        Bukkit.getPluginManager().registerEvents(this, plugin);
         plugin.commands().register(id(), new SnapshotCommand());
     }
 
     @Override
     public void disable() {
         plugin.commands().unregisterAll(id());
+        HandlerList.unregisterAll(this);
+        for (BukkitTask task : restoreTimeouts.values()) task.cancel();
+        restoreTimeouts.clear();
+        restoring.clear();
+    }
+
+    private void releaseRestoreLock(UUID targetId) {
+        restoring.remove(targetId);
+        BukkitTask timeout = restoreTimeouts.remove(targetId);
+        if (timeout != null) timeout.cancel();
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (event.getWhoClicked() instanceof Player player && restoring.contains(player.getUniqueId())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onInventoryDrag(InventoryDragEvent event) {
+        if (event.getWhoClicked() instanceof Player player && restoring.contains(player.getUniqueId())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onDrop(PlayerDropItemEvent event) {
+        if (restoring.contains(event.getPlayer().getUniqueId())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPickup(EntityPickupItemEvent event) {
+        if (event.getEntity() instanceof Player player && restoring.contains(player.getUniqueId())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onSwap(PlayerSwapHandItemsEvent event) {
+        if (restoring.contains(event.getPlayer().getUniqueId())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onInteract(PlayerInteractEvent event) {
+        if (restoring.contains(event.getPlayer().getUniqueId())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onInteractEntity(PlayerInteractEntityEvent event) {
+        if (restoring.contains(event.getPlayer().getUniqueId())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onConsume(PlayerItemConsumeEvent event) {
+        if (restoring.contains(event.getPlayer().getUniqueId())) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        releaseRestoreLock(event.getPlayer().getUniqueId());
     }
 
     private List<ItemBlob> capture(Player target) {
@@ -311,33 +383,56 @@ public final class PlayerSnapshotsModule implements Module {
                 return;
             }
             UUID targetId = target.getUniqueId();
+            if (!restoring.add(targetId)) {
+                sender.sendMessage(Component.text("Ya hay una operación de snapshot en curso para ese jugador.", NamedTextColor.RED));
+                return;
+            }
+            target.closeInventory();
+            restoreTimeouts.put(targetId, Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (restoring.contains(targetId)) {
+                    releaseRestoreLock(targetId);
+                    if (target.isOnline()) target.sendMessage(Component.text("La operación de snapshot superó el tiempo máximo y se canceló.", NamedTextColor.RED));
+                }
+            }, 20L * 15L));
             UUID actorId = sender instanceof Player player ? player.getUniqueId() : null;
             String actorName = sender.getName();
             load(id, targetId).whenComplete((snapshot, failure) -> plugin.runSync(() -> {
+                if (!restoring.contains(targetId)) return;
                 if (!target.isOnline() || !plugin.modules().isActive("player-snapshots")) {
+                    releaseRestoreLock(targetId);
                     sender.sendMessage(Component.text("El jugador se desconectó o el módulo se desactivó; no se restauró nada.", NamedTextColor.RED));
                     return;
                 }
-                if (failure != null) sender.sendMessage(Component.text("No se pudo cargar el snapshot.", NamedTextColor.RED));
-                else if (snapshot == null) sender.sendMessage(Component.text("Ese snapshot no pertenece a ese jugador o no existe.", NamedTextColor.RED));
+                if (failure != null) {
+                    releaseRestoreLock(targetId);
+                    sender.sendMessage(Component.text("No se pudo cargar el snapshot.", NamedTextColor.RED));
+                } else if (snapshot == null) {
+                    releaseRestoreLock(targetId);
+                    sender.sendMessage(Component.text("Ese snapshot no pertenece a ese jugador o no existe.", NamedTextColor.RED));
+                }
                 else {
                     List<ItemBlob> rollback;
                     try { rollback = capture(target); }
                     catch (RuntimeException invalid) {
+                        releaseRestoreLock(targetId);
                         sender.sendMessage(Component.text("No se pudo crear el snapshot de seguridad previo; no se restauró nada.", NamedTextColor.RED));
                         return;
                     }
                     save(target, actorId, actorName, "Automatic rollback before restore #" + id, rollback)
                             .whenComplete((backupId, backupFailure) -> plugin.runSync(() -> {
+                                if (!restoring.contains(targetId)) return;
                                 if (backupFailure != null) {
+                                    releaseRestoreLock(targetId);
                                     sender.sendMessage(Component.text("No se pudo guardar el snapshot de seguridad; no se restauró nada.", NamedTextColor.RED));
                                     return;
                                 }
                                 if (!target.isOnline() || !plugin.modules().isActive("player-snapshots")) {
+                                    releaseRestoreLock(targetId);
                                     sender.sendMessage(Component.text("El jugador se desconectó antes de aplicar el snapshot; se conservó la copia de seguridad #" + backupId + ".", NamedTextColor.RED));
                                     return;
                                 }
                                 restore(target, snapshot);
+                                releaseRestoreLock(targetId);
                                 sender.sendMessage(Component.text("Snapshot de seguridad previo: #" + backupId + ".", NamedTextColor.GRAY));
                                 if (plugin.audit() != null) plugin.audit().record(actorId, actorName,
                                         "player-snapshot.restore", targetId.toString(), "SUCCESS",
