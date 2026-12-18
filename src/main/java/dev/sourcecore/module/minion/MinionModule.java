@@ -224,13 +224,15 @@ public final class MinionModule extends AbstractModule {
                                 })); });
                 int pages = Math.max(1, (minions.size() + slots.length - 1) / slots.length);
                 if (page > 0) {
-                    set(45, ItemBuilder.of(Material.ARROW).name(Component.text("Previous page")).build(),
+                    set(45, ItemBuilder.of(Material.ARROW).name(plugin.messenger().item(viewer, "minions.gui.previous-page")).build(),
                             click -> openMenu(viewer, page - 1));
                 }
                 set(49, ItemBuilder.of(Material.PAPER)
-                        .name(Component.text("Page " + (page + 1) + "/" + pages)).build(), null);
+                        .name(plugin.messenger().item(viewer, "minions.gui.page",
+                                dev.sourcecore.lang.Messenger.p("page", page + 1),
+                                dev.sourcecore.lang.Messenger.p("pages", pages))).build(), null);
                 if (page + 1 < pages) {
-                    set(52, ItemBuilder.of(Material.ARROW).name(Component.text("Next page")).build(),
+                    set(52, ItemBuilder.of(Material.ARROW).name(plugin.messenger().item(viewer, "minions.gui.next-page")).build(),
                             click -> openMenu(viewer, page + 1));
                 }
                 closeButton(53);
