@@ -242,7 +242,16 @@ public final class Migrations {
                     "CREATE TABLE IF NOT EXISTS sourcecore_economy_showcases (id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE,world TEXT NOT NULL,x INTEGER NOT NULL,y INTEGER NOT NULL,z INTEGER NOT NULL,yaw REAL DEFAULT 0,source TEXT NOT NULL DEFAULT 'AUCTION',market TEXT,product_ids TEXT,category TEXT,auction_type TEXT DEFAULT 'ALL',rotate_sec INTEGER DEFAULT 60,label INTEGER DEFAULT 1,enabled INTEGER DEFAULT 1,created INTEGER,creator TEXT)",
                     "CREATE UNIQUE INDEX IF NOT EXISTS idx_sourcecore_economy_showcase_pos ON sourcecore_economy_showcases(world,x,y,z)")),
             new Migration(15, List.of(
-                    "ALTER TABLE sourcecore_economy_imports ADD COLUMN domain_rows INTEGER NOT NULL DEFAULT 0"))
+                    "ALTER TABLE sourcecore_economy_imports ADD COLUMN domain_rows INTEGER NOT NULL DEFAULT 0")),
+            new Migration(16, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_economy_escrows ("
+                            + "escrow_id TEXT PRIMARY KEY,owner_account TEXT NOT NULL,beneficiary_account TEXT,"
+                            + "currency_id TEXT NOT NULL,amount TEXT NOT NULL,state TEXT NOT NULL,"
+                            + "reason TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_escrows_owner "
+                            + "ON sourcecore_economy_escrows(owner_account,state)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_escrows_state "
+                            + "ON sourcecore_economy_escrows(state,updated_at)"))
     );
 
     private Migrations() {
