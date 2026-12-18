@@ -3,6 +3,7 @@ package dev.sourcecore.cosmetics;
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.gui.Menu;
 import dev.sourcecore.gui.MenuItem;
+import dev.sourcecore.util.Platform;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -52,8 +53,8 @@ public final class CosmeticsMenu extends Menu {
             CosmeticService.Type type = TYPES.get(i);
             ItemStack icon = new ItemStack(categoryIcon(type));
             ItemMeta meta = icon.getItemMeta();
-            meta.displayName(Component.text(categoryLabel(type)));
-            meta.lore(List.of(Component.text(service.items(type).size() + " cosméticos")));
+            meta.setDisplayName(Platform.legacy(Component.text(categoryLabel(type))));
+            meta.setLore(List.of(Platform.legacy(Component.text(service.items(type).size() + " cosméticos"))));
             icon.setItemMeta(meta);
             set(slots[i], icon, click -> new CosmeticsMenu(plugin, service, viewer, type, 0).open());
         }
@@ -68,7 +69,7 @@ public final class CosmeticsMenu extends Menu {
             CosmeticService.Item cosmetic = items.get(index);
             ItemStack icon = new ItemStack(cosmetic.icon());
             ItemMeta meta = icon.getItemMeta();
-            meta.displayName(plugin.localization().parse(cosmetic.display()));
+            meta.setDisplayName(Platform.legacy(plugin.localization().parse(cosmetic.display())));
             List<Component> lore = new ArrayList<>();
             lore.add(plugin.localization().parse(cosmetic.value()));
             lore.add(Component.empty());
@@ -81,7 +82,7 @@ public final class CosmeticsMenu extends Menu {
                             plugin.api().economy().format(service.currency(), cosmetic.price()))));
             lore.add(plugin.messenger().component(viewer, "cosmetics.gui.click-action"));
             if (!cosmetic.subtitle().isBlank()) lore.add(plugin.localization().parse(cosmetic.subtitle()));
-            meta.lore(lore);
+            meta.setLore(lore.stream().map(Platform::legacy).toList());
             icon.setItemMeta(meta);
             int slot = index - start;
             set(slot, icon, click -> activate(cosmetic, click));
@@ -155,7 +156,7 @@ public final class CosmeticsMenu extends Menu {
     private ItemStack simple(Material material, Component name) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(name);
+        meta.setDisplayName(Platform.legacy(name));
         item.setItemMeta(meta);
         return item;
     }
