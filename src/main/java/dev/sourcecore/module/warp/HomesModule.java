@@ -87,9 +87,10 @@ public final class HomesModule implements Module, Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerMove(PlayerMoveEvent event) {
         HomeService current = service;
-        if (current == null || !plugin.modules().isActive("homes")) return;
+        if (current == null) return;
         Player player = event.getPlayer();
-        if (!current.isTeleportPending(player.getUniqueId()) || current.isInternalTeleport(player.getUniqueId())) return;
+        if (!current.isTeleportPending(player.getUniqueId()) || current.isInternalTeleport(player.getUniqueId())
+                || !plugin.modules().isActive("homes")) return;
         Location from = event.getFrom();
         Location to = event.getTo();
         if (to == null || from.getWorld() == null || to.getWorld() == null) return;
