@@ -44,6 +44,21 @@ cleanup:
   too-many: "<red>The preview exceeds the safe limit of <white><limit></white> entities. Narrow the selection or split the cleanup."
   preview-limit: "<yellow>Preview stopped at the safety limit: <white><limit></white> candidates or <white><scanned></white> scanned entities. Narrow the area or categories and preview again."
 commands:
+  tpa:
+    description: "Request to teleport to another player."
+    usage: "/tpa <player>"
+  tpahere:
+    description: "Request another player to teleport to you."
+    usage: "/tpahere <player>"
+  tpaccept:
+    description: "Accept the pending teleport request."
+    usage: "/tpaccept"
+  tpdeny:
+    description: "Deny the pending teleport request."
+    usage: "/tpdeny"
+  tpcancel:
+    description: "Cancel your outgoing teleport request."
+    usage: "/tpcancel"
   back:
     description: "Return to your previous location."
     usage: "/back"
