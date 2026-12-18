@@ -28,6 +28,9 @@ permissions:
   sourcecore.admin.notes:
     description: Crear, consultar y eliminar notas privadas de jugadores
     default: op
+  sourcecore.admin.snapshots:
+    description: Crear, listar y restaurar snapshots de inventario
+    default: op
   sourcecore.maintenance:
     description: Activar y gestionar el modo mantenimiento
     default: op
