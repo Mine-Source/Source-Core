@@ -266,8 +266,8 @@ async function dispatchCommands(commands, descriptor, namespace) {
   }
 }
 
-const safeNavigation = /\b(back|return|next|previous|page|menu|hub|panel|settings|setting|preferences|preference|preferencias|language|idioma|staff|admin|games|game|juegos|desaf[ií]os|challenge|challenges|shop|shops|tienda|bank|banco|market|markets|mercado|auction|auctions|subasta|subastas|bazaar|bazar|vault|company|companies|empresa|treasury|stock|stocks|analytics|wallet|currency|moneda|warp|warps|home|homes|portal|spawn|arena|arenas|event|events|lobby|lobbies|map|maps|cosmetic|cosmetics|catalog|catalogo|category|categories|prefix|prefixes|tag|tags|color|colors|particle|particles|trail|trails|effect|effects|moderation|reports|tickets|helpop|punishment|permissions|groups|ranks|players|module|modules|tools|herramientas|limits|redstone|cleanup|entity|entities|block|blocks|item|items|stacking|chat|channel|channels|mail|mailbox|correo|inbox|bandeja|volver|regresar|siguiente|anterior|ayuda|informaci[oó]n|configuraci[oó]n|protecci[oó]n|servidor|idiomas|diagn[oó]stico|optimizaci[oó]n|entidades|alertas|asistente de configuraci[oó]n|primeros pasos|estaciones|limpieza segura|rendimiento|m[eé]tricas|estad[ií]sticas|inicio|men[uú] principal)\b/i;
-const unsafeAction = /\b(buy|purchase|sell|delete|remove|confirm|claim|withdraw|deposit|transfer|pay|accept|reject|approve|ban|mute|kick|warn|punish|start|stop|enable|disable|reload|give|take|reset|clear|set|add|create|edit|toggle|equip|unequip|collect|redeem|upgrade|craft|reward|join|leave|teleport|buy|comprar|vender|borrar|eliminar|confirmar|reclamar|retirar|depositar|transferir|pagar|aceptar|rechazar|aprobar|expulsar|silenciar|advertir|castigar|iniciar|detener|activar|desactivar|recargar|dar|quitar|reiniciar|limpiar|establecer|agregar|crear|editar|alternar|equipar|desequipar|recoger|canjear|mejorar|fabricar|recompensa|unirse|salir|teletransportar)\b/i;
+const safeNavigation = /\\b(back|return|next|previous|page|menu|hub|panel|settings|setting|preferences|preference|preferencias|language|idioma|staff|admin|games|game|juegos|desaf[ií]os|challenge|challenges|shop|shops|tienda|bank|banco|market|markets|mercado|auction|auctions|subasta|subastas|bazaar|bazar|vault|company|companies|empresa|treasury|stock|stocks|analytics|wallet|currency|moneda|warp|warps|home|homes|portal|spawn|arena|arenas|event|events|lobby|lobbies|map|maps|cosmetic|cosmetics|catalog|catalogo|category|categories|prefix|prefixes|tag|tags|color|colors|particle|particles|trail|trails|effect|effects|moderation|reports|tickets|helpop|punishment|permissions|groups|ranks|players|module|modules|tools|herramientas|limits|redstone|cleanup|chat|channel|channels|mail|mailbox|correo|inbox|bandeja|volver|regresar|siguiente|anterior|ayuda|informaci[oó]n|configuraci[oó]n|protecci[oó]n|servidor|idiomas|diagn[oó]stico|optimizaci[oó]n|alertas|asistente de configuraci[oó]n|primeros pasos|estaciones|limpieza segura|rendimiento|m[eé]tricas|estad[ií]sticas|inicio|men[uú] principal)\\b/i;
+const unsafeAction = /^\\s*(?:buy|purchase|sell|delete|remove|confirm|claim|withdraw|deposit|transfer|pay|accept|reject|approve|ban|mute|kick|warn|punish|start|stop|enable|disable|reload|give|take|reset|clear|set|add|create|edit|toggle|equip|unequip|collect|redeem|upgrade|craft|reward|join|leave|teleport|save|discard|comprar|vender|borrar|eliminar|confirmar|reclamar|retirar|depositar|transferir|pagar|aceptar|rechazar|aprobar|expulsar|silenciar|advertir|castigar|iniciar|detener|activar|desactivar|recargar|dar|quitar|reiniciar|limpiar|establecer|agregar|crear|editar|alternar|equipar|desequipar|recoger|canjear|mejorar|fabricar|recompensa|unirse|salir|teletransportar|guardar|descartar)\\b/i;
 
 async function crawlSafeNavigation(bot, window) {
   if (!window) return 0;
@@ -344,13 +344,8 @@ function itemLabel(item) {
 
 function menuFingerprint(window) {
   const title = plainText(componentText(window?.title));
-  const slots = (window?.slots || []).map((item, index) => {
-    if (!item) return "";
-    const customLabel = plainText(componentText(item.customName));
-    const material = String(item.name || "item")
-      .replace(/^(white|orange|magenta|light_blue|yellow|lime|pink|gray|light_gray|cyan|purple|blue|brown|green|red|black)_/, "color_");
-    return index + ":" + (customLabel || material);
-  }).join("|");
+  // Keep identity stable when toggles change their labels, materials or counts.
+  const slots = (window?.slots || []).map((item, index) => item ? String(index) : "").join("|");
   return String(window?.type || "") + "|" + title + "|" + slots;
 }
 
@@ -438,7 +433,9 @@ async function sweepGuiRoot(bot, probe, coverage) {
         continue;
       }
       const label = itemLabel(item) || String(item.name || "unnamed");
-      const sameButton = label === candidate.label && String(item.name || "") === candidate.itemName;
+      const customLabel = plainText(componentText(item.customName));
+      const sameButton = label === candidate.label
+        && (Boolean(customLabel) || String(item.name || "") === candidate.itemName);
       check("gui-button-identity-stable:" + probe.id + ":" + candidate.slot, sameButton,
         "Expected " + candidate.label + " (" + candidate.itemName + ") but found " + label + " (" + item.name + ")");
       if (!sameButton) continue;
@@ -814,10 +811,18 @@ async function soak(runtime) {
     if (runtime.maxRssMb) check("load-memory:" + report.metrics.length, metric.rssMb <= Number(runtime.maxRssMb), JSON.stringify(metric));
     await sleep(5000);
   }
-  const listResult = await rcon.send("list");
-  const listText = plainText(listResult);
+  let listResult = await rcon.send("minecraft:list");
+  let listText = plainText(listResult);
+  if (!/(?:players online|jugadores conectados|jugadores en l[ií]nea)/i.test(listText)) {
+    const fallbackList = await rcon.send("list");
+    const fallbackText = plainText(fallbackList);
+    if (/(?:players online|jugadores conectados|jugadores en l[ií]nea)/i.test(fallbackText)) {
+      listResult = fallbackList;
+      listText = fallbackText;
+    }
+  }
   check("load-server-player-count",
-    /(?:players online|jugadores conectados|jugadores en l[ií]nea)/i.test(listText) && /\d+/.test(listText),
+    /(?:players online|jugadores conectados|jugadores en l[ií]nea)/i.test(listText) && /\\d+/.test(listText),
     listText || listResult);
   report.checks.push({ name: "sustained-synthetic-player-load", passed: true, details: desired + " clients for " + duration + " seconds" });
   report.summary.passed++;
