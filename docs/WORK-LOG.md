@@ -634,3 +634,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 
 - Player note lists truncate each displayed body to 240 characters; HelpOP transcript lines to 300; suggestion catalog entries to 180.
 - Stored source records remain unchanged; only command output is bounded to prevent staff command flooding.
+
+## 2026-12-18 — Per-world sleeping gamerule
+
+- Added `/sleepingpercentage [world] [0-100]` to ServerUtilitiesModule.
+- Reads the current world's native `GameRule.PLAYERS_SLEEPING_PERCENTAGE` when no value is supplied; accepts a numeric value for the sender's world or a world name plus value.
+- Uses Bukkit's native gamerule storage, so the setting persists with each world and remains independent per world. Changes are permission-gated and audit logged.
+- Added Spanish and English messages and `sourcecore.world.gamerule`.
+- No builds/tests/simulations run.
