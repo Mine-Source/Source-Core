@@ -99,6 +99,8 @@ jobs:
           cp target/SourceCore-*.jar staging/plugins/SourceCore.jar
           cp src/main/resources/modules.yml staging/plugins/SourceCore/modules.yml
           sed -i 's/^  mob-stacking: false$/  mob-stacking: true/' staging/plugins/SourceCore/modules.yml
+          cp src/main/resources/limits.yml staging/plugins/SourceCore/limits.yml
+          sed -i '/^  allowed-spawn-reasons:$/a\    - COMMAND' staging/plugins/SourceCore/limits.yml
           grep -q "mob-stacking: true" staging/plugins/SourceCore/modules.yml
           printf 'eula=true\n' > staging/eula.txt
           cat > staging/server.properties <<'PROPERTIES'
