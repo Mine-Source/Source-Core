@@ -375,13 +375,16 @@ public final class MinionService {
             java.math.BigDecimal cost = base.multiply(multiplier.pow(targetLevel - 1));
             int nextAmount = Math.min(64, minion.amountPerCycle() * 2);
             int nextInterval = Math.max(30, minion.intervalSeconds() - 15);
+            int storageIncrease = Math.max(64, Math.min(100_000,
+                    plugin.configs().get("minions.yml").getInt("storage.per-level-increase", 288)));
+            int nextStorageCapacity = Math.min(100_000, minion.storageCapacity() + storageIncrease);
             String operationId = "minion-upgrade:" + minion.id() + ":" + targetLevel;
             long now = System.currentTimeMillis();
             return plugin.database().transaction(connection -> {
                 try (PreparedStatement insert = connection.prepareStatement(
                         "INSERT OR IGNORE INTO sourcecore_minion_upgrades(operation_id,minion_id,owner,target_level,"
-                                + "amount_per_cycle,interval_seconds,currency,cost,state,created_at,updated_at,last_error)"
-                                + " VALUES(?,?,?,?,?,?,?,?,'PREPARED',?,?,NULL)")) {
+                                + "amount_per_cycle,interval_seconds,currency,cost,state,created_at,updated_at,last_error,storage_capacity)"
+                                + " VALUES(?,?,?,?,?,?,?,?,'PREPARED',?,?,NULL,?)")) {
                     insert.setString(1, operationId);
                     insert.setString(2, minion.id());
                     insert.setString(3, owner.toString());
@@ -392,10 +395,11 @@ public final class MinionService {
                     insert.setString(8, cost.toPlainString());
                     insert.setLong(9, now);
                     insert.setLong(10, now);
+                    insert.setInt(11, nextStorageCapacity);
                     insert.executeUpdate();
                 }
                 try (PreparedStatement verify = connection.prepareStatement(
-                        "SELECT owner,target_level,amount_per_cycle,interval_seconds,currency,cost,state "
+                        "SELECT owner,target_level,amount_per_cycle,interval_seconds,currency,cost,state,storage_capacity "
                                 + "FROM sourcecore_minion_upgrades WHERE operation_id=?")) {
                     verify.setString(1, operationId);
                     try (ResultSet row = verify.executeQuery()) {
@@ -403,7 +407,7 @@ public final class MinionService {
                                 || row.getInt(2) != targetLevel || row.getInt(3) != nextAmount
                                 || row.getInt(4) != nextInterval || !currency.equals(row.getString(5))
                                 || cost.compareTo(new java.math.BigDecimal(row.getString(6))) != 0
-                                || "FAILED".equals(row.getString(7))) {
+                                || row.getInt(8) != nextStorageCapacity || "FAILED".equals(row.getString(7))) {
                             throw new SQLException("Upgrade operation conflicts with an existing journal entry.");
                         }
                         if ("COMPLETED".equals(row.getString(7))) return targetLevel;
@@ -435,7 +439,7 @@ public final class MinionService {
     private CompletableFuture<Integer> applyUpgrade(String operationId) {
         return plugin.database().transaction(connection -> {
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT minion_id,owner,target_level,amount_per_cycle,interval_seconds,state "
+                    "SELECT minion_id,owner,target_level,amount_per_cycle,interval_seconds,state,storage_capacity "
                             + "FROM sourcecore_minion_upgrades WHERE operation_id=?")) {
                 query.setString(1, operationId);
                 try (ResultSet row = query.executeQuery()) {
@@ -446,17 +450,19 @@ public final class MinionService {
                     int amount = row.getInt(4);
                     int interval = row.getInt(5);
                     String state = row.getString(6);
+                    int storageCapacity = row.getInt(7);
                     if ("COMPLETED".equals(state)) return target;
                     try (PreparedStatement update = connection.prepareStatement(
-                            "UPDATE sourcecore_minions SET level=?,amount_per_cycle=?,interval_seconds=?,updated_at=? "
+                            "UPDATE sourcecore_minions SET level=?,amount_per_cycle=?,interval_seconds=?,storage_capacity=?,updated_at=? "
                                     + "WHERE id=? AND owner=? AND level=?")) {
                         update.setInt(1, target);
                         update.setInt(2, amount);
                         update.setInt(3, interval);
-                        update.setLong(4, System.currentTimeMillis());
-                        update.setString(5, minionId);
-                        update.setString(6, owner);
-                        update.setInt(7, target - 1);
+                        update.setInt(4, storageCapacity);
+                        update.setLong(5, System.currentTimeMillis());
+                        update.setString(6, minionId);
+                        update.setString(7, owner);
+                        update.setInt(8, target - 1);
                         int changed = update.executeUpdate();
                         if (changed != 1) {
                             try (PreparedStatement verify = connection.prepareStatement(
