@@ -133,7 +133,10 @@ public final class WarpLegacyImporter {
                             throw new IllegalArgumentException("Invalid home name.");
                         }
                         String world = rows.getString(5);
-                        UUID.fromString(world);
+                        if (world == null || world.isBlank() || world.length() > 64
+                                || world.chars().anyMatch(Character::isISOControl)) {
+                            throw new IllegalArgumentException("Invalid home world identifier.");
+                        }
                         double x = rows.getDouble(6);
                         double y = rows.getDouble(7);
                         double z = rows.getDouble(8);
