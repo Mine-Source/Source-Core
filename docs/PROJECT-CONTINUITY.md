@@ -773,3 +773,9 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Persists by UUID; offline target resolution uses PlayerRepository; active records load on enable and join.
 - Frozen players can chat but cannot move, interact with blocks/inventories, use/drop/pick up items, fight, launch projectiles or fish. Teleport events remain allowed for staff intervention.
 - This is a staff freeze utility, not a punishment-provider adapter or a replacement for external ban systems. No tests/builds/simulations run.
+
+## Resume checkpoint — 2026-12-18 — freeze enforcement hardening
+
+- Code head before this checkpoint: 30fc3e41e9b110db213374fca895d6be679beaba.
+- PlayerFreezeModule now blocks positional movement down to sub-block precision (view rotation remains allowed), inventory opening and hotbar switching. Existing event-driven restrictions remain.
+- No build/tests/simulations run.
