@@ -43,6 +43,9 @@ permissions:
   sourcecore.chat.mail:
     description: Enviar y gestionar correo entre jugadores
     default: true
+  sourcecore.chat.filter.bypass:
+    description: Omitir filtros y límites automáticos del chat
+    default: op
   sourcecore.chat.channel:
     description: Seleccionar y escribir en canales públicos
     default: true
