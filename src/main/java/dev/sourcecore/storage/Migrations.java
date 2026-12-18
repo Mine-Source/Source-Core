@@ -294,9 +294,8 @@ public final class Migrations {
                             + "ON sourcecore_minion_purchases(state,created_at)")),
             new Migration(21, List.of(
                     "DROP INDEX IF EXISTS idx_sourcecore_economy_auction_one_pending_op",
-                    "CREATE UNIQUE INDEX idx_sourcecore_economy_auction_one_pending_op "
-                            + "ON sourcecore_economy_auction_operations(auction_id) "
-                            + "WHERE state IN ('PREPARED','FUNDS_RESERVED','APPLIED','DELIVERY_PENDING','REFUND_PENDING','MANUAL_REVIEW')"))
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_auction_pending_lookup "
+                            + "ON sourcecore_economy_auction_operations(auction_id,state,created_at)"))
     );
 
     private Migrations() {
