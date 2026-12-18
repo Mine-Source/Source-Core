@@ -369,6 +369,7 @@ public final class HomeService {
 
     public void clearTransient(UUID playerId) {
         if (playerId == null) return;
+        cache.remove(playerId);
         backCache.remove(playerId);
         teleporting.remove(playerId);
         internalTeleports.remove(playerId);
