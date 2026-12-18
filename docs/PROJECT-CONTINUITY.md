@@ -562,3 +562,9 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - `MinionService.map` validates persisted UUIDs, world UUID, type, level, interval, amount, enabled flag, cycle, timestamps, storage and fuel bounds. List and due queries quarantine invalid rows transactionally and continue processing valid rows.
 - Quarantined minions are hidden from normal player lists/summaries, cannot be re-enabled, collected, upgraded, refueled or removed automatically. Manual review is required.
 - Production, purchase, upgrade, fuel and collection journals have independent corruption quarantine and retry guards. No tests/builds/simulations run.
+
+## Resume checkpoint — 2026-12-18 — cleanup audit and minion recovery
+
+- Completed manual/scheduled cleanup runs are now recorded in the shared audit journal with actor/console and removal totals.
+- Minion persistence uses migration 27 health-state quarantine; malformed production, purchase, upgrade, fuel and collection records are preserved for MANUAL_REVIEW. Player actions cannot mutate or delete quarantined minions.
+- Programming remains in progress; QA is intentionally deferred until programming freeze.
