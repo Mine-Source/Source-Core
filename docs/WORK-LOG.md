@@ -339,3 +339,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Minion removal now refuses to delete a minion while purchase, upgrade, fuel or collection journals are pending, avoiding paid-but-unapplied operations.
 - Added anchor coordinates to the GUI so virtual minions remain locatable without spawning entities or loading chunks.
 - No build/tests/simulations run.
+
+## 2026-12-18 — Minion production transaction batching
+
+- Consolidated each minion's bounded catch-up cycles into a single SQLite transaction instead of one transaction per cycle. The transaction writes each idempotent cycle journal row, applies stored output (or NO_FUEL), advances the monotonic cycle counter and next-cycle timestamp atomically.
+- Retains per-cycle fuel-expiry checks, capacity clamping and rollback if any cycle's compare-and-set update fails.
+- Reduces database executor/transaction churn during catch-up without changing the configured per-pass cycle cap.
+- No build/tests/simulations run.
