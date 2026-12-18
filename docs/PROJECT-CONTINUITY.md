@@ -590,3 +590,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Legacy home world identifiers are Bukkit world names; HomeService resolves them by UUID first, then by world name. No other Source-Warp domains have been migrated by this importer yet.
 
 - The legacy importer now includes sw_spawns (global, world and group entries) as well as homes. Migration 30 stores generic spawn_key rows. /spawn resolution order is configured permission group, current world UUID, legacy world name, global, then Bukkit's current-world spawn.
+
+## Resume checkpoint — 2026-12-18 — TPA implementation
+
+- TpaModule is enabled by default and depends on homes. It registers /tpa, /tpahere, /tpaccept, /tpdeny and /tpcancel.
+- TpaService holds bounded in-memory requests: one outgoing per requester, one incoming per target, configurable expiry/cooldown/global cap, scheduled expiration, and disconnect cleanup.
+- Accepted TPA and TPA-here use HomeService's safe async teleport pipeline; TPA uses sourcecore.warp.tpa.use, TPA-here teleporter uses sourcecore.warp.tpa.accept, and sourcecore.warp.tpa.ignore blocks incoming requests.
+- Requests are intentionally ephemeral; restart clears them. No tests/builds/simulations run.
