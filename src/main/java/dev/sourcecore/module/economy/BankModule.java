@@ -231,14 +231,9 @@ public final class BankModule implements Module {
             if ("OWNER".equals(account.role()) || viewer.hasPermission("sourcecore.economy.bank.admin")) {
                 set(42, icon(Material.BARRIER, "gui.bank.close"), click -> promptClose(viewer));
             }
-            backButton(45, () -> new BankMainMenu(viewer, accountsForViewer(viewer)));
+            backButton(45, () -> { openMain(viewer); return null; });
             closeButton(53);
             fillEmpty();
-        }
-
-        private List<Account> accountsForViewer(Player player) {
-            // Parent menus are loaded asynchronously; an empty parent is safe and is refreshed on open.
-            return List.of();
         }
 
         private void promptAmount(Player player, String action) {
@@ -289,7 +284,8 @@ public final class BankModule implements Module {
         }
 
         private void openMembers(Player player) {
-            service.members(account.id(), player.getUniqueId()).whenComplete((members, failure) -> plugin.runSync(() -> {
+            service.members(account.id(), player.getUniqueId(),
+                    player.hasPermission("sourcecore.economy.bank.admin")).whenComplete((members, failure) -> plugin.runSync(() -> {
                 if (failure != null) showError(player, failure);
                 else new BankMembersMenu(player, account, members).open();
             }));
@@ -363,7 +359,7 @@ public final class BankModule implements Module {
                                             openMembers(viewer);
                                         })), () -> openMembers(viewer)));
             }
-            backButton(45, () -> new BankAccountMenu(viewer, account));
+            backButton(45, () -> { openAccount(viewer, account.id()); return null; });
             closeButton(53);
             fillEmpty();
         }
@@ -404,7 +400,7 @@ public final class BankModule implements Module {
                         .lore(List.of(msg().component(viewer, "gui.bank.statement-note",
                                 Messenger.p("note", line.note() == null ? "" : line.note())))).build(), null);
             }
-            backButton(45, () -> new BankAccountMenu(viewer, account));
+            backButton(45, () -> { openAccount(viewer, account.id()); return null; });
             closeButton(53);
             fillEmpty();
         }
