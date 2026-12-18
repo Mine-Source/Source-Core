@@ -46,7 +46,7 @@ cleanup:
 commands:
   minion:
     description: "Manage virtual minions and collect their production."
-    usage: "/minion [place|list|pause|resume|collect|upgrade|remove|help]"
+    usage: "/minion [place|list|pause|resume|collect|refuel|upgrade|remove|help]"
   afk:
     description: "Toggles your AFK status."
     usage: "/afk"
