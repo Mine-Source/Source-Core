@@ -150,6 +150,72 @@ public final class ReportModule implements Module {
             }));
         }
 
+        private void claim(CommandSender sender, String[] args) {
+            if (args.length != 2) {
+                sender.sendMessage(Component.text("Uso: /reports claim <id>", NamedTextColor.YELLOW));
+                return;
+            }
+            long id;
+            try { id = Long.parseLong(args[1]); }
+            catch (NumberFormatException invalid) { sender.sendMessage(Component.text("ID inválido.", NamedTextColor.RED)); return; }
+            if (id <= 0) { sender.sendMessage(Component.text("ID inválido.", NamedTextColor.RED)); return; }
+            String actor = sender instanceof Player player ? player.getUniqueId().toString() : null;
+            plugin.database().transaction(connection -> {
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE sourcecore_reports SET status='IN_REVIEW',assigned_uuid=?,assigned_name=?,updated_at=? "
+                                + "WHERE id=? AND status IN ('OPEN','IN_REVIEW') AND (assigned_uuid IS NULL OR assigned_uuid=?)")) {
+                    update.setString(1, actor);
+                    update.setString(2, sender.getName());
+                    update.setLong(3, System.currentTimeMillis());
+                    update.setLong(4, id);
+                    update.setString(5, actor);
+                    return update.executeUpdate();
+                }
+            }).whenComplete((updated, failure) -> plugin.runSync(() -> {
+                if (failure != null) sender.sendMessage(Component.text("No se pudo reclamar el reporte.", NamedTextColor.RED));
+                else if (updated == 0) sender.sendMessage(Component.text("Reporte inexistente, cerrado o asignado a otro miembro del equipo.", NamedTextColor.RED));
+                else {
+                    sender.sendMessage(Component.text("Reporte #" + id + " asignado a " + sender.getName() + ".", NamedTextColor.GREEN));
+                    if (plugin.audit() != null) plugin.audit().record(sender instanceof Player p ? p.getUniqueId() : null,
+                            sender.getName(), "report.claim", Long.toString(id), "SUCCESS", "assigned");
+                }
+            }));
+        }
+
+        private void view(CommandSender sender, String[] args) {
+            if (args.length != 2) {
+                sender.sendMessage(Component.text("Uso: /reports view <id>", NamedTextColor.YELLOW));
+                return;
+            }
+            long id;
+            try { id = Long.parseLong(args[1]); }
+            catch (NumberFormatException invalid) { sender.sendMessage(Component.text("ID inválido.", NamedTextColor.RED)); return; }
+            if (id <= 0) { sender.sendMessage(Component.text("ID inválido.", NamedTextColor.RED)); return; }
+            plugin.database().supply(connection -> {
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT reporter_name,target_name,reason,description,status,assigned_name,world,x,y,z,resolution "
+                                + "FROM sourcecore_reports WHERE id=?")) {
+                    query.setLong(1, id);
+                    try (ResultSet row = query.executeQuery()) {
+                        if (!row.next()) return null;
+                        String location = row.getString(7) == null ? "desconocida"
+                                : row.getString(7) + " " + row.getInt(8) + " " + row.getInt(9) + " " + row.getInt(10);
+                        return List.of("Reporte #" + id + " — " + row.getString(5),
+                                "Reportante: " + row.getString(1) + " | Objetivo: " + row.getString(2),
+                                "Motivo: " + row.getString(3),
+                                "Detalles: " + (row.getString(4) == null ? "-" : row.getString(4)),
+                                "Ubicación: " + location,
+                                "Asignado: " + (row.getString(6) == null ? "-" : row.getString(6)),
+                                "Resolución: " + (row.getString(11) == null ? "-" : row.getString(11)));
+                    }
+                }
+            }).whenComplete((details, failure) -> plugin.runSync(() -> {
+                if (failure != null) sender.sendMessage(Component.text("No se pudo consultar el reporte.", NamedTextColor.RED));
+                else if (details == null) sender.sendMessage(Component.text("Reporte no encontrado.", NamedTextColor.RED));
+                else details.forEach(line -> sender.sendMessage(Component.text(line, NamedTextColor.YELLOW)));
+            }));
+        }
+
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
             if (args.length == 1) return Bukkit.getOnlinePlayers().stream().map(Player::getName)
@@ -163,6 +229,14 @@ public final class ReportModule implements Module {
 
         @Override
         protected void run(CommandSender sender, String label, String[] args) {
+            if (args.length > 0 && args[0].equalsIgnoreCase("claim")) {
+                claim(sender, args);
+                return;
+            }
+            if (args.length > 0 && args[0].equalsIgnoreCase("view")) {
+                view(sender, args);
+                return;
+            }
             if (args.length > 0 && args[0].equalsIgnoreCase("close")) {
                 if (args.length < 3) {
                     sender.sendMessage(Component.text("Uso: /reports close <id> <resolución>", NamedTextColor.YELLOW));
@@ -236,7 +310,7 @@ public final class ReportModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return List.of("close", "10", "20", "50").stream()
+            if (args.length == 1) return List.of("claim", "view", "close", "10", "20", "50").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
             return List.of();
         }
