@@ -218,12 +218,35 @@ public final class HomeService {
     }
 
     public CompletableFuture<Boolean> setSpawn(Player player) {
+        return setSpawn(player, null);
+    }
+
+    public CompletableFuture<Boolean> setSpawn(Player player, String requestedKey) {
         if (player == null || !player.isOnline() || !Bukkit.isPrimaryThread()) {
             return CompletableFuture.failedFuture(new IllegalStateException("Spawn must be set by an online player on the server thread."));
         }
         Location location = player.getLocation().clone();
         String worldId = location.getWorld().getUID().toString();
-        String key = "world:" + worldId;
+        String worldName = location.getWorld().getName();
+        String key = requestedKey == null || requestedKey.isBlank() ? "world:" + worldId
+                : requestedKey.trim().toLowerCase(Locale.ROOT);
+        if (key.equals("world")) key = "world:" + worldId;
+        if (key.startsWith("world:")) {
+            String requestedWorld = key.substring("world:".length());
+            if (!requestedWorld.equals(worldId.toLowerCase(Locale.ROOT))
+                    && !requestedWorld.equals(worldName.toLowerCase(Locale.ROOT))) {
+                return CompletableFuture.failedFuture(new IllegalArgumentException("Only the current world's spawn can be set here."));
+            }
+            key = "world:" + worldId;
+        } else if (key.startsWith("group:")) {
+            String group = key.substring("group:".length());
+            if (group.isBlank() || group.length() > 64 || !group.matches("[a-z0-9_.-]+")) {
+                return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid spawn group key."));
+            }
+            key = "group:" + group;
+        } else if (!key.equals("global")) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid spawn key."));
+        }
         return plugin.database().transaction(connection -> {
             try (PreparedStatement upsert = connection.prepareStatement(
                     "INSERT INTO sourcecore_warp_spawns(spawn_key,world,x,y,z,yaw,pitch,set_by,updated_at) "
