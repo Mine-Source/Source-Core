@@ -1925,6 +1925,7 @@ minions:
     paused: "<red>Pausado"
     production: "<gray>Producción: <white><amount> <material>"
     interval: "<gray>Cada: <white><seconds>s"
+    location: "<gray>Ubicación: <white><world> <x>, <y>, <z>"
     fuel-unlimited: "<gray>Combustible: <green>ilimitado"
     fuel-empty: "<gray>Combustible: <red>agotado"
     fuel-hours: "<gray>Combustible restante: <white><hours> h"
