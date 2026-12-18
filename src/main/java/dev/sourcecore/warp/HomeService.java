@@ -31,6 +31,7 @@ public final class HomeService {
     private final Map<UUID, List<Home>> cache = new ConcurrentHashMap<>();
     private final Map<UUID, BackLocation> backCache = new ConcurrentHashMap<>();
     private final java.util.Set<UUID> teleporting = ConcurrentHashMap.newKeySet();
+    private final java.util.Set<UUID> internalTeleports = ConcurrentHashMap.newKeySet();
 
     public HomeService(SourceCorePlugin plugin) {
         this.plugin = plugin;
@@ -200,6 +201,15 @@ public final class HomeService {
         return homes.stream().filter(Home::favorite).findFirst().orElse(null);
     }
 
+    public boolean isInternalTeleport(UUID playerId) {
+        return internalTeleports.contains(playerId);
+    }
+
+    /** An unrelated teleport invalidates a pending home/back destination. */
+    public void cancelPendingTeleport(UUID playerId) {
+        teleporting.remove(playerId);
+    }
+
     public void back(Player player) {
         if (player == null || !player.isOnline()) return;
         if (!player.hasPermission("sourcecore.warp.back.use")) {
@@ -303,7 +313,7 @@ public final class HomeService {
         int chunkX = target.getBlockX() >> 4;
         int chunkZ = target.getBlockZ() >> 4;
         Platform.loadChunkAsync(world, chunkX, chunkZ).whenComplete((loaded, failure) -> plugin.runSync(() -> {
-            teleporting.remove(playerId);
+            if (!teleporting.remove(playerId)) return;
             if (!player.isOnline() || !plugin.modules().isActive("homes")) return;
             if (failure != null || !Boolean.TRUE.equals(loaded)) {
                 plugin.messenger().error(player, "homes.chunk-unavailable");
@@ -314,7 +324,14 @@ public final class HomeService {
                 plugin.messenger().error(player, "homes.no-safe-location");
                 return;
             }
-            if (player.teleport(safe)) {
+            boolean moved;
+            internalTeleports.add(playerId);
+            try {
+                moved = player.teleport(safe);
+            } finally {
+                internalTeleports.remove(playerId);
+            }
+            if (moved) {
                 if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
                         home.id().equals("back") ? "back.teleport" : "home.teleport", home.id(), "SUCCESS",
                         "name=" + home.name() + ", world=" + home.world());
