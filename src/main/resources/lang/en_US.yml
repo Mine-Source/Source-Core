@@ -1860,7 +1860,6 @@ minions:
   collected: "<green>Collected <white><amount></white> units from your minion."
   storage: "<gray>Stored: <white><stored>/<capacity>"
   empty-storage: "<yellow>This minion has no stored resources."
-  storage: "<gray>Stored: <white><stored>/<capacity>"
   gui:
     title: "SourceCore - Minions"
     minion-name: "<white><type> <gray>#<id>"
