@@ -1,29 +1,48 @@
-# SourceCore economy ledger contract
+# SourceCore economy and ledger contract
 
-## Scope
+## Current implementation
 
-The shared ledger is the transaction primitive for the future Economy module and other SourceCore domains that need to move value between player, bank, company, treasury, escrow, or system accounts. It is not yet the full Source-Economy migration: currencies, fees, taxes, auctions, markets, banks, companies, stock exchange, GUI, commands, Vault/PAPI bridges, and legacy import are still pending.
+SourceCore now has a shared exact-decimal account ledger and an initial internal Economy/Bank feature set. This is a functional foundation, not a claim that every Source-Economy feature has been migrated.
+
+Implemented in this branch:
+- Canonical currency registry with configured currency precision, symbols, names, default selection, transferability, start balances and display color.
+- Asynchronous balance reads and exact `BigDecimal` writes.
+- Atomic transfers, deposits and withdrawals with insufficient-funds handling and idempotency keys.
+- Player account initialization on join, including one-time configured start balances.
+- Player-to-player payments with configured transfer fees and progressive transfer-tax brackets, tax exemptions, treasury settlement and journaled fee/tax amounts.
+- Administrative give/take/set operations with audit entries.
+- Exact-decimal `/baltop` ordering using fixed-width sort keys rather than floating-point sorting.
+- Offline player lookup and multi-currency balance reads.
+- Internal bank module: personal/shared accounts, member roles, deposits, withdrawals, bank/player transfers, statements, closure settlement and scheduled idempotent interest.
+- GUI workflows and localized messages for the bank module.
 
 ## Account and currency identifiers
 
-- Account IDs are stable, namespaced identifiers such as `player:<uuid>`, `bank:<id>`, `company:<id>`, `treasury:<id>`, or `escrow:<id>`.
-- Currency IDs are lowercase stable identifiers. Currency metadata, precision per configured currency, and default-currency selection will be supplied by the migrated Economy domain.
-- Balances are stored as decimal text and read/written using `BigDecimal`; no floating-point conversion is used.
-- New accounts begin at zero. Legacy balances are not silently seeded or discarded by this ledger.
+- Account IDs are stable namespaced identifiers such as `player:<uuid>`, `bank:<id>`, `company:<id>`, `treasury:<id>`, `escrow:<id>`, and `system:mint-burn`.
+- Currency IDs are lowercase stable registry keys.
+- Balances and journal amounts are stored as decimal text and read/written using `BigDecimal`; no floating-point conversion is used.
+- New player currency accounts are initialized once. Existing imported balances are not silently overwritten.
 
 ## Transaction behavior
 
 - Every write runs in SourceCore's serialized SQLite transaction executor and commits or rolls back atomically.
 - A transfer debits and credits in one transaction; insufficient funds return `INSUFFICIENT_FUNDS` without changing either balance.
 - Deposit and withdrawal are explicit mint/burn operations. The internal system account cannot be used as an endpoint of the public transfer method.
-- Each write requires a stable idempotency key. Repeating the exact operation returns `ALREADY_APPLIED`; reusing the key with different transaction details fails rather than applying a second operation.
-- Amounts must be positive, exact decimals, up to eight fractional places and 24 integral digits. Currency-specific decimal enforcement belongs to the currency registry and is still pending.
-- Reads and writes are asynchronous. Callers must not block the Minecraft main thread waiting for their futures.
+- Each mutation requires an idempotency key. Replaying the same operation returns `ALREADY_APPLIED`; reusing the key with different transaction details fails closed.
+- Amounts are exact decimals, up to eight fractional places and 24 integral digits, then constrained by the selected currency's configured decimal precision.
+- Player payment fees and taxes are settled atomically with the payment. Tax exemption is permission-gated and progressive tax brackets are read from the imported namespaced tax tables.
+- Reads and writes are asynchronous. Callers must not block the Minecraft main thread waiting for futures. The player-payment entry point snapshots Bukkit permissions on the server thread before queuing the database transaction.
 
-## Persistence
+## Legacy data preservation
 
-Schema migration 3 adds namespaced `sourcecore_economy_accounts` and `sourcecore_economy_transactions` tables. It does not rename, alter, or delete any legacy Source-Economy tables or files. The importer will be designed only after the legacy schema, currencies, account types, and outstanding escrow/journal workflows have been mapped end-to-end.
+SQLite migrations 3-15 add isolated `sourcecore_economy_*` schemas. The legacy Source-Economy database is opened read-only. The importer fingerprints the source, validates its known schema, imports currency/player/account/journal/tax/pending-delivery/analytics data and copies all known legacy domain tables (banks, markets, auctions, bazaar, traders, treasury, companies, stocks, player shops, vaults and showcases) into namespaced SourceCore tables. It does not rename, alter or delete the legacy database. If the source changes after import, the fingerprint check prevents silently using stale imported state.
 
-## Not yet complete
+Copying legacy domain data is not the same as completing each domain's runtime behavior.
 
-This contract is a shared foundation, not a claim that Source-Economy has been migrated. Remaining programming includes currency registry and validation, balance initialization/import, transaction history/audit queries, fees and tax routing, account ownership/authorization, Vault and PlaceholderAPI adapters, commands, GUIs, module configuration, localization, scheduled bank/company/treasury jobs, escrow/recovery workflows, and integration of every legacy feature.
+## Remaining programming
+
+The following feature implementations still need to be migrated and wired into the shared API/GUI/lifecycle: auction house, markets and shops, bazaar order book, traders/NPC offers, treasury budgets/projects/rewards/subsidies, companies/payroll/products, stock exchange/dividends, player shops, showcases, vault pages/items, and remaining mailbox/escrow recovery workflows. Vault and PlaceholderAPI integrations also remain to be completed. These domains must use the shared ledger, storage, GUI, localization and permission services rather than creating parallel infrastructure.
+
+## Final assurance
+
+Per the user's implementation-first instruction, comprehensive tests, simulations, load/soak testing and production certification are deferred until all programming and migrations are complete. Existing workflows remain enabled and are not weakened. No production certification is claimed.
