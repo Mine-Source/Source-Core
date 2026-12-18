@@ -369,3 +369,66 @@ menus:
       wizard-cancel: {slot: 31, material: BARRIER, visible: true}
       wizard-finish: {slot: 35, material: EMERALD, visible: true}
       wizard-next: {slot: 35, material: LIME_DYE, visible: true}
+
+  bankmain:
+    rows: 6
+    title: "gui.bank.title"
+    items:
+      bank-header:
+        slot: 4
+        material: "GOLD_BLOCK"
+      bank-account:
+        material: "CHEST"
+      bank-create-personal:
+        slot: 47
+        material: "BARREL"
+      bank-create-shared:
+        slot: 51
+        material: "ENDER_CHEST"
+      bank-admin:
+        slot: 49
+        material: "BEACON"
+  bankaccount:
+    rows: 6
+    title: "gui.bank.account-title"
+    items:
+      bank-account:
+        slot: 4
+        material: "CHEST"
+      bank-deposit:
+        slot: 20
+        material: "HOPPER"
+      bank-withdraw:
+        slot: 22
+        material: "GOLD_INGOT"
+      bank-transfer:
+        slot: 24
+        material: "EXPERIENCE_BOTTLE"
+      bank-members:
+        slot: 30
+        material: "PLAYER_HEAD"
+      bank-statement:
+        slot: 32
+        material: "WRITABLE_BOOK"
+      bank-interest:
+        slot: 40
+        material: "CLOCK"
+      bank-close:
+        slot: 42
+        material: "BARRIER"
+  bankmembers:
+    rows: 6
+    title: "gui.bank.members-title"
+    items:
+      bank-member:
+        material: "PLAYER_HEAD"
+      bank-add-member:
+        slot: 49
+        material: "PLAYER_HEAD"
+  bankstatement:
+    rows: 6
+    title: "gui.bank.statement-title"
+    items:
+      bank-statement:
+        slot: 4
+        material: "WRITABLE_BOOK"
