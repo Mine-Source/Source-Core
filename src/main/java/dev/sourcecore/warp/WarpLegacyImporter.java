@@ -32,7 +32,19 @@ import java.util.logging.Level;
 public final class WarpLegacyImporter {
     private static final int MAX_HOMES = 100_000;
     private static final int MAX_SPAWNS = 10_000;
+    private static final int MAX_WARPS = 50_000;
 
+    private record LegacyServerWarp(String name, String displayName, String description, String icon,
+                                    String category, String world, double x, double y, double z,
+                                    float yaw, float pitch, String cost, String permission, String visibility,
+                                    boolean featured, int cooldown, int maxUses, long visits, long createdAt,
+                                    boolean insecure) { }
+    private record LegacyPlayerWarp(String id, UUID owner, String ownerName, String name, String nameKey,
+                                    String description, String icon, String category, String world,
+                                    double x, double y, double z, float yaw, float pitch, String price,
+                                    boolean isPublic, boolean active, boolean suspended, long visits,
+                                    String earnings, long createdAt, int ratingSum, int ratingCount,
+                                    int favorites) { }
     private record LegacyHome(UUID owner, String name, String nameKey, String description, String icon,
                               String world, double x, double y, double z, float yaw, float pitch,
                               boolean favorite, long createdAt) { }
@@ -113,6 +125,8 @@ public final class WarpLegacyImporter {
 
         List<LegacyHome> homes;
         List<LegacySpawn> spawns;
+        List<LegacyServerWarp> serverWarps;
+        List<LegacyPlayerWarp> playerWarps;
         try (Connection legacy = openReadOnly(realSource)) {
             legacy.setAutoCommit(false);
             if (!tableExists(legacy, "sw_homes")) {
@@ -175,6 +189,8 @@ public final class WarpLegacyImporter {
                     }
                 }
             }
+            serverWarps = readServerWarps(plugin, legacy);
+            playerWarps = readPlayerWarps(plugin, legacy);
             spawns = new ArrayList<>();
             if (tableExists(legacy, "sw_spawns")) {
                 try (Statement countStatement = legacy.createStatement();
@@ -247,6 +263,47 @@ public final class WarpLegacyImporter {
                     insertedHomes += insert.executeUpdate();
                 }
             }
+            int insertedServerWarps = 0;
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT OR IGNORE INTO sourcecore_warp_server_warps(id,name,name_key,world,x,y,z,yaw,pitch,created_by,created_at,"
+                            + "display_name,description,icon,category,cost,permission,visibility,featured,cooldown,max_uses,visits,insecure) "
+                            + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
+                for (LegacyServerWarp warp : serverWarps) {
+                    insert.setString(1, "legacy-server-warp:" + warp.name().toLowerCase(Locale.ROOT));
+                    insert.setString(2, warp.name());
+                    insert.setString(3, warp.name().toLowerCase(Locale.ROOT));
+                    insert.setString(4, warp.world());
+                    insert.setDouble(5, warp.x()); insert.setDouble(6, warp.y()); insert.setDouble(7, warp.z());
+                    insert.setFloat(8, warp.yaw()); insert.setFloat(9, warp.pitch());
+                    insert.setString(10, "legacy-import"); insert.setLong(11, warp.createdAt());
+                    insert.setString(12, warp.displayName()); insert.setString(13, warp.description());
+                    insert.setString(14, warp.icon()); insert.setString(15, warp.category());
+                    insert.setString(16, warp.cost()); insert.setString(17, warp.permission());
+                    insert.setString(18, warp.visibility()); insert.setInt(19, warp.featured() ? 1 : 0);
+                    insert.setInt(20, warp.cooldown()); insert.setInt(21, warp.maxUses());
+                    insert.setLong(22, warp.visits()); insert.setInt(23, warp.insecure() ? 1 : 0);
+                    insertedServerWarps += insert.executeUpdate();
+                }
+            }
+            int insertedPlayerWarps = 0;
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT OR IGNORE INTO sourcecore_warp_player_warps(id,owner_uuid,owner_name,name,name_key,world,x,y,z,yaw,pitch,"
+                            + "is_public,visits,created_at,updated_at,description,icon,category,price,active,suspended,earnings,rating_sum,rating_count,favorites) "
+                            + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
+                for (LegacyPlayerWarp warp : playerWarps) {
+                    insert.setString(1, warp.id()); insert.setString(2, warp.owner().toString());
+                    insert.setString(3, warp.ownerName()); insert.setString(4, warp.name()); insert.setString(5, warp.nameKey());
+                    insert.setString(6, warp.world()); insert.setDouble(7, warp.x()); insert.setDouble(8, warp.y());
+                    insert.setDouble(9, warp.z()); insert.setFloat(10, warp.yaw()); insert.setFloat(11, warp.pitch());
+                    insert.setInt(12, warp.isPublic() ? 1 : 0); insert.setLong(13, warp.visits());
+                    insert.setLong(14, warp.createdAt()); insert.setLong(15, warp.createdAt());
+                    insert.setString(16, warp.description()); insert.setString(17, warp.icon()); insert.setString(18, warp.category());
+                    insert.setString(19, warp.price()); insert.setInt(20, warp.active() ? 1 : 0);
+                    insert.setInt(21, warp.suspended() ? 1 : 0); insert.setString(22, warp.earnings());
+                    insert.setInt(23, warp.ratingSum()); insert.setInt(24, warp.ratingCount()); insert.setInt(25, warp.favorites());
+                    insertedPlayerWarps += insert.executeUpdate();
+                }
+            }
             int insertedSpawns = 0;
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT OR IGNORE INTO sourcecore_warp_spawns(spawn_key,world,x,y,z,yaw,pitch,set_by,updated_at) "
@@ -264,7 +321,7 @@ public final class WarpLegacyImporter {
                     insertedSpawns += insert.executeUpdate();
                 }
             }
-            int importedRows = insertedHomes + insertedSpawns;
+            int importedRows = insertedHomes + insertedSpawns + insertedServerWarps + insertedPlayerWarps;
             try (PreparedStatement marker = connection.prepareStatement(
                     "INSERT INTO sourcecore_legacy_imports(source_key,imported_at,imported_rows,source_path,source_fingerprint) "
                             + "VALUES(?,?,?,?,?)")) {
