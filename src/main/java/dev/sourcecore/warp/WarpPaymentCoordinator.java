@@ -153,14 +153,14 @@ public final class WarpPaymentCoordinator {
                         return CompletableFuture.failedFuture(new IllegalStateException(
                                 "Settled warp escrow has an unexpected beneficiary: " + operation.escrow()));
                     }
-                    return applyPlayerWarpStats(operation).thenCompose(ignored ->
+                    return applyPlayerWarpStatsOrQuarantine(operation).thenCompose(ignored ->
                             transition(operationId, "TELEPORTED", "SETTLED", null)).thenApply(changed -> (Void) null);
                 }
                 if (!"HELD".equals(escrow.state())) return CompletableFuture.failedFuture(
                         new IllegalStateException("Warp payment escrow requires review: " + escrow.state()));
                 return plugin.api().economy().settle(operation.escrow(), operation.beneficiary(),
                         "paid warp " + operation.warp())
-                        .thenCompose(result -> applyPlayerWarpStats(operation))
+                        .thenCompose(result -> applyPlayerWarpStatsOrQuarantine(operation))
                         .thenCompose(ignored -> transition(operationId, "TELEPORTED", "SETTLED", null))
                         .thenApply(changed -> (Void) null);
             });
@@ -337,6 +337,16 @@ public final class WarpPaymentCoordinator {
                     return null;
                 });
             });
+        });
+    }
+
+    private CompletableFuture<Void> applyPlayerWarpStatsOrQuarantine(Operation operation) {
+        return applyPlayerWarpStats(operation).exceptionallyCompose(failure -> {
+            String message = unwrap(failure).getMessage();
+            String detail = message == null ? "Player-warp earnings accounting failed." : message;
+            return transition(operation.id(), "TELEPORTED", "MANUAL_REVIEW",
+                    "Payment settled; player-warp statistics need reconciliation: " + detail)
+                    .thenCompose(ignored -> CompletableFuture.failedFuture(unwrap(failure)));
         });
     }
 
