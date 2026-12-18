@@ -58,7 +58,23 @@ public final class Migrations {
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_account_currency "
                             + "ON sourcecore_economy_transactions(currency_id, from_account, to_account)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_created "
-                            + "ON sourcecore_economy_transactions(created_at)"))
+                            + "ON sourcecore_economy_transactions(created_at)")),
+            new Migration(4, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_economy_currencies ("
+                            + "id TEXT PRIMARY KEY,"
+                            + "name TEXT NOT NULL,"
+                            + "symbol TEXT NOT NULL,"
+                            + "decimals INTEGER NOT NULL,"
+                            + "start_balance TEXT NOT NULL,"
+                            + "transferable INTEGER NOT NULL,"
+                            + "is_default INTEGER NOT NULL,"
+                            + "updated_at INTEGER NOT NULL)",
+                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_sourcecore_economy_single_default "
+                            + "ON sourcecore_economy_currencies(is_default) WHERE is_default=1",
+                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_sourcecore_economy_currency_name "
+                            + "ON sourcecore_economy_currencies(name COLLATE NOCASE)",
+                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_sourcecore_economy_currency_symbol "
+                            + "ON sourcecore_economy_currencies(symbol COLLATE NOCASE)"))
     );
 
     private Migrations() {
