@@ -1,6 +1,7 @@
 package dev.sourcecore.integration;
 
 import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.cosmetics.CosmeticService;
 import dev.sourcecore.api.PerformanceSnapshot;
 import dev.sourcecore.module.afk.AfkModule;
 import dev.sourcecore.minion.MinionService;
@@ -31,7 +32,9 @@ public final class PapiHook extends PlaceholderExpansion {
 
     private record PlayerSnapshot(String afk, String idleSeconds, String ping, String playtime,
                                   String god, String language, String sounds, String minionsCount,
-                                  String minionsActive, String minionsStored) {
+                                  String minionsActive, String minionsStored, String cosmeticPrefix,
+                                  String cosmeticTag, String cosmeticNameColor, String cosmeticChatColor,
+                                  String cosmeticJoinMessage, String cosmeticQuitMessage, String cosmeticJoinTitle) {
     }
 
     private final SourceCorePlugin plugin;
@@ -89,6 +92,7 @@ public final class PapiHook extends PlaceholderExpansion {
         boolean playerInfo = plugin.modules().isActive("player-info");
         boolean preferences = plugin.modules().isActive("preferences");
         MinionService minions = plugin.services().find(MinionService.class).orElse(null);
+        CosmeticService cosmetics = plugin.services().find(CosmeticService.class).orElse(null);
 
         Map<UUID, PlayerSnapshot> next = new HashMap<>();
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -105,8 +109,16 @@ public final class PapiHook extends PlaceholderExpansion {
             String minionCount = minionSummary == null ? null : Integer.toString(minionSummary.total());
             String minionActive = minionSummary == null ? null : Integer.toString(minionSummary.active());
             String minionStored = minionSummary == null ? null : Long.toString(minionSummary.stored());
+            String cosmeticPrefix = cosmetics == null ? null : cosmetics.value(id, CosmeticService.Type.PREFIX);
+            String cosmeticTag = cosmetics == null ? null : cosmetics.value(id, CosmeticService.Type.TAG);
+            String cosmeticNameColor = cosmetics == null ? null : cosmetics.value(id, CosmeticService.Type.NAMECOLOR);
+            String cosmeticChatColor = cosmetics == null ? null : cosmetics.value(id, CosmeticService.Type.CHATCOLOR);
+            String cosmeticJoinMessage = cosmetics == null ? null : cosmetics.value(id, CosmeticService.Type.JOINMSG);
+            String cosmeticQuitMessage = cosmetics == null ? null : cosmetics.value(id, CosmeticService.Type.QUITMSG);
+            String cosmeticJoinTitle = cosmetics == null ? null : cosmetics.value(id, CosmeticService.Type.JOINTITLE);
             next.put(id, new PlayerSnapshot(afkValue, idle, ping, playtime, god, language, sounds,
-                    minionCount, minionActive, minionStored));
+                    minionCount, minionActive, minionStored, cosmeticPrefix, cosmeticTag, cosmeticNameColor,
+                    cosmeticChatColor, cosmeticJoinMessage, cosmeticQuitMessage, cosmeticJoinTitle));
         }
         playerSnapshots = Map.copyOf(next);
 
@@ -147,6 +159,13 @@ public final class PapiHook extends PlaceholderExpansion {
             case "minions_count" -> snapshot.minionsCount();
             case "minions_active" -> snapshot.minionsActive();
             case "minions_stored" -> snapshot.minionsStored();
+            case "cosmetics_prefix" -> snapshot.cosmeticPrefix();
+            case "cosmetics_tag" -> snapshot.cosmeticTag();
+            case "cosmetics_namecolor" -> snapshot.cosmeticNameColor();
+            case "cosmetics_chatcolor" -> snapshot.cosmeticChatColor();
+            case "cosmetics_joinmsg" -> snapshot.cosmeticJoinMessage();
+            case "cosmetics_quitmsg" -> snapshot.cosmeticQuitMessage();
+            case "cosmetics_jointitle" -> snapshot.cosmeticJoinTitle();
             default -> null;
         };
     }
