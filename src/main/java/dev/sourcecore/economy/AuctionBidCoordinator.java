@@ -22,7 +22,7 @@ import java.util.concurrent.CompletableFuture;
  */
 public final class AuctionBidCoordinator {
     private record Snapshot(long id, UUID seller, String bidder, BigDecimal currentBid, BigDecimal startPrice,
-                            String currency, String type, long ends, int bidCount, String currentEscrowId) { }
+                            String currency, String type, String state, long ends, int bidCount, String currentEscrowId) { }
 
     private final SourceCorePlugin plugin;
     private final AuctionOperationJournal journal;
@@ -214,14 +214,14 @@ public final class AuctionBidCoordinator {
     private CompletableFuture<Snapshot> load(long auctionId) {
         return plugin.database().supply(connection -> {
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT seller,bidder,current_bid,start_price,currency,type,ends,bid_count,current_escrow_id "
+                    "SELECT seller,bidder,current_bid,start_price,currency,type,state,ends,bid_count,current_escrow_id "
                             + "FROM sourcecore_economy_auctions WHERE id=?")) {
                 query.setLong(1, auctionId);
                 try (ResultSet row = query.executeQuery()) {
                     if (!row.next()) throw new IllegalArgumentException("No existe esa subasta.");
                     return new Snapshot(auctionId, UUID.fromString(row.getString(1)), row.getString(2),
                             decimal(row.getString(3)), decimal(row.getString(4)), row.getString(5),
-                            row.getString(6), row.getLong(7), row.getInt(8), row.getString(9));
+                            row.getString(6), row.getString(7), row.getLong(8), row.getInt(9), row.getString(10));
                 }
             }
         });
@@ -238,7 +238,7 @@ public final class AuctionBidCoordinator {
     }
 
     private static void validateBid(Snapshot snapshot, UUID bidder, BigDecimal amount) {
-        if (!"ACTIVE".equals(snapshot.type()) && !"AUCTION".equals(snapshot.type())) {
+        if (!"ACTIVE".equals(snapshot.state()) || !"AUCTION".equals(snapshot.type())) {
             throw new IllegalArgumentException("Esta publicación no admite pujas.");
         }
         if (snapshot.ends() <= System.currentTimeMillis()) throw new IllegalArgumentException("La subasta terminó.");
