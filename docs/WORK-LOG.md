@@ -583,3 +583,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Offline player lookup uses the shared PlayerRepository. Notes are private behind `sourcecore.admin.notes`, capped at 1,000 characters and 500 per target; lists return the 50 newest entries.
 - Note create/delete metadata is audit logged without copying private note contents into the audit trail.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — HelpOP transcript review
+
+- Added `/helpop view <id>` to display the bounded 200-message ticket transcript.
+- Transcript access is restricted to staff with `sourcecore.helpop.manage` or the ticket owner; unrelated players are denied.
+- No build/tests/simulations run.
