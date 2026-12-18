@@ -747,3 +747,9 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - ServerUtilitiesModule includes `/worldrule [world] <rule> [value]` for all native Bukkit GameRules per world, plus `/sleepingpercentage [world] [0-100]` for playersSleepingPercentage.
 - Uses native World game-rule methods; invalid rule/value is rejected. World data persists settings. Added tab completion, audit events, bilingual keys and permission.
 - No build/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — teleport acceptance
+
+- HomeService.teleportLocation now returns boolean for immediate acceptance/rejection.
+- RTP only starts its cooldown after acceptance; rejected/busy teleports do not consume cooldown.
+- No tests/builds/simulations run.
