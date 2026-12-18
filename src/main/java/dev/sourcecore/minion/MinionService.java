@@ -240,10 +240,10 @@ public final class MinionService {
                 }
             }
             for (String pendingSql : List.of(
-                    "SELECT COUNT(*) FROM sourcecore_minion_upgrades WHERE minion_id=? AND state='PREPARED'",
-                    "SELECT COUNT(*) FROM sourcecore_minion_fuel_operations WHERE minion_id=? AND state='PREPARED'",
-                    "SELECT COUNT(*) FROM sourcecore_minion_collections WHERE minion_id=? AND state='PREPARED'",
-                    "SELECT COUNT(*) FROM sourcecore_minion_purchases WHERE minion_id=? AND state IN ('PREPARED','RESERVED','CREATED')")) {
+                    "SELECT COUNT(*) FROM sourcecore_minion_upgrades WHERE minion_id=? AND state IN ('PREPARED','MANUAL_REVIEW')",
+                    "SELECT COUNT(*) FROM sourcecore_minion_fuel_operations WHERE minion_id=? AND state IN ('PREPARED','MANUAL_REVIEW')",
+                    "SELECT COUNT(*) FROM sourcecore_minion_collections WHERE minion_id=? AND state IN ('PREPARED','MANUAL_REVIEW')",
+                    "SELECT COUNT(*) FROM sourcecore_minion_purchases WHERE minion_id=? AND state IN ('PREPARED','RESERVED','CREATED','MANUAL_REVIEW')")) {
                 try (PreparedStatement pending = connection.prepareStatement(pendingSql)) {
                     pending.setString(1, id);
                     try (ResultSet rows = pending.executeQuery()) {
