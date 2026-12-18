@@ -130,7 +130,7 @@ public final class AuctionBidCoordinator {
                 .thenCompose(ignored -> journal.transition(operationId,
                         AuctionOperationJournal.State.REFUND_PENDING,
                         AuctionOperationJournal.State.REFUNDED, null))
-                .thenApply(ignored -> null);
+                .thenApply(ignored -> (Void) null);
     }
 
     private CompletableFuture<Void> releasePreviousAndComplete(String operationId, String previousEscrowId) {
