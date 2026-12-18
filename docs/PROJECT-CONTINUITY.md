@@ -468,3 +468,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Fuel purchase concurrency is serialized per minion; a stale fuel snapshot or another PREPARED fuel operation blocks a second purchase, preventing lost purchased time. Recovery can race the initiating command safely because the economy operation ID is idempotent.
 - Minion deletion is blocked while purchase, upgrade, fuel or collection operations are pending. GUI now shows virtual anchor world/coordinates as well as storage and fuel state.
 - Fuel remains optional, economy-backed, and disabled by default. No tests/builds/simulations have run.
+
+## Resume checkpoint — 2026-12-18 — minion transaction batching
+
+- Code head before this entry: a6416c8f8a0d7a0998808fdad49ff6b850d971b0. Re-fetch branch ref before the next write.
+- Minion catch-up now processes up to the configured cycles-per-pass in one SQLite transaction per minion. Each cycle's operation journal, fuel eligibility, bounded storage update, monotonic processed-cycle counter and next due timestamp are committed atomically.
+- The transaction rolls back all cycles if any compare-and-set update fails. This reduces DB churn during offline catch-up while preserving the configured caps and idempotency.
+- Fuel remains economy-backed and optional. No tests/builds/simulations run.
