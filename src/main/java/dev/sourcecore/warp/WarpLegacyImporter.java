@@ -53,6 +53,14 @@ public final class WarpLegacyImporter {
     private record LegacyPlayerPreference(UUID player, String name, String language, boolean tpEnabled, long lastSeen) { }
     private record LegacyIgnore(UUID player, UUID ignored) { }
     private record LegacyActivity(long id, long timestamp, UUID actor, String actorName, String action, String detail) { }
+    private record LegacyPortal(String name, String world, int minX, int minY, int minZ, int maxX, int maxY, int maxZ,
+                                String destinationType, String destinationRef, String destinationWorld,
+                                Double destinationX, Double destinationY, Double destinationZ,
+                                Float destinationYaw, Float destinationPitch, boolean enabled, int cooldown,
+                                String permission, String cost, boolean particles, String fillType, String fillMaterial,
+                                String particle, String particleMode, int particleCount, String soundEnter,
+                                String soundArrive, float soundVolume, float soundPitch, String commands,
+                                boolean insecure) { }
     private record LegacyHome(UUID owner, String name, String nameKey, String description, String icon,
                               String world, double x, double y, double z, float yaw, float pitch,
                               boolean favorite, long createdAt) { }
@@ -156,6 +164,7 @@ public final class WarpLegacyImporter {
         List<LegacyPlayerPreference> playerPreferences;
         List<LegacyIgnore> ignores;
         List<LegacyActivity> activities;
+        List<LegacyPortal> portals;
         try (Connection legacy = openReadOnly(realSource)) {
             legacy.setAutoCommit(false);
             if (!tableExists(legacy, "sw_homes")) {
@@ -227,6 +236,7 @@ public final class WarpLegacyImporter {
             playerPreferences = readPlayerPreferences(plugin, legacy);
             ignores = readIgnores(plugin, legacy);
             activities = readActivities(plugin, legacy);
+            portals = readPortals(plugin, legacy);
             spawns = new ArrayList<>();
             if (tableExists(legacy, "sw_spawns")) {
                 try (Statement countStatement = legacy.createStatement();
@@ -359,7 +369,9 @@ public final class WarpLegacyImporter {
             }
             int insertedAuxiliary = insertAuxiliary(connection, serverFavorites, playerFavorites, ratings,
                     dailyVisits, playerPreferences, ignores, activities);
-            int importedRows = insertedHomes + insertedSpawns + insertedServerWarps + insertedPlayerWarps + insertedAuxiliary;
+            int insertedPortals = insertPortals(connection, portals);
+            int importedRows = insertedHomes + insertedSpawns + insertedServerWarps + insertedPlayerWarps
+                    + insertedAuxiliary + insertedPortals;
             try (PreparedStatement marker = connection.prepareStatement(
                     "INSERT INTO sourcecore_legacy_imports(source_key,imported_at,imported_rows,source_path,source_fingerprint) "
                             + "VALUES(?,?,?,?,?)")) {
@@ -648,6 +660,129 @@ public final class WarpLegacyImporter {
             }
         }
         return values;
+    }
+
+    private static List<LegacyPortal> readPortals(SourceCorePlugin plugin, Connection legacy) throws SQLException {
+        List<LegacyPortal> values = new ArrayList<>();
+        if (!tableExists(legacy, "sw_portals")) return values;
+        ensureRowCap(legacy, "sw_portals", MAX_WARPS);
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery("SELECT name,world,min_x,min_y,min_z,max_x,max_y,max_z,dest_type,dest_ref,"
+                     + "dest_world,dest_x,dest_y,dest_z,dest_yaw,dest_pitch,enabled,cooldown,permission,cost,particles,"
+                     + "fill_type,fill_material,particle,particle_mode,particle_count,sound_enter,sound_arrive,sound_volume,"
+                     + "sound_pitch,commands,insecure FROM sw_portals")) {
+            while (rows.next()) {
+                try {
+                    String name = rows.getString(1), world = rows.getString(2);
+                    int minX = rows.getInt(3), minY = rows.getInt(4), minZ = rows.getInt(5);
+                    int maxX = rows.getInt(6), maxY = rows.getInt(7), maxZ = rows.getInt(8);
+                    String destType = rows.getString(9), destRef = rows.getString(10), destWorld = rows.getString(11);
+                    Double dx = nullableDouble(rows, 12), dy = nullableDouble(rows, 13), dz = nullableDouble(rows, 14);
+                    Float dyaw = nullableFloat(rows, 15), dpitch = nullableFloat(rows, 16);
+                    int enabled = rows.getInt(17), cooldown = rows.getInt(18);
+                    String permission = rows.getString(19);
+                    double cost = rows.getDouble(20);
+                    int particles = rows.getInt(21);
+                    String fillType = rows.getString(22), fillMaterial = rows.getString(23);
+                    String particle = rows.getString(24), particleMode = rows.getString(25);
+                    int particleCount = rows.getInt(26);
+                    String soundEnter = rows.getString(27), soundArrive = rows.getString(28);
+                    float soundVolume = rows.getFloat(29), soundPitch = rows.getFloat(30);
+                    String commands = rows.getString(31);
+                    int insecure = rows.getInt(32);
+                    if (name == null || !name.matches("[\\p{L}\\p{N}_-]{1,48}")
+                            || world == null || world.isBlank() || world.length() > 64
+                            || minX > maxX || minY > maxY || minZ > maxZ
+                            || Math.abs((long) minX) > 30_000_000L || Math.abs((long) maxX) > 30_000_000L
+                            || Math.abs((long) minZ) > 30_000_000L || Math.abs((long) maxZ) > 30_000_000L
+                            || destType == null || !List.of("WARP", "PLAYER_WARP", "SPAWN", "WORLD_SPAWN", "LOCATION", "NONE")
+                                    .contains(destType.toUpperCase(Locale.ROOT))
+                            || destRef == null || destRef.length() > 128
+                            || (destWorld != null && (destWorld.isBlank() || destWorld.length() > 64))
+                            || !validOptionalLocation(destWorld, dx, dy, dz, dyaw, dpitch)
+                            || (enabled != 0 && enabled != 1) || cooldown < 0 || cooldown > 86_400
+                            || permission == null || permission.length() > 128
+                            || !Double.isFinite(cost) || cost < 0 || (particles != 0 && particles != 1)
+                            || !List.of("NONE", "WATER", "LAVA", "NETHER_PORTAL", "END_PORTAL", "END_GATEWAY", "COBWEB")
+                                    .contains(fillType.toUpperCase(Locale.ROOT))
+                            || fillMaterial == null || fillMaterial.length() > 64
+                            || particle == null || particle.length() > 64
+                            || !List.of("EDGES", "FILL").contains(particleMode.toUpperCase(Locale.ROOT))
+                            || particleCount < 1 || particleCount > 50
+                            || soundEnter == null || soundEnter.length() > 100
+                            || soundArrive == null || soundArrive.length() > 100
+                            || !Float.isFinite(soundVolume) || soundVolume < 0 || soundVolume > 10
+                            || !Float.isFinite(soundPitch) || soundPitch < 0 || soundPitch > 10
+                            || commands == null || commands.length() > 4000
+                            || (insecure != 0 && insecure != 1)) {
+                        throw new IllegalArgumentException("Invalid portal fields.");
+                    }
+                    values.add(new LegacyPortal(name, world, minX, minY, minZ, maxX, maxY, maxZ,
+                            destType.toUpperCase(Locale.ROOT), destRef, destWorld, dx, dy, dz, dyaw, dpitch,
+                            enabled == 1, cooldown, permission,
+                            java.math.BigDecimal.valueOf(cost).stripTrailingZeros().toPlainString(), particles == 1,
+                            fillType.toUpperCase(Locale.ROOT), fillMaterial, particle, particleMode.toUpperCase(Locale.ROOT),
+                            particleCount, soundEnter, soundArrive, soundVolume, soundPitch, commands, insecure == 1));
+                } catch (RuntimeException invalid) {
+                    plugin.getLogger().log(Level.WARNING, "Skipping corrupt SourceWarp portal row " + rows.getRow()
+                            + "; legacy data preserved.", invalid);
+                }
+            }
+        }
+        return values;
+    }
+
+    private static Double nullableDouble(ResultSet rows, int index) throws SQLException {
+        double value = rows.getDouble(index);
+        return rows.wasNull() ? null : value;
+    }
+
+    private static Float nullableFloat(ResultSet rows, int index) throws SQLException {
+        float value = rows.getFloat(index);
+        return rows.wasNull() ? null : value;
+    }
+
+    private static boolean validOptionalLocation(String world, Double x, Double y, Double z, Float yaw, Float pitch) {
+        if (world == null) return x == null && y == null && z == null && yaw == null && pitch == null;
+        return x != null && y != null && z != null && yaw != null && pitch != null
+                && Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z)
+                && Math.abs(x) <= 30_000_000 && Math.abs(z) <= 30_000_000
+                && Float.isFinite(yaw) && Float.isFinite(pitch);
+    }
+
+    private static int insertPortals(Connection connection, List<LegacyPortal> portals) throws SQLException {
+        int inserted = 0;
+        try (PreparedStatement ps = connection.prepareStatement(
+                "INSERT OR IGNORE INTO sourcecore_warp_portals(name,world,min_x,min_y,min_z,max_x,max_y,max_z,dest_type,dest_ref,"
+                        + "dest_world,dest_x,dest_y,dest_z,dest_yaw,dest_pitch,enabled,cooldown,permission,cost,particles,insecure,"
+                        + "fill_type,fill_material,particle,particle_mode,particle_count,sound_enter,sound_arrive,sound_volume,sound_pitch,commands) "
+                        + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
+            for (LegacyPortal portal : portals) {
+                ps.setString(1, portal.name()); ps.setString(2, portal.world());
+                ps.setInt(3, portal.minX()); ps.setInt(4, portal.minY()); ps.setInt(5, portal.minZ());
+                ps.setInt(6, portal.maxX()); ps.setInt(7, portal.maxY()); ps.setInt(8, portal.maxZ());
+                ps.setString(9, portal.destinationType()); ps.setString(10, portal.destinationRef());
+                if (portal.destinationWorld() == null) {
+                    ps.setNull(11, java.sql.Types.VARCHAR); ps.setNull(12, java.sql.Types.REAL);
+                    ps.setNull(13, java.sql.Types.REAL); ps.setNull(14, java.sql.Types.REAL);
+                    ps.setNull(15, java.sql.Types.REAL); ps.setNull(16, java.sql.Types.REAL);
+                } else {
+                    ps.setString(11, portal.destinationWorld()); ps.setDouble(12, portal.destinationX());
+                    ps.setDouble(13, portal.destinationY()); ps.setDouble(14, portal.destinationZ());
+                    ps.setFloat(15, portal.destinationYaw()); ps.setFloat(16, portal.destinationPitch());
+                }
+                ps.setInt(17, portal.enabled() ? 1 : 0); ps.setInt(18, portal.cooldown());
+                ps.setString(19, portal.permission()); ps.setString(20, portal.cost());
+                ps.setInt(21, portal.particles() ? 1 : 0); ps.setInt(22, portal.insecure() ? 1 : 0);
+                ps.setString(23, portal.fillType()); ps.setString(24, portal.fillMaterial());
+                ps.setString(25, portal.particle()); ps.setString(26, portal.particleMode());
+                ps.setInt(27, portal.particleCount()); ps.setString(28, portal.soundEnter());
+                ps.setString(29, portal.soundArrive()); ps.setFloat(30, portal.soundVolume());
+                ps.setFloat(31, portal.soundPitch()); ps.setString(32, portal.commands());
+                inserted += ps.executeUpdate();
+            }
+        }
+        return inserted;
     }
 
     private static int insertAuxiliary(Connection connection, List<LegacyServerFavorite> serverFavorites,
