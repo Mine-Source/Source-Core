@@ -11,6 +11,7 @@ Implemented in this branch:
 - Player account initialization on join, including one-time configured start balances.
 - Player-to-player payments with configured transfer fees and progressive transfer-tax brackets, tax exemptions, treasury settlement and journaled fee/tax amounts.
 - Administrative give/take/set operations with audit entries.
+- Administrative `/eco history <player> [currency]` command backed by the shared transaction journal, with localized transaction type, amount, source, destination and reason.
 - Exact-decimal `/baltop` ordering using fixed-width sort keys rather than floating-point sorting.
 - Offline player lookup and multi-currency balance reads.
 - Internal bank module: personal/shared accounts, member roles, deposits, withdrawals, bank/player transfers, statements, closure settlement and scheduled idempotent interest.
@@ -56,4 +57,4 @@ The public `SourceCoreApi.itemDelivery()` contract exposes the same durable mail
 - `pendingCount(owner)` asynchronously returns the number of pending item units.
 - If Economy is disabled, calls fail with an explicit unavailable-service exception rather than silently discarding an item.
 
-The player-facing `/mailbox` command reports pending item units and starts delivery. Automatic delivery also starts on join. The API is intentionally separate from the money ledger: item delivery does not create or alter currency balances.
+The player-facing `/mailbox` command reports pending item units and starts delivery. Administrators can inspect the newest ten journal entries for an offline or online player's account with `/eco history <player> [currency]`. Automatic delivery also starts on join. The API is intentionally separate from the money ledger: item delivery does not create or alter currency balances.
