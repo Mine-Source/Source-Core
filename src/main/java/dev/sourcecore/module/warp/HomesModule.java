@@ -17,6 +17,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 
 import java.util.ArrayList;
@@ -81,6 +82,20 @@ public final class HomesModule implements Module, Listener {
         HomeService current = service;
         if (current == null || !plugin.modules().isActive("homes")) return;
         current.recordBack(event.getEntity().getUniqueId(), event.getEntity().getLocation());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlayerMove(PlayerMoveEvent event) {
+        HomeService current = service;
+        if (current == null || !plugin.modules().isActive("homes")) return;
+        Player player = event.getPlayer();
+        if (!current.isTeleportPending(player.getUniqueId()) || current.isInternalTeleport(player.getUniqueId())) return;
+        Location from = event.getFrom();
+        Location to = event.getTo();
+        if (to == null || from.getWorld() == null || to.getWorld() == null) return;
+        if (!from.getWorld().equals(to.getWorld()) || from.distanceSquared(to) > 0.01) {
+            current.cancelPendingTeleport(player.getUniqueId());
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
