@@ -493,6 +493,9 @@ gui:
       name: "<yellow>Buscar"
     "yes": "sí"
   dashboard:
+    homes:
+      lore: "<gray>Guarda ubicaciones y vuelve\n<gray>a ellas sin cargar chunks a la fuerza."
+      name: "<red>Hogares"
     audit:
       lore: "<gray>Historial de acciones administrativas\n<gray>y eventos de seguridad."
       name: "<light_purple>Auditoría"
