@@ -1879,3 +1879,6 @@ minions:
     miner-description: "<gray>Automatically produces cobblestone."
     create-farmer: "<green>Create farmer"
     farmer-description: "<gray>Automatically produces wheat."
+    previous-page: "<yellow>Previous page"
+    next-page: "<yellow>Next page"
+    page: "<gray>Page <page>/<pages>"
