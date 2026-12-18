@@ -609,3 +609,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added a lifecycle-managed daily cleanup task that prunes only read or recipient-deleted mail older than 90 days.
 - Unread messages are never removed by retention. Cleanup runs through the SQLite transaction executor and is cancelled when the chat module stops.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Audit privacy boundaries
+
+- Removed report reasons, HelpOP message bodies and suggestion text from audit details. The audit journal now records action, target/record ID, outcome and minimal metadata only.
+- Private messages, offline mail and staff notes remain excluded from audit content.
+- No builds/tests/simulations run.
