@@ -344,10 +344,21 @@ public final class MinionService {
                 query.setInt(1, MAX_BATCH);
                 try (ResultSet rows = query.executeQuery()) {
                     while (rows.next()) {
-                        Material material = Material.matchMaterial(rows.getString(3));
-                        if (material == null || !material.isItem() || material.isAir()) continue;
-                        pending.add(new Collection(rows.getString(1), UUID.fromString(rows.getString(2)),
-                                material, rows.getInt(4)));
+                        String collectionId = rows.getString(1);
+                        try {
+                            Material material = Material.matchMaterial(rows.getString(3));
+                            UUID owner = UUID.fromString(rows.getString(2));
+                            int amount = rows.getInt(4);
+                            if (material == null || !material.isItem() || material.isAir() || amount <= 0) {
+                                plugin.getLogger().severe("Minion collection " + collectionId
+                                        + " has an invalid resource payload; preserved for manual recovery.");
+                                continue;
+                            }
+                            pending.add(new Collection(collectionId, owner, material, amount));
+                        } catch (RuntimeException invalid) {
+                            plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                    "Minion collection " + collectionId + " has corrupt journal data; preserved for manual recovery.", invalid);
+                        }
                     }
                 }
             }
