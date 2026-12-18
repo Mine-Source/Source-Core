@@ -228,14 +228,6 @@ public final class SourceCorePlugin extends JavaPlugin {
         registerCoreServices();
         commands.register("core", new SourceCoreCommand(this));
         modules.reconcile();
-        if (modules.isActive("economy")) {
-            warpPayments.recover().whenComplete((count, failure) -> {
-                if (failure != null) getLogger().log(Level.SEVERE, "Paid warp payment recovery failed.", failure);
-                else if (count != null && count > 0) getLogger().info("Paid warp operations recovered: " + count);
-            });
-        } else {
-            getLogger().warning("Economy is disabled; paid warp escrow recovery is deferred until the Economy module is enabled.");
-        }
 
         getServer().getServicesManager().register(SourceCoreApi.class, api, this, ServicePriority.Normal);
 
