@@ -358,10 +358,14 @@ public final class HomeService {
         }
         World world;
         try {
-            world = Bukkit.getWorld(UUID.fromString(home.world()));
-        } catch (IllegalArgumentException invalidWorldId) {
-            plugin.messenger().error(player, "homes.world-unavailable");
-            return;
+            try {
+                world = Bukkit.getWorld(UUID.fromString(home.world()));
+            } catch (IllegalArgumentException legacyWorldName) {
+                // Source-Warp stored Bukkit world names; newly created SourceCore homes store UUIDs.
+                world = Bukkit.getWorld(home.world());
+            }
+        } catch (RuntimeException invalidWorld) {
+            world = null;
         }
         if (world == null) {
             plugin.messenger().error(player, "homes.world-unavailable");
@@ -487,7 +491,10 @@ public final class HomeService {
         UUID idOwner = UUID.fromString(row.getString(2));
         String name = row.getString(3);
         String world = row.getString(4);
-        UUID.fromString(world);
+        if (world == null || world.isBlank() || world.length() > 64
+                || !world.matches("[A-Za-z0-9_.-]+")) {
+            throw new IllegalArgumentException("Home world identifier is invalid.");
+        }
         double x = row.getDouble(5);
         double y = row.getDouble(6);
         double z = row.getDouble(7);
