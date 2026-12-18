@@ -512,3 +512,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Mailbox delivery uses persisted claim tokens and inventory baselines. Ambiguous claim reconciliation is quarantined rather than blindly reissued.
 - Receipt idempotency now uses operation ID + owner + payload hash + amount; source is immutable provenance metadata. Minion collection recovery reuses its original source label and operation ID.
 - Retrying /minion collect reuses a PREPARED journaled collection; corrupt collection/fuel entries become MANUAL_REVIEW and remain preserved. No tests/builds/simulations run.
+
+## Resume checkpoint — 2026-12-18 — PlaceholderAPI minion metrics
+
+- Code head before this entry: ea934d01671dc14a5927cab8296f129fc643afe3.
+- Optional PAPI bridge now exposes %sourcecore_minions_count%, %sourcecore_minions_active% and %sourcecore_minions_stored%.
+- MinionService maintains an immutable owner summary cache via a grouped asynchronous SQLite query, refreshed no more than every 30 seconds. PAPI resolution reads only cached snapshots and does not access SQLite.
+- The PAPI bridge returns null for minion placeholders when the Minions module is disabled. Failed cache refreshes are throttled.
+- No tests/builds/simulations run.
