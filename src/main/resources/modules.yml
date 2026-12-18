@@ -7,6 +7,7 @@ modules:
   maintenance: true
   player-notes: true
   player-snapshots: true
+  player-freeze: true
   chat: true
   chat-filters: true
   homes: true
