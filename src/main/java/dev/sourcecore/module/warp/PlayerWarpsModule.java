@@ -4,10 +4,13 @@ import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
 import dev.sourcecore.warp.HomeService;
+import dev.sourcecore.warp.WarpPaymentCoordinator;
+import dev.sourcecore.api.EconomyAccounts;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -24,6 +27,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class PlayerWarpsModule implements Module {
     private final SourceCorePlugin plugin;
     private final ConcurrentHashMap<UUID, Long> createCooldowns = new ConcurrentHashMap<>();
+    private final Set<String> pendingVisits = ConcurrentHashMap.newKeySet();
+    private volatile boolean active;
 
     public PlayerWarpsModule(SourceCorePlugin plugin) { this.plugin = plugin; }
 
@@ -32,13 +37,16 @@ public final class PlayerWarpsModule implements Module {
 
     @Override
     public void enable() {
+        active = true;
         plugin.commands().register(id(), new PlayerWarpCommand(), new PlayerWarpsCommand());
     }
 
     @Override
     public void disable() {
+        active = false;
         plugin.commands().unregisterAll(id());
         createCooldowns.clear();
+        pendingVisits.clear();
     }
 
     private final class PlayerWarpCommand extends SimpleCommand {
@@ -151,42 +159,186 @@ public final class PlayerWarpsModule implements Module {
             }));
         }
 
+        private record VisitTarget(HomeService.Home home, UUID owner, boolean isPublic,
+                                   boolean active, boolean suspended, java.math.BigDecimal price) { }
+
         private void visit(Player player, String rawName) {
             String key = normalize(rawName);
             UUID visitorId = player.getUniqueId();
-            plugin.database().transaction(connection -> {
-                HomeService.Home found;
+            String pendingKey = visitorId + ":" + key;
+            if (!pendingVisits.add(pendingKey)) {
+                player.sendMessage(Component.text("Ya tienes una visita a este warp en proceso.", NamedTextColor.RED));
+                return;
+            }
+            plugin.database().supply(connection -> {
                 try (PreparedStatement query = connection.prepareStatement(
-                        "SELECT id,owner_uuid,name,world,x,y,z,yaw,pitch,created_at,is_public "
+                        "SELECT id,owner_uuid,name,world,x,y,z,yaw,pitch,created_at,is_public,active,suspended,price "
                                 + "FROM sourcecore_warp_player_warps WHERE name_key=?")) {
                     query.setString(1, key);
                     try (ResultSet row = query.executeQuery()) {
                         if (!row.next()) return null;
-                        String owner = row.getString(2);
-                        boolean own = owner.equals(visitorId.toString());
-                        if (!own && row.getInt(11) != 1) return null;
-                        found = new HomeService.Home("player-warp:" + row.getString(1), UUID.fromString(owner),
+                        UUID owner = UUID.fromString(row.getString(2));
+                        String rawPrice = row.getString(14);
+                        java.math.BigDecimal price = rawPrice == null || rawPrice.isBlank()
+                                ? java.math.BigDecimal.ZERO : new java.math.BigDecimal(rawPrice);
+                        HomeService.Home home = new HomeService.Home("player-warp:" + row.getString(1), owner,
                                 row.getString(3), row.getString(4), row.getDouble(5), row.getDouble(6),
                                 row.getDouble(7), row.getFloat(8), row.getFloat(9), "", "ENDER_PEARL",
                                 false, row.getLong(10));
+                        return new VisitTarget(home, owner, row.getInt(11) == 1, row.getInt(12) == 1,
+                                row.getInt(13) == 1, price);
                     }
                 }
-                try (PreparedStatement update = connection.prepareStatement(
-                        "UPDATE sourcecore_warp_player_warps SET visits=visits+1,updated_at=? WHERE id=?")) {
-                    update.setLong(1, System.currentTimeMillis());
-                    update.setString(2, found.id().substring("player-warp:".length()));
-                    update.executeUpdate();
+            }).whenComplete((target, failure) -> plugin.runSync(() -> {
+                if (!active || !player.isOnline()) { pendingVisits.remove(pendingKey); return; }
+                if (failure != null) {
+                    pendingVisits.remove(pendingKey);
+                    player.sendMessage(Component.text("No se pudo consultar el player warp.", NamedTextColor.RED));
+                    return;
                 }
-                return found;
-            }).whenComplete((warp, failure) -> plugin.runSync(() -> {
-                if (failure != null) player.sendMessage(Component.text("No se pudo consultar el player warp.", NamedTextColor.RED));
-                else if (warp == null) player.sendMessage(Component.text("Ese player warp no existe o es privado.", NamedTextColor.RED));
-                else {
-                    HomeService homes = plugin.services().find(HomeService.class).orElse(null);
-                    if (homes == null) player.sendMessage(Component.text("El servicio de teletransporte no está disponible.", NamedTextColor.RED));
-                    else homes.teleportPlayerWarp(player, warp);
+                if (target == null || !target.active() || target.suspended()
+                        || (!target.isPublic() && !target.owner().equals(visitorId))) {
+                    pendingVisits.remove(pendingKey);
+                    player.sendMessage(Component.text("Ese player warp no existe, está suspendido o es privado.", NamedTextColor.RED));
+                    return;
                 }
+                if (target.price().signum() < 0) {
+                    pendingVisits.remove(pendingKey);
+                    player.sendMessage(Component.text("El precio del player warp es inválido; acceso bloqueado.", NamedTextColor.RED));
+                    return;
+                }
+                HomeService homes = plugin.services().find(HomeService.class).orElse(null);
+                if (homes == null) {
+                    pendingVisits.remove(pendingKey);
+                    player.sendMessage(Component.text("El servicio de teletransporte no está disponible.", NamedTextColor.RED));
+                    return;
+                }
+                boolean ownerVisit = target.owner().equals(visitorId);
+                java.math.BigDecimal price = ownerVisit ? java.math.BigDecimal.ZERO : target.price();
+                if (price.signum() == 0) {
+                    teleportPlayerWarp(player, target, homes, null, pendingKey);
+                    return;
+                }
+                String currency = plugin.configs().get("warps.yml").getString("economy.currency", "coins");
+                currency = currency == null ? null : currency.trim().toLowerCase(Locale.ROOT);
+                if (currency == null || !currency.matches("[a-z0-9_-]{1,32}")) {
+                    pendingVisits.remove(pendingKey);
+                    player.sendMessage(Component.text("La moneda de warps no está configurada correctamente.", NamedTextColor.RED));
+                    return;
+                }
+                var currencyInfo = plugin.api().economy().currency(currency);
+                if (currencyInfo.isEmpty()) {
+                    pendingVisits.remove(pendingKey);
+                    player.sendMessage(Component.text("La moneda de warps no existe.", NamedTextColor.RED));
+                    return;
+                }
+                try {
+                    price = price.setScale(currencyInfo.get().decimals(), java.math.RoundingMode.UNNECESSARY);
+                } catch (ArithmeticException invalidPrecision) {
+                    pendingVisits.remove(pendingKey);
+                    player.sendMessage(Component.text("El precio del player warp supera la precisión de la moneda.", NamedTextColor.RED));
+                    return;
+                }
+                WarpPaymentCoordinator payments = plugin.services().find(WarpPaymentCoordinator.class).orElse(null);
+                if (payments == null) {
+                    pendingVisits.remove(pendingKey);
+                    player.sendMessage(Component.text("El sistema de pagos de warps no está disponible.", NamedTextColor.RED));
+                    return;
+                }
+                final String paymentCurrency = currency;
+                final java.math.BigDecimal paymentAmount = price;
+                payments.prepare(visitorId, key, paymentAmount, paymentCurrency, EconomyAccounts.player(target.owner()))
+                        .whenComplete((operationId, prepareFailure) -> plugin.runSync(() -> {
+                            if (prepareFailure != null) {
+                                pendingVisits.remove(pendingKey);
+                                player.sendMessage(Component.text("No se pudo reservar el pago: "
+                                        + safeFailure(prepareFailure), NamedTextColor.RED));
+                                return;
+                            }
+                            if (!active || !player.isOnline()) {
+                                payments.refund(operationId, "player/module unavailable before player-warp teleport");
+                                pendingVisits.remove(pendingKey);
+                                return;
+                            }
+                            payments.markTeleporting(operationId).whenComplete((ignored, markFailure) -> plugin.runSync(() -> {
+                                if (markFailure != null || !active || !player.isOnline()) {
+                                    payments.refund(operationId, "could not begin player-warp teleport");
+                                    pendingVisits.remove(pendingKey);
+                                    player.sendMessage(Component.text("No se pudo iniciar el pago seguro.", NamedTextColor.RED));
+                                    return;
+                                }
+                                teleportPlayerWarp(player, target, homes, operationId, pendingKey, payments);
+                            }));
+                        }));
             }));
+        }
+
+        private void teleportPlayerWarp(Player player, VisitTarget target, HomeService homes,
+                                        String operationId, String pendingKey) {
+            teleportPlayerWarp(player, target, homes, operationId, pendingKey,
+                    plugin.services().find(WarpPaymentCoordinator.class).orElse(null));
+        }
+
+        private void teleportPlayerWarp(Player player, VisitTarget target, HomeService homes,
+                                        String operationId, String pendingKey, WarpPaymentCoordinator payments) {
+            World world = null;
+            try { world = Bukkit.getWorld(UUID.fromString(target.home().world())); }
+            catch (IllegalArgumentException ignored) { }
+            if (world == null) world = Bukkit.getWorld(target.home().world());
+            if (world == null) {
+                pendingVisits.remove(pendingKey);
+                if (operationId != null && payments != null) payments.refund(operationId, "player warp world unavailable");
+                player.sendMessage(Component.text("El mundo de destino no está disponible.", NamedTextColor.RED));
+                return;
+            }
+            final World destinationWorld = world;
+            homes.teleportLocationAsync(player,
+                    new Location(destinationWorld, target.home().x(), target.home().y(), target.home().z(),
+                            target.home().yaw(), target.home().pitch()),
+                    "sourcecore.warp.playerwarp.use", "playerwarp.teleport", target.home().name())
+                    .whenComplete((moved, teleportFailure) -> {
+                        if (Boolean.TRUE.equals(moved) && teleportFailure == null) {
+                            if (operationId != null && payments != null) {
+                                payments.markTeleported(operationId).thenCompose(ignored -> payments.settle(operationId))
+                                        .whenComplete((ignored, settlementFailure) -> {
+                                            if (settlementFailure != null) plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                                    "Player warp succeeded but owner payment is pending recovery: " + operationId,
+                                                    settlementFailure);
+                                        });
+                            } else {
+                                plugin.database().transaction(connection -> {
+                                    try (PreparedStatement update = connection.prepareStatement(
+                                            "UPDATE sourcecore_warp_player_warps SET visits=visits+1,updated_at=? WHERE id=?")) {
+                                        update.setLong(1, System.currentTimeMillis());
+                                        update.setString(2, target.home().id().substring("player-warp:".length()));
+                                        update.executeUpdate();
+                                    }
+                                    return null;
+                                }).exceptionally(statsFailure -> {
+                                    plugin.getLogger().warning("Could not update player-warp visit statistics: " + statsFailure.getMessage());
+                                    return null;
+                                });
+                            }
+                        } else if (operationId != null && payments != null) {
+                            payments.refund(operationId, "player warp safe teleport failed")
+                                    .exceptionally(refundFailure -> {
+                                        plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                                "Could not refund failed player warp " + operationId, refundFailure);
+                                        return null;
+                                    });
+                        }
+                        plugin.runSync(() -> pendingVisits.remove(pendingKey));
+                    });
+        }
+
+        private String safeFailure(Throwable failure) {
+            Throwable current = failure;
+            while ((current instanceof java.util.concurrent.CompletionException
+                    || current instanceof java.util.concurrent.ExecutionException) && current.getCause() != null) {
+                current = current.getCause();
+            }
+            String message = current.getMessage();
+            return message == null || message.isBlank() ? current.getClass().getSimpleName() : message;
         }
 
         private void delete(Player player, String[] args) {
