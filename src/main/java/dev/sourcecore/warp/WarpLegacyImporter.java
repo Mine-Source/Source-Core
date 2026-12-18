@@ -314,8 +314,8 @@ public final class WarpLegacyImporter {
             int insertedServerWarps = 0;
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT OR IGNORE INTO sourcecore_warp_server_warps(id,name,name_key,world,x,y,z,yaw,pitch,created_by,created_at,"
-                            + "display_name,description,icon,category,cost,permission,visibility,featured,cooldown,max_uses,visits,insecure) "
-                            + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
+                            + "display_name,description,icon,category,cost,cost_currency,permission,visibility,featured,cooldown,max_uses,visits,insecure) "
+                            + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
                 for (LegacyServerWarp warp : serverWarps) {
                     insert.setString(1, "legacy-server-warp:" + warp.name().toLowerCase(Locale.ROOT));
                     insert.setString(2, warp.name());
@@ -326,18 +326,19 @@ public final class WarpLegacyImporter {
                     insert.setString(10, "legacy-import"); insert.setLong(11, warp.createdAt());
                     insert.setString(12, warp.displayName()); insert.setString(13, warp.description());
                     insert.setString(14, warp.icon()); insert.setString(15, warp.category());
-                    insert.setString(16, warp.cost()); insert.setString(17, warp.permission());
-                    insert.setString(18, warp.visibility()); insert.setInt(19, warp.featured() ? 1 : 0);
-                    insert.setInt(20, warp.cooldown()); insert.setInt(21, warp.maxUses());
-                    insert.setLong(22, warp.visits()); insert.setInt(23, warp.insecure() ? 1 : 0);
+                    insert.setString(16, warp.cost()); insert.setString(17, warp.costCurrency());
+                    insert.setString(18, warp.permission()); insert.setString(19, warp.visibility());
+                    insert.setInt(20, warp.featured() ? 1 : 0); insert.setInt(21, warp.cooldown());
+                    insert.setInt(22, warp.maxUses()); insert.setLong(23, warp.visits());
+                    insert.setInt(24, warp.insecure() ? 1 : 0);
                     insertedServerWarps += insert.executeUpdate();
                 }
             }
             int insertedPlayerWarps = 0;
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT OR IGNORE INTO sourcecore_warp_player_warps(id,owner_uuid,owner_name,name,name_key,world,x,y,z,yaw,pitch,"
-                            + "is_public,visits,created_at,updated_at,description,icon,category,price,active,suspended,earnings,rating_sum,rating_count,favorites) "
-                            + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
+                            + "is_public,visits,created_at,updated_at,description,icon,category,price,price_currency,active,suspended,earnings,earnings_currency,rating_sum,rating_count,favorites) "
+                            + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
                 for (LegacyPlayerWarp warp : playerWarps) {
                     insert.setString(1, warp.id()); insert.setString(2, warp.owner().toString());
                     insert.setString(3, warp.ownerName()); insert.setString(4, warp.name()); insert.setString(5, warp.nameKey());
@@ -346,10 +347,22 @@ public final class WarpLegacyImporter {
                     insert.setInt(12, warp.isPublic() ? 1 : 0); insert.setLong(13, warp.visits());
                     insert.setLong(14, warp.createdAt()); insert.setLong(15, warp.createdAt());
                     insert.setString(16, warp.description()); insert.setString(17, warp.icon()); insert.setString(18, warp.category());
-                    insert.setString(19, warp.price()); insert.setInt(20, warp.active() ? 1 : 0);
-                    insert.setInt(21, warp.suspended() ? 1 : 0); insert.setString(22, warp.earnings());
-                    insert.setInt(23, warp.ratingSum()); insert.setInt(24, warp.ratingCount()); insert.setInt(25, warp.favorites());
+                    insert.setString(19, warp.price()); insert.setString(20, warp.priceCurrency());
+                    insert.setInt(21, warp.active() ? 1 : 0); insert.setInt(22, warp.suspended() ? 1 : 0);
+                    insert.setString(23, warp.earnings()); insert.setString(24, warp.earningsCurrency());
+                    insert.setInt(25, warp.ratingSum()); insert.setInt(26, warp.ratingCount());
+                    insert.setInt(27, warp.favorites());
                     insertedPlayerWarps += insert.executeUpdate();
+                }
+            }
+            try (PreparedStatement earnings = connection.prepareStatement(
+                    "INSERT OR IGNORE INTO sourcecore_warp_player_earnings(warp_id,currency,amount) VALUES(?,?,?)")) {
+                for (LegacyPlayerWarp warp : playerWarps) {
+                    earnings.setString(1, warp.id());
+                    earnings.setString(2, warp.earningsCurrency());
+                    earnings.setString(3, warp.earnings());
+                    earnings.executeUpdate();
+                }
                 }
             }
             int insertedSpawns = 0;
