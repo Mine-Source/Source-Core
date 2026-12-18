@@ -1,0 +1,11 @@
+# SourceCore virtual minions.
+# Minions are database records: they do not spawn entities or keep chunks loaded.
+limits:
+  per-player: 5
+production:
+  interval-seconds: 300
+  amount-per-cycle: 1
+  # Maximum cycles simulated for each minion after a long absence.
+  max-catchup-cycles: 288
+  # Bounded work per minion on each scheduler pass to avoid burst load.
+  max-cycles-per-pass: 4
