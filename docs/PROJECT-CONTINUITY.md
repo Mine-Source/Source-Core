@@ -581,3 +581,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Migration 29 stores one durable back location per player. HomesModule records previous locations for successful PlayerTeleportEvent transitions, and external teleports invalidate pending home/back requests so they cannot unexpectedly override a newer destination.
 
 - Migration 30 adds per-world spawn storage. /setspawn is admin-gated; /spawn teleports within the current world using the shared async chunk-load/safe-location pipeline and audits the operation. Spawn records are validated before teleport.
+
+## Resume checkpoint — 2026-12-18 — SourceWarp homes import
+
+- Migration 31 adds sourcecore_legacy_imports with source fingerprint and import receipt fields.
+- WarpLegacyImporter reads the configured SourceWarp SQLite file from the legacy plugin folder in read-only mode, validates paths and home data, then transactionally imports sw_homes. Existing homes are not overwritten; invalid rows remain untouched in the legacy database.
+- The importer uses file/WAL SHA-256 fingerprints and does not automatically re-import a changed source file after a receipt exists. SourceWarp must be stopped for a stable migration snapshot.
+- Legacy home world identifiers are Bukkit world names; HomeService resolves them by UUID first, then by world name. No other Source-Warp domains have been migrated by this importer yet.
