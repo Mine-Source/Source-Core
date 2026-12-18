@@ -227,9 +227,9 @@ public final class BankService {
         });
     }
 
-    public CompletableFuture<List<Member>> members(String id, UUID viewer) {
+    public CompletableFuture<List<Member>> members(String id, UUID viewer, boolean admin) {
         return plugin.database().supply(connection -> {
-            load(connection, id, viewer, false);
+            load(connection, id, viewer, admin);
             List<Member> result = new ArrayList<>();
             try (PreparedStatement statement = connection.prepareStatement(
                     "SELECT uuid,name,role FROM sourcecore_economy_bank_members WHERE account=? ORDER BY role,name")) {
