@@ -474,3 +474,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Extended the read-only importer to include legacy sw_spawns records (global, per-world and permission-group keys). Migration 30 now supports generic spawn keys; /spawn resolves configured group priority, UUID/world-name spawn, then global, with the world's native spawn as fallback.
 
 - Pending home/back/spawn chunk loads are now cancelled if the player moves or another plugin teleports them before the destination is ready; this prevents delayed teleports from overriding a newer player action.
+
+## 2026-12-18 — Warp TPA request system
+
+- Added independent TpaModule (depends on homes) with /tpa, /tpahere, /tpaccept, /tpdeny and /tpcancel.
+- Requests are bounded, one outgoing request per requester and one incoming request per target, with configurable expiry, cooldown and global pending cap. Requests expire automatically and are cleaned up when either player disconnects.
+- Accepted requests use the same async chunk-loading, safe-location, movement-cancellation and back-history pipeline as homes. TPA and TPA-here enforce separate use/accept permissions; target ignore permission is supported.
+- Added Spanish/English messages with clickable accept/deny commands, audit records for accepted requests and configurable warps.yml values.
+- Requests are intentionally ephemeral and are not persisted across server restarts.
+- No builds/tests/simulations run.
