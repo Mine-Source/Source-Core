@@ -1,0 +1,289 @@
+package dev.sourcecore.minion;
+
+import dev.sourcecore.SourceCorePlugin;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.entity.Player;
+
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * Virtual minion engine. Minions are database records, never ticking entities or chunk tickets.
+ * Offline output is derived from elapsed wall-clock cycles and delivered through the durable,
+ * idempotent shared mailbox. The engine never loads a world or chunk to simulate production.
+ */
+public final class MinionService {
+    public enum Type {
+        MINER(Material.COBBLESTONE),
+        FARMER(Material.WHEAT);
+
+        private final Material output;
+        Type(Material output) { this.output = output; }
+        public Material output() { return output; }
+
+        public static Type parse(String input) {
+            if (input == null) return null;
+            try { return valueOf(input.toUpperCase(Locale.ROOT)); }
+            catch (IllegalArgumentException invalid) { return null; }
+        }
+    }
+
+    public record Minion(String id, UUID owner, String world, int x, int y, int z, Type type,
+                         int level, int intervalSeconds, int amountPerCycle, long lastProcessedCycle,
+                         boolean enabled, long createdAt) { }
+
+    private static final int MAX_BATCH = 100;
+    private final SourceCorePlugin plugin;
+    private volatile boolean running;
+
+    public MinionService(SourceCorePlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    public CompletableFuture<Minion> create(Player owner, Type type) {
+        if (owner == null || type == null || !owner.isOnline()) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid minion owner or type."));
+        }
+        // Capture only immutable location data on the server thread; never retain World/Chunk references.
+        if (!org.bukkit.Bukkit.isPrimaryThread()) {
+            return CompletableFuture.failedFuture(new IllegalStateException("Minions must be placed from the server thread."));
+        }
+        World world = owner.getWorld();
+        int x = owner.getLocation().getBlockX();
+        int y = owner.getLocation().getBlockY();
+        int z = owner.getLocation().getBlockZ();
+        String worldId = world.getUID().toString();
+        UUID ownerId = owner.getUniqueId();
+        int maximum = Math.max(1, Math.min(100, plugin.configs().get("minions.yml").getInt("limits.per-player", 5)));
+        int interval = Math.max(30, Math.min(86_400,
+                plugin.configs().get("minions.yml").getInt("production.interval-seconds", 300)));
+        int amount = Math.max(1, Math.min(64,
+                plugin.configs().get("minions.yml").getInt("production.amount-per-cycle", 1)));
+        long now = System.currentTimeMillis();
+        String id = UUID.randomUUID().toString();
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement count = connection.prepareStatement(
+                    "SELECT COUNT(*) FROM sourcecore_minions WHERE owner=? AND enabled=1")) {
+                count.setString(1, ownerId.toString());
+                try (ResultSet rows = count.executeQuery()) {
+                    if (rows.next() && rows.getInt(1) >= maximum) {
+                        throw new SQLException("Has alcanzado el límite de minions.");
+                    }
+                }
+            }
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_minions(id,owner,world,x,y,z,type,level,interval_seconds,resource,"
+                            + "amount_per_cycle,last_processed_cycle,enabled,created_at,updated_at)"
+                            + " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)")) {
+                insert.setString(1, id);
+                insert.setString(2, ownerId.toString());
+                insert.setString(3, worldId);
+                insert.setInt(4, x);
+                insert.setInt(5, y);
+                insert.setInt(6, z);
+                insert.setString(7, type.name());
+                insert.setInt(8, 1);
+                insert.setInt(9, interval);
+                insert.setString(10, type.output().name());
+                insert.setInt(11, amount);
+                insert.setLong(12, Math.max(0, (now - now) / (interval * 1000L)));
+                insert.setLong(13, now);
+                insert.setLong(14, now);
+                insert.executeUpdate();
+            }
+            return new Minion(id, ownerId, worldId, x, y, z, type, 1, interval, amount, 0, true, now);
+        });
+    }
+
+    public CompletableFuture<List<Minion>> list(UUID owner) {
+        return plugin.database().supply(connection -> {
+            List<Minion> result = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id,owner,world,x,y,z,type,level,interval_seconds,amount_per_cycle,"
+                            + "last_processed_cycle,enabled,created_at FROM sourcecore_minions "
+                            + "WHERE owner=? ORDER BY created_at DESC LIMIT 100")) {
+                query.setString(1, owner.toString());
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) result.add(map(rows));
+                }
+            }
+            return List.copyOf(result);
+        });
+    }
+
+    public CompletableFuture<Boolean> remove(UUID owner, String id) {
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement delete = connection.prepareStatement(
+                    "DELETE FROM sourcecore_minions WHERE id=? AND owner=?")) {
+                delete.setString(1, id);
+                delete.setString(2, owner.toString());
+                return delete.executeUpdate() == 1;
+            }
+        });
+    }
+
+    public CompletableFuture<Boolean> setEnabled(UUID owner, String id, boolean enabled) {
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_minions SET enabled=?,updated_at=? WHERE id=? AND owner=?")) {
+                update.setInt(1, enabled ? 1 : 0);
+                update.setLong(2, System.currentTimeMillis());
+                update.setString(3, id);
+                update.setString(4, owner.toString());
+                return update.executeUpdate() == 1;
+            }
+        });
+    }
+
+    /** Processes a bounded page of pending delivery operations and due virtual cycles. */
+    public CompletableFuture<Integer> tick() {
+        if (!running || !plugin.api().itemDelivery().isAvailable()) return CompletableFuture.completedFuture(0);
+        return recoverPending().thenCompose(recovered -> dueMinions().thenCompose(minions -> {
+            CompletableFuture<Integer> chain = CompletableFuture.completedFuture(recovered);
+            for (Minion minion : minions) {
+                chain = chain.thenCompose(count -> processDue(minion).thenApply(done -> count + done));
+            }
+            return chain;
+        }));
+    }
+
+    private CompletableFuture<List<Minion>> dueMinions() {
+        long now = System.currentTimeMillis();
+        return plugin.database().supply(connection -> {
+            List<Minion> result = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id,owner,world,x,y,z,type,level,interval_seconds,amount_per_cycle,"
+                            + "last_processed_cycle,enabled,created_at FROM sourcecore_minions "
+                            + "WHERE enabled=1 ORDER BY updated_at ASC LIMIT ?")) {
+                query.setInt(1, MAX_BATCH);
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) {
+                        Minion minion = map(rows);
+                        long elapsed = Math.max(0, now - minion.createdAt());
+                        long dueCycle = elapsed / (minion.intervalSeconds() * 1000L);
+                        long offlineCap = Math.max(1, plugin.configs().get("minions.yml")
+                                .getLong("production.max-catchup-cycles", 288));
+                        long capped = Math.min(dueCycle, minion.lastProcessedCycle() + offlineCap);
+                        if (capped > minion.lastProcessedCycle()) result.add(minion);
+                    }
+                }
+            }
+            return result;
+        });
+    }
+
+    private CompletableFuture<Integer> processDue(Minion minion) {
+        long now = System.currentTimeMillis();
+        long due = Math.max(0, now - minion.createdAt()) / (minion.intervalSeconds() * 1000L);
+        long cap = Math.max(1, plugin.configs().get("minions.yml").getLong("production.max-catchup-cycles", 288));
+        long target = Math.min(due, minion.lastProcessedCycle() + cap);
+        if (target <= minion.lastProcessedCycle()) return CompletableFuture.completedFuture(0);
+        return processCycle(minion, minion.lastProcessedCycle() + 1, target);
+    }
+
+    private CompletableFuture<Integer> processCycle(Minion minion, long cycle, long target) {
+        String operationId = "minion:" + minion.id() + ":" + cycle;
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT OR IGNORE INTO sourcecore_minion_operations(operation_id,minion_id,cycle,state,created_at)"
+                            + " VALUES(?,?,?,'PREPARED',?)")) {
+                insert.setString(1, operationId);
+                insert.setString(2, minion.id());
+                insert.setLong(3, cycle);
+                insert.setLong(4, System.currentTimeMillis());
+                insert.executeUpdate();
+            }
+            return null;
+        }).thenCompose(ignored -> {
+            Material material = Material.matchMaterial(minion.type().output().name());
+            if (material == null || !material.isItem()) {
+                return CompletableFuture.failedFuture(new IllegalStateException("Invalid minion output material."));
+            }
+            org.bukkit.inventory.ItemStack item = new org.bukkit.inventory.ItemStack(material);
+            return plugin.api().itemDelivery().enqueue(minion.owner(), item, minion.amountPerCycle(),
+                    "minion-" + minion.type().name().toLowerCase(Locale.ROOT), operationId);
+        }).thenCompose(ignored -> plugin.database().transaction(connection -> {
+            try (PreparedStatement mark = connection.prepareStatement(
+                    "UPDATE sourcecore_minion_operations SET state='DELIVERED' WHERE operation_id=? AND state='PREPARED'")) {
+                mark.setString(1, operationId);
+                mark.executeUpdate();
+            }
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_minions SET last_processed_cycle=?,updated_at=? "
+                            + "WHERE id=? AND last_processed_cycle=? AND enabled=1")) {
+                update.setLong(1, cycle);
+                update.setLong(2, System.currentTimeMillis());
+                update.setString(3, minion.id());
+                update.setLong(4, cycle - 1);
+                update.executeUpdate();
+            }
+            return null;
+        })).thenCompose(ignored -> cycle < target ? processCycle(minion, cycle + 1, target)
+                : CompletableFuture.completedFuture(1));
+    }
+
+    private CompletableFuture<Integer> recoverPending() {
+        return plugin.database().supply(connection -> {
+            List<MinionCycle> pending = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT o.operation_id,o.minion_id,o.cycle,m.owner,m.type,m.amount_per_cycle "
+                            + "FROM sourcecore_minion_operations o JOIN sourcecore_minions m ON m.id=o.minion_id "
+                            + "WHERE o.state='PREPARED' ORDER BY o.created_at ASC LIMIT ?")) {
+                query.setInt(1, MAX_BATCH);
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) pending.add(new MinionCycle(rows.getString(1), rows.getString(2),
+                            UUID.fromString(rows.getString(4)), Type.parse(rows.getString(5)), rows.getInt(6)));
+                }
+            }
+            return pending;
+        }).thenCompose(pending -> {
+            CompletableFuture<Integer> chain = CompletableFuture.completedFuture(0);
+            for (MinionCycle cycle : pending) {
+                chain = chain.thenCompose(count -> {
+                    if (cycle.type() == null) return CompletableFuture.completedFuture(count);
+                    Material material = cycle.type().output();
+                    return plugin.api().itemDelivery().enqueue(cycle.owner(),
+                            new org.bukkit.inventory.ItemStack(material), cycle.amount(),
+                            "minion-recovery", cycle.operationId())
+                            .thenCompose(ignored -> plugin.database().transaction(connection -> {
+                                try (PreparedStatement mark = connection.prepareStatement(
+                                        "UPDATE sourcecore_minion_operations SET state='DELIVERED' WHERE operation_id=?")) {
+                                    mark.setString(1, cycle.operationId());
+                                    mark.executeUpdate();
+                                }
+                                try (PreparedStatement advance = connection.prepareStatement(
+                                        "UPDATE sourcecore_minions SET last_processed_cycle=MAX(last_processed_cycle,?),"
+                                                + "updated_at=? WHERE id=?")) {
+                                    String[] parts = cycle.operationId().split(":");
+                                    advance.setLong(1, Long.parseLong(parts[parts.length - 1]));
+                                    advance.setLong(2, System.currentTimeMillis());
+                                    advance.setString(3, cycle.minionId());
+                                    advance.executeUpdate();
+                                }
+                                return null;
+                            })).thenApply(ignored -> count + 1);
+                });
+            }
+            return chain;
+        });
+    }
+
+    public void start() { running = true; }
+    public void stop() { running = false; }
+
+    private static Minion map(ResultSet row) throws SQLException {
+        return new Minion(row.getString(1), UUID.fromString(row.getString(2)), row.getString(3),
+                row.getInt(4), row.getInt(5), row.getInt(6), Type.valueOf(row.getString(7)),
+                row.getInt(8), row.getInt(9), row.getInt(10), row.getLong(11),
+                row.getInt(12) == 1, row.getLong(13));
+    }
+
+    private record MinionCycle(String operationId, String minionId, UUID owner, Type type, int amount) { }
+}
