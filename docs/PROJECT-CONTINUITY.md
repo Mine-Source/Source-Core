@@ -765,3 +765,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 ## Resume checkpoint — 2026-12-18 — snapshot restore outcome
 
 - PlayerSnapshotsModule restore returns success only after all item payloads decode and all containers are applied. Corrupt/incompatible data leaves the player's inventory unchanged, retains the pre-restore backup and does not produce a false SUCCESS audit entry.
+
+## Resume checkpoint — 2026-12-18 — player freeze
+
+- Added migration 41 and `player-freeze` module, enabled by default; permissions `sourcecore.admin.freeze` and `sourcecore.admin.freeze.bypass`.
+- Commands: `/freeze <player> [reason]`, `/unfreeze <player>`, `/frozen`.
+- Persists by UUID; offline target resolution uses PlayerRepository; active records load on enable and join.
+- Frozen players can chat but cannot move, interact with blocks/inventories, use/drop/pick up items, fight, launch projectiles or fish. Teleport events remain allowed for staff intervention.
+- This is a staff freeze utility, not a punishment-provider adapter or a replacement for external ban systems. No tests/builds/simulations run.
