@@ -60,7 +60,8 @@ public final class CosmeticsMenu extends Menu {
     }
 
     private void buildItems() {
-        List<CosmeticService.Item> items = service.items(category);
+        List<CosmeticService.Item> items = service.items(category).stream()
+                .filter(item -> service.visibleTo(viewer, item)).toList();
         int start = page * 45;
         int end = Math.min(items.size(), start + 45);
         for (int index = start; index < end; index++) {
