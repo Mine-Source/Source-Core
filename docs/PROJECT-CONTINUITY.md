@@ -709,3 +709,9 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Chat module runs a daily lifecycle-managed cleanup for mail older than 90 days only when read or recipient-deleted. Unread mail is preserved.
 - Cleanup is submitted through the database transaction executor; scheduled task is cancelled on module disable.
 - No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — audit privacy
+
+- Audit records for reports, HelpOP and suggestions no longer contain user-submitted text; only record IDs, actions, outcomes and minimal category metadata are retained.
+- Private PMs, offline mail and staff note bodies are never written to audit details.
+- No builds/tests/simulations run.
