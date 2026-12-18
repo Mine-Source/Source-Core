@@ -382,7 +382,8 @@ public final class SourceCoreCommand extends SimpleCommand {
                     Messenger.p("merges", module.mergeOperations()),
                     Messenger.p("members", module.mergedMembers()),
                     Messenger.p("pending", module.pendingChecks()),
-                    Messenger.p("scan", module.pendingScanChunks()));
+                    Messenger.p("scan", module.pendingScanChunks()),
+                    Messenger.p("diagnostics", module.diagnostics()));
             case "scan" -> msg().sendRaw(sender, "commands.sourcecore.stacker-scan",
                     Messenger.p("chunks", module.scanLoadedChunks()));
             default -> msg().sendRaw(sender, "commands.sourcecore.stacker-usage");
