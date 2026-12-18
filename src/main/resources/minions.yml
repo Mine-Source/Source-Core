@@ -9,3 +9,9 @@ production:
   max-catchup-cycles: 288
   # Bounded work per minion on each scheduler pass to avoid burst load.
   max-cycles-per-pass: 4
+
+# Every minion purchase is held in economy escrow and settled to the server treasury.
+costs:
+  currency: coins
+  miner: "1000"
+  farmer: "1500"
