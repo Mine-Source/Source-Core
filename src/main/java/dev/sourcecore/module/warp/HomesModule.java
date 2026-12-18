@@ -7,6 +7,7 @@ import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.gui.admin.HomesMenu;
 import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.warp.HomeService;
+import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -51,6 +52,11 @@ public final class HomesModule implements Module {
 
     @Override
     public void disable() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (player.getOpenInventory().getTopInventory().getHolder() instanceof HomesMenu) {
+                player.closeInventory();
+            }
+        }
         plugin.commands().unregisterAll(id());
         if (registration != null) {
             registration.close();
@@ -70,7 +76,7 @@ public final class HomesModule implements Module {
             if (player == null || service == null) return;
             if (args.length == 0) {
                 service.list(player.getUniqueId()).whenComplete((homes, failure) -> plugin.runSync(() -> {
-                    if (!player.isOnline()) return;
+                    if (!player.isOnline() || service == null) return;
                     if (failure != null) plugin.messenger().error(player, "homes.operation-failed");
                     else {
                         HomeService.Home home = service.defaultHome(homes);
@@ -102,7 +108,7 @@ public final class HomesModule implements Module {
                 return;
             }
             service.find(player.getUniqueId(), args[0]).whenComplete((home, failure) -> plugin.runSync(() -> {
-                if (!player.isOnline()) return;
+                if (!player.isOnline() || service == null) return;
                 if (failure != null) plugin.messenger().error(player, "homes.operation-failed");
                 else if (home == null) plugin.messenger().error(player, "homes.not-found", Messenger.p("name", args[0]));
                 else service.teleport(player, home);
