@@ -2,6 +2,7 @@
 # Cada módulo es independiente. Al desactivar uno se liberan sus comandos, listeners y tareas.
 modules:
   reports: true
+  helpop: true
   homes: true
   tpa: true
   economy: true
