@@ -26,14 +26,18 @@ public final class AuctionBidCoordinator {
 
     private final SourceCorePlugin plugin;
     private final AuctionOperationJournal journal;
-    private final BigDecimal bidIncrementPercent;
-    private final long antiSnipeWindowMillis;
-    private final long antiSnipeExtendMillis;
-    private final int antiSnipeMaxExtensions;
+    private BigDecimal bidIncrementPercent;
+    private long antiSnipeWindowMillis;
+    private long antiSnipeExtendMillis;
+    private int antiSnipeMaxExtensions;
 
     public AuctionBidCoordinator(SourceCorePlugin plugin) {
         this.plugin = plugin;
         this.journal = new AuctionOperationJournal(plugin);
+        reloadSettings();
+    }
+
+    public void reloadSettings() {
         org.bukkit.configuration.file.FileConfiguration config = plugin.configs().get("economy.yml");
         this.bidIncrementPercent = boundedPercent(config.getString("auction-house.min-bid-increment-percent", "5"), new BigDecimal("5"));
         this.antiSnipeWindowMillis = seconds(config.getLong("auction-house.anti-snipe.window-seconds", 120), 120);
