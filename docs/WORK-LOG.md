@@ -494,3 +494,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Staff with `sourcecore.reports.manage` receive new-report notifications. Create/resolve actions are written to the shared audit journal.
 - Enabled the module by default and declared separate player/staff permissions.
 - No build, test or simulation run; programming continues before final QA.
+
+## 2026-12-18 — Unified HelpOP support tickets
+
+- Added migration 33 for namespaced HelpOP tickets and threaded messages, with staff queue, player/status and conversation timeline indexes.
+- Added `/helpop <mensaje>`, `/helpop reply <id> <mensaje>`, `/helpop list [cantidad]` and `/helpop close <id>`.
+- Ticket creation enforces a 30-second per-player cooldown and a transactional maximum of three open tickets. Replies are permission-gated: players can only reply to their own tickets; staff can reply to any open ticket.
+- Staff queue prioritizes urgent/high tickets when those priorities are present; default tickets remain NORMAL. New requests and player replies notify staff; staff replies/closure notify the ticket owner.
+- Ticket creation, replies and closure write to the shared audit journal. No automatic sanctions.
+- No build/tests/simulations run; programming remains ahead of final QA.
