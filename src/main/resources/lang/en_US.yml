@@ -1835,3 +1835,10 @@ vault:
   unlocked: "<green>Unlocked vault page <white><page></white>."
   already-unlocked: "<yellow>Vault page <white><page></white> was already unlocked."
   save-error: "<red>This page could not be saved. Your previous stored data was preserved."
+  gui:
+    unavailable: "<dark_gray>—"
+    page-current: "<green>▶ Page <page>"
+    page-open: "<yellow>Page <page>"
+    page-locked: "<red>Page <page> · <price>"
+    close: "<red>Close"
+    invalid-item: "<red>Invalid stored item (preserved)"
