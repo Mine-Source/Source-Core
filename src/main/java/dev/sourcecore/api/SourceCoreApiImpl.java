@@ -1,6 +1,7 @@
 package dev.sourcecore.api;
 
 import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.economy.EconomyLedger;
 import dev.sourcecore.module.afk.AfkModule;
 import dev.sourcecore.module.playerutils.PlayerUtilitiesModule;
 import dev.sourcecore.module.preferences.PreferencesModule;
@@ -14,7 +15,9 @@ import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import java.math.BigDecimal;
 import java.util.Collection;
+import java.util.concurrent.CompletableFuture;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -24,6 +27,7 @@ import java.util.Set;
 public final class SourceCoreApiImpl implements SourceCoreApi {
 
     private final SourceCorePlugin plugin;
+    private final EconomyLedger economy;
     private final ModuleService modules = new ModuleService() {
         @Override
         public Collection<String> ids() {
@@ -245,6 +249,7 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
 
     public SourceCoreApiImpl(SourceCorePlugin plugin) {
         this.plugin = plugin;
+        this.economy = new EconomyLedger(plugin.database());
     }
 
     @Override
@@ -295,5 +300,10 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
     @Override
     public PermissionService permissions() {
         return permissions;
+    }
+
+    @Override
+    public EconomyService economy() {
+        return economy;
     }
 }
