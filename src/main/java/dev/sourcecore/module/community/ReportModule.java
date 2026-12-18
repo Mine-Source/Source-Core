@@ -74,6 +74,7 @@ public final class ReportModule implements Module {
                 return;
             }
             long now = System.currentTimeMillis();
+            cooldowns.entrySet().removeIf(entry -> now - entry.getValue() >= COOLDOWN_MILLIS);
             Long previous = cooldowns.get(reporter.getUniqueId());
             if (previous != null && now - previous < COOLDOWN_MILLIS) {
                 long remaining = Math.max(1, (COOLDOWN_MILLIS - (now - previous) + 999) / 1000);
