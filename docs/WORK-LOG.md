@@ -485,3 +485,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - No builds/tests/simulations run.
 
 - Transient back-location cache and pending home teleport state are now cleared on player disconnect; the durable back row remains in SQLite and is loaded lazily on the next /back.
+
+## 2026-12-18 — Unified player reporting foundation
+
+- Added the namespaced `sourcecore_reports` schema with indexed staff queue, target history and reporter/status lookups. Existing Source-Admin tables are not modified or reused implicitly.
+- Added the Reports module with `/report <player> <reason>`, a 60-second per-reporter cooldown, self-report prevention, a transactional three-open-report cap and transactional duplicate prevention.
+- Added `/reports [limit]` for staff review and `/reports close <id> <resolution>` for explicit resolution. Reports never trigger automatic punishments.
+- Staff with `sourcecore.reports.manage` receive new-report notifications. Create/resolve actions are written to the shared audit journal.
+- Enabled the module by default and declared separate player/staff permissions.
+- No build, test or simulation run; programming continues before final QA.
