@@ -33,6 +33,7 @@ public final class WarpLegacyImporter {
     private static final int MAX_HOMES = 100_000;
     private static final int MAX_SPAWNS = 10_000;
     private static final int MAX_WARPS = 50_000;
+    private static final int MAX_AUX_ROWS = 100_000;
 
     private record LegacyServerWarp(String name, String displayName, String description, String icon,
                                     String category, String world, double x, double y, double z,
@@ -491,9 +492,21 @@ public final class WarpLegacyImporter {
         return result;
     }
 
+    private static void ensureRowCap(Connection connection, String table, int maximum) throws SQLException {
+        if (!table.matches("sw_[a-z0-9_]+")) throw new SQLException("Unsafe legacy table identifier.");
+        try (Statement count = connection.createStatement();
+             ResultSet row = count.executeQuery("SELECT COUNT(*) FROM " + table)) {
+            if (row.next() && row.getLong(1) > maximum) {
+                throw new SQLException("Legacy table " + table + " exceeds the safe import cap of " + maximum
+                        + "; the source database was preserved without changes.");
+            }
+        }
+    }
+
     private static List<LegacyServerFavorite> readServerFavorites(SourceCorePlugin plugin, Connection legacy) throws SQLException {
         List<LegacyServerFavorite> values = new ArrayList<>();
         if (!tableExists(legacy, "sw_server_favorites")) return values;
+        ensureRowCap(legacy, "sw_server_favorites", MAX_AUX_ROWS);
         try (Statement query = legacy.createStatement();
              ResultSet rows = query.executeQuery("SELECT player,warp_name FROM sw_server_favorites")) {
             while (rows.next()) {
@@ -513,6 +526,7 @@ public final class WarpLegacyImporter {
     private static List<LegacyPlayerFavorite> readPlayerFavorites(SourceCorePlugin plugin, Connection legacy) throws SQLException {
         List<LegacyPlayerFavorite> values = new ArrayList<>();
         if (!tableExists(legacy, "sw_favorites")) return values;
+        ensureRowCap(legacy, "sw_favorites", MAX_AUX_ROWS);
         try (Statement query = legacy.createStatement();
              ResultSet rows = query.executeQuery("SELECT player,warp_id,created_at FROM sw_favorites")) {
             while (rows.next()) {
@@ -534,6 +548,7 @@ public final class WarpLegacyImporter {
     private static List<LegacyRating> readRatings(SourceCorePlugin plugin, Connection legacy) throws SQLException {
         List<LegacyRating> values = new ArrayList<>();
         if (!tableExists(legacy, "sw_ratings")) return values;
+        ensureRowCap(legacy, "sw_ratings", MAX_AUX_ROWS);
         try (Statement query = legacy.createStatement();
              ResultSet rows = query.executeQuery("SELECT warp_id,player,stars,created_at FROM sw_ratings")) {
             while (rows.next()) {
@@ -556,6 +571,7 @@ public final class WarpLegacyImporter {
     private static List<LegacyDailyVisit> readDailyVisits(SourceCorePlugin plugin, Connection legacy) throws SQLException {
         List<LegacyDailyVisit> values = new ArrayList<>();
         if (!tableExists(legacy, "sw_visit_daily")) return values;
+        ensureRowCap(legacy, "sw_visit_daily", MAX_AUX_ROWS);
         try (Statement query = legacy.createStatement();
              ResultSet rows = query.executeQuery("SELECT warp_id,day,visits FROM sw_visit_daily")) {
             while (rows.next()) {
@@ -572,6 +588,7 @@ public final class WarpLegacyImporter {
     private static List<LegacyPlayerPreference> readPlayerPreferences(SourceCorePlugin plugin, Connection legacy) throws SQLException {
         List<LegacyPlayerPreference> values = new ArrayList<>();
         if (!tableExists(legacy, "sw_players")) return values;
+        ensureRowCap(legacy, "sw_players", MAX_AUX_ROWS);
         try (Statement query = legacy.createStatement();
              ResultSet rows = query.executeQuery("SELECT uuid,name,language,tp_enabled,last_seen FROM sw_players")) {
             while (rows.next()) {
@@ -593,6 +610,7 @@ public final class WarpLegacyImporter {
     private static List<LegacyIgnore> readIgnores(SourceCorePlugin plugin, Connection legacy) throws SQLException {
         List<LegacyIgnore> values = new ArrayList<>();
         if (!tableExists(legacy, "sw_tp_ignore")) return values;
+        ensureRowCap(legacy, "sw_tp_ignore", MAX_AUX_ROWS);
         try (Statement query = legacy.createStatement();
              ResultSet rows = query.executeQuery("SELECT player,ignored FROM sw_tp_ignore")) {
             while (rows.next()) {
@@ -611,6 +629,7 @@ public final class WarpLegacyImporter {
     private static List<LegacyActivity> readActivities(SourceCorePlugin plugin, Connection legacy) throws SQLException {
         List<LegacyActivity> values = new ArrayList<>();
         if (!tableExists(legacy, "sw_activity")) return values;
+        ensureRowCap(legacy, "sw_activity", MAX_AUX_ROWS);
         try (Statement query = legacy.createStatement();
              ResultSet rows = query.executeQuery("SELECT id,ts,actor,actor_name,action,detail FROM sw_activity ORDER BY id")) {
             while (rows.next()) {
