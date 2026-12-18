@@ -173,6 +173,7 @@ public final class CosmeticService implements Listener {
     }
 
     private void refreshEffectsTask() {
+        if (!arrowTrailsEnabled) arrowTrails.clear();
         if (effectsTask != null) {
             effectsTask.cancel();
             effectsTask = null;
