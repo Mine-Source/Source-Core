@@ -362,7 +362,7 @@ public final class Migrations {
             new Migration(31, List.of(
                     "CREATE TABLE IF NOT EXISTS sourcecore_legacy_imports ("
                             + "source_key TEXT PRIMARY KEY,imported_at INTEGER NOT NULL,imported_rows INTEGER NOT NULL,"
-                            + "source_path TEXT NOT NULL)"))
+                            + "source_path TEXT NOT NULL,source_fingerprint TEXT NOT NULL)"))
     );
 
     private Migrations() {
