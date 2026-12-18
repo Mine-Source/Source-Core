@@ -68,13 +68,14 @@ public final class MinionModule extends AbstractModule {
                     if (args.length != 2) { usage(sender); return; }
                     MinionService.Type type = MinionService.Type.parse(args[1]);
                     if (type == null) {
-                        sender.sendMessage("§cTipo inválido. Usa miner o farmer.");
+                        plugin.messenger().sendRaw(sender, "minions.invalid-type");
                         return;
                     }
                     service.create(player, type).whenComplete((minion, failure) -> plugin.runSync(() -> {
-                        if (failure != null) sender.sendMessage("§cNo se pudo crear: " + message(failure));
-                        else sender.sendMessage("§aMinion " + minion.type().name().toLowerCase(Locale.ROOT)
-                                + " creado. ID: §f" + minion.id());
+                        if (failure != null) plugin.messenger().sendRaw(sender, "minions.create-failed", dev.sourcecore.lang.Messenger.p("detail", message(failure)));
+                        else plugin.messenger().sendRaw(sender, "minions.created",
+                                dev.sourcecore.lang.Messenger.p("type", minion.type().name().toLowerCase(Locale.ROOT)),
+                                dev.sourcecore.lang.Messenger.p("id", minion.id()));
                     }));
                 }
                 case "list" -> {
@@ -86,26 +87,24 @@ public final class MinionModule extends AbstractModule {
                     boolean enabled = args[0].equalsIgnoreCase("resume");
                     service.setEnabled(player.getUniqueId(), args[1], enabled)
                             .whenComplete((changed, failure) -> plugin.runSync(() -> {
-                                if (failure != null) sender.sendMessage("§cNo se pudo cambiar el estado: " + message(failure));
-                                else sender.sendMessage(Boolean.TRUE.equals(changed)
-                                        ? (enabled ? "§aMinion reanudado." : "§eMinion pausado.")
-                                        : "§cNo se encontró ese minion.");
+                                if (failure != null) plugin.messenger().sendRaw(sender, "minions.status-failed", dev.sourcecore.lang.Messenger.p("detail", message(failure)));
+                                else if (Boolean.TRUE.equals(changed)) plugin.messenger().sendRaw(sender, enabled ? "minions.resumed" : "minions.paused");
+                                else plugin.messenger().sendRaw(sender, "minions.not-found");
                             }));
                 }
                 case "upgrade" -> {
                     if (args.length != 2) { usage(sender); return; }
                     service.upgrade(player.getUniqueId(), args[1]).whenComplete((level, failure) -> plugin.runSync(() -> {
-                        if (failure != null) sender.sendMessage("§cNo se pudo mejorar: " + message(failure));
-                        else sender.sendMessage("§aMinion mejorado al nivel §f" + level + "§a.");
+                        if (failure != null) plugin.messenger().sendRaw(sender, "minions.upgrade-failed", dev.sourcecore.lang.Messenger.p("detail", message(failure)));
+                        else plugin.messenger().sendRaw(sender, "minions.upgraded", dev.sourcecore.lang.Messenger.p("level", level));
                     }));
                 }
                 case "remove" -> {
                     if (args.length != 2) { usage(sender); return; }
                     service.remove(player.getUniqueId(), args[1])
                             .whenComplete((removed, failure) -> plugin.runSync(() -> {
-                                if (failure != null) sender.sendMessage("§cNo se pudo retirar: " + message(failure));
-                                else sender.sendMessage(Boolean.TRUE.equals(removed)
-                                        ? "§aMinion retirado." : "§cNo se encontró ese minion.");
+                                if (failure != null) plugin.messenger().sendRaw(sender, "minions.remove-failed", dev.sourcecore.lang.Messenger.p("detail", message(failure)));
+                                else plugin.messenger().sendRaw(sender, Boolean.TRUE.equals(removed) ? "minions.removed" : "minions.not-found");
                             }));
                 }
                 default -> usage(sender);
@@ -115,7 +114,7 @@ public final class MinionModule extends AbstractModule {
         private void openMenu(Player player) {
             service.list(player.getUniqueId()).whenComplete((minions, failure) -> plugin.runSync(() -> {
                 if (failure != null) {
-                    player.sendMessage("§cNo se pudo consultar: " + message(failure));
+                    plugin.messenger().sendRaw(player, "minions.query-failed", dev.sourcecore.lang.Messenger.p("detail", message(failure)));
                     return;
                 }
                 new MinionMenu(player, minions).open();
@@ -132,13 +131,14 @@ public final class MinionModule extends AbstractModule {
 
             @Override
             protected Component title() {
-                return Component.text("SourceCore - Minions");
+                return Component.text(plugin.messenger().plain(viewer, "minions.gui.title"));
             }
 
             @Override
             protected void build() {
-                set(4, ItemBuilder.of(Material.BEACON).name(Component.text("§6Tus minions: §f" + minions.size()))
-                        .lore(List.of(Component.text("§7Producción virtual sin entidades ni chunks cargados."))).build(), null);
+                set(4, ItemBuilder.of(Material.BEACON)
+                        .name(plugin.messenger().item(viewer, "minions.gui.count", dev.sourcecore.lang.Messenger.p("count", minions.size())))
+                        .lore(List.of(plugin.messenger().item(viewer, "minions.gui.description"))).build(), null);
                 int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34};
                 for (int i = 0; i < Math.min(slots.length, minions.size()); i++) {
                     MinionService.Minion minion = minions.get(i);
@@ -155,24 +155,23 @@ public final class MinionModule extends AbstractModule {
                                     Component.text("§bClic central: mejorar"),
                                     Component.text("§cClic derecho: retirar"))).build(), click -> {
                         if (service == null) return;
-                        if (service == null) return;
                         if (click.isMiddle()) {
                             service.upgrade(viewer.getUniqueId(), minion.id())
                                     .whenComplete((level, error) -> plugin.runSync(() -> {
-                                        if (error != null) viewer.sendMessage("§cMejora fallida: " + message(error));
-                                        else viewer.sendMessage("§aMinion mejorado al nivel " + level + ".");
+                                        if (error != null) plugin.messenger().sendRaw(viewer, "minions.upgrade-failed", dev.sourcecore.lang.Messenger.p("detail", message(error)));
+                                        else plugin.messenger().sendRaw(viewer, "minions.upgraded", dev.sourcecore.lang.Messenger.p("level", level));
                                         refreshMenu(viewer);
                                     }));
                         } else if (click.isRight()) {
                             service.remove(viewer.getUniqueId(), minion.id())
                                     .whenComplete((removed, error) -> plugin.runSync(() -> {
-                                        if (error != null) viewer.sendMessage("§cNo se pudo retirar: " + message(error));
+                                        if (error != null) plugin.messenger().sendRaw(viewer, "minions.remove-failed", dev.sourcecore.lang.Messenger.p("detail", message(error)));
                                         refreshMenu(viewer);
                                     }));
                         } else {
                             service.setEnabled(viewer.getUniqueId(), minion.id(), !minion.enabled())
                                     .whenComplete((changed, error) -> plugin.runSync(() -> {
-                                        if (error != null) viewer.sendMessage("§cNo se pudo cambiar el estado: " + message(error));
+                                        if (error != null) plugin.messenger().sendRaw(viewer, "minions.status-failed", dev.sourcecore.lang.Messenger.p("detail", message(error)));
                                         refreshMenu(viewer);
                                     }));
                         }
@@ -182,16 +181,16 @@ public final class MinionModule extends AbstractModule {
                         .lore(List.of(Component.text("§7Produce adoquín automáticamente."))).build(),
                         click -> { if (service == null) return; service.create(viewer, MinionService.Type.MINER)
                                 .whenComplete((created, error) -> plugin.runSync(() -> {
-                                    if (error != null) viewer.sendMessage("§cCompra fallida: " + message(error));
-                                    else viewer.sendMessage("§aMinero creado: " + created.id());
+                                    if (error != null) plugin.messenger().sendRaw(viewer, "minions.purchase-failed", dev.sourcecore.lang.Messenger.p("detail", message(error)));
+                                    else plugin.messenger().sendRaw(viewer, "minions.miner-created", dev.sourcecore.lang.Messenger.p("id", created.id()));
                                     refreshMenu(viewer);
                                 })); });
                 set(51, ItemBuilder.of(Material.WHEAT).name(Component.text("§aCrear granjero"))
                         .lore(List.of(Component.text("§7Produce trigo automáticamente."))).build(),
                         click -> { if (service == null) return; service.create(viewer, MinionService.Type.FARMER)
                                 .whenComplete((created, error) -> plugin.runSync(() -> {
-                                    if (error != null) viewer.sendMessage("§cCompra fallida: " + message(error));
-                                    else viewer.sendMessage("§aGranjero creado: " + created.id());
+                                    if (error != null) plugin.messenger().sendRaw(viewer, "minions.purchase-failed", dev.sourcecore.lang.Messenger.p("detail", message(error)));
+                                    else plugin.messenger().sendRaw(viewer, "minions.farmer-created", dev.sourcecore.lang.Messenger.p("id", created.id()));
                                     refreshMenu(viewer);
                                 })); });
                 closeButton(53);
