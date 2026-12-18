@@ -346,9 +346,18 @@ public final class EconomyLegacyImporter {
             case "system" -> "system";
             default -> "legacy_" + type.replaceAll("[^a-z0-9_-]", "_");
         };
-        String id = ownerId.matches("[A-Za-z0-9][A-Za-z0-9._:-]{0,100}")
-                ? ownerId
-                : Base64.getUrlEncoder().withoutPadding().encodeToString(ownerId.getBytes(StandardCharsets.UTF_8));
+        String id;
+        if (type.equals("player")) {
+            try {
+                id = java.util.UUID.fromString(ownerId).toString();
+            } catch (IllegalArgumentException invalidUuid) {
+                throw new SQLException("Invalid legacy player UUID: " + ownerId, invalidUuid);
+            }
+        } else {
+            id = ownerId.matches("[A-Za-z0-9][A-Za-z0-9._:-]{0,100}")
+                    ? ownerId
+                    : Base64.getUrlEncoder().withoutPadding().encodeToString(ownerId.getBytes(StandardCharsets.UTF_8));
+        }
         String result = prefix + ":" + id;
         if (result.length() > 128) throw new SQLException("Legacy account identifier exceeds SourceCore limit.");
         return result;
