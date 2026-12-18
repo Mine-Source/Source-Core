@@ -811,3 +811,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Registered warp-payments in modules.yml and SourceCorePlugin; command ownership now has a single module lifecycle and cannot collide with server-warps.
 - ModuleManager recovers the shared journal whenever Economy becomes active.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Paid-warp recovery concurrency hardening
+
+- Payment recovery now processes only journal rows whose last state transition is at least five minutes old, avoiding races with active reserve/teleport/settle work.
+- If a reserve call returns after its PREPARED operation was already recovered, the late reservation is immediately refunded instead of being orphaned.
+- Recovery scans are serialized with an AtomicBoolean. WarpPaymentsModule retries stale operations on a bounded one-minute schedule; the five-minute age gate prevents touching current requests.
+- Enabling Economy now reconciles dependent modules so WarpPaymentsModule and its recovery task become active.
+- No builds/tests/simulations run.
