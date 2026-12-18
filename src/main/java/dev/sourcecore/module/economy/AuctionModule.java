@@ -161,7 +161,7 @@ public final class AuctionModule implements Module {
                         }));
                 return;
             }
-            sender.sendMessage(Component.text("Uso: /ah [list [categoría]|view <id>|favorite <id>|favorites]"));
+            sender.sendMessage(Component.text("Uso: /ah [list [categoría]|view <id>|bid <id> <cantidad>|favorite <id>|favorites]"));
         }
 
         private long parseListingId(String value) {
