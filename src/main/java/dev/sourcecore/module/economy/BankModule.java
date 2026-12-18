@@ -5,6 +5,7 @@ import dev.sourcecore.api.EconomyAccounts;
 import dev.sourcecore.api.SourceCoreApi.CurrencyInfo;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
+import dev.sourcecore.core.ServiceRegistry;
 import dev.sourcecore.economy.BankService;
 import dev.sourcecore.economy.BankService.Account;
 import dev.sourcecore.economy.BankService.BankException;
@@ -32,6 +33,7 @@ public final class BankModule implements Module {
     private final SourceCorePlugin plugin;
     private BankService service;
     private BukkitTask interestTask;
+    private ServiceRegistry.RegistrationHandle registration;
 
     public BankModule(SourceCorePlugin plugin) {
         this.plugin = plugin;
@@ -50,6 +52,7 @@ public final class BankModule implements Module {
     @Override
     public void enable() {
         service = new BankService(plugin, plugin.api().currencyRegistry(), plugin.api().economyLedger());
+        registration = plugin.services().register(BankService.class, service, id());
         plugin.commands().register(id(), new BankCommand());
         int interval = Math.max(1, Math.min(10080,
                 plugin.configs().get("economy.yml").getInt("bank.interest.interval-minutes", 60)));
@@ -66,6 +69,10 @@ public final class BankModule implements Module {
         if (interestTask != null) {
             interestTask.cancel();
             interestTask = null;
+        }
+        if (registration != null) {
+            registration.close();
+            registration = null;
         }
         service = null;
     }
