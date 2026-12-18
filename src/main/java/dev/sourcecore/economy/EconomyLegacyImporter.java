@@ -176,11 +176,11 @@ public final class EconomyLegacyImporter {
         int defaults = 0;
         try (Statement query = legacy.createStatement();
              ResultSet rows = query.executeQuery(
-                     "SELECT id,name,symbol,decimals,start_balance,transferable,is_default FROM currencies ORDER BY id");
+                     "SELECT id,name,symbol,decimals,start_balance,transferable,is_default,color FROM currencies ORDER BY id");
              PreparedStatement insert = destination.prepareStatement(
                      "INSERT INTO sourcecore_economy_currencies"
-                             + "(id,name,symbol,decimals,start_balance,transferable,is_default,updated_at)"
-                             + " VALUES(?,?,?,?,?,?,?,?)")) {
+                             + "(id,name,symbol,decimals,start_balance,transferable,is_default,updated_at,color)"
+                             + " VALUES(?,?,?,?,?,?,?,?,?)")) {
             while (rows.next()) {
                 String id = required(rows.getString("id"), "currency id").toLowerCase(Locale.ROOT);
                 String name = required(rows.getString("name"), "currency name");
@@ -189,7 +189,9 @@ public final class EconomyLegacyImporter {
                 String startBalance = decimal(rows.getString("start_balance"), "currency start balance").toPlainString();
                 boolean transferable = rows.getInt("transferable") != 0;
                 boolean isDefault = rows.getInt("is_default") != 0;
-                if (!id.matches("[a-z0-9_-]{1,24}") || name.length() > 32 || symbol.length() > 6
+                String color = rows.getString("color");
+                if (color == null || color.isBlank()) color = "&e";
+                if (!id.matches("[a-z0-9_-]{1,24}") || name.length() > 32 || symbol.length() > 6 || color.length() > 32
                         || decimals < 0 || decimals > 8) {
                     throw new SQLException("Invalid legacy currency definition: " + id);
                 }
@@ -202,6 +204,7 @@ public final class EconomyLegacyImporter {
                 insert.setInt(6, transferable ? 1 : 0);
                 insert.setInt(7, isDefault ? 1 : 0);
                 insert.setLong(8, System.currentTimeMillis());
+                insert.setString(9, color);
                 insert.executeUpdate();
                 count++;
             }
