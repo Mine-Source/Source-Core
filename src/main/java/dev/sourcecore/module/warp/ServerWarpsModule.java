@@ -25,7 +25,7 @@ import java.util.UUID;
 /** Staff-managed public warps using the same safe, non-blocking teleport pipeline as homes. */
 public final class ServerWarpsModule implements Module {
     private record WarpAccess(HomeService.Home home, String key, String permission, String visibility,
-                               int cooldownSeconds, int maxUses, String cost) { }
+                               int cooldownSeconds, int maxUses, String cost, String costCurrency) { }
     private record WarpName(String name, String key, String permission, String visibility) { }
 
     private final SourceCorePlugin plugin;
@@ -116,7 +116,7 @@ public final class ServerWarpsModule implements Module {
             }
             plugin.database().supply(connection -> {
                 try (PreparedStatement query = connection.prepareStatement(
-                        "SELECT id,name,display_name,world,x,y,z,yaw,pitch,created_at,permission,visibility,cooldown,max_uses,cost "
+                        "SELECT id,name,display_name,world,x,y,z,yaw,pitch,created_at,permission,visibility,cooldown,max_uses,cost,cost_currency "
                                 + "FROM sourcecore_warp_server_warps WHERE name_key=?")) {
                     query.setString(1, key);
                     try (ResultSet row = query.executeQuery()) {
@@ -127,7 +127,7 @@ public final class ServerWarpsModule implements Module {
                                 row.getDouble(5), row.getDouble(6), row.getDouble(7), row.getFloat(8), row.getFloat(9),
                                 "", "ENDER_PEARL", false, row.getLong(10));
                         return new WarpAccess(home, key, row.getString(11), row.getString(12),
-                                row.getInt(13), row.getInt(14), row.getString(15));
+                                row.getInt(13), row.getInt(14), row.getString(15), row.getString(16));
                     }
                 }
             }).whenComplete((warp, failure) -> plugin.runSync(() -> {
@@ -237,6 +237,12 @@ public final class ServerWarpsModule implements Module {
             player.sendMessage(Component.text("La moneda de warps no existe.", NamedTextColor.RED));
             return;
         }
+        if (cost.signum() > 0 && !currency.equals(warp.costCurrency())) {
+            pendingUses.remove(useKey);
+            releaseUse(warp, player.getUniqueId(), !bypassLimit);
+            player.sendMessage(Component.text("La moneda configurada no coincide con la moneda de este warp; el acceso está bloqueado.", NamedTextColor.RED));
+            return;
+        }
         try {
             cost = cost.setScale(currencyInfo.get().decimals(), java.math.RoundingMode.UNNECESSARY);
         } catch (ArithmeticException invalidPrecision) {
@@ -333,7 +339,7 @@ public final class ServerWarpsModule implements Module {
     private java.util.concurrent.CompletableFuture<Boolean> reserveUse(WarpAccess warp, UUID playerId, boolean bypassLimit) {
         return plugin.database().transaction(connection -> {
             try (PreparedStatement priceQuery = connection.prepareStatement(
-                    "SELECT cost FROM sourcecore_warp_server_warps WHERE name_key=?")) {
+                    "SELECT cost,cost_currency FROM sourcecore_warp_server_warps WHERE name_key=?")) {
                 priceQuery.setString(1, warp.key());
                 try (ResultSet row = priceQuery.executeQuery()) {
                     if (!row.next()) return false;
@@ -341,7 +347,8 @@ public final class ServerWarpsModule implements Module {
                     java.math.BigDecimal currentCost = currentRaw == null || currentRaw.isBlank()
                             ? java.math.BigDecimal.ZERO : new java.math.BigDecimal(currentRaw);
                     java.math.BigDecimal quotedCost = new java.math.BigDecimal(warp.cost() == null ? "0" : warp.cost());
-                    if (currentCost.compareTo(quotedCost) != 0) return false;
+                    if (currentCost.compareTo(quotedCost) != 0
+                            || !java.util.Objects.equals(warp.costCurrency(), row.getString(2))) return false;
                 }
             }
             if (warp.maxUses() > 0 && !bypassLimit) {
