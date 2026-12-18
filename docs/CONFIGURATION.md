@@ -286,7 +286,7 @@ cleanup:
 - El monitor conserva muestras en memoria; 100 ticks equivalen a unos cinco segundos.
 - Las alertas evalúan la media de una ventana de muestras, no un único instante.
 - Los presupuestos del tracker limitan el trabajo de reconciliación por tick; no son una garantía de TPS.
-- La limpieza manual siempre requiere vista previa y confirmación. La limpieza automática es opcional y está desactivada por defecto; si se habilita, usa el mismo escaneo acotado, protecciones y ejecución por lotes.
+- La limpieza manual siempre requiere vista previa y confirmación. La limpieza automática es opcional y está desactivada por defecto; si se habilita, usa el mismo escaneo acotado, protecciones y ejecución por lotes. Su activación también está disponible desde el menú de Limpieza segura; intervalo, countdown y mundo se ajustan en YAML.
 - cleanup.auto.world limita la limpieza automática a un mundo cargado; vacío significa todos los mundos cargados. El aviso se envía antes de ejecutar la limpieza.
 - Si la vista previa supera el límite poka-yoke, la limpieza automática se omite en lugar de ejecutar una limpieza parcial.
 - Las recomendaciones de optimización son sugerencias, no una prueba de que una opción sea la causa del lag.
