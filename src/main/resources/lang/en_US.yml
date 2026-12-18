@@ -109,6 +109,9 @@ commands:
   more:
     description: "Fills the item in your hand to a full stack."
     usage: "/more"
+  mailbox:
+    description: "Check and claim pending items from your mailbox."
+    usage: "/mailbox"
   near:
     description: "Lists nearby players."
     usage: "/near [radio]"
@@ -1814,3 +1817,5 @@ bank:
 mailbox:
   full: "<yellow>Your inventory is full. Remaining items stay in the mailbox."
   delivered: "<green>Received <white><amount></white> item(s) from your mailbox."
+  empty: "<gray>You have no pending mailbox items."
+  pending: "<yellow>You have <white><amount></white> pending item(s). Attempting delivery."
