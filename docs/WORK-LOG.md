@@ -629,3 +629,8 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Published ChatFilterModule as an owned service and exposed a shared accept check.
 - Explicit `/ch` channel messages and player-issued `/staffchat` now pass through the same configured blocked-word/link/caps/rate/duplicate checks as normal chat.
 - Private messages and offline mail intentionally remain separate private channels and are not subjected to public-channel word filtering.
+
+## 2026-12-18 — Bounded administrative output
+
+- Player note lists truncate each displayed body to 240 characters; HelpOP transcript lines to 300; suggestion catalog entries to 180.
+- Stored source records remain unchanged; only command output is bounded to prevent staff command flooding.
