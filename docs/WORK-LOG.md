@@ -225,3 +225,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Registered the module, enabled it in `modules.yml`, and declared `sourcecore.economy.auction.use`.
 - **Safety boundary:** listing, bidding, buy-now, cancellation, settlement and item movement are intentionally not enabled yet. They require a crash-recoverable multi-step saga coordinating escrow, auction state and mailbox delivery. Exposing those mutations before recovery is implemented could duplicate or lose currency/items.
 - No build, tests or simulations were run. Final QA remains deferred until implementation freeze; no workflows were disabled or weakened and `main` was not changed.
+
+
+## 2026-12-18 — Auction crash-recovery foundation (implementation; QA deferred)
+
+- Added schema migration 17 for durable auction operation recovery: per-auction current escrow pointer, per-bid escrow reference, operation journal, recovery/listing indexes, and a partial unique index preventing concurrent non-terminal operations for one auction.
+- Added `AuctionOperationJournal` with idempotent intent insertion, conflicting operation-ID rejection, compare-and-set state transitions, bounded oldest-first recovery reads, and explicit terminal/manual-review states.
+- This is deliberately infrastructure only. Auction bid/buy-now/cancel/expiry/item-delivery mutations remain disabled until the orchestrator coordinates journal + escrow + auction row + mailbox, including startup recovery and legacy bid escrow reconciliation.
+- No tests, builds, simulations or server runs were started, per instruction to defer QA until implementation is complete.
+- PR #21 remains open, Draft and unmerged. Latest implementation commits: `6f4e3572da424da200857d23e5da7178f519ec4d`, `fca9c7397f743d6bd26024850f39f5c08b3b9611`, `f2b70ca789dc82a1211af97231ff0f81371f5fa3`.
