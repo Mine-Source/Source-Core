@@ -480,7 +480,17 @@ public final class Migrations {
             new Migration(43, List.of(
                     "CREATE TABLE IF NOT EXISTS sourcecore_cosmetics_imports ("
                             + "source_key TEXT PRIMARY KEY,fingerprint TEXT NOT NULL,imported_at INTEGER NOT NULL,"
-                            + "players INTEGER NOT NULL,owned INTEGER NOT NULL)"))
+                            + "players INTEGER NOT NULL,owned INTEGER NOT NULL)")),
+            new Migration(44, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_cosmetics_purchases ("
+                            + "purchase_id TEXT PRIMARY KEY,owner_uuid TEXT NOT NULL,cosmetic_type TEXT NOT NULL,"
+                            + "cosmetic_id TEXT NOT NULL,currency TEXT NOT NULL,amount TEXT NOT NULL,auto_equip INTEGER NOT NULL,"
+                            + "state TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,last_error TEXT)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_cosmetics_purchase_recovery "
+                            + "ON sourcecore_cosmetics_purchases(state,updated_at)",
+                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_sourcecore_cosmetics_purchase_active "
+                            + "ON sourcecore_cosmetics_purchases(owner_uuid,cosmetic_type,cosmetic_id) "
+                            + "WHERE state IN ('PREPARED','MANUAL_REVIEW')"))
     );
 
     private Migrations() {
