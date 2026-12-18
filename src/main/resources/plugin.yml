@@ -19,6 +19,12 @@ permissions:
   sourcecore.helpop.manage:
     description: Consultar, responder y cerrar tickets de soporte
     default: op
+  sourcecore.suggest:
+    description: Enviar, consultar y votar sugerencias
+    default: true
+  sourcecore.suggestions.manage:
+    description: Cambiar el estado y responder sugerencias
+    default: op
   sourcecore.use:
     description: Acceso a /sourcecore help e info
     default: true
