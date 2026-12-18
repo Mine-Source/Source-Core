@@ -173,7 +173,7 @@ PlaceholderAPI values (identifier `sourcecore`):
 - `%sourcecore_cosmetics_quitmsg%`
 - `%sourcecore_cosmetics_jointitle%`
 
-The one-time importer merges supported catalog entries and UUID-keyed ownership/equipment from legacy `plugins/SourceCosmetics` and `plugins/SourceChat` files. It creates a backup before changing the new SourceCore catalog, fingerprints player-data imports, and never edits or deletes the legacy files. Unsupported legacy effect types and name-based data without UUID keys are not converted automatically; keep the old data as a recovery source until those types are migrated.
+The one-time importer merges supported catalog entries and UUID-keyed ownership/equipment from legacy `plugins/SourceCosmetics` and `plugins/SourceChat` files. It creates a backup before changing the new SourceCore catalog, fingerprints both catalog and player-data imports to prevent removed entries/ownership from silently reappearing, defers ownership import when a supported item is missing from the imported catalog, and never edits or deletes the legacy files. Unsupported legacy effect types and name-based data without UUID keys are not converted automatically; keep the old data as a recovery source until those types are migrated.
 
 Particle animations, arrow trails, glow, loadouts, limited-circulation serials, admin testing, and the full legacy catalog editor are not part of this initial unified module yet.
 
