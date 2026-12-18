@@ -152,7 +152,9 @@ public final class CosmeticService implements Listener {
         return catalog.getOrDefault(type, Map.of()).get(id.toLowerCase(Locale.ROOT));
     }
     public Profile profile(UUID owner) { return profiles.getOrDefault(owner, new Profile(Set.of(), Map.of())); }
-    public boolean owns(UUID owner, Item item) { return item != null && profile(owner).owns(item.type(), item.id()); }
+    public boolean owns(UUID owner, Item item) {
+        return item != null && (item.price().signum() == 0 || profile(owner).owns(item.type(), item.id()));
+    }
     public boolean visibleTo(Player player, Item item) {
         return item != null && (item.permission().isBlank() || player.hasPermission(item.permission()));
     }
@@ -228,7 +230,7 @@ public final class CosmeticService implements Listener {
                 }
                 if (autoEquip) equipWithin(connection, owner, item);
                 return result;
-            }).thenCompose(saved -> refresh(player).thenApply(ignored -> saved));
+            }).thenCompose(saved -> refresh(owner).thenApply(ignored -> saved));
         });
     }
 
@@ -236,18 +238,29 @@ public final class CosmeticService implements Listener {
         if (item == null || !item.enabled() || !visibleTo(player, item)) return CompletableFuture.completedFuture(false);
         UUID owner = player.getUniqueId();
         return plugin.database().transaction(connection -> {
-            try (PreparedStatement owned = connection.prepareStatement(
-                    "SELECT 1 FROM sourcecore_cosmetics_owned WHERE owner_uuid=? AND cosmetic_type=? AND cosmetic_id=?")) {
-                owned.setString(1, owner.toString());
-                owned.setString(2, item.type().name());
-                owned.setString(3, item.id());
-                try (ResultSet rows = owned.executeQuery()) {
-                    if (!rows.next()) return false;
+            if (item.price().signum() == 0) {
+                try (PreparedStatement ownFree = connection.prepareStatement(
+                        "INSERT OR IGNORE INTO sourcecore_cosmetics_owned(owner_uuid,cosmetic_type,cosmetic_id,created_at) VALUES(?,?,?,?)")) {
+                    ownFree.setString(1, owner.toString());
+                    ownFree.setString(2, item.type().name());
+                    ownFree.setString(3, item.id());
+                    ownFree.setLong(4, System.currentTimeMillis());
+                    ownFree.executeUpdate();
+                }
+            } else {
+                try (PreparedStatement owned = connection.prepareStatement(
+                        "SELECT 1 FROM sourcecore_cosmetics_owned WHERE owner_uuid=? AND cosmetic_type=? AND cosmetic_id=?")) {
+                    owned.setString(1, owner.toString());
+                    owned.setString(2, item.type().name());
+                    owned.setString(3, item.id());
+                    try (ResultSet rows = owned.executeQuery()) {
+                        if (!rows.next()) return false;
+                    }
                 }
             }
             equipWithin(connection, owner, item);
             return true;
-        }).thenCompose(changed -> refresh(player).thenApply(ignored -> changed));
+        }).thenCompose(changed -> refresh(owner).thenApply(ignored -> changed));
     }
 
     public CompletableFuture<Boolean> grant(UUID owner, Item item) {
@@ -306,7 +319,7 @@ public final class CosmeticService implements Listener {
                 delete.executeUpdate();
             }
             return null;
-        }).thenCompose(ignored -> refresh(player));
+        }).thenCompose(ignored -> refresh(owner));
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
