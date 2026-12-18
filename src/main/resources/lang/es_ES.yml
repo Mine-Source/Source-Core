@@ -2011,7 +2011,6 @@ vault:
   busy: "<red>La bóveda está siendo utilizada por <white><player></white>."
   blacklisted: "<red>Ese objeto no se puede guardar en la bóveda."
   insufficient: "<red>No tienes saldo suficiente para desbloquear esa página."
-  purchase-review: "<red>La compra requiere revisión administrativa. No vuelvas a intentarlo; contacta al staff."
   unlocked: "<green>Desbloqueaste la página <white><page></white> de la bóveda."
   already-unlocked: "<yellow>La página <white><page></white> ya estaba desbloqueada."
   save-error: "<red>No se pudo guardar esta página. Tus datos anteriores se conservaron."
@@ -2079,6 +2078,7 @@ cosmetics:
   equipped: "<green>Has equipado: <item>."
   unequipped: "<green>Cosmético retirado."
   insufficient: "<red>No tienes saldo suficiente para comprar este cosmético."
+  purchase-review: "<red>La compra requiere revisión administrativa. No vuelvas a intentarlo; contacta al staff."
   not-owned: "<red>No tienes este cosmético."
   category:
     prefix: "Prefijos"
