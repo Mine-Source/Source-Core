@@ -31,7 +31,7 @@ import java.util.logging.Level;
  * Domain tables not yet migrated are inventoried and deliberately left in the untouched legacy file.
  */
 public final class EconomyLegacyImporter {
-    private static final Set<String> CORE_TABLES = Set.of("currencies", "balances", "transactions", "audit", "players", "tax_brackets", "tax_exemptions", "pending_items", "mailbox_receipts", "item_operations", "analytics", "alerts", "notifications", "meta");
+    private static final Set<String> CORE_TABLES = Set.of("currencies", "balances", "transactions", "audit", "players", "tax_brackets", "tax_exemptions", "pending_items", "mailbox_receipts", "item_operations", "analytics", "alerts", "notifications", "meta", "treasury_budgets", "treasury_projects", "treasury_votes", "subsidies", "rewards", "reward_cooldowns", "markets", "market_categories", "market_products", "market_limits", "auctions", "auction_bids", "auction_favorites", "bazaar_products", "bazaar_orders", "bazaar_trades", "traders", "trader_bindings", "trader_offers", "trader_uses", "trade_log", "pshops", "pshop_items", "pshop_managers", "bank_accounts", "bank_members", "companies", "company_members", "company_products", "company_ledger", "holdings", "stock_orders", "stock_trades", "stock_history", "stock_index", "dividends", "payroll_log", "vault_items", "vault_pages", "showcases");
     private static final String SOURCE_KEY_PREFIX = "legacy-economy:";
 
     private EconomyLegacyImporter() {
@@ -88,12 +88,13 @@ public final class EconomyLegacyImporter {
                 int analyticsCount = importAnalytics(legacy, destination);
                 int alertCount = importAlerts(legacy, destination);
                 int notificationCount = importNotifications(legacy, destination);
+                int domainRows = importDomainTables(legacy, destination);
                 inventoryRemainingTables(legacy, destination);
                 try (PreparedStatement marker = destination.prepareStatement(
                         "INSERT INTO sourcecore_economy_imports"
                                 + "(source_key,fingerprint,imported_at,currencies,balances,transactions,audit_rows,players,tax_brackets,tax_exemptions,"
-                                + "pending_items,mailbox_receipts,item_operations,analytics,alerts,notifications)"
-                                + " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
+                                + "pending_items,mailbox_receipts,item_operations,analytics,alerts,notifications,domain_rows)"
+                                + " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
                     marker.setString(1, sourceKey);
                     marker.setString(2, fingerprint);
                     marker.setLong(3, System.currentTimeMillis());
@@ -110,18 +111,20 @@ public final class EconomyLegacyImporter {
                     marker.setInt(14, analyticsCount);
                     marker.setInt(15, alertCount);
                     marker.setInt(16, notificationCount);
+                    marker.setInt(17, domainRows);
                     marker.executeUpdate();
                 }
                 return new Counts(currencyCount, playerCount, balanceCount, transactionCount,
                         auditCount, taxBracketCount, taxExemptionCount, pendingCount, receiptCount,
-                        itemOperationCount, analyticsCount, alertCount, notificationCount);
+                        itemOperationCount, analyticsCount, alertCount, notificationCount, domainRows);
             }).join();
             legacy.rollback();
             plugin.getLogger().info("Importación inicial de Source-Economy completada: "
                     + counts.currencies() + " monedas, " + counts.balances() + " saldos, "
                     + counts.transactions() + " transacciones, " + counts.auditRows() + " registros de auditoría, "
                     + counts.players() + " perfiles, " + counts.taxBrackets() + " tramos fiscales, "
-                    + counts.pendingItems() + " entregas pendientes y " + counts.itemOperations() + " operaciones de objetos.");
+                    + counts.pendingItems() + " entregas pendientes, " + counts.itemOperations()
+                    + " operaciones de objetos y " + counts.domainRows() + " filas de módulos heredados.");
             plugin.getLogger().warning("Los datos de mercados, subastas, bancos, empresas, bolsa, tesorería, tiendas, "
                     + "buzón y demás módulos siguen intactos en la base antigua y quedan inventariados para su migración por dominio.");
         } catch (java.util.concurrent.CompletionException ex) {
@@ -178,7 +181,7 @@ public final class EconomyLegacyImporter {
             }
         }
         for (String table : Set.of("currencies", "balances", "transactions", "audit", "players", "tax_brackets", "tax_exemptions",
-                "pending_items", "mailbox_receipts", "item_operations", "analytics", "alerts", "notifications")) {
+                "pending_items", "mailbox_receipts", "item_operations", "analytics", "alerts", "notifications", "treasury_budgets", "treasury_projects", "treasury_votes", "subsidies", "rewards", "reward_cooldowns", "markets", "market_categories", "market_products", "market_limits", "auctions", "auction_bids", "auction_favorites", "bazaar_products", "bazaar_orders", "bazaar_trades", "traders", "trader_bindings", "trader_offers", "trader_uses", "trade_log", "pshops", "pshop_items", "pshop_managers", "bank_accounts", "bank_members", "companies", "company_members", "company_products", "company_ledger", "holdings", "stock_orders", "stock_trades", "stock_history", "stock_index", "dividends", "payroll_log", "vault_items", "vault_pages", "showcases")) {
             if (!tableExists(legacy, table)) {
                 throw new SQLException("Legacy Source-Economy database is missing required table: " + table);
             }
@@ -546,6 +549,45 @@ public final class EconomyLegacyImporter {
         return count;
     }
 
+    private static int importDomainTables(Connection legacy, Connection destination) throws SQLException {
+        List<String> tables = List.of("treasury_budgets", "treasury_projects", "treasury_votes", "subsidies", "rewards", "reward_cooldowns", "markets", "market_categories", "market_products", "market_limits", "auctions", "auction_bids", "auction_favorites", "bazaar_products", "bazaar_orders", "bazaar_trades", "traders", "trader_bindings", "trader_offers", "trader_uses", "trade_log", "pshops", "pshop_items", "pshop_managers", "bank_accounts", "bank_members", "companies", "company_members", "company_products", "company_ledger", "holdings", "stock_orders", "stock_trades", "stock_history", "stock_index", "dividends", "payroll_log", "vault_items", "vault_pages", "showcases");
+        int total = 0;
+        for (String table : tables) {
+            total += copyDomainTable(legacy, destination, table);
+        }
+        return total;
+    }
+
+    /** Copies a complete legacy domain table with its exact column values into its namespaced table. */
+    private static int copyDomainTable(Connection legacy, Connection destination, String table) throws SQLException {
+        if (!table.matches("[A-Za-z0-9_]+")) throw new SQLException("Invalid legacy domain table name.");
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery("SELECT * FROM \"" + table + "\" ORDER BY rowid")) {
+            java.sql.ResultSetMetaData metadata = rows.getMetaData();
+            int columns = metadata.getColumnCount();
+            List<String> names = new java.util.ArrayList<>(columns);
+            StringBuilder insertSql = new StringBuilder("INSERT INTO \"sourcecore_economy_")
+                    .append(table).append("\" (");
+            for (int i = 1; i <= columns; i++) {
+                String name = metadata.getColumnLabel(i);
+                if (!name.matches("[A-Za-z0-9_]+")) throw new SQLException("Invalid column in legacy table " + table);
+                names.add(name);
+                if (i > 1) insertSql.append(',');
+                insertSql.append('"').append(name).append('"');
+            }
+            insertSql.append(") VALUES(").append("?,".repeat(Math.max(0, columns - 1))).append("?)");
+            try (PreparedStatement insert = destination.prepareStatement(insertSql.toString())) {
+                int count = 0;
+                while (rows.next()) {
+                    for (int i = 1; i <= columns; i++) insert.setObject(i, rows.getObject(i));
+                    insert.executeUpdate();
+                    count++;
+                }
+                return count;
+            }
+        }
+    }
+
     private static void inventoryRemainingTables(Connection legacy, Connection destination) throws SQLException {
         try (Statement query = legacy.createStatement();
              ResultSet tables = query.executeQuery(
@@ -644,6 +686,9 @@ public final class EconomyLegacyImporter {
             digestQuery(digest, legacy, "SELECT ts,currency,supply,players,banks,companies,treasury,escrow,tx_count,tx_volume,accounts FROM analytics ORDER BY ts,currency");
             digestQuery(digest, legacy, "SELECT id,ts,level,kind,message,ack FROM alerts ORDER BY id");
             digestQuery(digest, legacy, "SELECT id,uuid,ts,key,args FROM notifications ORDER BY id");
+            for (String table : List.of("treasury_budgets", "treasury_projects", "treasury_votes", "subsidies", "rewards", "reward_cooldowns", "markets", "market_categories", "market_products", "market_limits", "auctions", "auction_bids", "auction_favorites", "bazaar_products", "bazaar_orders", "bazaar_trades", "traders", "trader_bindings", "trader_offers", "trader_uses", "trade_log", "pshops", "pshop_items", "pshop_managers", "bank_accounts", "bank_members", "companies", "company_members", "company_products", "company_ledger", "holdings", "stock_orders", "stock_trades", "stock_history", "stock_index", "dividends", "payroll_log", "vault_items", "vault_pages", "showcases")) {
+                digestQuery(digest, legacy, "SELECT * FROM \"" + table + "\" ORDER BY rowid");
+            }
             return HexFormat.of().formatHex(digest.digest());
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException("SHA-256 is not available.", impossible);
@@ -691,6 +736,6 @@ public final class EconomyLegacyImporter {
 
     private record Counts(int currencies, int players, int balances, int transactions, int auditRows,
                           int taxBrackets, int taxExemptions, int pendingItems, int mailboxReceipts,
-                          int itemOperations, int analytics, int alerts, int notifications) {
+                          int itemOperations, int analytics, int alerts, int notifications, int domainRows) {
     }
 }
