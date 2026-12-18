@@ -154,7 +154,7 @@ public final class ReportModule implements Module {
                     }
                 }
                 if (plugin.audit() != null) plugin.audit().record(reporter.getUniqueId(), reporterName,
-                        "report.create", targetId.toString(), "SUCCESS", "#" + id + " " + reason);
+                        "report.create", targetId.toString(), "SUCCESS", "report_id=" + id);
             }));
         }
 
