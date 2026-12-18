@@ -199,7 +199,10 @@ public final class PerformanceModule extends AbstractModule {
                 history.removeFirst();
             }
         }
-        e    private void evaluate() {
+        evaluate();
+    }
+
+    private void evaluate() {
         YamlConfiguration cfg = plugin.configs().get("performance.yml");
         int availableSamples = history().size();
         if (availableSamples == 0) {
@@ -270,11 +273,6 @@ public final class PerformanceModule extends AbstractModule {
                         "/sourcecore chunks info " + h.worldName() + " " + h.chunkX() + " " + h.chunkZ(), "alerts.hotspot",
                         Messenger.p("world", h.worldName()), Messenger.p("x", h.chunkX()), Messenger.p("z", h.chunkZ()),
                         Messenger.p("count", h.total()), Messenger.p("category", h.dominant().name().toLowerCase(Locale.ROOT)));
-            }
-        }
-    }
-
-ale.ROOT)));
             }
         }
     }
