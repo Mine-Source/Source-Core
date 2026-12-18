@@ -1,6 +1,7 @@
 package dev.sourcecore.economy;
 
 import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.lang.Messenger;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Entity;
