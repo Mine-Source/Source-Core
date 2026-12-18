@@ -110,7 +110,10 @@ permissions:
     description: Consultar y usar warps públicos
     default: true
   sourcecore.warp.warp.admin:
-    description: Crear y eliminar warps públicos
+    description: Crear, eliminar y administrar warps del servidor
+    default: op
+  sourcecore.warp.bypass.limit:
+    description: Omitir límites de uso por jugador en warps del servidor
     default: op
   sourcecore.warp.rtp.use:
     description: Usar teletransporte aleatorio
