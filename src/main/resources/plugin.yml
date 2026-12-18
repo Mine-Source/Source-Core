@@ -22,6 +22,9 @@ permissions:
   sourcecore.economy.admin:
     description: Administrar saldos y operaciones económicas
     default: op
+  sourcecore.economy.tax.exempt:
+    description: Exención de impuestos económicos
+    default: false
   sourcecore.admin:
     description: Todos los permisos administrativos de SourceCore
     default: op
