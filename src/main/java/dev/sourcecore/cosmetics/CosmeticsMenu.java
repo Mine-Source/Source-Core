@@ -141,10 +141,13 @@ public final class CosmeticsMenu extends Menu {
             }
             if (result == dev.sourcecore.api.SourceCoreApi.EconomyOperationResult.INSUFFICIENT_FUNDS) {
                 plugin.messenger().error(viewer, "cosmetics.insufficient");
-            } else {
+            } else if (result == dev.sourcecore.api.SourceCoreApi.EconomyOperationResult.APPLIED
+                    || result == dev.sourcecore.api.SourceCoreApi.EconomyOperationResult.ALREADY_APPLIED) {
                 plugin.messenger().ok(viewer, "cosmetics.purchased",
                         dev.sourcecore.lang.Messenger.p("item", cosmetic.display()));
                 refreshIfOpen();
+            } else {
+                plugin.messenger().error(viewer, "cosmetics.purchase-review");
             }
         }));
     }
