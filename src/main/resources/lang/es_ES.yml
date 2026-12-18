@@ -109,6 +109,9 @@ commands:
   more:
     description: "Rellena el objeto de tu mano hasta el máximo de la pila."
     usage: "/more"
+  mailbox:
+    description: "Consulta y reclama los objetos pendientes de tu buzón."
+    usage: "/mailbox"
   near:
     description: "Lista a los jugadores cercanos."
     usage: "/near [radio]"
@@ -1814,3 +1817,5 @@ bank:
 mailbox:
   full: "<yellow>Tu inventario está lleno. Los objetos restantes siguen en el buzón."
   delivered: "<green>Recibiste <white><amount></white> objeto(s) del buzón."
+  empty: "<gray>No tienes objetos pendientes en el buzón."
+  pending: "<yellow>Tienes <white><amount></white> objeto(s) pendientes. Intentando entregarlos."
