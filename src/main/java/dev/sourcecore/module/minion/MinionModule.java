@@ -123,21 +123,28 @@ public final class MinionModule extends AbstractModule {
         }
 
         private void openMenu(Player player) {
+            openMenu(player, 0);
+        }
+
+        private void openMenu(Player player, int page) {
             service.list(player.getUniqueId()).whenComplete((minions, failure) -> plugin.runSync(() -> {
                 if (failure != null) {
                     plugin.messenger().sendRaw(player, "minions.query-failed", dev.sourcecore.lang.Messenger.p("detail", message(failure)));
                     return;
                 }
-                new MinionMenu(player, minions).open();
+                int pages = Math.max(1, (minions.size() + 20) / 21);
+                new MinionMenu(player, minions, Math.max(0, Math.min(page, pages - 1))).open();
             }));
         }
 
         private final class MinionMenu extends Menu {
             private final List<MinionService.Minion> minions;
+            private final int page;
 
-            MinionMenu(Player viewer, List<MinionService.Minion> minions) {
+            MinionMenu(Player viewer, List<MinionService.Minion> minions, int page) {
                 super(plugin, viewer, 6);
                 this.minions = minions;
+                this.page = page;
             }
 
             @Override
@@ -151,8 +158,11 @@ public final class MinionModule extends AbstractModule {
                         .name(plugin.messenger().item(viewer, "minions.gui.count", dev.sourcecore.lang.Messenger.p("count", minions.size())))
                         .lore(List.of(plugin.messenger().item(viewer, "minions.gui.description"))).build(), null);
                 int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34};
-                for (int i = 0; i < Math.min(slots.length, minions.size()); i++) {
-                    MinionService.Minion minion = minions.get(i);
+                int start = page * slots.length;
+                int end = Math.min(minions.size(), start + slots.length);
+                for (int index = start; index < end; index++) {
+                    int i = index - start;
+                    MinionService.Minion minion = minions.get(index);
                     Material material = minion.type() == MinionService.Type.MINER ? Material.IRON_PICKAXE : Material.WHEAT;
                     set(slots[i], ItemBuilder.of(material)
                             .name(plugin.messenger().item(viewer, "minions.gui.minion-name",
@@ -177,7 +187,7 @@ public final class MinionModule extends AbstractModule {
                                     .whenComplete((level, error) -> plugin.runSync(() -> {
                                         if (error != null) plugin.messenger().sendRaw(viewer, "minions.upgrade-failed", dev.sourcecore.lang.Messenger.p("detail", message(error)));
                                         else plugin.messenger().sendRaw(viewer, "minions.upgraded", dev.sourcecore.lang.Messenger.p("level", level));
-                                        refreshMenu(viewer);
+                                        refreshMenu(viewer, page);
                                     }));
                         } else if (click.isRight()) {
                             service.remove(viewer.getUniqueId(), minion.id())
@@ -212,13 +222,24 @@ public final class MinionModule extends AbstractModule {
                                     else plugin.messenger().sendRaw(viewer, "minions.farmer-created", dev.sourcecore.lang.Messenger.p("id", created.id()));
                                     refreshMenu(viewer);
                                 })); });
+                int pages = Math.max(1, (minions.size() + slots.length - 1) / slots.length);
+                if (page > 0) {
+                    set(45, ItemBuilder.of(Material.ARROW).name(Component.text("Previous page")).build(),
+                            click -> openMenu(viewer, page - 1));
+                }
+                set(49, ItemBuilder.of(Material.PAPER)
+                        .name(Component.text("Page " + (page + 1) + "/" + pages)).build(), null);
+                if (page + 1 < pages) {
+                    set(52, ItemBuilder.of(Material.ARROW).name(Component.text("Next page")).build(),
+                            click -> openMenu(viewer, page + 1));
+                }
                 closeButton(53);
                 fillEmpty();
             }
         }
 
-        private void refreshMenu(Player player) {
-            if (service != null && player.isOnline()) openMenu(player);
+        private void refreshMenu(Player player, int page) {
+            if (service != null && player.isOnline()) openMenu(player, page);
         }
 
         @Override
