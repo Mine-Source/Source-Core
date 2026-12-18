@@ -350,7 +350,11 @@ public final class Migrations {
                             + "icon TEXT NOT NULL DEFAULT 'RED_BED',favorite INTEGER NOT NULL DEFAULT 0,"
                             + "created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,UNIQUE(owner,name_key))",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_warp_homes_owner "
-                            + "ON sourcecore_warp_homes(owner,created_at DESC)"))
+                            + "ON sourcecore_warp_homes(owner,created_at DESC)")),
+            new Migration(29, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_back ("
+                            + "owner TEXT PRIMARY KEY,world TEXT NOT NULL,x REAL NOT NULL,y REAL NOT NULL,z REAL NOT NULL,"
+                            + "yaw REAL NOT NULL,pitch REAL NOT NULL,updated_at INTEGER NOT NULL)"))
     );
 
     private Migrations() {
