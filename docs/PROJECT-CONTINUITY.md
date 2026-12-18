@@ -309,3 +309,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Inventory-changing actions are temporarily blocked while a delivery claim is unresolved. Failed playerdata saves keep the claim locked and retry; they do not acknowledge unsaved inventory.
 - This covers pending-item delivery. Durable item-removal reservations for auctions/market/trader transactions and escrow recovery are still pending.
 - No tests or simulations were run; comprehensive QA remains deferred until all programming is complete. No PRs merged; `main` unchanged.
+
+## Checkpoint 2026-12-18 — shared mailbox API
+
+- Exposed `SourceCoreApi.itemDelivery()` as a public, lifecycle-aware service contract for internal modules and external Source ecosystem plugins.
+- Implemented availability, idempotent enqueue and pending item count through the existing durable mailbox service. When Economy is disabled the facade fails explicitly; it does not silently drop items.
+- Added player command `/mailbox` with permission `sourcecore.economy.mailbox`, localized English/Spanish empty/pending messages and automatic delivery on join.
+- Hardened mailbox retry scheduling so asynchronous callbacks do not try to create Bukkit tasks after plugin shutdown.
+- Programming remains in progress. No comprehensive tests/simulations were run; all final QA remains deferred until the programming and migrations are complete.
