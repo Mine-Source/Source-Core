@@ -520,3 +520,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - MinionService maintains an immutable owner summary cache via a grouped asynchronous SQLite query, refreshed no more than every 30 seconds. PAPI resolution reads only cached snapshots and does not access SQLite.
 - The PAPI bridge returns null for minion placeholders when the Minions module is disabled. Failed cache refreshes are throttled.
 - No tests/builds/simulations run.
+
+## Resume checkpoint — 2026-12-18 — PAPI cache lifecycle
+
+- Code head before this entry: d8bf3ae53f1d0b31892eaeb39426ba3b9ddccce0.
+- Minion summary refresh uses a generation counter so results from a prior module lifetime are discarded after stop/restart. A failed refresh is retried on the next 30-second window, not every tick.
+- PAPI minion placeholders consume only the immutable cached summary; no SQL or blocking calls occur on placeholder request threads.
+- No builds/tests/simulations run.
