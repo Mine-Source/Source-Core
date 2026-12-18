@@ -156,3 +156,14 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added `docs/ECONOMY-LEDGER-CONTRACT.md` to define guarantees and clearly enumerate the incomplete migration scope.
 - No comprehensive runtime test campaign was run, per the implementation-first sequencing instruction. Existing workflows remain enabled.
 - PR #21 remains open Draft. No PRs merged; `main` unchanged.
+
+## 2026-12-18 — economy migration and bank module
+
+- Expanded the public economy service with offline player lookup, multi-currency balances, idempotent player account initialization, atomic audited balance setting and exact-decimal leaderboard queries.
+- Added player payment settlement using configured transfer fees and progressive tax brackets; fee/tax values are journaled, and the tax-exemption permission is checked on the server thread before the asynchronous transaction.
+- Added exact 32-character decimal balance sort keys and a currency/leaderboard index; imported balances and ledger writes maintain the sort key without floating-point ordering.
+- Extended SQLite migrations through version 15. Namespaced schemas now cover pending item delivery, mailbox receipts, item operation recovery, analytics, alerts, notifications and the full known set of legacy bank/market/auction/bazaar/trader/treasury/company/stock/pshop/vault/showcase tables.
+- Expanded `EconomyLegacyImporter` to copy all those known domain tables generically using source column metadata, preserving IDs and values. It validates/fingerprints the source, opens it read-only and leaves the legacy database untouched.
+- Added `BankService` and `BankModule`: personal/shared accounts, membership roles, deposit/withdraw/transfer, transaction statements, close settlement, configurable creation fee, and scheduled idempotent interest. Added GUI menus, localized prompts/messages, configurable menu slots and a typed lifecycle-managed service registration.
+- Added `/baltop`, offline balance lookup, offline `/pay` targets and offline administrative give/take/set flows. The initial Economy migration is still incomplete: auctions, markets, bazaar, traders, treasury, companies, stock exchange, player shops, showcases, vault and remaining mailbox workflows still need runtime behavior.
+- No comprehensive tests or simulations were run, per the implementation-first instruction. Existing workflows remain enabled. No PRs merged; `main` unchanged.
