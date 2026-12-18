@@ -10,6 +10,15 @@
 - **Scope truth:** PR #21 now contains runtime foundation changes (service registry, dependency-aware module lifecycle, adaptive performance budget, bounded cleanup preview), but none of the six legacy feature domains has been migrated into the unified JAR. Full production certification is not achieved.
 - **No merges or main-branch writes were made.**
 
+### Quantitative load artifact review — run 50207153114
+
+- Inspected the exact-head artifact `sourcecore-load-test-50207153114.zip` (server.log, restart.log, server-log-tail.txt, process-metrics.txt).
+- The synthetic client run connected 35 distinct clients (`LoadBot00` through `LoadBot34`) and sustained the workload for approximately 12 minutes. Paper reported 20.0 TPS in each periodic one-minute sample; the final tick-time report showed 3.8 ms average over one minute (maximum observed spike 127.2 ms).
+- Twenty process samples: mean CPU 48.66%, range 34.8–80.3%; mean memory 17.14%, range 16.8–17.2%; RSS mean approximately 2.63 GiB, range approximately 2.58–2.64 GiB.
+- No `[ERROR]`, `[SEVERE]`, Java exception or fatal marker was found in the primary server log. The only startup warnings were expected CI offline-mode and Paper-version notices.
+- Shutdown completed cleanly. The server restarted against the existing database; SourceCore loaded and reported 13/14 modules active, and the restart workflow completed SQLite integrity and persisted-player-record checks.
+- Interpretation: positive baseline evidence for this bounded synthetic workload and persistence/restart path. It is not a soak test, a broad feature-coverage test, or proof of production readiness; no claim is made about real-world player behavior or all hardware.
+
 ### Next action from this checkpoint
 
 1. Inspect the load-test artifact from run 50207153114 and record quantitative evidence (player count, duration, TPS/MSPT, memory, server log findings) rather than relying only on a green job.
