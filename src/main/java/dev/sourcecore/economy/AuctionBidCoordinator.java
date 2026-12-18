@@ -145,20 +145,45 @@ public final class AuctionBidCoordinator {
         if (previousEscrowId == null || previousEscrowId.isBlank()) {
             release = CompletableFuture.completedFuture(null);
         } else {
-            release = plugin.api().economy().escrow(previousEscrowId).thenCompose(found -> {
-                if (found.isEmpty()) {
-                    return CompletableFuture.failedFuture(new IllegalStateException(
-                            "Previous auction escrow is missing: " + previousEscrowId));
+            release = plugin.database().supply(connection -> {
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT bidder FROM sourcecore_economy_auction_bids WHERE escrow_id=? ORDER BY id DESC LIMIT 1")) {
+                    query.setString(1, previousEscrowId);
+                    try (ResultSet row = query.executeQuery()) {
+                        return row.next() ? row.getString(1) : null;
+                    }
                 }
-                EconomyEscrow escrow = found.get();
-                if ("REFUNDED".equals(escrow.state())) return CompletableFuture.completedFuture(null);
-                if (!"HELD".equals(escrow.state())) {
+            }).thenCompose(previousBidder -> {
+                if (previousBidder == null) {
                     return CompletableFuture.failedFuture(new IllegalStateException(
-                            "Previous auction escrow requires manual review: " + previousEscrowId
-                                    + " state=" + escrow.state()));
+                            "Previous auction escrow has no matching bid record: " + previousEscrowId));
                 }
-                return plugin.api().economy().refund(previousEscrowId, "auction outbid refund")
-                        .thenApply(result -> (Void) null);
+                final String expectedOwner;
+                try {
+                    expectedOwner = EconomyAccounts.player(UUID.fromString(previousBidder));
+                } catch (RuntimeException invalid) {
+                    return CompletableFuture.failedFuture(new IllegalStateException(
+                            "Previous auction bid has an invalid bidder UUID: " + previousEscrowId, invalid));
+                }
+                return plugin.api().economy().escrow(previousEscrowId).thenCompose(found -> {
+                    if (found.isEmpty()) {
+                        return CompletableFuture.failedFuture(new IllegalStateException(
+                                "Previous auction escrow is missing: " + previousEscrowId));
+                    }
+                    EconomyEscrow escrow = found.get();
+                    if (!expectedOwner.equals(escrow.ownerAccount())) {
+                        return CompletableFuture.failedFuture(new IllegalStateException(
+                                "Previous auction escrow owner does not match its bid record: " + previousEscrowId));
+                    }
+                    if ("REFUNDED".equals(escrow.state())) return CompletableFuture.completedFuture(null);
+                    if (!"HELD".equals(escrow.state())) {
+                        return CompletableFuture.failedFuture(new IllegalStateException(
+                                "Previous auction escrow requires manual review: " + previousEscrowId
+                                        + " state=" + escrow.state()));
+                    }
+                    return plugin.api().economy().refund(previousEscrowId, "auction outbid refund")
+                            .thenApply(result -> (Void) null);
+                });
             });
         }
         return release.thenCompose(ignored -> journal.transition(operationId,
