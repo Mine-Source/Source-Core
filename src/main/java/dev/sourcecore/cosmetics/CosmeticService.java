@@ -149,10 +149,11 @@ public final class CosmeticService implements Listener {
                     String value = bounded(entry.getString("value", ""), 256);
                     String subtitle = bounded(entry.getString("subtitle", ""), 128);
                     if (value.isBlank()) continue;
+                    boolean enabled = entry.getBoolean("enabled", true);
                     if ((type == Type.PARTICLE || type == Type.ARROWTRAIL) && parseParticle(value) == null) {
-                        plugin.getLogger().warning("Skipping cosmetic " + type + "/" + id
-                                + ": unsupported particle value (only simple Bukkit particle names are supported).");
-                        continue;
+                        plugin.getLogger().warning("Disabling cosmetic " + type + "/" + id
+                                + ": unsupported particle value (only simple Bukkit particle names are supported). Ownership is preserved.");
+                        enabled = false;
                     }
                     BigDecimal price;
                     try {
@@ -166,8 +167,7 @@ public final class CosmeticService implements Listener {
                     if (icon == null || !icon.isItem() || icon.isAir()) icon = Material.NAME_TAG;
                     String permission = bounded(entry.getString("permission", ""), 128);
                     if (!permission.isEmpty() && !permission.matches("[a-zA-Z0-9._-]+")) permission = "";
-                    items.put(id, new Item(type, id, display, value, subtitle, price, icon, permission,
-                            entry.getBoolean("enabled", true)));
+                    items.put(id, new Item(type, id, display, value, subtitle, price, icon, permission, enabled));
                     total++;
                 }
             }
