@@ -89,6 +89,9 @@ public final class PlayerWarpsModule implements Module {
             Location location = player.getLocation().clone();
             UUID ownerId = player.getUniqueId();
             String ownerName = player.getName();
+            String worldId = location.getWorld().getUID().toString();
+            double x = location.getX(), y = location.getY(), z = location.getZ();
+            float yaw = location.getYaw(), pitch = location.getPitch();
             String id = UUID.randomUUID().toString();
             int limit = Math.max(1, Math.min(100, plugin.configs().get("warps.yml").getInt("player-warps.default-limit", 3)));
             for (int tier = limit + 1; tier <= 100; tier++) {
@@ -118,12 +121,12 @@ public final class PlayerWarpsModule implements Module {
                     insert.setString(3, ownerName);
                     insert.setString(4, name);
                     insert.setString(5, key);
-                    insert.setString(6, location.getWorld().getUID().toString());
-                    insert.setDouble(7, location.getX());
-                    insert.setDouble(8, location.getY());
-                    insert.setDouble(9, location.getZ());
-                    insert.setFloat(10, location.getYaw());
-                    insert.setFloat(11, location.getPitch());
+                    insert.setString(6, worldId);
+                    insert.setDouble(7, x);
+                    insert.setDouble(8, y);
+                    insert.setDouble(9, z);
+                    insert.setFloat(10, yaw);
+                    insert.setFloat(11, pitch);
                     insert.setInt(12, isPublic ? 1 : 0);
                     insert.setLong(13, now);
                     insert.setLong(14, now);
