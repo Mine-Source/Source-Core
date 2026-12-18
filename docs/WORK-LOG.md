@@ -692,3 +692,13 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Name resolution and audit retrieval remain asynchronous; results are delivered on the server thread and bounded to 100 entries.
 - Added dedicated Spanish/English not-found messages and updated the administration guide.
 - No build/tests/simulations run.
+
+## 2026-12-18 — Unified cosmetics module foundation
+
+- Added migration 42 for UUID-keyed cosmetic ownership/equipment and migration 43 for fingerprinted legacy-import receipts.
+- Added the configurable catalog in cosmetics.yml, the GUI category/pagination flow, purchase/equip/unequip, and staff grant/revoke/reload commands.
+- Purchases use the shared economy transfer with stable operation IDs; ownership and auto-equip are committed in one SQLite transaction after payment. Zero-price cosmetics are treated as freely ownable.
+- Added prefix/tag/name/chat-color, join/quit message and join-title support, plus cached PlaceholderAPI values. Permission-gated catalog entries are hidden and checked again on purchase/equip.
+- Added read-only catalog and UUID ownership import from SourceCosmetics/SourceChat. Catalog and player data are fingerprinted; imports are idempotent, bounded, backed up, and never modify legacy files. Missing catalog entries defer player-data import rather than dropping ownership.
+- Added bilingual messages, config/module/permission registration and documentation. Chat filtering now strips formatting before length/word/link/caps/duplicate checks.
+- Not yet migrated: particle animations, arrow trails, glow, loadouts, limited-circulation serials, and full legacy catalog administration. No builds/tests/simulations run.
