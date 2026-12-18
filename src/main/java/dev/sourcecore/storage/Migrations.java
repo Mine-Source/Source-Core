@@ -284,7 +284,14 @@ public final class Migrations {
                             + "ON sourcecore_minion_operations(state,created_at)")),
             new Migration(19, List.of(
                     "DROP INDEX IF EXISTS idx_sourcecore_minions_world",
-                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_sourcecore_minions_world ON sourcecore_minions(world,x,y,z)"))
+                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_sourcecore_minions_world ON sourcecore_minions(world,x,y,z)")),
+            new Migration(20, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_minion_purchases ("
+                            + "purchase_id TEXT PRIMARY KEY,owner TEXT NOT NULL,minion_id TEXT NOT NULL UNIQUE,"
+                            + "type TEXT NOT NULL,currency TEXT NOT NULL,amount TEXT NOT NULL,escrow_id TEXT NOT NULL UNIQUE,"
+                            + "state TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,last_error TEXT)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_minion_purchases_recovery "
+                            + "ON sourcecore_minion_purchases(state,created_at)"))
     );
 
     private Migrations() {
