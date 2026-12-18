@@ -254,6 +254,11 @@ jobs:
             exit 1
           fi
 
+      - name: Shared synthetic-player production assurance
+        uses: ./.github/actions/production-assurance
+        with:
+          manifest: .github/qa/production-assurance.json
+
       - name: Prepare release files
         env:
           VERSION: ${{ steps.version.outputs.version }}
