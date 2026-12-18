@@ -238,7 +238,7 @@ public final class MinionService {
     public CompletableFuture<Boolean> remove(UUID owner, String id) {
         return plugin.database().transaction(connection -> {
             try (PreparedStatement pending = connection.prepareStatement(
-                    "SELECT COUNT(*) FROM sourcecore_minion_operations WHERE minion_id=? AND state='PREPARED'")) {
+                    "SELECT COUNT(*) FROM sourcecore_minion_operations WHERE minion_id=? AND state IN ('PREPARED','MANUAL_REVIEW')")) {
                 pending.setString(1, id);
                 try (ResultSet rows = pending.executeQuery()) {
                     if (rows.next() && rows.getInt(1) > 0) {
@@ -1169,17 +1169,45 @@ public final class MinionService {
     }
 
     private CompletableFuture<Integer> recoverPending() {
-        return plugin.database().supply(connection -> {
+        return plugin.database().transaction(connection -> {
             List<MinionCycle> pending = new ArrayList<>();
+            List<String> invalid = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT o.operation_id,o.minion_id,o.cycle,m.owner,m.type,m.amount_per_cycle,m.interval_seconds "
                             + "FROM sourcecore_minion_operations o JOIN sourcecore_minions m ON m.id=o.minion_id "
                             + "WHERE o.state='PREPARED' ORDER BY o.created_at ASC LIMIT ?")) {
                 query.setInt(1, MAX_BATCH);
                 try (ResultSet rows = query.executeQuery()) {
-                    while (rows.next()) pending.add(new MinionCycle(rows.getString(1), rows.getString(2), rows.getLong(3),
-                            UUID.fromString(rows.getString(4)), Type.parse(rows.getString(5)), rows.getInt(6), rows.getInt(7)));
+                    while (rows.next()) {
+                        String operationId = rows.getString(1);
+                        try {
+                            String minionId = rows.getString(2);
+                            long cycle = rows.getLong(3);
+                            UUID.fromString(minionId);
+                            UUID owner = UUID.fromString(rows.getString(4));
+                            Type type = Type.parse(rows.getString(5));
+                            int amount = rows.getInt(6);
+                            int interval = rows.getInt(7);
+                            if (type == null || cycle < 1 || !operationId.equals("minion:" + minionId + ":" + cycle)
+                                    || amount < 1 || amount > 64 || interval < 30 || interval > 86_400) {
+                                throw new IllegalArgumentException("Invalid minion operation payload.");
+                            }
+                            pending.add(new MinionCycle(operationId, minionId, cycle, owner, type, amount, interval));
+                        } catch (RuntimeException corrupt) {
+                            invalid.add(operationId);
+                            plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                    "Minion operation " + operationId + " is corrupt; manual recovery required.", corrupt);
+                        }
+                    }
                 }
+            }
+            try (PreparedStatement quarantine = connection.prepareStatement(
+                    "UPDATE sourcecore_minion_operations SET state='MANUAL_REVIEW' WHERE operation_id=? AND state='PREPARED'")) {
+                for (String operationId : invalid) {
+                    quarantine.setString(1, operationId);
+                    quarantine.addBatch();
+                }
+                if (!invalid.isEmpty()) quarantine.executeBatch();
             }
             return pending;
         }).thenCompose(pending -> {
