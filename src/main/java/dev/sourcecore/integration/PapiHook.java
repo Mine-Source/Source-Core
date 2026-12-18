@@ -34,7 +34,8 @@ public final class PapiHook extends PlaceholderExpansion {
                                   String god, String language, String sounds, String minionsCount,
                                   String minionsActive, String minionsStored, String cosmeticPrefix,
                                   String cosmeticTag, String cosmeticNameColor, String cosmeticChatColor,
-                                  String cosmeticJoinMessage, String cosmeticQuitMessage, String cosmeticJoinTitle) {
+                                  String cosmeticJoinMessage, String cosmeticQuitMessage,
+                                  String cosmeticJoinTitle, String cosmeticGlow) {
     }
 
     private final SourceCorePlugin plugin;
@@ -109,16 +110,17 @@ public final class PapiHook extends PlaceholderExpansion {
             String minionCount = minionSummary == null ? null : Integer.toString(minionSummary.total());
             String minionActive = minionSummary == null ? null : Integer.toString(minionSummary.active());
             String minionStored = minionSummary == null ? null : Long.toString(minionSummary.stored());
-            String cosmeticPrefix = cosmetics == null ? null : cosmetics.value(id, CosmeticService.Type.PREFIX);
-            String cosmeticTag = cosmetics == null ? null : cosmetics.value(id, CosmeticService.Type.TAG);
-            String cosmeticNameColor = cosmetics == null ? null : cosmetics.value(id, CosmeticService.Type.NAMECOLOR);
-            String cosmeticChatColor = cosmetics == null ? null : cosmetics.value(id, CosmeticService.Type.CHATCOLOR);
-            String cosmeticJoinMessage = cosmetics == null ? null : cosmetics.value(id, CosmeticService.Type.JOINMSG);
-            String cosmeticQuitMessage = cosmetics == null ? null : cosmetics.value(id, CosmeticService.Type.QUITMSG);
-            String cosmeticJoinTitle = cosmetics == null ? null : cosmetics.value(id, CosmeticService.Type.JOINTITLE);
+            String cosmeticPrefix = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.PREFIX);
+            String cosmeticTag = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.TAG);
+            String cosmeticNameColor = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.NAMECOLOR);
+            String cosmeticChatColor = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.CHATCOLOR);
+            String cosmeticJoinMessage = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.JOINMSG);
+            String cosmeticQuitMessage = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.QUITMSG);
+            String cosmeticJoinTitle = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.JOINTITLE);
+            String cosmeticGlow = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.GLOW);
             next.put(id, new PlayerSnapshot(afkValue, idle, ping, playtime, god, language, sounds,
                     minionCount, minionActive, minionStored, cosmeticPrefix, cosmeticTag, cosmeticNameColor,
-                    cosmeticChatColor, cosmeticJoinMessage, cosmeticQuitMessage, cosmeticJoinTitle));
+                    cosmeticChatColor, cosmeticJoinMessage, cosmeticQuitMessage, cosmeticJoinTitle, cosmeticGlow));
         }
         playerSnapshots = Map.copyOf(next);
 
@@ -166,6 +168,7 @@ public final class PapiHook extends PlaceholderExpansion {
             case "cosmetics_joinmsg" -> snapshot.cosmeticJoinMessage();
             case "cosmetics_quitmsg" -> snapshot.cosmeticQuitMessage();
             case "cosmetics_jointitle" -> snapshot.cosmeticJoinTitle();
+            case "cosmetics_glow" -> snapshot.cosmeticGlow();
             default -> null;
         };
     }
