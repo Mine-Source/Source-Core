@@ -367,6 +367,13 @@ public final class HomeService {
         }));
     }
 
+    public void clearTransient(UUID playerId) {
+        if (playerId == null) return;
+        backCache.remove(playerId);
+        teleporting.remove(playerId);
+        internalTeleports.remove(playerId);
+    }
+
     public void recordBack(UUID owner, Location location) {
         if (owner == null || location == null || location.getWorld() == null) return;
         BackLocation back = new BackLocation(location.getWorld().getUID().toString(), location.getX(),
