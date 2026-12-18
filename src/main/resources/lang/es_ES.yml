@@ -44,6 +44,18 @@ cleanup:
   too-many: "<red>La vista previa supera el máximo seguro de <white><limit></white> entidades. Reduce el alcance o divide la limpieza."
   preview-limit: "<yellow>Vista previa detenida por el límite seguro: <white><limit></white> candidatos o <white><scanned></white> entidades inspeccionadas. Reduce el área o las categorías y vuelve a previsualizar."
 commands:
+  home:
+    description: "Teletranspórtate a uno de tus hogares guardados."
+    usage: "/home [nombre|list|favorite <nombre>]"
+  sethome:
+    description: "Guarda tu ubicación actual como hogar."
+    usage: "/sethome [nombre]"
+  delhome:
+    description: "Elimina uno de tus hogares guardados."
+    usage: "/delhome <nombre>"
+  renamehome:
+    description: "Cambia el nombre de uno de tus hogares."
+    usage: "/renamehome <actual> <nuevo>"
   minion:
     description: "Administra tus minions virtuales y recoge su producción."
     usage: "/minion [place|list|pause|resume|collect|refuel|upgrade|remove|help]"
