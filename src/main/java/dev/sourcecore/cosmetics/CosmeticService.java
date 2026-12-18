@@ -42,7 +42,7 @@ import java.util.logging.Level;
  */
 public final class CosmeticService implements Listener {
     public enum Type {
-        PREFIX, TAG, NAMECOLOR, CHATCOLOR, JOINMSG, QUITMSG, JOINTITLE
+        PREFIX, TAG, NAMECOLOR, CHATCOLOR, JOINMSG, QUITMSG, JOINTITLE, GLOW
     }
 
     public record Item(Type type, String id, String display, String value, String subtitle,
@@ -63,6 +63,7 @@ public final class CosmeticService implements Listener {
     private final SourceCorePlugin plugin;
     private volatile Map<Type, Map<String, Item>> catalog = Map.of();
     private final Map<UUID, Profile> profiles = new ConcurrentHashMap<>();
+    private final Set<UUID> appliedGlow = ConcurrentHashMap.newKeySet();
     private volatile String currency = "coins";
     private volatile boolean autoEquip;
     private volatile boolean running;
@@ -87,6 +88,10 @@ public final class CosmeticService implements Listener {
         running = false;
         generation++;
         HandlerList.unregisterAll(this);
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (appliedGlow.remove(player.getUniqueId()) && player.isGlowing()) player.setGlowing(false);
+        }
+        appliedGlow.clear();
         profiles.clear();
     }
 
@@ -198,7 +203,13 @@ public final class CosmeticService implements Listener {
             }
             return new Profile(owned, equipped);
         })).thenAccept(profile -> {
-            if (running && requestedGeneration == generation) profiles.put(owner, profile);
+            if (running && requestedGeneration == generation) {
+                profiles.put(owner, profile);
+                plugin.runSync(() -> {
+                    Player online = Bukkit.getPlayer(owner);
+                    if (online != null) applyGlow(online);
+                });
+            }
         });
     }
 
@@ -355,6 +366,7 @@ public final class CosmeticService implements Listener {
         Item quit = equippedItem(player.getUniqueId(), Type.QUITMSG);
         if (quit != null && visibleTo(player, quit)) event.setQuitMessage(Platform.legacy(plugin.localization().parse(quit.value(),
                 Placeholder.unparsed("player", player.getName()))));
+        appliedGlow.remove(player.getUniqueId());
         profiles.remove(player.getUniqueId());
     }
 
@@ -371,6 +383,18 @@ public final class CosmeticService implements Listener {
         String id = profile(owner).equippedId(type);
         Item item = id == null ? null : item(type, id);
         return item == null || !item.enabled() ? null : item;
+    }
+
+    private void applyGlow(Player player) {
+        Item glow = equippedItem(player.getUniqueId(), Type.GLOW);
+        if (glow != null && visibleTo(player, glow)) {
+            if (!player.isGlowing()) {
+                player.setGlowing(true);
+                appliedGlow.add(player.getUniqueId());
+            }
+        } else if (appliedGlow.remove(player.getUniqueId()) && player.isGlowing()) {
+            player.setGlowing(false);
+        }
     }
 
     private static Type parseType(String raw) {
