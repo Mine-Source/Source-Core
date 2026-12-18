@@ -1,6 +1,9 @@
 package dev.sourcecore.minion;
 
 import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.api.EconomyAccounts;
+import dev.sourcecore.api.SourceCoreApi.EconomyEscrow;
+import dev.sourcecore.api.SourceCoreApi.EconomyOperationResult;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
@@ -53,7 +56,6 @@ public final class MinionService {
         if (owner == null || type == null || !owner.isOnline()) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid minion owner or type."));
         }
-        // Capture only immutable location data on the server thread; never retain World/Chunk references.
         if (!org.bukkit.Bukkit.isPrimaryThread()) {
             return CompletableFuture.failedFuture(new IllegalStateException("Minions must be placed from the server thread."));
         }
@@ -68,40 +70,139 @@ public final class MinionService {
                 plugin.configs().get("minions.yml").getInt("production.interval-seconds", 300)));
         int amount = Math.max(1, Math.min(64,
                 plugin.configs().get("minions.yml").getInt("production.amount-per-cycle", 1)));
+        String currency = plugin.configs().get("minions.yml").getString("costs.currency",
+                plugin.api().economy().defaultCurrency());
+        java.math.BigDecimal cost;
+        try {
+            cost = new java.math.BigDecimal(plugin.configs().get("minions.yml")
+                    .getString("costs." + type.name().toLowerCase(Locale.ROOT), "1000"));
+            if (cost.signum() <= 0) throw new NumberFormatException("cost must be positive");
+        } catch (RuntimeException invalid) {
+            return CompletableFuture.failedFuture(new IllegalStateException("Minion purchase price is invalid."));
+        }
+        if (plugin.api().economy().currency(currency).isEmpty()) {
+            return CompletableFuture.failedFuture(new IllegalStateException("Minion currency is not registered."));
+        }
+
         long now = System.currentTimeMillis();
         String id = UUID.randomUUID().toString();
+        String purchaseId = UUID.randomUUID().toString();
+        String escrowId = "minion-purchase:" + purchaseId;
         return plugin.database().transaction(connection -> {
-            try (PreparedStatement count = connection.prepareStatement(
-                    "SELECT COUNT(*) FROM sourcecore_minions WHERE owner=? AND enabled=1")) {
-                count.setString(1, ownerId.toString());
-                try (ResultSet rows = count.executeQuery()) {
-                    if (rows.next() && rows.getInt(1) >= maximum) {
-                        throw new SQLException("Has alcanzado el límite de minions.");
-                    }
-                }
-            }
             try (PreparedStatement insert = connection.prepareStatement(
-                    "INSERT INTO sourcecore_minions(id,owner,world,x,y,z,type,level,interval_seconds,resource,"
-                            + "amount_per_cycle,last_processed_cycle,enabled,created_at,updated_at)"
-                            + " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)")) {
-                insert.setString(1, id);
+                    "INSERT INTO sourcecore_minion_purchases(purchase_id,owner,minion_id,type,currency,amount,"
+                            + "escrow_id,state,created_at,updated_at,last_error) VALUES(?,?,?,?,?,?,?,'PREPARED',?,?,NULL)")) {
+                insert.setString(1, purchaseId);
                 insert.setString(2, ownerId.toString());
-                insert.setString(3, worldId);
-                insert.setInt(4, x);
-                insert.setInt(5, y);
-                insert.setInt(6, z);
-                insert.setString(7, type.name());
-                insert.setInt(8, 1);
-                insert.setInt(9, interval);
-                insert.setString(10, type.output().name());
-                insert.setInt(11, amount);
-                insert.setLong(12, Math.max(0, (now - now) / (interval * 1000L)));
-                insert.setLong(13, now);
-                insert.setLong(14, now);
+                insert.setString(3, id);
+                insert.setString(4, type.name());
+                insert.setString(5, currency);
+                insert.setString(6, cost.toPlainString());
+                insert.setString(7, escrowId);
+                insert.setLong(8, now);
+                insert.setLong(9, now);
                 insert.executeUpdate();
             }
-            return new Minion(id, ownerId, worldId, x, y, z, type, 1, interval, amount, 0, true, now);
+            return null;
+        }).thenCompose(ignored -> plugin.api().economy().reserve(escrowId,
+                EconomyAccounts.player(ownerId), currency, cost, "minion purchase " + type.name()))
+                .thenCompose(result -> {
+                    if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                        return markPurchase(purchaseId, "REFUNDED", "insufficient funds")
+                                .thenCompose(done -> CompletableFuture.failedFuture(
+                                        new IllegalStateException("Saldo insuficiente para comprar este minion.")));
+                    }
+                    return plugin.database().transaction(connection -> {
+                        try (PreparedStatement count = connection.prepareStatement(
+                                "SELECT COUNT(*) FROM sourcecore_minions WHERE owner=? AND enabled=1")) {
+                            count.setString(1, ownerId.toString());
+                            try (ResultSet rows = count.executeQuery()) {
+                                if (rows.next() && rows.getInt(1) >= maximum) {
+                                    throw new SQLException("Has alcanzado el límite de minions.");
+                                }
+                            }
+                        }
+                        try (PreparedStatement insert = connection.prepareStatement(
+                                "INSERT INTO sourcecore_minions(id,owner,world,x,y,z,type,level,interval_seconds,resource,"
+                                        + "amount_per_cycle,last_processed_cycle,enabled,created_at,updated_at)"
+                                        + " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)")) {
+                            insert.setString(1, id);
+                            insert.setString(2, ownerId.toString());
+                            insert.setString(3, worldId);
+                            insert.setInt(4, x);
+                            insert.setInt(5, y);
+                            insert.setInt(6, z);
+                            insert.setString(7, type.name());
+                            insert.setInt(8, 1);
+                            insert.setInt(9, interval);
+                            insert.setString(10, type.output().name());
+                            insert.setInt(11, amount);
+                            insert.setLong(12, 0);
+                            insert.setLong(13, now);
+                            insert.setLong(14, now);
+                            insert.executeUpdate();
+                        }
+                        try (PreparedStatement update = connection.prepareStatement(
+                                "UPDATE sourcecore_minion_purchases SET state='CREATED',updated_at=? "
+                                        + "WHERE purchase_id=? AND state='PREPARED'")) {
+                            update.setLong(1, System.currentTimeMillis());
+                            update.setString(2, purchaseId);
+                            if (update.executeUpdate() != 1) throw new SQLException("Minion purchase journal changed unexpectedly.");
+                        }
+                        return new Minion(id, ownerId, worldId, x, y, z, type, 1, interval, amount, 0, true, now);
+                    }).handle((minion, failure) -> {
+                        if (failure != null) {
+                            return refundPurchase(purchaseId, escrowId, failure).thenCompose(ignoredRefund ->
+                                    CompletableFuture.<Minion>failedFuture(unwrap(failure)));
+                        }
+                        return plugin.api().economy().settle(escrowId, EconomyAccounts.treasury(),
+                                "minion purchase " + type.name()).handle((settled, settlementFailure) -> {
+                            if (settlementFailure != null || settled == null) {
+                                plugin.getLogger().warning("Minion purchase " + purchaseId
+                                        + " is awaiting escrow settlement recovery.");
+                            } else {
+                                markPurchase(purchaseId, "COMPLETED", null).exceptionally(markFailure -> {
+                                    plugin.getLogger().warning("Could not finalize minion purchase journal " + purchaseId);
+                                    return null;
+                                });
+                            }
+                            return minion;
+                        });
+                    }).thenCompose(future -> future);
+                });
+    }
+
+    private CompletableFuture<Void> markPurchase(String purchaseId, String state, String error) {
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_minion_purchases SET state=?,updated_at=?,last_error=? WHERE purchase_id=?")) {
+                update.setString(1, state);
+                update.setLong(2, System.currentTimeMillis());
+                update.setString(3, error == null ? null : error.substring(0, Math.min(1000, error.length())));
+                update.setString(4, purchaseId);
+                update.executeUpdate();
+            }
+            return null;
         });
+    }
+
+    private CompletableFuture<Void> refundPurchase(String purchaseId, String escrowId, Throwable cause) {
+        return plugin.api().economy().escrow(escrowId).thenCompose(found -> {
+            if (found.isEmpty()) return markPurchase(purchaseId, "REFUNDED", cause.getMessage());
+            EconomyEscrow escrow = found.get();
+            if ("REFUNDED".equals(escrow.state())) return markPurchase(purchaseId, "REFUNDED", cause.getMessage());
+            if (!"HELD".equals(escrow.state())) {
+                return markPurchase(purchaseId, "MANUAL_REVIEW", "Unexpected escrow state: " + escrow.state());
+            }
+            return plugin.api().economy().refund(escrowId, "failed minion purchase")
+                    .thenCompose(result -> markPurchase(purchaseId, "REFUNDED", cause.getMessage()));
+        });
+    }
+
+    private static Throwable unwrap(Throwable failure) {
+        Throwable current = failure;
+        while (current.getCause() != null && current.getCause() != current) current = current.getCause();
+        return current;
     }
 
     public CompletableFuture<List<Minion>> list(UUID owner) {
