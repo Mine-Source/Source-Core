@@ -175,7 +175,7 @@ public final class CleanupModule extends AbstractModule {
                 plugin.getLogger().warning("performance.yml cleanup.auto.mobs contiene una categoría desconocida: " + raw);
             }
         }
-        String worldName = cfg().getString("cleanup.auto.world", "").trim();
+        String worldName = java.util.Objects.toString(cfg().getString("cleanup.auto.world", ""), "").trim();
         if (!worldName.isEmpty()) {
             World world = Bukkit.getWorld(worldName);
             if (world == null) {
