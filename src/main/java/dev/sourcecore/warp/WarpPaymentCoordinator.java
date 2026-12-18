@@ -370,26 +370,51 @@ public final class WarpPaymentCoordinator {
                     if (row.getInt(1) != 0) return null;
                 }
             }
-            BigDecimal currentEarnings;
+            String earningsCurrency;
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT owner_uuid,earnings FROM sourcecore_warp_player_warps WHERE name_key=?")) {
+                    "SELECT owner_uuid,earnings_currency FROM sourcecore_warp_player_warps WHERE name_key=?")) {
                 query.setString(1, operation.warp());
                 try (ResultSet row = query.executeQuery()) {
                     if (!row.next()) throw new SQLException("Paid player warp no longer exists; earnings need manual reconciliation.");
                     if (!beneficiaryOwner.toString().equals(row.getString(1))) {
                         throw new SQLException("Player-warp owner changed before payment statistics were applied.");
                     }
-                    String raw = row.getString(2);
-                    currentEarnings = raw == null || raw.isBlank() ? BigDecimal.ZERO : new BigDecimal(raw);
+                    earningsCurrency = row.getString(2);
+                }
+            }
+            BigDecimal currentEarnings = BigDecimal.ZERO;
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT amount FROM sourcecore_warp_player_earnings WHERE warp_id=? AND currency=?")) {
+                query.setString(1, "player-warp:" + operation.warp());
+                query.setString(2, operation.currency());
+                try (ResultSet row = query.executeQuery()) {
+                    if (row.next()) currentEarnings = new BigDecimal(row.getString(1));
                 }
             }
             BigDecimal next = currentEarnings.add(operation.amount());
             try (PreparedStatement update = connection.prepareStatement(
-                    "UPDATE sourcecore_warp_player_warps SET earnings=?,visits=visits+1,updated_at=? WHERE name_key=?")) {
-                update.setString(1, next.toPlainString());
-                update.setLong(2, System.currentTimeMillis());
-                update.setString(3, operation.warp());
-                if (update.executeUpdate() != 1) throw new SQLException("Could not update player warp earnings.");
+                    "INSERT INTO sourcecore_warp_player_earnings(warp_id,currency,amount) VALUES(?,?,?) "
+                            + "ON CONFLICT(warp_id,currency) DO UPDATE SET amount=excluded.amount")) {
+                update.setString(1, "player-warp:" + operation.warp());
+                update.setString(2, operation.currency());
+                update.setString(3, next.toPlainString());
+                update.executeUpdate();
+            }
+            if (operation.currency().equals(earningsCurrency)) {
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE sourcecore_warp_player_warps SET earnings=?,visits=visits+1,updated_at=? WHERE name_key=?")) {
+                    update.setString(1, next.toPlainString());
+                    update.setLong(2, System.currentTimeMillis());
+                    update.setString(3, operation.warp());
+                    if (update.executeUpdate() != 1) throw new SQLException("Could not update player warp earnings.");
+                }
+            } else {
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE sourcecore_warp_player_warps SET visits=visits+1,updated_at=? WHERE name_key=?")) {
+                    update.setLong(1, System.currentTimeMillis());
+                    update.setString(2, operation.warp());
+                    if (update.executeUpdate() != 1) throw new SQLException("Could not update player warp visits.");
+                }
             }
             try (PreparedStatement mark = connection.prepareStatement(
                     "UPDATE sourcecore_warp_payment_operations SET stats_applied=1,updated_at=? "
