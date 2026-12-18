@@ -490,7 +490,7 @@ public final class PlayerWarpsModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return List.of("set", "delete", "private", "public", "list").stream()
+            if (args.length == 1) return List.of("set", "delete", "private", "public", "price", "list").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
             return List.of();
         }
@@ -505,7 +505,7 @@ public final class PlayerWarpsModule implements Module {
                 List<String> names = new ArrayList<>();
                 try (PreparedStatement query = connection.prepareStatement(
                         "SELECT name,owner_name,visits FROM sourcecore_warp_player_warps "
-                                + "WHERE is_public=1 ORDER BY visits DESC,created_at DESC LIMIT 100");
+                                + "WHERE is_public=1 AND active=1 AND suspended=0 ORDER BY visits DESC,created_at DESC LIMIT 100");
                      ResultSet rows = query.executeQuery()) {
                     while (rows.next()) names.add(rows.getString(1) + " — " + rows.getString(2)
                             + " (visitas: " + rows.getLong(3) + ")");
