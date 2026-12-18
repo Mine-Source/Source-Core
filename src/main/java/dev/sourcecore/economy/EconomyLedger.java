@@ -6,6 +6,9 @@ import dev.sourcecore.api.SourceCoreApi.CurrencyInfo;
 import dev.sourcecore.storage.Database;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.Collection;
+import java.util.Optional;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -20,6 +23,29 @@ public final class EconomyLedger implements EconomyService {
     public EconomyLedger(Database database, EconomyCurrencyRegistry currencies) {
         this.database = java.util.Objects.requireNonNull(database, "database");
         this.currencies = java.util.Objects.requireNonNull(currencies, "currencies");
+    }
+
+
+    @Override
+    public Collection<CurrencyInfo> currencies() {
+        return currencies.all();
+    }
+
+    @Override
+    public Optional<CurrencyInfo> currency(String currencyId) {
+        return currencies.find(currencyId);
+    }
+
+    @Override
+    public String defaultCurrency() {
+        return currencies.defaultCurrency();
+    }
+
+    @Override
+    public String format(String currencyId, BigDecimal amount) {
+        CurrencyInfo currency = currencies.require(currencyId);
+        if (amount == null) throw new IllegalArgumentException("Amount cannot be null.");
+        return currency.symbol() + amount.setScale(currency.decimals(), RoundingMode.HALF_UP).toPlainString();
     }
 
     @Override
