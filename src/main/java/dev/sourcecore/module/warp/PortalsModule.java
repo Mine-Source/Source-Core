@@ -414,9 +414,14 @@ public final class PortalsModule implements Module {
             sender.sendMessage(Component.text("Región fuera de los límites permitidos.", NamedTextColor.RED));
             return;
         }
+        String portalCurrency = plugin.configs().get("warps.yml").getString("economy.currency", "coins");
+        portalCurrency = portalCurrency == null ? null : portalCurrency.trim().toLowerCase(Locale.ROOT);
+        if (portalCurrency == null || !portalCurrency.matches("[a-z0-9_-]{1,32}")) {
+            sender.sendMessage(Component.text("La moneda de warps no está configurada correctamente.", NamedTextColor.RED));
+            return;
+        }
         Portal portal = new Portal(name, world, minX, minY, minZ, maxX, maxY, maxZ, "SPAWN", "",
-                null, null, null, null, null, null, true, 3, "", "0",
-                plugin.configs().get("warps.yml").getString("economy.currency", "coins"),
+                null, null, null, null, null, null, true, 3, "", "0", portalCurrency,
                 false, false, "NONE", "", "", "EDGES", 1, "", "", 1f, 1f, "");
         save(sender, portal, false);
     }
