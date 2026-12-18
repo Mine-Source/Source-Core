@@ -65,6 +65,7 @@ permissions:
       sourcecore.diagnose: true
       sourcecore.cleanup: true
       sourcecore.alerts: true
+      sourcecore.audit: true
       sourcecore.language: true
       sourcecore.protection.bypass: true
       sourcecore.afk.exempt: true
