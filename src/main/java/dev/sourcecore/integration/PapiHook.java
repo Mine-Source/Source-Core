@@ -35,7 +35,8 @@ public final class PapiHook extends PlaceholderExpansion {
                                   String minionsActive, String minionsStored, String cosmeticPrefix,
                                   String cosmeticTag, String cosmeticNameColor, String cosmeticChatColor,
                                   String cosmeticJoinMessage, String cosmeticQuitMessage,
-                                  String cosmeticJoinTitle, String cosmeticGlow) {
+                                  String cosmeticJoinTitle, String cosmeticGlow, String cosmeticParticle,
+                                  String cosmeticArrowTrail) {
     }
 
     private final SourceCorePlugin plugin;
@@ -118,9 +119,12 @@ public final class PapiHook extends PlaceholderExpansion {
             String cosmeticQuitMessage = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.QUITMSG);
             String cosmeticJoinTitle = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.JOINTITLE);
             String cosmeticGlow = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.GLOW);
+            String cosmeticParticle = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.PARTICLE);
+            String cosmeticArrowTrail = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.ARROWTRAIL);
             next.put(id, new PlayerSnapshot(afkValue, idle, ping, playtime, god, language, sounds,
                     minionCount, minionActive, minionStored, cosmeticPrefix, cosmeticTag, cosmeticNameColor,
-                    cosmeticChatColor, cosmeticJoinMessage, cosmeticQuitMessage, cosmeticJoinTitle, cosmeticGlow));
+                    cosmeticChatColor, cosmeticJoinMessage, cosmeticQuitMessage, cosmeticJoinTitle, cosmeticGlow,
+                    cosmeticParticle, cosmeticArrowTrail));
         }
         playerSnapshots = Map.copyOf(next);
 
@@ -169,6 +173,8 @@ public final class PapiHook extends PlaceholderExpansion {
             case "cosmetics_quitmsg" -> snapshot.cosmeticQuitMessage();
             case "cosmetics_jointitle" -> snapshot.cosmeticJoinTitle();
             case "cosmetics_glow" -> snapshot.cosmeticGlow();
+            case "cosmetics_particle" -> snapshot.cosmeticParticle();
+            case "cosmetics_arrowtrail" -> snapshot.cosmeticArrowTrail();
             default -> null;
         };
     }
