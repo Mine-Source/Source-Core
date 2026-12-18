@@ -246,6 +246,40 @@ public final class CosmeticService implements Listener {
         }).thenCompose(changed -> refresh(player).thenApply(ignored -> changed));
     }
 
+    public CompletableFuture<Boolean> grant(UUID owner, Item item) {
+        if (owner == null || item == null) return CompletableFuture.completedFuture(false);
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT OR IGNORE INTO sourcecore_cosmetics_owned(owner_uuid,cosmetic_type,cosmetic_id,created_at) VALUES(?,?,?,?)")) {
+                insert.setString(1, owner.toString());
+                insert.setString(2, item.type().name());
+                insert.setString(3, item.id());
+                insert.setLong(4, System.currentTimeMillis());
+                return insert.executeUpdate() > 0;
+            }
+        }).thenCompose(changed -> refresh(owner).thenApply(ignored -> changed));
+    }
+
+    public CompletableFuture<Boolean> revoke(UUID owner, Item item) {
+        if (owner == null || item == null) return CompletableFuture.completedFuture(false);
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement deleteEquipped = connection.prepareStatement(
+                    "DELETE FROM sourcecore_cosmetics_equipped WHERE owner_uuid=? AND cosmetic_type=? AND cosmetic_id=?")) {
+                deleteEquipped.setString(1, owner.toString());
+                deleteEquipped.setString(2, item.type().name());
+                deleteEquipped.setString(3, item.id());
+                deleteEquipped.executeUpdate();
+            }
+            try (PreparedStatement deleteOwned = connection.prepareStatement(
+                    "DELETE FROM sourcecore_cosmetics_owned WHERE owner_uuid=? AND cosmetic_type=? AND cosmetic_id=?")) {
+                deleteOwned.setString(1, owner.toString());
+                deleteOwned.setString(2, item.type().name());
+                deleteOwned.setString(3, item.id());
+                return deleteOwned.executeUpdate() > 0;
+            }
+        }).thenCompose(changed -> refresh(owner).thenApply(ignored -> changed));
+    }
+
     private static void equipWithin(java.sql.Connection connection, UUID owner, Item item) throws java.sql.SQLException {
         try (PreparedStatement upsert = connection.prepareStatement(
                 "INSERT INTO sourcecore_cosmetics_equipped(owner_uuid,cosmetic_type,cosmetic_id,updated_at) VALUES(?,?,?,?) "
