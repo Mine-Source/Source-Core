@@ -294,6 +294,7 @@ public final class SocialChatModule implements Module, Listener {
         private MailCommand() { super(plugin, "mail", "sourcecore.chat.mail"); }
 
         private record MailEntry(long id, String sender, String recipient, String message, long createdAt, Long readAt) { }
+        private record MailSendResult(long id, UUID recipientId) { }
 
         @Override
         protected void run(CommandSender sender, String label, String[] args) {
@@ -345,7 +346,7 @@ public final class SocialChatModule implements Module, Listener {
             }
             recipientFuture.thenCompose(found -> {
                 if (found.isEmpty() || found.get().uuid().equals(senderId)) {
-                    return java.util.concurrent.CompletableFuture.completedFuture(-1L);
+                    return java.util.concurrent.CompletableFuture.completedFuture(new MailSendResult(-1L, null));
                 }
                 UUID recipientId = found.get().uuid();
                 String safeRecipientName = found.get().name();
@@ -374,19 +375,18 @@ public final class SocialChatModule implements Module, Listener {
                             return keys.getLong(1);
                         }
                     }
-                }).thenApply(id -> {
-                    if (id > 0) {
-                        Player recipient = Bukkit.getPlayer(recipientId);
-                        if (recipient != null && recipient.isOnline()) plugin.runSync(() ->
-                                recipient.sendMessage(Component.text("Tienes un nuevo correo de " + senderName + ". Usa /mail inbox.", NamedTextColor.GOLD)));
-                    }
-                    return id;
-                });
-            }).whenComplete((id, failure) -> plugin.runSync(() -> {
+                }).thenApply(id -> new MailSendResult(id, recipientId));
+            }).whenComplete((result, failure) -> plugin.runSync(() -> {
                 if (failure != null) sender.sendMessage(Component.text("No se pudo enviar el correo.", NamedTextColor.RED));
-                else if (id == null || id == -1L) sender.sendMessage(Component.text("No se encontró ese jugador en el historial del servidor.", NamedTextColor.RED));
-                else if (id == -2L) sender.sendMessage(Component.text("El destinatario tiene 100 mensajes sin leer.", NamedTextColor.RED));
-                else sender.sendMessage(Component.text("Correo #" + id + " enviado.", NamedTextColor.GREEN));
+                else if (result == null || result.id() == -1L) sender.sendMessage(Component.text("No se encontró ese jugador en el historial del servidor.", NamedTextColor.RED));
+                else if (result.id() == -2L) sender.sendMessage(Component.text("El destinatario tiene 100 mensajes sin leer.", NamedTextColor.RED));
+                else {
+                    sender.sendMessage(Component.text("Correo #" + result.id() + " enviado.", NamedTextColor.GREEN));
+                    Player recipient = result.recipientId() == null ? null : Bukkit.getPlayer(result.recipientId());
+                    if (recipient != null && recipient.isOnline()) {
+                        recipient.sendMessage(Component.text("Tienes un nuevo correo de " + senderName + ". Usa /mail inbox.", NamedTextColor.GOLD));
+                    }
+                }
             }));
         }
 
@@ -431,6 +431,7 @@ public final class SocialChatModule implements Module, Listener {
             long id = parseId(player, args[1]);
             if (id <= 0) return;
             UUID owner = player.getUniqueId();
+            String playerName = player.getName();
             plugin.database().transaction(connection -> {
                 try (PreparedStatement query = connection.prepareStatement(
                         "SELECT sender_name,message,created_at FROM sourcecore_chat_mail "
@@ -439,7 +440,7 @@ public final class SocialChatModule implements Module, Listener {
                     query.setString(2, owner.toString());
                     try (ResultSet row = query.executeQuery()) {
                         if (!row.next()) return null;
-                        MailEntry entry = new MailEntry(id, row.getString(1), player.getName(),
+                        MailEntry entry = new MailEntry(id, row.getString(1), playerName,
                                 row.getString(2), row.getLong(3), System.currentTimeMillis());
                         try (PreparedStatement update = connection.prepareStatement(
                                 "UPDATE sourcecore_chat_mail SET read_at=COALESCE(read_at,?) WHERE id=? AND recipient_uuid=?")) {
