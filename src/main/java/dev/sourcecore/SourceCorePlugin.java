@@ -13,6 +13,7 @@ import dev.sourcecore.core.ModuleManager;
 import dev.sourcecore.core.ServiceRegistry;
 import dev.sourcecore.economy.EconomyLegacyImporter;
 import dev.sourcecore.warp.WarpLegacyImporter;
+import dev.sourcecore.warp.WarpPaymentCoordinator;
 import dev.sourcecore.performance.PerformanceBudget;
 import dev.sourcecore.gui.MenuManager;
 import dev.sourcecore.integration.PapiHook;
@@ -81,6 +82,7 @@ public final class SourceCorePlugin extends JavaPlugin {
     private ConfigManager configs;
     private Database database;
     private AuditService audit;
+    private WarpPaymentCoordinator warpPayments;
     private Localization localization;
     private Messenger messenger;
     private PlayerService players;
@@ -222,9 +224,18 @@ public final class SourceCorePlugin extends JavaPlugin {
 
         refreshEconomyPolicy();
         api = new SourceCoreApiImpl(this);
+        warpPayments = new WarpPaymentCoordinator(this);
         registerCoreServices();
         commands.register("core", new SourceCoreCommand(this));
         modules.reconcile();
+        if (modules.isActive("economy")) {
+            warpPayments.recover().whenComplete((count, failure) -> {
+                if (failure != null) getLogger().log(Level.SEVERE, "Paid warp payment recovery failed.", failure);
+                else if (count != null && count > 0) getLogger().info("Paid warp operations recovered: " + count);
+            });
+        } else {
+            getLogger().warning("Economy is disabled; paid warp escrow recovery is deferred until the Economy module is enabled.");
+        }
 
         getServer().getServicesManager().register(SourceCoreApi.class, api, this, ServicePriority.Normal);
 
@@ -438,6 +449,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         services.register(ConfigManager.class, configs, "core");
         services.register(Database.class, database, "core");
         services.register(AuditService.class, audit, "core");
+        services.register(WarpPaymentCoordinator.class, warpPayments, "core");
         services.register(Localization.class, localization, "core");
         services.register(Messenger.class, messenger, "core");
         services.register(PlayerService.class, players, "core");
