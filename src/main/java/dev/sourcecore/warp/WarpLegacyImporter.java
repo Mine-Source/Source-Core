@@ -195,6 +195,7 @@ public final class WarpLegacyImporter {
                             float yaw = rows.getFloat(6);
                             float pitch = rows.getFloat(7);
                             if (key == null || key.isBlank() || key.length() > 80
+                                    || !(key.equals("global") || key.startsWith("world:") || key.startsWith("group:"))
                                     || key.chars().anyMatch(Character::isISOControl)
                                     || world == null || world.isBlank() || world.length() > 64
                                     || world.chars().anyMatch(Character::isISOControl)
