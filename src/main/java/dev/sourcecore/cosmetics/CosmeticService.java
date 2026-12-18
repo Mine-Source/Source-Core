@@ -93,7 +93,7 @@ public final class CosmeticService implements Listener {
         running = true;
         CosmeticLegacyImporter.importCatalog(plugin);
         reload();
-        legacyImport = CosmeticLegacyImporter.importPlayers(plugin, this).handle((count, failure) -> null);
+        legacyImport = CosmeticLegacyImporter.importPlayers(plugin, this).thenApply(count -> (Void) null);
         Bukkit.getPluginManager().registerEvents(this, plugin);
         for (Player player : Bukkit.getOnlinePlayers()) refresh(player.getUniqueId());
     }
@@ -299,31 +299,34 @@ public final class CosmeticService implements Listener {
         if (item == null || !item.enabled() || !visibleTo(player, item)) return CompletableFuture.failedFuture(
                 new IllegalArgumentException("Cosmetic is unavailable or not permitted."));
         UUID owner = player.getUniqueId();
-        if (owns(owner, item)) return CompletableFuture.completedFuture(EconomyOperationResult.ALREADY_APPLIED);
-        String operationId = "cosmetic-buy:" + owner + ":" + item.type().name().toLowerCase(Locale.ROOT) + ":" + item.id();
-        CompletableFuture<EconomyOperationResult> payment;
-        if (item.price().signum() == 0) {
-            payment = CompletableFuture.completedFuture(EconomyOperationResult.APPLIED);
-        } else {
-            payment = plugin.api().economy().transfer(EconomyAccounts.player(owner), EconomyAccounts.treasury(),
-                    currency, item.price(), operationId, "Cosmetic purchase " + item.type() + "/" + item.id());
-        }
-        return payment.thenCompose(result -> {
-            if (result != EconomyOperationResult.APPLIED && result != EconomyOperationResult.ALREADY_APPLIED) {
-                return CompletableFuture.completedFuture(result);
+        // Do not charge until the one-time legacy ownership import has completed successfully.
+        return refresh(owner).thenCompose(ignored -> {
+            if (owns(owner, item)) return CompletableFuture.completedFuture(EconomyOperationResult.ALREADY_APPLIED);
+            String operationId = "cosmetic-buy:" + owner + ":" + item.type().name().toLowerCase(Locale.ROOT) + ":" + item.id();
+            CompletableFuture<EconomyOperationResult> payment;
+            if (item.price().signum() == 0) {
+                payment = CompletableFuture.completedFuture(EconomyOperationResult.APPLIED);
+            } else {
+                payment = plugin.api().economy().transfer(EconomyAccounts.player(owner), EconomyAccounts.treasury(),
+                        currency, item.price(), operationId, "Cosmetic purchase " + item.type() + "/" + item.id());
             }
-            return plugin.database().transaction(connection -> {
-                try (PreparedStatement insert = connection.prepareStatement(
-                        "INSERT OR IGNORE INTO sourcecore_cosmetics_owned(owner_uuid,cosmetic_type,cosmetic_id,created_at) VALUES(?,?,?,?)")) {
-                    insert.setString(1, owner.toString());
-                    insert.setString(2, item.type().name());
-                    insert.setString(3, item.id());
-                    insert.setLong(4, System.currentTimeMillis());
-                    insert.executeUpdate();
+            return payment.thenCompose(result -> {
+                if (result != EconomyOperationResult.APPLIED && result != EconomyOperationResult.ALREADY_APPLIED) {
+                    return CompletableFuture.completedFuture(result);
                 }
-                if (autoEquip) equipWithin(connection, owner, item);
-                return result;
-            }).thenCompose(saved -> refresh(owner).thenApply(ignored -> saved));
+                return plugin.database().transaction(connection -> {
+                    try (PreparedStatement insert = connection.prepareStatement(
+                            "INSERT OR IGNORE INTO sourcecore_cosmetics_owned(owner_uuid,cosmetic_type,cosmetic_id,created_at) VALUES(?,?,?,?)")) {
+                        insert.setString(1, owner.toString());
+                        insert.setString(2, item.type().name());
+                        insert.setString(3, item.id());
+                        insert.setLong(4, System.currentTimeMillis());
+                        insert.executeUpdate();
+                    }
+                    if (autoEquip) equipWithin(connection, owner, item);
+                    return result;
+                }).thenCompose(saved -> refresh(owner).thenApply(ignoredRefresh -> saved));
+            });
         });
     }
 
