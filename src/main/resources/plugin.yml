@@ -43,6 +43,15 @@ permissions:
   sourcecore.chat.mail:
     description: Enviar y gestionar correo entre jugadores
     default: true
+  sourcecore.chat.channel:
+    description: Seleccionar y escribir en canales públicos
+    default: true
+  sourcecore.chat.channel.trade:
+    description: Leer y escribir en el canal de comercio
+    default: true
+  sourcecore.chat.channel.help:
+    description: Leer y escribir en el canal de ayuda
+    default: true
   sourcecore.chat.staff:
     description: Leer y enviar mensajes al chat privado del equipo
     default: op
