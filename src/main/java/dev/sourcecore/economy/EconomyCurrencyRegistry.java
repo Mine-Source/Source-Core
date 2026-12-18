@@ -43,13 +43,13 @@ public final class EconomyCurrencyRegistry {
             persisted = database.supply(connection -> {
                 List<CurrencyInfo> result = new ArrayList<>();
                 try (PreparedStatement statement = connection.prepareStatement(
-                        "SELECT id,name,symbol,decimals,start_balance,transferable,is_default "
+                        "SELECT id,name,symbol,decimals,start_balance,transferable,is_default,color "
                                 + "FROM sourcecore_economy_currencies ORDER BY id");
                      ResultSet rows = statement.executeQuery()) {
                     while (rows.next()) {
                         result.add(new CurrencyInfo(rows.getString(1), rows.getString(2), rows.getString(3),
                                 rows.getInt(4), new BigDecimal(rows.getString(5)),
-                                rows.getInt(6) != 0, rows.getInt(7) != 0));
+                                rows.getInt(6) != 0, rows.getInt(7) != 0, rows.getString(8)));
                     }
                 }
                 return result;
@@ -95,11 +95,13 @@ public final class EconomyCurrencyRegistry {
             int decimals = integer(row.get("decimals"), 2);
             BigDecimal start = decimal(row.get("start-balance"), BigDecimal.ZERO);
             boolean transferable = bool(row.get("transferable"), true);
+            String color = string(row.get("color"));
+            if (color.isBlank()) color = "&e";
             result.add(new CurrencyInfo(id, name, symbol, decimals, start, transferable,
-                    id.equals(configuredDefault)));
+                    id.equals(configuredDefault), color));
         }
         if (result.isEmpty()) {
-            result.add(new CurrencyInfo("coins", "Coins", "$", 2, new BigDecimal("100"), true, true));
+            result.add(new CurrencyInfo("coins", "Coins", "$", 2, new BigDecimal("100"), true, true, "&e"));
         }
         validateRegistry(result);
         if (result.stream().noneMatch(CurrencyInfo::isDefault)) {
@@ -136,6 +138,8 @@ public final class EconomyCurrencyRegistry {
             throw new SQLException("Invalid economy currency name: " + currency.id());
         if (currency.symbol() == null || currency.symbol().isBlank() || currency.symbol().length() > 6)
             throw new SQLException("Invalid economy currency symbol: " + currency.id());
+        if (currency.color() == null || currency.color().isBlank() || currency.color().length() > 32)
+            throw new SQLException("Invalid economy currency color: " + currency.id());
         if (currency.decimals() < 0 || currency.decimals() > 8)
             throw new SQLException("Invalid decimal precision for currency: " + currency.id());
         if (currency.startBalance() == null || currency.startBalance().signum() < 0
@@ -186,8 +190,8 @@ public final class EconomyCurrencyRegistry {
     private static void insert(java.sql.Connection connection, CurrencyInfo currency) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "INSERT INTO sourcecore_economy_currencies"
-                        + "(id,name,symbol,decimals,start_balance,transferable,is_default,updated_at)"
-                        + " VALUES(?,?,?,?,?,?,?,?)")) {
+                        + "(id,name,symbol,decimals,start_balance,transferable,is_default,updated_at,color)"
+                        + " VALUES(?,?,?,?,?,?,?,?,?)")) {
             statement.setString(1, currency.id());
             statement.setString(2, currency.name());
             statement.setString(3, currency.symbol());
@@ -196,6 +200,7 @@ public final class EconomyCurrencyRegistry {
             statement.setInt(6, currency.transferable() ? 1 : 0);
             statement.setInt(7, currency.isDefault() ? 1 : 0);
             statement.setLong(8, System.currentTimeMillis());
+            statement.setString(9, currency.color());
             statement.executeUpdate();
         }
     }
