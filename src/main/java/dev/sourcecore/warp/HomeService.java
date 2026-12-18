@@ -214,7 +214,9 @@ public final class HomeService {
 
     /** An unrelated teleport invalidates a pending home/back destination. */
     public void cancelPendingTeleport(UUID playerId) {
-        teleporting.remove(playerId);
+        if (!teleporting.remove(playerId)) return;
+        Player player = Bukkit.getPlayer(playerId);
+        if (player != null) plugin.messenger().error(player, "homes.teleport-cancelled");
     }
 
     public CompletableFuture<Boolean> setSpawn(Player player) {
