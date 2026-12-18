@@ -827,3 +827,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Staff command /cosmetics status <player-or-uuid> <type> <id> reads the newest purchase journal record and reports state, amount/currency, operation ID and last error.
 - The lookup is asynchronous and audit logged. It is diagnostic only; MANUAL_REVIEW rows remain blocked until a deliberate reconciliation procedure is implemented.
 - No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — audit hardening
+
+- Branch head before this checkpoint: 1ba6d57e426b61e294dae0023a0f20f6bc50c303. Re-fetch the branch ref before the next edit.
+- Shared AuditService is registered as a core-owned service, starts only after SQLite schema migration and stops before the database closes.
+- Auction bid successes/failures and favorite changes now append audit events. Audit history survives malformed actor UUID values and uses deterministic timestamp/id ordering.
+- No builds, tests, simulations or merges performed.
