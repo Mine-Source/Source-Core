@@ -271,6 +271,8 @@ public final class MailboxService implements Listener {
                 return;
             }
         } catch (RuntimeException | LinkageError error) {
+            stripTokens(player, Set.of(token));
+            savePlayer(player, "mailbox claim preparation rollback");
             plugin.getLogger().warning("Could not prepare mailbox inventory claim: " + error.getMessage());
             finish(player, deliveredTotal);
             return;
@@ -298,9 +300,7 @@ public final class MailboxService implements Listener {
                     }
                     int tagged = countToken(player, token) - baseline;
                     if (tagged < 0 || tagged > take || inserted != tagged) {
-                        plugin.getLogger().severe("Mailbox insertion could not be reconciled exactly; claim remains locked. owner="
-                                + owner + " row=" + row.id() + " token=" + token);
-                        retry(player, 1, null);
+                        quarantineAfterSave(player, row, token, "inventory insertion count was ambiguous", 0);
                         return;
                     }
                     if (!savePlayer(player, "mailbox item delivery")) {
@@ -321,6 +321,25 @@ public final class MailboxService implements Listener {
                     }
                     acknowledgeDelivery(player, row, token, tagged, rows, index, deliveredTotal, 0);
                 }));
+    }
+
+    private void quarantineAfterSave(Player player, Row row, String token, String reason, int attempt) {
+        UUID owner = player.getUniqueId();
+        if (!player.isOnline()) {
+            busy.remove(owner);
+            locked.remove(owner);
+            return;
+        }
+        if (savePlayer(player, "mailbox ambiguous delivery quarantine")) {
+            quarantined.add(owner);
+            busy.remove(owner);
+            locked.remove(owner);
+            plugin.getLogger().severe("Mailbox delivery quarantined for manual reconciliation. owner="
+                    + owner + " row=" + row.id() + " token=" + token + " reason=" + reason);
+            return;
+        }
+        Bukkit.getScheduler().runTaskLater(plugin,
+                () -> quarantineAfterSave(player, row, token, reason, attempt + 1), 20L);
     }
 
     private void retryPersist(Player player, Row row, String token, int amount,
