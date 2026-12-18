@@ -432,3 +432,6 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added audit entries for settings editor saves and failed writes, including category, affected files, setting IDs and outcome.
 
 - Extended audit coverage to confirmed optimization changes and manual MobStacking loaded-chunk scans.
+
+- Hardened minion upgrade/refuel retries so MANUAL_REVIEW journals cannot be replayed as new paid operations; new refuels are blocked while any prior manual-review fuel operation exists.
+- Minion collection now reports a quarantined MANUAL_REVIEW record explicitly instead of presenting an empty store as if nothing were pending.
