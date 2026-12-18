@@ -22,14 +22,31 @@ import java.util.UUID;
 /** Staff-managed public warps using the same safe, non-blocking teleport pipeline as homes. */
 public final class ServerWarpsModule implements Module {
     private final SourceCorePlugin plugin;
+    private volatile List<String> cachedNames = List.of();
 
     public ServerWarpsModule(SourceCorePlugin plugin) { this.plugin = plugin; }
+
+    private void refreshNames() {
+        plugin.database().supply(connection -> {
+            List<String> names = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT name FROM sourcecore_warp_server_warps ORDER BY name_key LIMIT 200");
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) names.add(rows.getString(1));
+            }
+            return List.copyOf(names);
+        }).whenComplete((names, failure) -> {
+            if (failure == null && names != null) cachedNames = names;
+            else plugin.getLogger().warning("Could not refresh the public warp name cache.");
+        });
+    }
 
     @Override public String id() { return "warps"; }
     @Override public Set<String> dependencies() { return Set.of("homes"); }
 
     @Override
     public void enable() {
+        refreshNames();
         plugin.commands().register(id(), new WarpCommand(), new WarpsCommand(),
                 new SetWarpCommand(), new DeleteWarpCommand());
     }
@@ -78,17 +95,8 @@ public final class ServerWarpsModule implements Module {
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
             if (args.length != 1) return List.of();
-            return plugin.database().supply(connection -> {
-                List<String> names = new ArrayList<>();
-                try (PreparedStatement query = connection.prepareStatement(
-                        "SELECT name FROM sourcecore_warp_server_warps ORDER BY name_key LIMIT 200")) {
-                    try (ResultSet rows = query.executeQuery()) {
-                        while (rows.next()) names.add(rows.getString(1));
-                    }
-                }
-                return names.stream().filter(name -> name.toLowerCase(Locale.ROOT)
-                        .startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
-            }).getNow(List.of());
+            return cachedNames.stream().filter(name -> name.toLowerCase(Locale.ROOT)
+                    .startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         }
     }
 
@@ -165,6 +173,7 @@ public final class ServerWarpsModule implements Module {
                 if (failure != null) player.sendMessage(Component.text("No se pudo guardar el warp.", NamedTextColor.RED));
                 else if (!Boolean.TRUE.equals(created)) player.sendMessage(Component.text("Ya existe un warp con ese nombre.", NamedTextColor.RED));
                 else {
+                    refreshNames();
                     player.sendMessage(Component.text("Warp '" + name + "' creado.", NamedTextColor.GREEN));
                     if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
                             "warp.create", key, "SUCCESS", "world=" + location.getWorld().getName());
@@ -193,6 +202,7 @@ public final class ServerWarpsModule implements Module {
                 if (failure != null) sender.sendMessage(Component.text("No se pudo eliminar el warp.", NamedTextColor.RED));
                 else if (deleted == 0) sender.sendMessage(Component.text("Ese warp no existe.", NamedTextColor.RED));
                 else {
+                    refreshNames();
                     sender.sendMessage(Component.text("Warp eliminado.", NamedTextColor.GREEN));
                     if (plugin.audit() != null) plugin.audit().record(sender instanceof Player player ? player.getUniqueId() : null,
                             sender.getName(), "warp.delete", key, "SUCCESS", "deleted");
