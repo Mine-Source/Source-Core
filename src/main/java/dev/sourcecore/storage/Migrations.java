@@ -405,7 +405,13 @@ public final class Migrations {
                             + "suggestion_id INTEGER NOT NULL REFERENCES sourcecore_suggestions(id) ON DELETE CASCADE,"
                             + "voter_uuid TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(suggestion_id,voter_uuid))",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_suggestion_votes_count "
-                            + "ON sourcecore_suggestion_votes(suggestion_id)"))
+                            + "ON sourcecore_suggestion_votes(suggestion_id)")),
+            new Migration(35, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_chat_ignores ("
+                            + "owner_uuid TEXT NOT NULL,ignored_uuid TEXT NOT NULL,created_at INTEGER NOT NULL,"
+                            + "PRIMARY KEY(owner_uuid,ignored_uuid),CHECK(owner_uuid<>ignored_uuid))",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_chat_ignores_ignored "
+                            + "ON sourcecore_chat_ignores(ignored_uuid,owner_uuid)"))
     );
 
     private Migrations() {
