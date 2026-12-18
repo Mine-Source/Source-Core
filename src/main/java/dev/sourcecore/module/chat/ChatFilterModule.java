@@ -29,15 +29,15 @@ public final class ChatFilterModule implements Module, Listener {
     private final SourceCorePlugin plugin;
     private final Set<UUID> bypass = ConcurrentHashMap.newKeySet();
     private final ConcurrentHashMap<UUID, MessageState> messageStates = new ConcurrentHashMap<>();
-    private List<String> blockedWords = List.of();
-    private boolean enabled;
-    private boolean blockLinks;
-    private int maxLength;
-    private int capsThreshold;
-    private int capsMinLetters;
-    private long messageCooldown;
-    private long duplicateWindow;
-    private String blockedMessage;
+    private volatile List<String> blockedWords = List.of();
+    private volatile boolean enabled;
+    private volatile boolean blockLinks;
+    private volatile int maxLength;
+    private volatile int capsThreshold;
+    private volatile int capsMinLetters;
+    private volatile long messageCooldown;
+    private volatile long duplicateWindow;
+    private volatile String blockedMessage;
     private BukkitTask bypassRefreshTask;
 
     private record MessageState(String normalized, long lastSentAt) { }
