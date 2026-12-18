@@ -362,7 +362,20 @@ public final class Migrations {
             new Migration(31, List.of(
                     "CREATE TABLE IF NOT EXISTS sourcecore_legacy_imports ("
                             + "source_key TEXT PRIMARY KEY,imported_at INTEGER NOT NULL,imported_rows INTEGER NOT NULL,"
-                            + "source_path TEXT NOT NULL,source_fingerprint TEXT NOT NULL)"))
+                            + "source_path TEXT NOT NULL,source_fingerprint TEXT NOT NULL)")),
+            new Migration(32, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_reports ("
+                            + "id INTEGER PRIMARY KEY AUTOINCREMENT,reporter_uuid TEXT NOT NULL,reporter_name TEXT NOT NULL,"
+                            + "target_uuid TEXT NOT NULL,target_name TEXT NOT NULL,reason TEXT NOT NULL,description TEXT NOT NULL,"
+                            + "status TEXT NOT NULL DEFAULT 'OPEN',world TEXT,x REAL,y REAL,z REAL,"
+                            + "assigned_uuid TEXT,assigned_name TEXT,resolution TEXT,"
+                            + "created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_reports_status_created "
+                            + "ON sourcecore_reports(status,created_at DESC,id DESC)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_reports_target "
+                            + "ON sourcecore_reports(target_uuid,created_at DESC)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_reports_reporter_status "
+                            + "ON sourcecore_reports(reporter_uuid,status,created_at DESC)"))
     );
 
     private Migrations() {
