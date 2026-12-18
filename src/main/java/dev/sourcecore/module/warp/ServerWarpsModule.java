@@ -23,6 +23,7 @@ import java.util.UUID;
 public final class ServerWarpsModule implements Module {
     private final SourceCorePlugin plugin;
     private volatile List<String> cachedNames = List.of();
+    private volatile boolean active;
 
     public ServerWarpsModule(SourceCorePlugin plugin) { this.plugin = plugin; }
 
@@ -36,7 +37,7 @@ public final class ServerWarpsModule implements Module {
             }
             return List.copyOf(names);
         }).whenComplete((names, failure) -> {
-            if (failure == null && names != null) cachedNames = names;
+            if (active && failure == null && names != null) cachedNames = names;
             else plugin.getLogger().warning("Could not refresh the public warp name cache.");
         });
     }
@@ -46,6 +47,7 @@ public final class ServerWarpsModule implements Module {
 
     @Override
     public void enable() {
+        active = true;
         refreshNames();
         plugin.commands().register(id(), new WarpCommand(), new WarpsCommand(),
                 new SetWarpCommand(), new DeleteWarpCommand());
@@ -53,6 +55,8 @@ public final class ServerWarpsModule implements Module {
 
     @Override
     public void disable() {
+        active = false;
+        cachedNames = List.of();
         plugin.commands().unregisterAll(id());
     }
 
