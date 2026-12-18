@@ -47,6 +47,12 @@ commands:
   back:
     description: "Vuelve a tu ubicación anterior."
     usage: "/back"
+  spawn:
+    description: "Viaja al punto de aparición de este mundo."
+    usage: "/spawn"
+  setspawn:
+    description: "Establece el punto de aparición de este mundo."
+    usage: "/setspawn"
   home:
     description: "Teletranspórtate a uno de tus hogares guardados."
     usage: "/home [nombre|list|favorite <nombre>]"
