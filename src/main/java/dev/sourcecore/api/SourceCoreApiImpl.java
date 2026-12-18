@@ -1,6 +1,7 @@
 package dev.sourcecore.api;
 
 import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.cosmetics.CosmeticService;
 import dev.sourcecore.economy.EconomyLedger;
 import dev.sourcecore.economy.EconomyCurrencyRegistry;
 import dev.sourcecore.economy.MailboxService;
@@ -56,6 +57,42 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
             return service == null
                     ? CompletableFuture.failedFuture(new IllegalStateException("The Economy mailbox module is not active."))
                     : service.pendingCount(owner);
+        }
+    };
+
+    private final CosmeticsService cosmetics = new CosmeticsService() {
+        private CosmeticService service() {
+            return plugin.services().find(CosmeticService.class).orElse(null);
+        }
+
+        private CosmeticService.Type type(String raw) {
+            if (raw == null) return null;
+            try { return CosmeticService.Type.valueOf(raw.trim().toUpperCase(java.util.Locale.ROOT)); }
+            catch (IllegalArgumentException invalid) { return null; }
+        }
+
+        @Override
+        public Optional<CosmeticInfo> equipped(Player player, String rawType) {
+            CosmeticService service = service();
+            CosmeticService.Type type = type(rawType);
+            if (service == null || type == null || player == null) return Optional.empty();
+            return service.equipped(player, type).map(item -> new CosmeticInfo(
+                    item.type().name().toLowerCase(java.util.Locale.ROOT), item.id(), item.display(),
+                    item.value(), item.subtitle(), item.permission(), item.enabled()));
+        }
+
+        @Override
+        public boolean owns(UUID owner, String rawType, String id) {
+            CosmeticService service = service();
+            CosmeticService.Type type = type(rawType);
+            return service != null && type != null && service.owns(owner, type, id);
+        }
+
+        @Override
+        public String value(Player player, String rawType) {
+            CosmeticService service = service();
+            CosmeticService.Type type = type(rawType);
+            return service == null || type == null || player == null ? "" : service.value(player, type);
         }
     };
 
@@ -344,6 +381,11 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
     @Override
     public ItemDeliveryService itemDelivery() {
         return itemDelivery;
+    }
+
+    @Override
+    public CosmeticsService cosmetics() {
+        return cosmetics;
     }
 
     /** Internal module access to the transaction-scoped ledger implementation. */
