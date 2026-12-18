@@ -135,7 +135,7 @@ public final class CleanupModule extends AbstractModule {
 
     private void cancelAutomaticTasks() {
         if (autoTask != null) {
-            autoTask.cancel();
+            cancelTask(autoTask);
             autoTask = null;
         }
         if (countdownTask != null) {
