@@ -11,6 +11,7 @@ import dev.sourcecore.util.Chunks;
 import dev.sourcecore.util.Durations;
 import net.kyori.adventure.text.Component;
 import org.bukkit.World;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.Collection;
@@ -191,6 +192,44 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
             return plugin.tracker().isPopulated();
         }
     };
+    private final PermissionService permissions = new PermissionService() {
+        @Override
+        public boolean has(CommandSender sender, String permission) {
+            return sender != null && permission != null && !permission.isBlank()
+                    && sender.hasPermission(permission.trim());
+        }
+
+        @Override
+        public boolean hasAny(CommandSender sender, Collection<String> permissions) {
+            if (sender == null || permissions == null || permissions.isEmpty()) {
+                return false;
+            }
+            for (String permission : permissions) {
+                if (has(sender, permission)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Override
+        public boolean hasAll(CommandSender sender, Collection<String> permissions) {
+            if (sender == null || permissions == null || permissions.isEmpty()) {
+                return false;
+            }
+            for (String permission : permissions) {
+                if (!has(sender, permission)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        @Override
+        public boolean isOperator(CommandSender sender) {
+            return sender != null && sender.isOp();
+        }
+    };
     private final UtilityService utilities = new UtilityService() {
         @Override
         public String formatDuration(long seconds) {
@@ -251,5 +290,10 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
     @Override
     public UtilityService utilities() {
         return utilities;
+    }
+
+    @Override
+    public PermissionService permissions() {
+        return permissions;
     }
 }
