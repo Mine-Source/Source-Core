@@ -343,6 +343,9 @@ gui:
       name: "<red>Mundos excluidos"
       lore: "<gray>Mundos excluidos: <white><count>\n<yellow>Selecciona para alternar."
   homes:
+    create:
+      name: "<green>Crear hogar"
+      lore: "<gray>Guarda tu ubicación actual."
     confirm-delete:
       title: "<dark_red>¿Eliminar el hogar <name>?"
       info:
