@@ -365,7 +365,8 @@ public final class BankModule implements Module {
         }
 
         private void openMembers(Player player) {
-            service.members(account.id(), player.getUniqueId()).whenComplete((list, failure) -> plugin.runSync(() -> {
+            service.members(account.id(), player.getUniqueId(),
+                    player.hasPermission("sourcecore.economy.bank.admin")).whenComplete((list, failure) -> plugin.runSync(() -> {
                 if (failure != null) showError(player, failure);
                 else new BankMembersMenu(player, account, list).open();
             }));
