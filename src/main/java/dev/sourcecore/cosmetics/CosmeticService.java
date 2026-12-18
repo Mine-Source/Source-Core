@@ -5,9 +5,9 @@ import dev.sourcecore.api.EconomyAccounts;
 import dev.sourcecore.api.SourceCoreApi.EconomyOperationResult;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
-import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import dev.sourcecore.util.Platform;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
@@ -19,7 +19,6 @@ import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.scheduler.BukkitTask;
 
 import java.math.BigDecimal;
 import java.sql.PreparedStatement;
@@ -68,7 +67,6 @@ public final class CosmeticService implements Listener {
     private volatile boolean autoEquip;
     private volatile boolean running;
     private volatile long generation;
-    private BukkitTask refreshTask;
 
     public CosmeticService(SourceCorePlugin plugin) {
         this.plugin = plugin;
@@ -80,19 +78,11 @@ public final class CosmeticService implements Listener {
         reload();
         Bukkit.getPluginManager().registerEvents(this, plugin);
         for (Player player : Bukkit.getOnlinePlayers()) refresh(player.getUniqueId());
-        // Bukkit player iteration stays on the server thread; each refresh moves SQL to the database executor.
-        refreshTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            for (Player player : Bukkit.getOnlinePlayers()) refresh(player.getUniqueId());
-        }, 1200L, 1200L);
     }
 
     public void stop() {
         running = false;
         generation++;
-        if (refreshTask != null) {
-            refreshTask.cancel();
-            refreshTask = null;
-        }
         HandlerList.unregisterAll(this);
         profiles.clear();
     }
@@ -292,20 +282,20 @@ public final class CosmeticService implements Listener {
                 Component main = plugin.localization().parse(title.value(), Placeholder.unparsed("player", player.getName()));
                 Component sub = title.subtitle().isBlank() ? Component.empty()
                         : plugin.localization().parse(title.subtitle(), Placeholder.unparsed("player", player.getName()));
-                player.showTitle(Title.title(main, sub));
+                player.sendTitle(Platform.legacy(main), Platform.legacy(sub), 10, 60, 10);
             }
         }));
         Item join = equippedItem(player.getUniqueId(), Type.JOINMSG);
-        if (join != null) event.joinMessage(plugin.localization().parse(join.value(),
-                Placeholder.unparsed("player", player.getName())));
+        if (join != null) event.setJoinMessage(Platform.legacy(plugin.localization().parse(join.value(),
+                Placeholder.unparsed("player", player.getName()))));
     }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
         Item quit = equippedItem(player.getUniqueId(), Type.QUITMSG);
-        if (quit != null) event.quitMessage(plugin.localization().parse(quit.value(),
-                Placeholder.unparsed("player", player.getName())));
+        if (quit != null) event.setQuitMessage(Platform.legacy(plugin.localization().parse(quit.value(),
+                Placeholder.unparsed("player", player.getName()))));
         profiles.remove(player.getUniqueId());
     }
 
