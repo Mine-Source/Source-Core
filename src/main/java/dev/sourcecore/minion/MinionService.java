@@ -565,14 +565,32 @@ public final class MinionService {
         long now = System.currentTimeMillis();
         long intervalMillis = minion.intervalSeconds() * 1000L;
         long dueCycles = 1L + Math.max(0L, now - minion.nextCycleAt()) / intervalMillis;
-        long cap = Math.max(1, Math.min(10_000, plugin.configs().get("minions.yml")
+        long catchupCap = Math.max(1, Math.min(10_000, plugin.configs().get("minions.yml")
                 .getLong("production.max-catchup-cycles", 288)));
         long perPass = Math.max(1, Math.min(24, plugin.configs().get("minions.yml")
                 .getLong("production.max-cycles-per-pass", 4)));
-        long cycles = Math.min(dueCycles, Math.min(cap, perPass));
-        if (cycles <= 0) return CompletableFuture.completedFuture(0);
-        return processCycle(minion, minion.lastProcessedCycle() + 1,
-                minion.lastProcessedCycle() + cycles);
+        long skippedCycles = Math.max(0L, dueCycles - catchupCap);
+        CompletableFuture<Boolean> skip = skippedCycles == 0
+                ? CompletableFuture.completedFuture(true)
+                : plugin.database().transaction(connection -> {
+                    try (PreparedStatement update = connection.prepareStatement(
+                            "UPDATE sourcecore_minions SET next_cycle_at=next_cycle_at+?,updated_at=? "
+                                    + "WHERE id=? AND enabled=1 AND last_processed_cycle=? AND next_cycle_at=?")) {
+                        update.setLong(1, Math.multiplyExact(skippedCycles, intervalMillis));
+                        update.setLong(2, System.currentTimeMillis());
+                        update.setString(3, minion.id());
+                        update.setLong(4, minion.lastProcessedCycle());
+                        update.setLong(5, minion.nextCycleAt());
+                        return update.executeUpdate() == 1;
+                    }
+                });
+        return skip.thenCompose(applied -> {
+            if (!applied) return CompletableFuture.completedFuture(0);
+            long cycles = Math.min(Math.min(dueCycles, catchupCap), perPass);
+            if (cycles <= 0) return CompletableFuture.completedFuture(0);
+            return processCycle(minion, minion.lastProcessedCycle() + 1,
+                    minion.lastProcessedCycle() + cycles);
+        });
     }
 
     private CompletableFuture<Integer> processCycle(Minion minion, long cycle, long target) {
