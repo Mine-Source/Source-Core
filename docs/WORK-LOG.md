@@ -428,3 +428,5 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added chronological index to the audit journal for recent-history queries and retention pruning.
 
 - Extended audit coverage to minion create/pause/resume/collect/refuel/upgrade/remove actions from both commands and GUI, including outcome and bounded non-sensitive context.
+
+- Added audit entries for settings editor saves and failed writes, including category, affected files, setting IDs and outcome.
