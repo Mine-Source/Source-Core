@@ -26,10 +26,19 @@ public final class AuctionBidCoordinator {
 
     private final SourceCorePlugin plugin;
     private final AuctionOperationJournal journal;
+    private final BigDecimal bidIncrementPercent;
+    private final long antiSnipeWindowMillis;
+    private final long antiSnipeExtendMillis;
+    private final int antiSnipeMaxExtensions;
 
     public AuctionBidCoordinator(SourceCorePlugin plugin) {
         this.plugin = plugin;
         this.journal = new AuctionOperationJournal(plugin);
+        org.bukkit.configuration.file.FileConfiguration config = plugin.configs().get("economy.yml");
+        this.bidIncrementPercent = boundedPercent(config.getString("auction-house.min-bid-increment-percent", "5"), new BigDecimal("5"));
+        this.antiSnipeWindowMillis = seconds(config.getLong("auction-house.anti-snipe.window-seconds", 120), 120);
+        this.antiSnipeExtendMillis = seconds(config.getLong("auction-house.anti-snipe.extend-seconds", 120), 120);
+        this.antiSnipeMaxExtensions = Math.max(0, Math.min(100, config.getInt("auction-house.anti-snipe.max-extensions", 10)));
     }
 
     public CompletableFuture<Boolean> bid(UUID bidder, String bidderName, long auctionId, BigDecimal rawAmount) {
@@ -164,11 +173,9 @@ public final class AuctionBidCoordinator {
                     extensions = row.getInt(1);
                 }
             }
-            long window = 120_000L;
-            long extension = 120_000L;
-            int maxExtensions = 10;
-            if (ends - now <= window && extensions < maxExtensions) {
-                ends = Math.addExact(ends, extension);
+            if (antiSnipeWindowMillis > 0 && antiSnipeExtendMillis > 0
+                    && ends - now <= antiSnipeWindowMillis && extensions < antiSnipeMaxExtensions) {
+                ends = Math.addExact(ends, antiSnipeExtendMillis);
                 extensions++;
             }
             try (PreparedStatement update = connection.prepareStatement(
@@ -237,7 +244,7 @@ public final class AuctionBidCoordinator {
         }
     }
 
-    private static void validateBid(Snapshot snapshot, UUID bidder, BigDecimal amount) {
+    private void validateBid(Snapshot snapshot, UUID bidder, BigDecimal amount) {
         if (!"ACTIVE".equals(snapshot.state()) || !"AUCTION".equals(snapshot.type())) {
             throw new IllegalArgumentException("Esta publicación no admite pujas.");
         }
@@ -246,12 +253,29 @@ public final class AuctionBidCoordinator {
         if (snapshot.bidder() != null && snapshot.currentEscrowId() == null) {
             throw new IllegalStateException("Esta subasta contiene una puja heredada cuyo depósito requiere reconciliación administrativa.");
         }
+        int decimals = plugin.api().economy().currency(snapshot.currency())
+                .orElseThrow(() -> new IllegalArgumentException("Moneda desconocida.")).decimals();
+        BigDecimal unit = BigDecimal.ONE.movePointLeft(decimals);
         BigDecimal minimum = snapshot.currentBid() == null ? snapshot.startPrice()
-                : snapshot.currentBid().add(snapshot.currentBid().multiply(new BigDecimal("0.05"))
-                        .max(BigDecimal.ONE.movePointLeft(Math.max(0, amount.scale()))));
+                : snapshot.currentBid().add(snapshot.currentBid().multiply(bidIncrementPercent)
+                        .divide(BigDecimal.valueOf(100), decimals, RoundingMode.CEILING).max(unit));
         if (amount.compareTo(minimum) < 0) {
             throw new IllegalArgumentException("La puja mínima es " + minimum.toPlainString() + ".");
         }
+    }
+
+    private static BigDecimal boundedPercent(String raw, BigDecimal fallback) {
+        try {
+            BigDecimal value = new BigDecimal(raw);
+            return value.signum() < 0 || value.compareTo(BigDecimal.valueOf(100)) > 0 ? fallback : value;
+        } catch (RuntimeException invalid) {
+            return fallback;
+        }
+    }
+
+    private static long seconds(long raw, long fallback) {
+        long value = raw < 0 ? fallback : Math.min(raw, 86_400L);
+        return Math.multiplyExact(value, 1000L);
     }
 
     private static BigDecimal decimal(String value) {
