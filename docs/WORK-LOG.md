@@ -827,3 +827,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Player-warp paid preparation rechecks that the warp is still public, active, unsuspended and owned by the beneficiary. Owner price/visibility edits and deletion are blocked while a visit is in progress.
 - Unresolved payment journals block a second charge for the same payer, warp and beneficiary.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Player-warp settlement accounting quarantine
+
+- If a player-warp payment reaches the ledger but its owner earnings/visit update cannot be applied, the journal transitions to MANUAL_REVIEW rather than retrying invisibly forever.
+- Staff can inspect the journal and retry the explicit settle/refund decision after correcting the underlying player-warp record. The exactly-once stats marker prevents duplicate earnings if the accounting transaction committed before an interrupted response.
+- No builds/tests/simulations run.
