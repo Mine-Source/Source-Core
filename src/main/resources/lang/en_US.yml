@@ -291,6 +291,7 @@ homes:
   deleted: "<green>Home <white><name></white> deleted."
   renamed: "<green>Home renamed to <white><name></white>."
   not-found: "<red>Home <white><name></white> was not found."
+  exists: "<red>You already have a home with that name."
   invalid-name: "<red>Invalid name. Use letters, numbers, hyphens or underscores (max 32)."
   limit-reached: "<red>You have reached your home limit."
   world-denied: "<red>You cannot save homes in this world."
