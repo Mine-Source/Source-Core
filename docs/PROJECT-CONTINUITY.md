@@ -233,3 +233,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - The separate queue cap `MAX_SCAN_QUEUE_CHUNKS=8192` remains in place. It bounds stored scan references, not the allocation/iteration cost of Bukkit's `World#getLoadedChunks()` array.
 - Next: inspect corrected-head CI and load-test artifact/transcript; if the two cows still do not merge, instrument the test fixture/command response and trace eligibility, scan enqueue, and merge counters before changing production logic. Then validate reward conservation, merge cancellation, max-stack remainder, and module disable/re-enable recovery.
 - No PRs merged; `main` unchanged.
+
+
+## Checkpoint 2026-12-18 — MobStacking spawn-reason probe
+- PR #20's corrected-head load test still failed at commit `8e9bbf616080a16956286c921361f291843726c9`. Artifact/log evidence: both cows were successfully summoned; after the scan completed, the exact stats were `Fusiones: 0 | criaturas absorbidas: 0 | cola: 0 | chunks por escanear: 0`. This confirms the earlier PersistenceRequired mismatch was not the only cause.
+- Code inspection found a test-path mismatch: `allowed-spawn-reasons` defaults to NATURAL and SPAWNER, while the CI fixture uses `/summon` (COMMAND). Manual scan is a separate path and its eligibility filters still reject persistent entities. The test's scan result did not expose enough information to prove which filter caused the zero merge.
+- New isolated CI experiment is committed to PR #20: `5c1713cd62613acdc0e0a74cdfaf3a9c318d4c5e` stages a copy of `limits.yml` and adds COMMAND only to that temporary test server's `mob-stacking.allowed-spawn-reasons`; `68ab6c16f6528b788f8309b0522a6d0d15c84d57` removes manual scanning from the test and checks the automatic CreatureSpawnEvent queue. Production defaults remain NATURAL and SPAWNER; `src/main/resources/limits.yml` is unchanged.
+- At checkpoint update time, PR #20 Actions for `68ab6c16...` were running/queued: Build and Release `50222566190`, load tests `50222566127` and `50222564030`. Check their final conclusions and artifacts before asserting the automatic spawn path works.
+- If this still fails, inspect the captured player command output and add bounded eligibility-rejection diagnostics (especially persistent state, spawn reason, and PDC keys) before changing production eligibility rules.
+- PR #21 exact head before this checkpoint: `20965288a94a2257e0ff39e2fd2ce5c1cb25f622`; Build and Release `50220449386` and simulated load `50220449415` succeeded. No PRs merged; `main` unchanged.
