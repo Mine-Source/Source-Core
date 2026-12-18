@@ -193,6 +193,10 @@ public final class PlayerWarpsModule implements Module {
             }
             final String currencyId = currency;
             String key = normalize(args[1]);
+            if (pendingVisits.stream().anyMatch(value -> value.endsWith(":" + key))) {
+                player.sendMessage(Component.text("Espera a que termine la visita pendiente antes de cambiar el precio.", NamedTextColor.RED));
+                return;
+            }
             String storedPrice = amount.toPlainString();
             plugin.database().transaction(connection -> {
                 try (PreparedStatement update = connection.prepareStatement(
