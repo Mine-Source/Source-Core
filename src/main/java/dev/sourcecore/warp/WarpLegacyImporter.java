@@ -380,7 +380,7 @@ public final class WarpLegacyImporter {
                     int featured = rows.getInt(15), cooldown = rows.getInt(16), maxUses = rows.getInt(17);
                     long visits = rows.getLong(18), created = rows.getLong(19);
                     int insecure = rows.getInt(20);
-                    if (name == null || !name.matches("[A-Za-z0-9_-]{1,48}")
+                    if (name == null || !name.matches("[\\p{L}\\p{N}_-]{1,48}")
                             || display == null || display.isBlank() || display.length() > 64
                             || description == null || description.length() > 256
                             || category == null || category.isBlank() || category.length() > 32
@@ -437,7 +437,7 @@ public final class WarpLegacyImporter {
                     int ratingSum = rows.getInt(22), ratingCount = rows.getInt(23), favorites = rows.getInt(24);
                     if (rawId == null || rawId.isBlank() || rawId.length() > 32
                             || ownerName == null || ownerName.isBlank() || ownerName.length() > 32
-                            || name == null || !name.matches("[A-Za-z0-9_-]{1,48}")
+                            || name == null || !name.matches("[\\p{L}\\p{N}_-]{1,48}")
                             || nameKey == null || !nameKey.equals(name.toLowerCase(Locale.ROOT))
                             || description == null || description.length() > 256
                             || category == null || category.isBlank() || category.length() > 32
@@ -446,7 +446,7 @@ public final class WarpLegacyImporter {
                             || !Double.isFinite(earnings) || earnings < 0
                             || (isPublic != 0 && isPublic != 1) || (active != 0 && active != 1)
                             || (suspended != 0 && suspended != 1) || visits < 0 || created <= 0
-                            || ratingSum < 0 || ratingCount < 0 || ratingSum > ratingCount * 5
+                            || ratingSum < 0 || ratingCount < 0 || (long) ratingSum > (long) ratingCount * 5L
                             || favorites < 0) {
                         throw new IllegalArgumentException("Invalid player warp fields.");
                     }
