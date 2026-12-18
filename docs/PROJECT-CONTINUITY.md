@@ -588,3 +588,5 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - WarpLegacyImporter reads the configured SourceWarp SQLite file from the legacy plugin folder in read-only mode, validates paths and home data, then transactionally imports sw_homes. Existing homes are not overwritten; invalid rows remain untouched in the legacy database.
 - The importer uses file/WAL SHA-256 fingerprints and does not automatically re-import a changed source file after a receipt exists. SourceWarp must be stopped for a stable migration snapshot.
 - Legacy home world identifiers are Bukkit world names; HomeService resolves them by UUID first, then by world name. No other Source-Warp domains have been migrated by this importer yet.
+
+- The legacy importer now includes sw_spawns (global, world and group entries) as well as homes. Migration 30 stores generic spawn_key rows. /spawn resolution order is configured permission group, current world UUID, legacy world name, global, then Bukkit's current-world spawn.
