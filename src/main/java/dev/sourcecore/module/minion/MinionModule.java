@@ -61,6 +61,7 @@ public final class MinionModule extends AbstractModule {
                 sender.sendMessage("§e/minion resume <id> §7- reanudar producción");
                 sender.sendMessage("§e/minion remove <id> §7- retirar un minion");
                 sender.sendMessage("§e/minion upgrade <id> §7- mejorar un minion");
+                sender.sendMessage("§e/minion collect <id> §7- recoger el almacenamiento");
                 return;
             }
             switch (args[0].toLowerCase(Locale.ROOT)) {
