@@ -337,6 +337,7 @@ tpa:
 homes:
   name-prompt: "home name"
   back-none: "<red>You do not have a previous location saved."
+  back-invalid-index: "<red>Invalid history index. Use /back <1-50>."
   spawn-not-set: "<red>This world does not have a configured spawn point yet."
   spawn-set: "<green>Spawn point updated: <white><key></white>."
   spawn-invalid-key: "<red>Invalid key. Use global or group:<group>."
