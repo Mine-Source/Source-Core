@@ -29,6 +29,7 @@ alerts:
   tps-critical: "<gray>TPS críticos: <red><tps></red> (media reciente)."
   tps-warn: "<gray>TPS bajos: <yellow><tps></yellow> (media reciente)."
 cleanup:
+  auto-warning: "<yellow>Limpieza automática en <white><seconds></white> segundos: hasta <white><count></white> entidades candidatas. Los objetos protegidos se conservarán."
   busy: "<red>Ya hay una limpieza en curso."
   done: "<green>Limpieza completada: <white><items></white> objetos y <white><mobs></white> mobs eliminados."
   expired: "<red>La confirmación expiró. Vuelve a solicitar la limpieza."
