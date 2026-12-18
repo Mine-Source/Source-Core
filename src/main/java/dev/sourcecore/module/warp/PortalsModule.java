@@ -183,6 +183,19 @@ public final class PortalsModule implements Module {
                 player.sendActionBar(Component.text("El mundo del portal no está cargado.", NamedTextColor.RED));
                 return;
             }
+            Destination resolved = destination;
+            String destinationType = portal.destType() == null ? "NONE" : portal.destType().toUpperCase(Locale.ROOT);
+            if ("SPAWN".equals(destinationType) || "WORLD_SPAWN".equals(destinationType)) {
+                Location spawn = world.getSpawnLocation();
+                resolved = new Destination(world.getName(), spawn.getX(), spawn.getY(), spawn.getZ(),
+                        spawn.getYaw(), spawn.getPitch(), "spawn", null);
+            }
+            if (resolved.permission() != null && !resolved.permission().isBlank()
+                    && !player.hasPermission(resolved.permission())) {
+                player.sendActionBar(Component.text("No tienes permiso para usar el destino del portal.", NamedTextColor.RED));
+                return;
+            }
+            final Destination target = resolved;
             HomeService homes = plugin.services().find(HomeService.class).orElse(null);
             if (homes == null) return;
             BigDecimal cost;
@@ -193,7 +206,7 @@ public final class PortalsModule implements Module {
             }
             if (cost.signum() < 0) return;
             if (cost.signum() == 0) {
-                teleport(player, portal, destination, world, homes, null);
+                teleport(player, portal, target, world, homes, null);
                 return;
             }
             String currency = plugin.configs().get("warps.yml").getString("economy.currency", "coins");
@@ -231,7 +244,7 @@ public final class PortalsModule implements Module {
                                 payments.refund(operationId, "could not begin portal teleport");
                                 return;
                             }
-                            teleport(player, portal, destination, world, homes, operationId, payments);
+                            teleport(player, portal, target, world, homes, operationId, payments);
                         }));
                     }));
         }));
