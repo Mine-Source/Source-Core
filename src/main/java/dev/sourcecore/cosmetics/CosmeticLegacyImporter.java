@@ -96,20 +96,29 @@ final class CosmeticLegacyImporter {
         if (plugins == null || !Files.isDirectory(plugins, LinkOption.NOFOLLOW_LINKS)) {
             return CompletableFuture.completedFuture(0);
         }
-        List<LegacyPlayer> players = new ArrayList<>();
+        List<LegacyYaml> sources = new ArrayList<>();
         for (String directory : List.of("SourceCosmetics", "SourceChat")) {
             Path root = plugins.resolve(directory).normalize();
             if (!root.startsWith(plugins) || Files.isSymbolicLink(root)
                     || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) continue;
             Path file = root.resolve("data.yml").normalize();
-            YamlConfiguration yaml = loadBounded(plugin, file);
-            if (yaml == null) continue;
-            ConfigurationSection section = yaml.getConfigurationSection("players");
+            LegacyYaml source = readLegacyYaml(plugin, file);
+            if (source != null) sources.add(source);
+        }
+        if (sources.isEmpty()) return CompletableFuture.completedFuture(0);
+
+        String sourceKey = "sourcecosmetics:player-data:" + sources.stream()
+                .map(source -> source.path().toString()).sorted().collect(java.util.stream.Collectors.joining("|"));
+        String fingerprint = fingerprint(sources);
+        List<LegacyPlayer> players = new ArrayList<>();
+        for (LegacyYaml source : sources) {
+            ConfigurationSection section = source.yaml().getConfigurationSection("players");
             if (section == null) continue;
             int scanned = 0;
             for (String rawUuid : section.getKeys(false)) {
                 if (++scanned > MAX_PLAYERS) {
-                    plugin.getLogger().warning(directory + "/data.yml exceeds the safe player import cap; remaining records stay in the legacy file.");
+                    plugin.getLogger().warning(source.path().getFileName()
+                            + " exceeds the safe player import cap; remaining records stay in the legacy file.");
                     break;
                 }
                 UUID owner;
@@ -142,38 +151,106 @@ final class CosmeticLegacyImporter {
                 }
             }
         }
-        if (players.isEmpty()) return CompletableFuture.completedFuture(0);
-        return plugin.database().transaction(connection -> {
-            int imported = 0;
-            try (PreparedStatement owned = connection.prepareStatement(
-                    "INSERT OR IGNORE INTO sourcecore_cosmetics_owned(owner_uuid,cosmetic_type,cosmetic_id,created_at) VALUES(?,?,?,?)");
-                 PreparedStatement equipped = connection.prepareStatement(
-                    "INSERT OR IGNORE INTO sourcecore_cosmetics_equipped(owner_uuid,cosmetic_type,cosmetic_id,updated_at) VALUES(?,?,?,?)")) {
-                long now = System.currentTimeMillis();
-                for (LegacyPlayer player : players) {
-                    for (Owned item : player.owned()) {
-                        owned.setString(1, player.owner().toString());
-                        owned.setString(2, item.type().name());
-                        owned.setString(3, item.id());
-                        owned.setLong(4, now);
-                        imported += owned.executeUpdate();
-                    }
-                    for (Owned item : player.equipped()) {
-                        equipped.setString(1, player.owner().toString());
-                        equipped.setString(2, item.type().name());
-                        equipped.setString(3, item.id());
-                        equipped.setLong(4, now);
-                        equipped.executeUpdate();
-                    }
+
+        return plugin.database().supply(connection -> {
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT fingerprint FROM sourcecore_cosmetics_imports WHERE source_key=?")) {
+                query.setString(1, sourceKey);
+                try (var row = query.executeQuery()) {
+                    return row.next() ? row.getString(1) : null;
                 }
             }
-            return imported;
+        }).thenCompose(existing -> {
+            if (existing != null) {
+                if (!existing.equals(fingerprint)) plugin.getLogger().warning(
+                        "Legacy cosmetics player data changed after its one-time import. Automatic re-import was skipped to avoid restoring deleted ownership.");
+                return CompletableFuture.completedFuture(0);
+            }
+            return plugin.database().transaction(connection -> {
+                try (PreparedStatement check = connection.prepareStatement(
+                        "SELECT fingerprint FROM sourcecore_cosmetics_imports WHERE source_key=?")) {
+                    check.setString(1, sourceKey);
+                    try (var row = check.executeQuery()) {
+                        if (row.next()) return 0;
+                    }
+                }
+                int imported = 0;
+                try (PreparedStatement owned = connection.prepareStatement(
+                        "INSERT OR IGNORE INTO sourcecore_cosmetics_owned(owner_uuid,cosmetic_type,cosmetic_id,created_at) VALUES(?,?,?,?)");
+                     PreparedStatement equipped = connection.prepareStatement(
+                        "INSERT OR IGNORE INTO sourcecore_cosmetics_equipped(owner_uuid,cosmetic_type,cosmetic_id,updated_at) VALUES(?,?,?,?)")) {
+                    long now = System.currentTimeMillis();
+                    for (LegacyPlayer player : players) {
+                        for (Owned item : player.owned()) {
+                            owned.setString(1, player.owner().toString());
+                            owned.setString(2, item.type().name());
+                            owned.setString(3, item.id());
+                            owned.setLong(4, now);
+                            imported += owned.executeUpdate();
+                        }
+                        for (Owned item : player.equipped()) {
+                            equipped.setString(1, player.owner().toString());
+                            equipped.setString(2, item.type().name());
+                            equipped.setString(3, item.id());
+                            equipped.setLong(4, now);
+                            equipped.executeUpdate();
+                        }
+                    }
+                }
+                try (PreparedStatement marker = connection.prepareStatement(
+                        "INSERT INTO sourcecore_cosmetics_imports(source_key,fingerprint,imported_at,players,owned) VALUES(?,?,?,?,?)")) {
+                    marker.setString(1, sourceKey);
+                    marker.setString(2, fingerprint);
+                    marker.setLong(3, System.currentTimeMillis());
+                    marker.setInt(4, players.size());
+                    marker.setInt(5, imported);
+                    marker.executeUpdate();
+                }
+                return imported;
+            });
         }).whenComplete((count, failure) -> {
             if (failure != null) plugin.getLogger().log(Level.SEVERE,
                     "Legacy cosmetics player-data import failed; original YAML files were not modified.", failure);
             else if (count != null && count > 0) plugin.getLogger().info(
                     "Imported " + count + " legacy cosmetics ownership records. Legacy YAML files were left untouched.");
         });
+    }
+
+    private record LegacyYaml(Path path, String content, String fingerprint, YamlConfiguration yaml) { }
+
+    private static LegacyYaml readLegacyYaml(SourceCorePlugin plugin, Path file) {
+        if (Files.isSymbolicLink(file) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) return null;
+        try {
+            long size = Files.size(file);
+            if (size <= 0 || size > MAX_FILE_BYTES) {
+                plugin.getLogger().warning("Skipping legacy cosmetics file outside the safe size bounds: " + file.getFileName());
+                return null;
+            }
+            byte[] bytes = Files.readAllBytes(file);
+            String content = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+            YamlConfiguration yaml = new YamlConfiguration();
+            yaml.loadFromString(content);
+            Path real = file.toRealPath(LinkOption.NOFOLLOW_LINKS);
+            return new LegacyYaml(real, content, java.util.HexFormat.of().formatHex(
+                    java.security.MessageDigest.getInstance("SHA-256").digest(bytes)), yaml);
+        } catch (IOException | InvalidConfigurationException | java.security.NoSuchAlgorithmException failure) {
+            plugin.getLogger().log(Level.WARNING, "Could not parse legacy cosmetics file " + file.getFileName()
+                    + "; it was preserved and skipped.", failure);
+            return null;
+        }
+    }
+
+    private static String fingerprint(List<LegacyYaml> sources) {
+        try {
+            var digest = java.security.MessageDigest.getInstance("SHA-256");
+            for (LegacyYaml source : sources.stream().sorted(java.util.Comparator.comparing(value -> value.path().toString())).toList()) {
+                digest.update(source.path().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                digest.update(source.fingerprint().getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            }
+            return java.util.HexFormat.of().formatHex(digest.digest());
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 
     private record Owned(CosmeticService.Type type, String id) { }
