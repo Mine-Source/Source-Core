@@ -858,3 +858,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - HomeService exposes a completion-aware safe teleport future; existing callers keep the original boolean "accepted" API.
 - Paid server warps are denied fail-closed until the escrow payment workflow is implemented; they cannot be used for free.
 - No tests/builds/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-18 — paid warp escrow lifecycle
+
+- Code head before this checkpoint: 21dd40380e8a92a590ac691dde631f565830376a; docs commit follows.
+- Paid server warps now use the shared economy escrow. Reserve before teleport; settle to treasury only after safe teleport success; refund on failed landing.
+- Migration 48 adds sourcecore_warp_payment_operations. Recovery refunds PREPARED/RESERVED, settles TELEPORTED, and quarantines ambiguous TELEPORTING operations as MANUAL_REVIEW.
+- Admin recovery command: /warppayments review, /warppayments settle <operation-id>, /warppayments refund <operation-id>; requires sourcecore.warp.payment.admin and records audit events.
+- Currency defaults to coins in warps.yml and is validated against the active economy registry.
+- No tests/builds/simulations/merge performed.
