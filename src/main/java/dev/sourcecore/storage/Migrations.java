@@ -357,7 +357,7 @@ public final class Migrations {
                             + "yaw REAL NOT NULL,pitch REAL NOT NULL,updated_at INTEGER NOT NULL)")),
             new Migration(30, List.of(
                     "CREATE TABLE IF NOT EXISTS sourcecore_warp_spawns ("
-                            + "world TEXT PRIMARY KEY,x REAL NOT NULL,y REAL NOT NULL,z REAL NOT NULL,"
+                            + "spawn_key TEXT PRIMARY KEY,world TEXT NOT NULL,x REAL NOT NULL,y REAL NOT NULL,z REAL NOT NULL,"
                             + "yaw REAL NOT NULL,pitch REAL NOT NULL,set_by TEXT NOT NULL,updated_at INTEGER NOT NULL)")),
             new Migration(31, List.of(
                     "CREATE TABLE IF NOT EXISTS sourcecore_legacy_imports ("
