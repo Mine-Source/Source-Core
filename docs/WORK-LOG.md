@@ -184,3 +184,13 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added `/mailbox` for players, permission metadata and English/Spanish localization. The command reports pending item units and invokes the existing safe delivery/reconciliation pipeline.
 - Replaced direct mailbox retry scheduler calls with shutdown-safe scheduling.
 - No tests or simulations run; comprehensive QA deferred to the final phase as requested.
+
+## 2026-12-18 — personal vault module
+
+- Added `VaultService` using the existing namespaced vault-page and vault-item tables.
+- Added a lifecycle-managed `vault` module depending on `economy`, registered in SourceCore and enabled by default.
+- Implemented `/vault` page navigation, administrative lookup of another player's vault, paid page unlocks and free admin unlocks.
+- Paid unlocks use the shared economy transfer API and a stable owner/page idempotency key. If the process stops after debit and before the unlock row is inserted, retry completes the row without a second debit.
+- Added 45-slot storage GUI, page header, per-owner editing lock, click/drag/shift-click support, blacklisted-item and shulker-box restrictions, version-aware Bukkit item serialization, and preservation placeholders for undecodable stored payloads.
+- Vault snapshots are replaced in a single SQLite transaction; failed writes retain the captured snapshot for bounded retries. Added English/Spanish messages and permission declarations.
+- Comprehensive tests and simulations not run; they remain for the final phase.
