@@ -301,8 +301,9 @@ public final class WarpPaymentCoordinator {
         if (beneficiary == null || !beneficiary.startsWith("player:")) {
             return CompletableFuture.completedFuture(null);
         }
+        final UUID beneficiaryOwner;
         try {
-            UUID.fromString(beneficiary.substring("player:".length()));
+            beneficiaryOwner = UUID.fromString(beneficiary.substring("player:".length()));
         } catch (IllegalArgumentException invalidOwner) {
             return CompletableFuture.failedFuture(new IllegalStateException("Invalid player-warp beneficiary account."));
         }
@@ -317,11 +318,14 @@ public final class WarpPaymentCoordinator {
             }
             BigDecimal currentEarnings;
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT earnings FROM sourcecore_warp_player_warps WHERE name_key=?")) {
+                    "SELECT owner_uuid,earnings FROM sourcecore_warp_player_warps WHERE name_key=?")) {
                 query.setString(1, operation.warp());
                 try (ResultSet row = query.executeQuery()) {
                     if (!row.next()) throw new SQLException("Paid player warp no longer exists; earnings need manual reconciliation.");
-                    String raw = row.getString(1);
+                    if (!beneficiaryOwner.toString().equals(row.getString(1))) {
+                        throw new SQLException("Player-warp owner changed before payment statistics were applied.");
+                    }
+                    String raw = row.getString(2);
                     currentEarnings = raw == null || raw.isBlank() ? BigDecimal.ZERO : new BigDecimal(raw);
                 }
             }
