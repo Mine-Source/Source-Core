@@ -91,6 +91,18 @@ permissions:
   sourcecore.warp.rtp.bypass:
     description: Ignorar el cooldown de RTP
     default: op
+  sourcecore.warp.playerwarp.use:
+    description: Consultar y visitar player warps
+    default: true
+  sourcecore.warp.playerwarp.create:
+    description: Crear player warps propios
+    default: true
+  sourcecore.warp.playerwarp.admin:
+    description: Administrar y eliminar player warps de otros
+    default: op
+  sourcecore.warp.playerwarp.unlimited:
+    description: No tener límite de player warps
+    default: false
   sourcecore.warp.back.use:
     description: Volver a tu ubicación anterior
     default: true
