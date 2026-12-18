@@ -67,6 +67,7 @@ public final class CosmeticService implements Listener {
     private volatile boolean autoEquip;
     private volatile boolean running;
     private volatile long generation;
+    private volatile CompletableFuture<Void> legacyImport = CompletableFuture.completedFuture(null);
 
     public CosmeticService(SourceCorePlugin plugin) {
         this.plugin = plugin;
@@ -75,7 +76,9 @@ public final class CosmeticService implements Listener {
     public void start() {
         generation++;
         running = true;
+        CosmeticLegacyImporter.importCatalog(plugin);
         reload();
+        legacyImport = CosmeticLegacyImporter.importPlayers(plugin, this).handle((count, failure) -> null);
         Bukkit.getPluginManager().registerEvents(this, plugin);
         for (Player player : Bukkit.getOnlinePlayers()) refresh(player.getUniqueId());
     }
@@ -159,7 +162,7 @@ public final class CosmeticService implements Listener {
 
     public CompletableFuture<Void> refresh(UUID owner) {
         long requestedGeneration = generation;
-        return plugin.database().supply(connection -> {
+        return legacyImport.thenCompose(ignored -> plugin.database().supply(connection -> {
             Set<String> owned = new HashSet<>();
             Map<Type, String> equipped = new EnumMap<>(Type.class);
             try (PreparedStatement query = connection.prepareStatement(
@@ -183,7 +186,7 @@ public final class CosmeticService implements Listener {
                 }
             }
             return new Profile(owned, equipped);
-        }).thenAccept(profile -> {
+        })).thenAccept(profile -> {
             if (running && requestedGeneration == generation) profiles.put(owner, profile);
         });
     }
