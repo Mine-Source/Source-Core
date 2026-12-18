@@ -885,3 +885,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Payment journal preparation validates the player warp and beneficiary owner in the same transaction, preventing delete-vs-payment races.
 - Migrations 48-50 are now the paid warp payment journal, beneficiary account, and exactly-once stats marker.
 - No tests/builds/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-18 — shared warp payment service
+
+- Code head before this checkpoint: 976105497895a539a19bc5765300539076a95f6e; docs commit follows.
+- WarpPaymentCoordinator is now core-owned and registered once in ServiceRegistry. ServerWarpsModule and PlayerWarpsModule both consume the same instance.
+- ModuleManager triggers payment recovery after reconcile/reload and when Economy is enabled directly. An AtomicBoolean prevents overlapping recovery scans.
+- Paid player warps credit their owner; server warps credit treasury. Migrations 48-50 support durable beneficiary and stats accounting.
+- No tests/builds/simulations/merge performed.
