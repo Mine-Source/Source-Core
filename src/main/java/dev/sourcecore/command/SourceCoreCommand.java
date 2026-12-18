@@ -23,6 +23,7 @@ import dev.sourcecore.performance.cleanup.CleanupMenu;
 import dev.sourcecore.performance.cleanup.CleanupModule;
 import dev.sourcecore.util.Chunks;
 import dev.sourcecore.util.EntityCategory;
+import dev.sourcecore.util.Platform;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.Bukkit;
