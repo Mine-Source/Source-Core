@@ -27,6 +27,8 @@ public final class HomeService {
                        float yaw, float pitch, String description, String icon, boolean favorite, long createdAt) { }
     private record BackLocation(String world, double x, double y, double z, float yaw, float pitch) { }
 
+    private static final Map<Integer, List<int[]>> SAFE_OFFSETS = new ConcurrentHashMap<>();
+
     private final SourceCorePlugin plugin;
     private final Map<UUID, List<Home>> cache = new ConcurrentHashMap<>();
     private final Map<UUID, BackLocation> backCache = new ConcurrentHashMap<>();
@@ -484,16 +486,17 @@ public final class HomeService {
         int baseZ = target.getBlockZ();
         int radius = Math.max(0, Math.min(8,
                 plugin.configs().get("warps.yml").getInt("homes.teleport.safe-search-radius", 3)));
-        List<int[]> offsets = new ArrayList<>();
-        for (int dy = -radius; dy <= radius; dy++) {
-            for (int dx = -radius; dx <= radius; dx++) {
-                for (int dz = -radius; dz <= radius; dz++) {
-                    offsets.add(new int[]{dx, dy, dz});
+        for (int[] offset : SAFE_OFFSETS.computeIfAbsent(radius, value -> {
+            List<int[]> offsets = new ArrayList<>();
+            for (int dy = -value; dy <= value; dy++) {
+                for (int dx = -value; dx <= value; dx++) {
+                    for (int dz = -value; dz <= value; dz++) offsets.add(new int[]{dx, dy, dz});
                 }
             }
-        }
-        offsets.sort(Comparator.comparingInt(offset -> Math.abs(offset[0]) + Math.abs(offset[1]) + Math.abs(offset[2])));
-        for (int[] offset : offsets) {
+            offsets.sort(Comparator.comparingInt(candidate ->
+                    Math.abs(candidate[0]) + Math.abs(candidate[1]) + Math.abs(candidate[2])));
+            return List.copyOf(offsets);
+        })) {
             int x = baseX + offset[0];
             int y = baseY + offset[1];
             int z = baseZ + offset[2];
