@@ -215,8 +215,14 @@ public final class HomeService {
                         query.setString(1, owner.toString());
                         try (ResultSet row = query.executeQuery()) {
                             if (!row.next()) return null;
-                            return new BackLocation(row.getString(1), row.getDouble(2), row.getDouble(3),
+                            BackLocation location = new BackLocation(row.getString(1), row.getDouble(2), row.getDouble(3),
                                     row.getDouble(4), row.getFloat(5), row.getFloat(6));
+                            if (!validBack(location)) {
+                                plugin.getLogger().severe("Stored back location for " + owner
+                                        + " is corrupt; the row is preserved for manual review.");
+                                return null;
+                            }
+                            return location;
                         }
                     }
                 }) : CompletableFuture.completedFuture(cached);
@@ -375,6 +381,18 @@ public final class HomeService {
     private static String nameKey(String name) {
         if (name == null || name.isBlank()) throw new IllegalArgumentException("Home name is required.");
         return name.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean validBack(BackLocation location) {
+        if (location == null || location.world() == null) return false;
+        try {
+            UUID.fromString(location.world());
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
+        return Double.isFinite(location.x()) && Double.isFinite(location.y()) && Double.isFinite(location.z())
+                && Math.abs(location.x()) <= 30_000_000 && Math.abs(location.z()) <= 30_000_000
+                && Float.isFinite(location.yaw()) && Float.isFinite(location.pitch());
     }
 
     private static Home map(ResultSet row) throws SQLException {
