@@ -1,0 +1,10 @@
+# SourceCore economy configuration.
+# This file seeds the persistent currency registry only when the SQLite registry is empty.
+default-currency: coins
+currencies:
+  - id: coins
+    name: Coins
+    symbol: "$"
+    decimals: 2
+    start-balance: "100"
+    transferable: true
