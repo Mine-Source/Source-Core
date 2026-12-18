@@ -420,3 +420,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 
 - Privileged economy balance-set operations now mirror their result, actor label, account, currency, target, reason and idempotency operation ID into the shared administrative audit journal.
 - The existing immutable economy transaction/audit tables remain authoritative for ledger reconciliation; the shared journal adds a unified admin-facing view.
+
+## 2026-12-18 — Vault audit coverage
+
+- Added shared audit entries for privileged inspection of another player's vault and page-unlock attempts, including success/failure, target UUID, page and paid/free mode.
+- Failure records store only exception class, not raw exception messages or potentially sensitive database details.
+- Added chronological index to the audit journal for recent-history queries and retention pruning.
