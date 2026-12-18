@@ -339,6 +339,13 @@ gui:
     disabled-worlds:
       name: "<red>Excluded worlds"
       lore: "<gray>Excluded worlds: <white><count>\n<yellow>Select to toggle."
+  homes:
+    entry:
+      name: "<aqua><name> <dark_gray><favorite>"
+      location: "<gray><world> <white><x>, <y>, <z>"
+      favorite: "<green>Favorite: right-click to unset."
+      normal: "<yellow>Right-click to set as favorite."
+    title: "<dark_aqua>Your homes"
   audit:
     entry:
       name: "<aqua><action> <dark_gray>| <white><outcome>"
