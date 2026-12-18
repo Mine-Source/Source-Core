@@ -522,6 +522,14 @@ public final class EconomyLedger implements EconomyService {
                 audit.executeUpdate();
             }
             return EconomyOperationResult.APPLIED;
+        }).thenApply(result -> {
+            if (plugin.audit() != null) {
+                plugin.audit().record(null, auditActor, "economy.balance.set", account,
+                        result == EconomyOperationResult.APPLIED ? "SUCCESS" : "INFO",
+                        "currency=" + currency.id() + ", target=" + target.toPlainString()
+                                + ", reason=" + transactionReason + ", operation=" + opId);
+            }
+            return result;
         });
     }
 
