@@ -1931,6 +1931,12 @@ server:
   rules:
     header: "<gradient:#4facfe:#00f2fe><bold>Reglas del servidor</bold></gradient>"
     lines: "<gray>1. Respeta a los demás jugadores.\n<gray>2. No uses trampas ni exploits.\n<gray>3. No hagas griefing ni robes.\n<gray>4. Sigue las indicaciones del personal.\n<dark_gray>(Los administradores pueden editar estas reglas en lang/es_ES.yml)"
+  sleeping:
+    changed: "<green>playersSleepingPercentage de <world> configurado en <percentage>%."
+    current: "<gray>playersSleepingPercentage de <world>: <white><percentage>%"
+    failed: "<red>No se pudo cambiar playersSleepingPercentage."
+    invalid: "<red>El porcentaje debe estar entre 0 y 100."
+    world-unknown: "<red>Ese mundo no existe o no está cargado."
   world:
     border: "<gray>Borde: <white><size> bloques"
     chunks: "<gray>Chunks: <white><chunks> <dark_gray>| <gray>Entidades: <white><entities> <dark_gray>| <gray>Tiles: <white><tiles>"
