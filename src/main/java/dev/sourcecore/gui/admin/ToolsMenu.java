@@ -5,6 +5,7 @@ import dev.sourcecore.gui.Menu;
 import dev.sourcecore.gui.SelectorMenu;
 import dev.sourcecore.performance.limits.BlockLimiterModule;
 import dev.sourcecore.performance.cleanup.CleanupMenu;
+import dev.sourcecore.performance.limits.MobStackingModule;
 import dev.sourcecore.performance.cleanup.CleanupModule;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
@@ -35,6 +36,8 @@ public final class ToolsMenu extends Menu {
                 new CleanupMenu(plugin, viewer, module, module.defaultSelection(true, true)).open();
             });
         }
+        set(8, icon(Material.SHEEP_SPAWN_EGG, "gui.tools.mob-stacking"),
+                click -> new MobStackingMenu(plugin, viewer).open());
         set(11, icon(Material.ZOMBIE_HEAD, "gui.tools.entity-limits"),
                 click -> new LimitsEditorMenu(plugin, viewer, LimitsEditorMenu.Kind.ENTITY_CATEGORIES).open());
         set(12, icon(Material.SPAWNER, "gui.tools.entity-types"),
