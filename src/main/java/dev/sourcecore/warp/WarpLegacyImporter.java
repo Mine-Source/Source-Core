@@ -60,7 +60,7 @@ public final class WarpLegacyImporter {
                                 String permission, String cost, boolean particles, String fillType, String fillMaterial,
                                 String particle, String particleMode, int particleCount, String soundEnter,
                                 String soundArrive, float soundVolume, float soundPitch, String commands,
-                                boolean insecure) { }
+                                boolean insecure, String costCurrency) { }
     private record LegacyWarpUse(String warpName, UUID player, int uses) { }
     private record LegacyBack(UUID player, int index, String world, double x, double y, double z,
                               float yaw, float pitch, String reason, long timestamp) { }
@@ -770,6 +770,7 @@ public final class WarpLegacyImporter {
 
     private static List<LegacyPortal> readPortals(SourceCorePlugin plugin, Connection legacy) throws SQLException {
         List<LegacyPortal> values = new ArrayList<>();
+        String currency = warpCurrency(plugin);
         if (!tableExists(legacy, "sw_portals")) return values;
         ensureRowCap(legacy, "sw_portals", MAX_WARPS);
         try (Statement query = legacy.createStatement();
@@ -829,7 +830,7 @@ public final class WarpLegacyImporter {
                             enabled == 1, cooldown, permission,
                             java.math.BigDecimal.valueOf(cost).stripTrailingZeros().toPlainString(), particles == 1,
                             fillType.toUpperCase(Locale.ROOT), fillMaterial, particle, particleMode.toUpperCase(Locale.ROOT),
-                            particleCount, soundEnter, soundArrive, soundVolume, soundPitch, commands, insecure == 1));
+                            particleCount, soundEnter, soundArrive, soundVolume, soundPitch, commands, insecure == 1, currency));
                 } catch (RuntimeException invalid) {
                     plugin.getLogger().log(Level.WARNING, "Skipping corrupt SourceWarp portal row " + rows.getRow()
                             + "; legacy data preserved.", invalid);
@@ -862,9 +863,9 @@ public final class WarpLegacyImporter {
         int inserted = 0;
         try (PreparedStatement ps = connection.prepareStatement(
                 "INSERT OR IGNORE INTO sourcecore_warp_portals(name,world,min_x,min_y,min_z,max_x,max_y,max_z,dest_type,dest_ref,"
-                        + "dest_world,dest_x,dest_y,dest_z,dest_yaw,dest_pitch,enabled,cooldown,permission,cost,particles,insecure,"
+                        + "dest_world,dest_x,dest_y,dest_z,dest_yaw,dest_pitch,enabled,cooldown,permission,cost,cost_currency,particles,insecure,"
                         + "fill_type,fill_material,particle,particle_mode,particle_count,sound_enter,sound_arrive,sound_volume,sound_pitch,commands) "
-                        + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
+                        + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
             for (LegacyPortal portal : portals) {
                 ps.setString(1, portal.name()); ps.setString(2, portal.world());
                 ps.setInt(3, portal.minX()); ps.setInt(4, portal.minY()); ps.setInt(5, portal.minZ());
@@ -881,12 +882,13 @@ public final class WarpLegacyImporter {
                 }
                 ps.setInt(17, portal.enabled() ? 1 : 0); ps.setInt(18, portal.cooldown());
                 ps.setString(19, portal.permission()); ps.setString(20, portal.cost());
-                ps.setInt(21, portal.particles() ? 1 : 0); ps.setInt(22, portal.insecure() ? 1 : 0);
-                ps.setString(23, portal.fillType()); ps.setString(24, portal.fillMaterial());
-                ps.setString(25, portal.particle()); ps.setString(26, portal.particleMode());
-                ps.setInt(27, portal.particleCount()); ps.setString(28, portal.soundEnter());
-                ps.setString(29, portal.soundArrive()); ps.setFloat(30, portal.soundVolume());
-                ps.setFloat(31, portal.soundPitch()); ps.setString(32, portal.commands());
+                ps.setString(21, portal.costCurrency());
+                ps.setInt(22, portal.particles() ? 1 : 0); ps.setInt(23, portal.insecure() ? 1 : 0);
+                ps.setString(24, portal.fillType()); ps.setString(25, portal.fillMaterial());
+                ps.setString(26, portal.particle()); ps.setString(27, portal.particleMode());
+                ps.setInt(28, portal.particleCount()); ps.setString(29, portal.soundEnter());
+                ps.setString(30, portal.soundArrive()); ps.setFloat(31, portal.soundVolume());
+                ps.setFloat(32, portal.soundPitch()); ps.setString(33, portal.commands());
                 inserted += ps.executeUpdate();
             }
         }
