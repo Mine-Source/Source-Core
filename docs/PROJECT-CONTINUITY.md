@@ -527,3 +527,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Minion summary refresh uses a generation counter so results from a prior module lifetime are discarded after stop/restart. A failed refresh is retried on the next 30-second window, not every tick.
 - PAPI minion placeholders consume only the immutable cached summary; no SQL or blocking calls occur on placeholder request threads.
 - No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — administrative audit journal
+
+- Added SQLite migration 26 for `sourcecore_audit_log` and indexed actor/action history.
+- `AuditService` provides bounded async record/recent/by-actor queries, input sanitization, 90-day retention and a 100,000-record cap.
+- `/sourcecore audit recent [amount]` and `/sourcecore audit player <online-player> [amount]` are permission-gated by `sourcecore.audit`, inherited by `sourcecore.admin`.
+- Current command hooks record module toggles, configuration reload and manual cleanup confirmations. This is an initial shared audit substrate, not yet universal coverage of every legacy moderation/economy/admin operation.
+- No builds/tests/simulations run.
