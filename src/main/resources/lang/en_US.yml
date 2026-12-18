@@ -210,12 +210,15 @@ commands:
   balance:
     description: "View your balance or another player's balances."
     usage: "/balance [player] [currency]"
+  baltop:
+    description: "View the balance leaderboard."
+    usage: "/baltop [currency]"
   pay:
     description: "Send money to another player."
     usage: "/pay <player> <amount> [currency]"
   eco:
     description: "Administer economy balances."
-    usage: "/eco <give|take> <player> <amount> [currency]"
+    usage: "/eco <give|take|set> <player> <amount> [currency]"
 diag:
   all-good: "<green>No performance problems detected."
   chunks-per-player: "<gray><yellow><chunks></yellow> chunks are loaded for <yellow><players></yellow> players (<ratio> per player). Lowering view distance may help."
@@ -1711,6 +1714,10 @@ economy:
   currency-not-transferable: "<red>Currency <white><currency></white> does not allow transfers."
   minimum-transfer: "<red>The minimum transfer is <white><amount></white>."
   no-currencies: "<yellow>No currencies are configured."
+  pay-fees: "<gray>Fee: <white><fee></white> <dark_gray>| <gray>Tax: <white><tax>"
+  baltop-header: "<gold>Top balances · <currency>"
+  baltop-line: "<gray>#<rank> <white><player> <dark_gray>— <green><amount>"
+  baltop-empty: "<yellow>There are no balances to rank yet."
   pay-received: "<green>You received <white><amount></white> from <white><player></white>."
   pay-self: "<red>You cannot send money to yourself."
   pay-sent: "<green>You sent <white><amount></white> to <white><player></white>."
