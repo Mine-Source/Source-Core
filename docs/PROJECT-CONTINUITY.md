@@ -949,3 +949,14 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Migration 51 seeds the per-warp/per-currency earnings ledger from existing rows. Paid player-warp earnings are credited by canonical warp ID.
 - Server warp usage counters continue accumulating for unlimited and bypassed users; failed teleports roll back the reservation.
 - No tests/builds/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-18 — regional portals runtime
+
+- Code head before this checkpoint: 01d442d986a494c5deff20a2b05059c9232b9272; docs commit follows.
+- PortalsModule is registered and enabled by default. It loads imported region records, indexes them by world, triggers only on region entry, and applies cooldown/throttle/in-flight guards.
+- Destinations supported: custom spawn rows, world spawn, explicit location, public server warp, and public active/unsuspended free player warp. Destination permissions are enforced; paid destinations are blocked to prevent payment bypass.
+- Portal cost uses shared escrow target type PORTAL and settles to treasury. Failed teleport refunds; unresolved payment operations block portal edits/deletion.
+- /portal create/list/delete/enable/disable/destination/permission/cooldown/price is available to portal admins.
+- Imported commands/fill/particles/sounds/insecure metadata are preserved but not executed/applied. This is an intentional security boundary pending allowlisted command execution and effect budgets.
+- Migration 52 adds portal cost currency and durable payment target_type.
+- No tests/builds/simulations/merge performed.
