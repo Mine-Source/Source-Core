@@ -8,6 +8,10 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -20,7 +24,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Private messaging, persistent ignore controls and permission-gated staff chat. */
-public final class SocialChatModule implements Module {
+public final class SocialChatModule implements Module, Listener {
     private static final long MESSAGE_INTERVAL_MILLIS = 750L;
     private static final int MAX_MESSAGE = 512;
     private final SourceCorePlugin plugin;
@@ -36,11 +40,13 @@ public final class SocialChatModule implements Module {
     public void enable() {
         plugin.commands().register(id(), new MessageCommand(), new ReplyCommand(),
                 new IgnoreCommand(), new StaffChatCommand());
+        Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
     @Override
     public void disable() {
         plugin.commands().unregisterAll(id());
+        HandlerList.unregisterAll(this);
         replies.clear();
         lastMessage.clear();
     }
@@ -48,8 +54,18 @@ public final class SocialChatModule implements Module {
     private boolean rateAllowed(Player player) {
         long now = System.currentTimeMillis();
         lastMessage.entrySet().removeIf(entry -> now - entry.getValue() > MESSAGE_INTERVAL_MILLIS * 4);
-        Long previous = lastMessage.put(player.getUniqueId(), now);
-        return previous == null || now - previous >= MESSAGE_INTERVAL_MILLIS;
+        Long previous = lastMessage.get(player.getUniqueId());
+        if (previous != null && now - previous < MESSAGE_INTERVAL_MILLIS) return false;
+        lastMessage.put(player.getUniqueId(), now);
+        return true;
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        replies.remove(id);
+        replies.entrySet().removeIf(entry -> entry.getValue().equals(id));
+        lastMessage.remove(id);
     }
 
     private final class MessageCommand extends SimpleCommand {
@@ -250,7 +266,7 @@ public final class SocialChatModule implements Module {
     }
 
     private final class StaffChatCommand extends SimpleCommand {
-        private StaffChatCommand() { super(plugin, "staffchat", "sourcecore.chat.staff", "sc"); }
+        private StaffChatCommand() { super(plugin, "staffchat", "sourcecore.chat.staff"); }
 
         @Override
         protected void run(CommandSender sender, String label, String[] args) {
