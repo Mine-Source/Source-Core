@@ -103,13 +103,15 @@ public final class WarpPaymentCoordinator {
                         return CompletableFuture.failedFuture(new IllegalStateException(
                                 "Settled warp escrow has an unexpected beneficiary: " + operation.escrow()));
                     }
-                    return transition(operationId, "TELEPORTED", "SETTLED", null).thenApply(changed -> (Void) null);
+                    return applyPlayerWarpStats(operation).thenCompose(ignored ->
+                            transition(operationId, "TELEPORTED", "SETTLED", null)).thenApply(changed -> (Void) null);
                 }
                 if (!"HELD".equals(escrow.state())) return CompletableFuture.failedFuture(
                         new IllegalStateException("Warp payment escrow requires review: " + escrow.state()));
                 return plugin.api().economy().settle(operation.escrow(), operation.beneficiary(),
                         "paid warp " + operation.warp())
-                        .thenCompose(result -> transition(operationId, "TELEPORTED", "SETTLED", null))
+                        .thenCompose(result -> applyPlayerWarpStats(operation))
+                        .thenCompose(ignored -> transition(operationId, "TELEPORTED", "SETTLED", null))
                         .thenApply(changed -> (Void) null);
             });
         });
@@ -247,8 +249,9 @@ public final class WarpPaymentCoordinator {
                     } else {
                         return CompletableFuture.failedFuture(new IllegalStateException("Unknown escrow state."));
                     }
-                    return settlement.thenCompose(ignored -> transition(operationId, "MANUAL_REVIEW", "SETTLED",
-                            "Resolved by staff: player confirmed at destination.")).thenApply(changed -> {
+                    return settlement.thenCompose(ignored -> applyPlayerWarpStats(operation))
+                            .thenCompose(ignored -> transition(operationId, "MANUAL_REVIEW", "SETTLED",
+                                    "Resolved by staff: player confirmed at destination.")).thenApply(changed -> {
                         if (!changed) throw new IllegalStateException("Manual-review state changed concurrently.");
                         return null;
                     });
@@ -266,6 +269,54 @@ public final class WarpPaymentCoordinator {
                     return null;
                 });
             });
+        });
+    }
+
+    private CompletableFuture<Void> applyPlayerWarpStats(Operation operation) {
+        String beneficiary = operation.beneficiary();
+        if (beneficiary == null || !beneficiary.startsWith("player:")) {
+            return CompletableFuture.completedFuture(null);
+        }
+        try {
+            UUID.fromString(beneficiary.substring("player:".length()));
+        } catch (IllegalArgumentException invalidOwner) {
+            return CompletableFuture.failedFuture(new IllegalStateException("Invalid player-warp beneficiary account."));
+        }
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement check = connection.prepareStatement(
+                    "SELECT stats_applied FROM sourcecore_warp_payment_operations WHERE operation_id=?")) {
+                check.setString(1, operation.id());
+                try (ResultSet row = check.executeQuery()) {
+                    if (!row.next()) throw new SQLException("Warp payment operation disappeared before stats accounting.");
+                    if (row.getInt(1) != 0) return null;
+                }
+            }
+            BigDecimal currentEarnings;
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT earnings FROM sourcecore_warp_player_warps WHERE name_key=?")) {
+                query.setString(1, operation.warp());
+                try (ResultSet row = query.executeQuery()) {
+                    if (!row.next()) throw new SQLException("Paid player warp no longer exists; earnings need manual reconciliation.");
+                    String raw = row.getString(1);
+                    currentEarnings = raw == null || raw.isBlank() ? BigDecimal.ZERO : new BigDecimal(raw);
+                }
+            }
+            BigDecimal next = currentEarnings.add(operation.amount());
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_warp_player_warps SET earnings=?,visits=visits+1,updated_at=? WHERE name_key=?")) {
+                update.setString(1, next.toPlainString());
+                update.setLong(2, System.currentTimeMillis());
+                update.setString(3, operation.warp());
+                if (update.executeUpdate() != 1) throw new SQLException("Could not update player warp earnings.");
+            }
+            try (PreparedStatement mark = connection.prepareStatement(
+                    "UPDATE sourcecore_warp_payment_operations SET stats_applied=1,updated_at=? "
+                            + "WHERE operation_id=? AND stats_applied=0")) {
+                mark.setLong(1, System.currentTimeMillis());
+                mark.setString(2, operation.id());
+                if (mark.executeUpdate() != 1) throw new SQLException("Could not mark player warp earnings as applied.");
+            }
+            return null;
         });
     }
 
