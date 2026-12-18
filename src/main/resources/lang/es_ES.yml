@@ -339,6 +339,13 @@ gui:
     disabled-worlds:
       name: "<red>Mundos excluidos"
       lore: "<gray>Mundos excluidos: <white><count>\n<yellow>Selecciona para alternar."
+  homes:
+    entry:
+      name: "<aqua><name> <dark_gray><favorite>"
+      location: "<gray><world> <white><x>, <y>, <z>"
+      favorite: "<green>Favorito: clic derecho para quitar."
+      normal: "<yellow>Clic derecho para marcar como favorito."
+    title: "<dark_aqua>Tus hogares"
   audit:
     entry:
       name: "<aqua><action> <dark_gray>| <white><outcome>"
