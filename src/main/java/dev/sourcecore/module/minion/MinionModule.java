@@ -232,6 +232,8 @@ public final class MinionModule extends AbstractModule {
                         if (click.isMiddle()) {
                             service.upgrade(viewer.getUniqueId(), minion.id())
                                     .whenComplete((level, error) -> plugin.runSync(() -> {
+                                        audit(viewer, "upgrade", minion.id(), error != null ? "FAILURE" : "SUCCESS",
+                                                error == null ? "level=" + level + ", source=gui" : "failureType=" + error.getClass().getSimpleName());
                                         if (error != null) plugin.messenger().sendRaw(viewer, "minions.upgrade-failed", dev.sourcecore.lang.Messenger.p("detail", message(error)));
                                         else plugin.messenger().sendRaw(viewer, "minions.upgraded", dev.sourcecore.lang.Messenger.p("level", level));
                                         refreshMenu(viewer, page);
@@ -239,12 +241,20 @@ public final class MinionModule extends AbstractModule {
                         } else if (click.isRight()) {
                             service.remove(viewer.getUniqueId(), minion.id())
                                     .whenComplete((removed, error) -> plugin.runSync(() -> {
+                                        audit(viewer, "remove", minion.id(), error != null ? "FAILURE"
+                                                        : Boolean.TRUE.equals(removed) ? "SUCCESS" : "INFO",
+                                                error == null ? "removed=" + Boolean.TRUE.equals(removed) + ", source=gui"
+                                                        : "failureType=" + error.getClass().getSimpleName());
                                         if (error != null) plugin.messenger().sendRaw(viewer, "minions.remove-failed", dev.sourcecore.lang.Messenger.p("detail", message(error)));
                                         refreshMenu(viewer, page);
                                     }));
                         } else {
                             service.setEnabled(viewer.getUniqueId(), minion.id(), !minion.enabled())
                                     .whenComplete((changed, error) -> plugin.runSync(() -> {
+                                        audit(viewer, minion.enabled() ? "pause" : "resume", minion.id(),
+                                                error != null ? "FAILURE" : Boolean.TRUE.equals(changed) ? "SUCCESS" : "INFO",
+                                                error == null ? "changed=" + Boolean.TRUE.equals(changed) + ", source=gui"
+                                                        : "failureType=" + error.getClass().getSimpleName());
                                         if (error != null) plugin.messenger().sendRaw(viewer, "minions.status-failed", dev.sourcecore.lang.Messenger.p("detail", message(error)));
                                         refreshMenu(viewer, page);
                                     }));
@@ -256,6 +266,8 @@ public final class MinionModule extends AbstractModule {
                         .lore(List.of(plugin.messenger().item(viewer, "minions.gui.miner-description"))).build(),
                         click -> { if (service == null) return; service.create(viewer, MinionService.Type.MINER)
                                 .whenComplete((created, error) -> plugin.runSync(() -> {
+                                    audit(viewer, "create", "MINER", error != null ? "FAILURE" : "SUCCESS",
+                                            error == null ? "minion=" + created.id() + ", source=gui" : "failureType=" + error.getClass().getSimpleName());
                                     if (error != null) plugin.messenger().sendRaw(viewer, "minions.purchase-failed", dev.sourcecore.lang.Messenger.p("detail", message(error)));
                                     else plugin.messenger().sendRaw(viewer, "minions.miner-created", dev.sourcecore.lang.Messenger.p("id", created.id()));
                                     refreshMenu(viewer, page);
@@ -265,6 +277,8 @@ public final class MinionModule extends AbstractModule {
                         .lore(List.of(plugin.messenger().item(viewer, "minions.gui.farmer-description"))).build(),
                         click -> { if (service == null) return; service.create(viewer, MinionService.Type.FARMER)
                                 .whenComplete((created, error) -> plugin.runSync(() -> {
+                                    audit(viewer, "create", "FARMER", error != null ? "FAILURE" : "SUCCESS",
+                                            error == null ? "minion=" + created.id() + ", source=gui" : "failureType=" + error.getClass().getSimpleName());
                                     if (error != null) plugin.messenger().sendRaw(viewer, "minions.purchase-failed", dev.sourcecore.lang.Messenger.p("detail", message(error)));
                                     else plugin.messenger().sendRaw(viewer, "minions.farmer-created", dev.sourcecore.lang.Messenger.p("id", created.id()));
                                     refreshMenu(viewer, page);
