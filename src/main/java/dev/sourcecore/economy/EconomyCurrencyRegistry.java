@@ -139,7 +139,6 @@ public final class EconomyCurrencyRegistry {
         if (currency.decimals() < 0 || currency.decimals() > 8)
             throw new SQLException("Invalid decimal precision for currency: " + currency.id());
         if (currency.startBalance() == null || currency.startBalance().signum() < 0
-                || currency.startBalance().scale() > currency.decimals()
                 || currency.startBalance().precision() - currency.startBalance().scale() > 24)
             throw new SQLException("Invalid start balance for currency: " + currency.id());
     }
