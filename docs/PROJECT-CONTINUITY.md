@@ -917,3 +917,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Server use reservations recheck price in the same transaction. Paid player-warp preparation rechecks price, owner, public visibility, active and suspension state.
 - Player-warp price/visibility edits and deletion are blocked during an active visit. Unresolved payment journal entries block duplicate charges for the same payer/warp/beneficiary.
 - No tests/builds/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-18 — player-warp accounting quarantine
+
+- Code head before this checkpoint: a9db3367e03277d43e19fd36f4dce4b0bbfb06d6; docs commit follows.
+- If a paid player warp is charged but the owner earnings/visit transaction fails, the operation moves to MANUAL_REVIEW instead of remaining in an invisible retry loop.
+- The admin recovery command can retry settlement after the record is repaired; stats_applied guarantees earnings are never credited twice.
+- No tests/builds/simulations/merge performed.
