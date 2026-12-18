@@ -157,7 +157,7 @@ Minion placeholders are backed by a grouped SQLite summary refreshed asynchronou
 
 ## Shared cosmetics module
 
-The unified `cosmetics` module stores ownership and one equipped item per cosmetic type in SourceCore SQLite. It uses the shared economy ledger for purchases with stable operation IDs and an atomic ownership/equip write after payment. The catalog is configured in `cosmetics.yml`; the GUI supports categories, pagination, purchase, equip and unequip.
+The unified `cosmetics` module stores ownership and one equipped item per cosmetic type in SourceCore SQLite. It uses a durable purchase journal plus the shared economy ledger: each attempt receives a persisted purchase ID, payment uses a stable idempotency key, and ownership/equipment plus completion state commit atomically. Interrupted PREPARED purchases are recovered on startup; insufficient-funds attempts can be retried with a new purchase ID, and MANUAL_REVIEW rows block duplicate charges. The catalog is configured in `cosmetics.yml`; the GUI supports categories, pagination, purchase, equip and unequip.
 
 Supported types in this implementation:
 - Prefix and tag values (available as PlaceholderAPI values for chat/tab integrations).
