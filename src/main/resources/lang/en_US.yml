@@ -754,6 +754,12 @@ gui:
     restart-needed: "<yellow>Restart the server for the changes to take effect."
     title: "<dark_aqua>Optimization"
   performance:
+    adaptive:
+      critical: "<red>Critical"
+      degraded: "<yellow>Degraded"
+      lore: "<gray>Internal work budget: <white><multiplier>%\n<gray>Reason: <white><reason>"
+      name: "<gold>Adaptive protection"
+      normal: "<green>Normal"
     chunks:
       lore: "<gray>Chunks with build-up."
       name: "<gold>Chunks"
