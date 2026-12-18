@@ -93,7 +93,7 @@ public final class AuditService {
             List<AuditEntry> entries = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT id,actor_uuid,actor_name,action,target,outcome,details,created_at "
-                            + "FROM sourcecore_audit_log ORDER BY created_at DESC LIMIT ?")) {
+                            + "FROM sourcecore_audit_log ORDER BY created_at DESC,id DESC LIMIT ?")) {
                 query.setInt(1, limit);
                 try (ResultSet rows = query.executeQuery()) {
                     while (rows.next()) entries.add(map(rows));
@@ -139,7 +139,14 @@ public final class AuditService {
 
     private static AuditEntry map(ResultSet row) throws SQLException {
         String actor = row.getString(2);
-        UUID uuid = actor == null ? null : UUID.fromString(actor);
+        UUID uuid = null;
+        if (actor != null && !actor.isBlank()) {
+            try {
+                uuid = UUID.fromString(actor);
+            } catch (IllegalArgumentException invalidLegacyActor) {
+                // Keep the audit entry visible even if a legacy/manual row has a malformed actor UUID.
+            }
+        }
         return new AuditEntry(row.getString(1), uuid, row.getString(3), row.getString(4),
                 row.getString(5), row.getString(6), row.getString(7), row.getLong(8));
     }
