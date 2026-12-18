@@ -308,11 +308,28 @@ public final class HomeService {
     }
 
     private static Home map(ResultSet row) throws SQLException {
+        String id = row.getString(1);
+        UUID.fromString(id);
         UUID idOwner = UUID.fromString(row.getString(2));
+        String name = row.getString(3);
         String world = row.getString(4);
         UUID.fromString(world);
-        return new Home(row.getString(1), idOwner, row.getString(3), world,
-                row.getDouble(5), row.getDouble(6), row.getDouble(7), row.getFloat(8), row.getFloat(9),
-                row.getString(10), row.getString(11), row.getInt(12) == 1, row.getLong(13));
+        double x = row.getDouble(5);
+        double y = row.getDouble(6);
+        double z = row.getDouble(7);
+        float yaw = row.getFloat(8);
+        float pitch = row.getFloat(9);
+        int favorite = row.getInt(12);
+        long createdAt = row.getLong(13);
+        if (name == null || name.isBlank() || name.length() > 32
+                || !name.matches("[\\p{L}\\p{N}_-]+")
+                || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
+                || Math.abs(x) > 30_000_000 || Math.abs(z) > 30_000_000
+                || !Float.isFinite(yaw) || !Float.isFinite(pitch)
+                || (favorite != 0 && favorite != 1) || createdAt <= 0) {
+            throw new IllegalArgumentException("Home fields are outside supported bounds.");
+        }
+        return new Home(id, idOwner, name, world, x, y, z, yaw, pitch,
+                row.getString(10), row.getString(11), favorite == 1, createdAt);
     }
 }
