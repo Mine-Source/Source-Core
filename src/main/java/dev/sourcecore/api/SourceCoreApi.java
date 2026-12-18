@@ -140,17 +140,32 @@ public interface SourceCoreApi {
         boolean isOperator(CommandSender sender);
     }
 
+    /**
+     * Asynchronous account ledger. Account IDs are stable namespaced identifiers and currency IDs
+     * are lowercase registry keys. Callers must not block the server thread on returned futures.
+     * Each mutation requires a stable operation ID; replaying the same operation is idempotent.
+     */
     interface EconomyService {
         CompletableFuture<BigDecimal> balance(String accountId, String currencyId);
+
+        /** Atomic account-to-account transfer. The internal mint/burn account is not a valid endpoint. */
         CompletableFuture<EconomyOperationResult> transfer(String fromAccount, String toAccount,
                 String currencyId, BigDecimal amount, String operationId, String reason);
+
+        /** Explicit system mint operation for a trusted integration. */
         CompletableFuture<EconomyOperationResult> deposit(String accountId, String currencyId,
                 BigDecimal amount, String operationId, String reason);
+
+        /** Explicit system burn operation for a trusted integration. */
         CompletableFuture<EconomyOperationResult> withdraw(String accountId, String currencyId,
                 BigDecimal amount, String operationId, String reason);
     }
 
-    enum EconomyOperationResult { APPLIED, ALREADY_APPLIED, INSUFFICIENT_FUNDS }
+    enum EconomyOperationResult {
+        APPLIED,
+        ALREADY_APPLIED,
+        INSUFFICIENT_FUNDS
+    }
 
     interface UtilityService {
         String formatDuration(long seconds);
