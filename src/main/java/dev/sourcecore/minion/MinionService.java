@@ -243,6 +243,68 @@ public final class MinionService {
         });
     }
 
+    public CompletableFuture<Integer> upgrade(UUID owner, String id) {
+        return list(owner).thenCompose(minions -> {
+            Minion minion = minions.stream().filter(candidate -> candidate.id().equals(id)).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("No se encontró ese minion."));
+            int maxLevel = Math.max(1, Math.min(10,
+                    plugin.configs().get("minions.yml").getInt("upgrades.max-level", 5)));
+            int targetLevel = minion.level() + 1;
+            if (targetLevel > maxLevel) {
+                return CompletableFuture.failedFuture(new IllegalStateException("Este minion ya alcanzó su nivel máximo."));
+            }
+            String currency = plugin.configs().get("minions.yml").getString("costs.currency",
+                    plugin.api().economy().defaultCurrency());
+            java.math.BigDecimal base;
+            java.math.BigDecimal multiplier;
+            try {
+                var config = plugin.configs().get("minions.yml");
+                base = new java.math.BigDecimal(config.getString("upgrades.base-cost", "500"));
+                multiplier = new java.math.BigDecimal(config.getString("upgrades.cost-multiplier", "2"));
+                if (base.signum() <= 0 || multiplier.compareTo(java.math.BigDecimal.ONE) < 0) {
+                    throw new NumberFormatException("invalid upgrade price");
+                }
+            } catch (RuntimeException invalid) {
+                return CompletableFuture.failedFuture(new IllegalStateException("El precio de mejora está mal configurado."));
+            }
+            java.math.BigDecimal cost = base.multiply(multiplier.pow(targetLevel - 1));
+            String operationId = "minion-upgrade:" + minion.id() + ":" + targetLevel;
+            return plugin.api().economy().transfer(EconomyAccounts.player(owner), EconomyAccounts.treasury(),
+                    currency, cost, operationId, "minion upgrade to level " + targetLevel)
+                    .thenCompose(result -> {
+                        if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                            return CompletableFuture.failedFuture(new IllegalStateException("Saldo insuficiente para mejorar el minion."));
+                        }
+                        int nextAmount = Math.min(64, minion.amountPerCycle() + Math.max(1, minion.amountPerCycle()));
+                        int nextInterval = Math.max(30, minion.intervalSeconds() - 15);
+                        return plugin.database().transaction(connection -> {
+                            try (PreparedStatement update = connection.prepareStatement(
+                                    "UPDATE sourcecore_minions SET level=?,amount_per_cycle=?,interval_seconds=?,updated_at=? "
+                                            + "WHERE id=? AND owner=? AND level=?")) {
+                                update.setInt(1, targetLevel);
+                                update.setInt(2, nextAmount);
+                                update.setInt(3, nextInterval);
+                                update.setLong(4, System.currentTimeMillis());
+                                update.setString(5, id);
+                                update.setString(6, owner.toString());
+                                update.setInt(7, minion.level());
+                                int changed = update.executeUpdate();
+                                if (changed == 1) return targetLevel;
+                            }
+                            try (PreparedStatement verify = connection.prepareStatement(
+                                    "SELECT level FROM sourcecore_minions WHERE id=? AND owner=?")) {
+                                verify.setString(1, id);
+                                verify.setString(2, owner.toString());
+                                try (ResultSet row = verify.executeQuery()) {
+                                    if (row.next() && row.getInt(1) >= targetLevel) return row.getInt(1);
+                                }
+                            }
+                            throw new SQLException("La mejora fue cobrada, pero el nivel cambió inesperadamente. Reintenta; el cobro es idempotente.");
+                        });
+                    });
+        });
+    }
+
     public CompletableFuture<Boolean> setEnabled(UUID owner, String id, boolean enabled) {
         return plugin.database().transaction(connection -> {
             try (PreparedStatement update = connection.prepareStatement(
