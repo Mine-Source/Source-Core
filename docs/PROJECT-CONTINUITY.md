@@ -475,3 +475,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Minion catch-up now processes up to the configured cycles-per-pass in one SQLite transaction per minion. Each cycle's operation journal, fuel eligibility, bounded storage update, monotonic processed-cycle counter and next due timestamp are committed atomically.
 - The transaction rolls back all cycles if any compare-and-set update fails. This reduces DB churn during offline catch-up while preserving the configured caps and idempotency.
 - Fuel remains economy-backed and optional. No tests/builds/simulations run.
+
+## Resume checkpoint — 2026-12-18 — minion fuel UX and batching
+
+- Latest code ref before this entry: 5d18e6bfe904080637e4743459b44767b9a4d394. Re-fetch branch ref before further edits.
+- Minion creation explains the initial fuel requirement when fuel mode is enabled. Paginated GUI shows anchor coordinates, stored resources and fuel state. /minion collect and /minion refuel are localized and listed in usage/completion.
+- Catch-up cycles for one minion are committed in one SQLite transaction with per-cycle fuel checks, bounded storage and monotonic schedule advancement.
+- Fuel purchases are serialized per minion and recovered through the shared economy ledger with stable operation IDs. Minion deletion blocks while any purchase/upgrade/fuel/collection journal is pending.
+- No builds/tests/simulations run. Continue programming and defer final QA until the code freeze.
