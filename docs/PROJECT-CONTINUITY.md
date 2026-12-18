@@ -689,3 +689,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Added `/helpop view <id>`, returns up to 200 chronological messages.
 - Access check is done in the database query: only the ticket owner or a staff sender with `sourcecore.helpop.manage` can view the transcript.
 - No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — community refinements
+
+- Mail now caps each recipient at 100 unread and each sender at 100 outgoing messages per rolling 24h; ignore checks occur transactionally. Ignore list displays names from player_data when known.
+- HelpOP transcript viewing is permission checked; reports notify reporters after resolution.
+- Player notes are a separate private staff record; audit logs contain only note IDs and actions, not note text.
+- No tests/builds/simulations run.
