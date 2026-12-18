@@ -461,3 +461,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Production checks the due time of each cycle against fuel expiry. Fueled cycles accumulate into bounded storage; unfueled cycles are recorded and advance time without output/backlog. GUI shows remaining fuel.
 - This is virtual economy fuel, not item/coal fuel; it does not change behavior unless explicitly enabled. No build/tests/simulations run.
 - Continue the remaining domain migrations and static code work; QA only after programming freeze. Do not merge main.
+
+## Resume checkpoint — 2026-12-18 — minion fuel safeguards
+
+- Code head before this entry: 14436de6564bf5e41828fbf97c9fea7e400d4481. Re-fetch branch ref before the next write.
+- Fuel purchase concurrency is serialized per minion; a stale fuel snapshot or another PREPARED fuel operation blocks a second purchase, preventing lost purchased time. Recovery can race the initiating command safely because the economy operation ID is idempotent.
+- Minion deletion is blocked while purchase, upgrade, fuel or collection operations are pending. GUI now shows virtual anchor world/coordinates as well as storage and fuel state.
+- Fuel remains optional, economy-backed, and disabled by default. No tests/builds/simulations have run.
