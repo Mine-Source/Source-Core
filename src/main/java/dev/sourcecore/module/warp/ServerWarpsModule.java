@@ -209,6 +209,7 @@ public final class ServerWarpsModule implements Module {
             return;
         }
         String currency = plugin.configs().get("warps.yml").getString("economy.currency", "coins");
+        if (currency != null) currency = currency.trim().toLowerCase(Locale.ROOT);
         if (currency == null || !currency.matches("[a-z0-9_-]{1,32}")) {
             pendingUses.remove(useKey);
             releaseUse(warp, player.getUniqueId(), !bypassLimit);
@@ -253,6 +254,12 @@ public final class ServerWarpsModule implements Module {
                     ? java.util.concurrent.CompletableFuture.completedFuture(null)
                     : coordinator.markTeleporting(operationId);
             mark.whenComplete((ignored, markFailure) -> plugin.runSync(() -> {
+                if (!active || !player.isOnline()) {
+                    pendingUses.remove(useKey);
+                    if (operationId != null) coordinator.refund(operationId, "module/player unavailable before teleport");
+                    releaseUse(warp, player.getUniqueId(), !bypassLimit);
+                    return;
+                }
                 if (markFailure != null) {
                     pendingUses.remove(useKey);
                     if (operationId != null) coordinator.refund(operationId, "could not begin teleport");
