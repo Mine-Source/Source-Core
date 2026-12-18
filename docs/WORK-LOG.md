@@ -244,3 +244,14 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Legacy auctions with a current bidder but no per-bid escrow pointer fail closed; old shared `escrow:AH` balances are not guessed or moved. Buy-now, listing creation, cancellation, expiry settlement and item delivery remain disabled pending equivalent journaled item/funds recovery and safe legacy item decoding.
 - Added configurable minimum bid increment and anti-sniping policy in `economy.yml`.
 - No tests/builds/simulations run; QA remains deferred.
+
+
+## 2026-12-18 — Auction bidding hardening and configuration
+
+- Exposed `/ah bid <id> <amount>` through the Auction House module and wired startup recovery.
+- Added validation for active AUCTION listings, seller self-bids, bid/current escrow consistency, inherited bids without per-bid escrow, currency precision, minimum increment and buy-now threshold. Bids at/above buy-now are rejected while buy-now itself remains disabled.
+- Prior bidder escrow refunds now verify the escrow owner against the bidder recorded in `sourcecore_economy_auction_bids` before releasing funds.
+- Recovery drains unfinished BID operations in bounded batches of 250. Other future operation kinds are excluded from this bid-only recovery pass.
+- Added configurable minimum increment and anti-sniping settings; module reload refreshes policy. Documented the settings and the escrow/recovery contract.
+- Remaining auction scope: listing creation, buy-now, cancel, expiry settlement, item-delivery saga and safe conversion of legacy serialized item payloads. These remain disabled rather than risking item/fund loss.
+- No build/test/simulation was run; QA deferred as requested.
