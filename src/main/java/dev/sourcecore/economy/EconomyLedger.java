@@ -65,13 +65,14 @@ public final class EconomyLedger implements EconomyService {
         BigDecimal amount = amount(rawAmount);
         return database.transaction(connection -> {
             try (PreparedStatement existing = connection.prepareStatement(
-                    "SELECT from_account,to_account,currency_id,amount FROM sourcecore_economy_transactions WHERE operation_id=?")) {
+                    "SELECT from_account,to_account,currency_id,amount,reason FROM sourcecore_economy_transactions WHERE operation_id=?")) {
                 existing.setString(1, operationId);
                 try (ResultSet result = existing.executeQuery()) {
                     if (result.next()) {
                         boolean same = from.equals(result.getString(1)) && to.equals(result.getString(2))
                                 && currency.equals(result.getString(3))
-                                && amount.compareTo(new BigDecimal(result.getString(4))) == 0;
+                                && amount.compareTo(new BigDecimal(result.getString(4))) == 0
+                                && reason.equals(result.getString(5));
                         if (!same) throw new SQLException("Idempotency key reused for a different economy operation.");
                         return EconomyOperationResult.ALREADY_APPLIED;
                     }
