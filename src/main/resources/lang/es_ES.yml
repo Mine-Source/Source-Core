@@ -1465,6 +1465,10 @@ gui:
         name: "<aqua>Protecciones"
     title: "<dark_aqua>Asistente <step>/<steps>"
   bank:
+    loading:
+      name: "<yellow>Cargando cuentas"
+      lore:
+        - "<gray>Espera un momento."
     title: "<gold>Banco"
     account-title: "<gold>Cuenta: <name>"
     members-title: "<gold>Miembros: <name>"
