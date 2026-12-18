@@ -150,6 +150,28 @@ public final class ReportModule implements Module {
             }));
         }
 
+        private void notifyReporter(long reportId, String message) {
+            plugin.database().supply(connection -> {
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT reporter_uuid FROM sourcecore_reports WHERE id=?")) {
+                    query.setLong(1, reportId);
+                    try (ResultSet row = query.executeQuery()) { return row.next() ? row.getString(1) : null; }
+                }
+            }).thenAccept(owner -> {
+                if (owner == null) return;
+                plugin.runSync(() -> {
+                    try {
+                        Player reporter = Bukkit.getPlayer(UUID.fromString(owner));
+                        if (reporter != null && reporter.isOnline()) {
+                            reporter.sendMessage(Component.text(message, NamedTextColor.GREEN));
+                        }
+                    } catch (IllegalArgumentException invalid) {
+                        plugin.getLogger().warning("Report " + reportId + " has an invalid reporter UUID.");
+                    }
+                });
+            });
+        }
+
         private void claim(CommandSender sender, String[] args) {
             if (args.length != 2) {
                 sender.sendMessage(Component.text("Uso: /reports claim <id>", NamedTextColor.YELLOW));
@@ -269,6 +291,7 @@ public final class ReportModule implements Module {
                     else if (updated == 0) sender.sendMessage(Component.text("No existe un reporte abierto con ese ID.", NamedTextColor.RED));
                     else {
                         sender.sendMessage(Component.text("Reporte #" + id + " resuelto.", NamedTextColor.GREEN));
+                        notifyReporter(id, "Tu reporte #" + id + " fue revisado y marcado como resuelto.");
                         if (plugin.audit() != null) plugin.audit().record(sender instanceof Player p ? p.getUniqueId() : null,
                                 sender.getName(), "report.resolve", Long.toString(id), "SUCCESS", resolution);
                     }
