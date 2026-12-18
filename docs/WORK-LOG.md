@@ -547,3 +547,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Each attempt uses the platform async chunk adapter. Unloaded chunks are never synchronously forced on Spigot; Paper can load them asynchronously. Search attempts are hard-capped at 40 and each search has a 15-second timeout.
 - Candidate landing validation reuses HomeService's bounded safe-location rules, and final movement uses the shared teleport lock/pipeline.
 - RTP has independent use/bypass permissions and no economy charge is applied. No builds/tests/simulations run.
+
+## 2026-12-18 — Player-owned warp foundation
+
+- Added migration 37 for globally unique player warp names, owner/public indexes, visit counters and world UUID/location data.
+- Added `player-warps` module: `/pwarp set <nombre>`, `/pwarp <nombre>`, `/pwarp list`, `/pwarp delete <nombre>`, `/pwarp public|private <nombre>`, and `/pwarps`.
+- Enforces owner limits (default 3, permission tiers/unlimited), name validation, global duplicate prevention and owner/admin deletion checks. Visibility is public by default and owner-controlled.
+- Player warp travel reuses the shared safe teleport pipeline with its own permission and audit action. Visit counters are incremented transactionally.
+- Advanced Source-Warp features still pending: paid entry, ratings, favorites, categories/ranking, moderation/suspension, and richer GUI catalog.
+- No builds/tests/simulations run.
