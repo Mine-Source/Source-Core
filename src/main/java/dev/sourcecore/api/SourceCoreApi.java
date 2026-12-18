@@ -5,7 +5,9 @@ import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import java.math.BigDecimal;
 import java.util.Collection;
+import java.util.concurrent.CompletableFuture;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -41,6 +43,8 @@ public interface SourceCoreApi {
     UtilityService utilities();
 
     PermissionService permissions();
+
+    EconomyService economy();
 
     interface ModuleService {
         Collection<String> ids();
@@ -135,6 +139,18 @@ public interface SourceCoreApi {
 
         boolean isOperator(CommandSender sender);
     }
+
+    interface EconomyService {
+        CompletableFuture<BigDecimal> balance(String accountId, String currencyId);
+        CompletableFuture<EconomyOperationResult> transfer(String fromAccount, String toAccount,
+                String currencyId, BigDecimal amount, String operationId, String reason);
+        CompletableFuture<EconomyOperationResult> deposit(String accountId, String currencyId,
+                BigDecimal amount, String operationId, String reason);
+        CompletableFuture<EconomyOperationResult> withdraw(String accountId, String currencyId,
+                BigDecimal amount, String operationId, String reason);
+    }
+
+    enum EconomyOperationResult { APPLIED, ALREADY_APPLIED, INSUFFICIENT_FUNDS }
 
     interface UtilityService {
         String formatDuration(long seconds);
