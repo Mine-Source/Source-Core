@@ -1,0 +1,11 @@
+# SourceCore - warps.yml
+# Homes are stored in SourceCore's namespaced SQLite tables.
+homes:
+  default-limit: 5
+  name-max-length: 32
+  denied-worlds: []
+  teleport:
+    # Paper loads destination chunks asynchronously. On Spigot, unloaded chunks are refused
+    # rather than synchronously loaded on the main thread.
+    safe-search-radius: 3
+    allow-cross-world: true
