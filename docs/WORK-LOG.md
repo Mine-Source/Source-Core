@@ -138,3 +138,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Scope remains large: PR #21 is shared architecture foundation, not six completed migrations. Economy, Warp, Admin, Chat, Cosmetics and Games still require actual feature migrations; SourceCore-native protection/limiter/minion systems also remain incomplete.
 - Next coding focus: complete shared contracts required by the first financial domain migration, then migrate Economy end-to-end without replacing its existing persistence or deleting the legacy repo. After Economy, proceed Warp, Admin, Chat, Cosmetics and Games.
 - No PRs merged; `main` unchanged.
+ 
+## 2026-12-18 — Shared permission bridge
+
+- Added `SourceCoreApi.PermissionService` and a provider-neutral Bukkit permission implementation on PR #21.
+- The bridge supports single/any/all permission checks and operator status. It intentionally does not claim to create or manage groups; provider-specific rank administration belongs to Source-Admin migration.
+- Commit: `dbad8c108cc0811df9cc106b304d7f313d75f22e`.
+- Current PR #21 checks are pending on this exact head. Comprehensive test work remains deferred until implementation is complete.
