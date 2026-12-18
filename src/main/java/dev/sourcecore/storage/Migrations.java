@@ -336,7 +336,12 @@ public final class Migrations {
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_audit_action_time "
                             + "ON sourcecore_audit_log(action,created_at DESC)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_audit_created_at "
-                            + "ON sourcecore_audit_log(created_at DESC)"))
+                            + "ON sourcecore_audit_log(created_at DESC)")),
+            new Migration(27, List.of(
+                    "ALTER TABLE sourcecore_minions ADD COLUMN health_state TEXT NOT NULL DEFAULT 'ACTIVE'",
+                    "ALTER TABLE sourcecore_minions ADD COLUMN last_error TEXT",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_minions_due "
+                            + "ON sourcecore_minions(enabled,health_state,next_cycle_at)"))
     );
 
     private Migrations() {
