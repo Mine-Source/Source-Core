@@ -42,6 +42,11 @@ public final class AuctionModule implements Module {
     }
 
     @Override
+    public void reload() {
+        if (bids != null) bids.reloadSettings();
+    }
+
+    @Override
     public void disable() {
         service = null;
         bids = null;
