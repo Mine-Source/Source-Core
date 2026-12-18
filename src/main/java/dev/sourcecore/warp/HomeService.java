@@ -450,7 +450,8 @@ public final class HomeService {
         String action = home.id().equals("back") ? "back.teleport"
                 : home.id().equals("spawn") ? "spawn.teleport"
                 : (home.id().equals("tpa") || home.id().equals("tpa-here")) ? "tpa.teleport"
-                : home.id().startsWith("server-warp:") ? "warp.teleport" : "home.teleport";
+                : home.id().startsWith("server-warp:") ? "warp.teleport"
+                : home.id().startsWith("player-warp:") ? "playerwarp.teleport" : "home.teleport";
         teleportLocation(player, target, permission, action, home.name());
     }
 
