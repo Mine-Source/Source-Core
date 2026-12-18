@@ -238,6 +238,20 @@ public final class MinionService {
                     }
                 }
             }
+            for (String pendingSql : List.of(
+                    "SELECT COUNT(*) FROM sourcecore_minion_upgrades WHERE minion_id=? AND state='PREPARED'",
+                    "SELECT COUNT(*) FROM sourcecore_minion_fuel_operations WHERE minion_id=? AND state='PREPARED'",
+                    "SELECT COUNT(*) FROM sourcecore_minion_collections WHERE minion_id=? AND state='PREPARED'",
+                    "SELECT COUNT(*) FROM sourcecore_minion_purchases WHERE minion_id=? AND state IN ('PREPARED','RESERVED','CREATED')")) {
+                try (PreparedStatement pending = connection.prepareStatement(pendingSql)) {
+                    pending.setString(1, id);
+                    try (ResultSet rows = pending.executeQuery()) {
+                        if (rows.next() && rows.getInt(1) > 0) {
+                            throw new SQLException("Este minion tiene una operación económica o entrega pendiente; inténtalo de nuevo en unos segundos.");
+                        }
+                    }
+                }
+            }
             try (PreparedStatement delete = connection.prepareStatement(
                     "DELETE FROM sourcecore_minions WHERE id=? AND owner=?")) {
                 delete.setString(1, id);
