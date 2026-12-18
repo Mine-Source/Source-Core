@@ -63,6 +63,18 @@ public final class AuctionOperationJournal {
                     }
                 }
             }
+            try (PreparedStatement pending = connection.prepareStatement(
+                    "SELECT operation_id,state FROM sourcecore_economy_auction_operations "
+                            + "WHERE auction_id=? AND state NOT IN ('REFUNDED','COMPLETED') LIMIT 1")) {
+                pending.setLong(1, operation.auctionId());
+                try (ResultSet row = pending.executeQuery()) {
+                    if (row.next()) {
+                        throw new SQLException("Auction " + operation.auctionId()
+                                + " has an unresolved operation " + row.getString(1)
+                                + " in state " + row.getString(2) + ".");
+                    }
+                }
+            }
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT INTO sourcecore_economy_auction_operations(operation_id,auction_id,kind,actor,"
                             + "escrow_id,previous_escrow_id,amount,currency,payload_hash,expected_bid_count,"
