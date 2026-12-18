@@ -375,7 +375,23 @@ public final class Migrations {
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_reports_target "
                             + "ON sourcecore_reports(target_uuid,created_at DESC)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_reports_reporter_status "
-                            + "ON sourcecore_reports(reporter_uuid,status,created_at DESC)"))
+                            + "ON sourcecore_reports(reporter_uuid,status,created_at DESC)")),
+            new Migration(33, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_helpop_tickets ("
+                            + "id INTEGER PRIMARY KEY AUTOINCREMENT,player_uuid TEXT NOT NULL,player_name TEXT NOT NULL,"
+                            + "subject TEXT NOT NULL,priority TEXT NOT NULL DEFAULT 'NORMAL',status TEXT NOT NULL DEFAULT 'OPEN',"
+                            + "assigned_uuid TEXT,assigned_name TEXT,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_helpop_status_created "
+                            + "ON sourcecore_helpop_tickets(status,priority,created_at DESC)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_helpop_player_status "
+                            + "ON sourcecore_helpop_tickets(player_uuid,status,created_at DESC)",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_helpop_messages ("
+                            + "id INTEGER PRIMARY KEY AUTOINCREMENT,ticket_id INTEGER NOT NULL "
+                            + "REFERENCES sourcecore_helpop_tickets(id) ON DELETE CASCADE,"
+                            + "author_uuid TEXT,author_name TEXT NOT NULL,staff INTEGER NOT NULL,"
+                            + "message TEXT NOT NULL,created_at INTEGER NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_helpop_messages_timeline "
+                            + "ON sourcecore_helpop_messages(ticket_id,id ASC)"))
     );
 
     private Migrations() {
