@@ -114,7 +114,7 @@ public final class MinionService {
                     }
                     return plugin.database().transaction(connection -> {
                         try (PreparedStatement count = connection.prepareStatement(
-                                "SELECT COUNT(*) FROM sourcecore_minions WHERE owner=? AND enabled=1")) {
+                                "SELECT COUNT(*) FROM sourcecore_minions WHERE owner=?")) {
                             count.setString(1, ownerId.toString());
                             try (ResultSet rows = count.executeQuery()) {
                                 if (rows.next() && rows.getInt(1) >= maximum) {
