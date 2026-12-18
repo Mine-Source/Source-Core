@@ -25,6 +25,7 @@ import dev.sourcecore.module.interactions.InteractionsModule;
 import dev.sourcecore.module.playerinfo.PlayerInfoModule;
 import dev.sourcecore.module.playerutils.PlayerUtilitiesModule;
 import dev.sourcecore.module.preferences.PreferencesModule;
+import dev.sourcecore.module.minion.MinionModule;
 import dev.sourcecore.module.serverutils.ServerUtilitiesModule;
 import dev.sourcecore.performance.AlertService;
 import dev.sourcecore.performance.EntityTracker;
@@ -159,6 +160,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(new CoreListener(this), this);
 
         modules.register(new EconomyModule(this));
+        modules.register(new MinionModule(this));
         modules.register(new BankModule(this));
         modules.register(new VaultModule(this));
         modules.register(new AuctionModule(this));
