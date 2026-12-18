@@ -63,6 +63,7 @@ public final class ChatFilterModule implements Module, Listener {
                 .map(value -> value.toLowerCase(Locale.ROOT).trim())
                 .filter(value -> !value.isBlank() && value.length() <= 64).distinct().limit(500).toList();
         for (Player player : Bukkit.getOnlinePlayers()) refreshBypass(player);
+        plugin.services().register(ChatFilterModule.class, this, id());
         Bukkit.getPluginManager().registerEvents(this, plugin);
         bypassRefreshTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (Player player : Bukkit.getOnlinePlayers()) refreshBypass(player);
@@ -76,6 +77,7 @@ public final class ChatFilterModule implements Module, Listener {
             bypassRefreshTask = null;
         }
         HandlerList.unregisterAll(this);
+        plugin.services().unregisterOwner(id());
         bypass.clear();
         messageStates.clear();
     }
@@ -87,10 +89,23 @@ public final class ChatFilterModule implements Module, Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onChat(AsyncPlayerChatEvent event) {
-        if (!enabled) return;
-        UUID id = event.getPlayer().getUniqueId();
-        if (bypass.contains(id)) return;
-        String message = event.getMessage();
+        String reason = rejectionReason(event.getPlayer().getUniqueId(), event.getMessage());
+        if (reason == null) return;
+        event.setCancelled(true);
+        Player player = event.getPlayer();
+        plugin.runSync(() -> {
+            if (player.isOnline()) player.sendMessage(Component.text(
+                    blockedMessage.replace("<reason>", reason), NamedTextColor.RED));
+        });
+    }
+
+    /** Shared check for normal chat and SourceCore's explicit channel/staff chat commands. */
+    public boolean accept(UUID playerId, String message) {
+        return rejectionReason(playerId, message) == null;
+    }
+
+    private String rejectionReason(UUID id, String message) {
+        if (!enabled || bypass.contains(id)) return null;
         String lower = message.toLowerCase(Locale.ROOT);
         String reason = null;
         if (message.length() > maxLength) reason = "length";
@@ -104,17 +119,8 @@ public final class ChatFilterModule implements Module, Listener {
             else if (duplicateWindow > 0 && previous.normalized().equals(lower)
                     && now - previous.lastSentAt() < duplicateWindow) reason = "duplicate";
         }
-        if (reason != null) {
-            event.setCancelled(true);
-            String finalReason = reason;
-            Player player = event.getPlayer();
-            plugin.runSync(() -> {
-                if (player.isOnline()) player.sendMessage(Component.text(
-                        blockedMessage.replace("<reason>", finalReason), NamedTextColor.RED));
-            });
-            return;
-        }
-        messageStates.put(id, new MessageState(lower, now));
+        if (reason == null) messageStates.put(id, new MessageState(lower, now));
+        return reason;
     }
 
     private boolean tooManyCaps(String message) {
