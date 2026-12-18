@@ -1835,3 +1835,10 @@ vault:
   unlocked: "<green>Desbloqueaste la página <white><page></white> de la bóveda."
   already-unlocked: "<yellow>La página <white><page></white> ya estaba desbloqueada."
   save-error: "<red>No se pudo guardar esta página. Tus datos anteriores se conservaron."
+  gui:
+    unavailable: "<dark_gray>—"
+    page-current: "<green>▶ Página <page>"
+    page-open: "<yellow>Página <page>"
+    page-locked: "<red>Página <page> · <price>"
+    close: "<red>Cerrar"
+    invalid-item: "<red>Objeto almacenado inválido (conservado)"
