@@ -391,6 +391,10 @@ gui:
       name: "<white><world> <gray>[<x>, <z>]"
     title: "<dark_aqua>Chunk analyzer"
   cleanup:
+    auto-saved: "<green>Automatic cleanup settings saved."
+    auto:
+      name: "<gold>Automatic cleanup"
+      lore: "<gray>State: <state>\n<gray>Interval: <interval> min\n<gray>Countdown: <countdown> s\n<yellow>Click to toggle."
     all-worlds:
       lore: "<gray>Cleans every world."
       name: "<aqua>All worlds"
