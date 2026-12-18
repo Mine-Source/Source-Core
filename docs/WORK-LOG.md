@@ -797,3 +797,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Player-warp deletion checks the durable payment journal and is blocked while any payment is unresolved or earnings accounting remains unapplied.
 - Payment preparation rechecks warp existence, active/suspended state and owner identity inside its own transaction, closing the race between lookup and deletion.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Shared warp-payment service lifecycle
+
+- Moved WarpPaymentCoordinator ownership to SourceCore's core ServiceRegistry so server and player warp modules share one journal/recovery implementation without depending on each other.
+- ModuleManager now triggers bounded payment recovery after reconciliation/reload and whenever Economy is enabled directly. The coordinator prevents overlapping recovery scans.
+- This also permits PlayerWarps to remain independently enabled while using the same escrow service when Economy is active.
+- No builds/tests/simulations run.
