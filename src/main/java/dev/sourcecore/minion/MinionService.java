@@ -1000,8 +1000,9 @@ public final class MinionService {
 
     private CompletableFuture<Integer> recoverPurchases() {
         long staleBefore = System.currentTimeMillis() - 300_000L;
-        return plugin.database().supply(connection -> {
+        return plugin.database().transaction(connection -> {
             List<Purchase> purchases = new ArrayList<>();
+            List<String> invalidPurchases = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT purchase_id,escrow_id,state FROM sourcecore_minion_purchases "
                             + "WHERE state IN ('PREPARED','RESERVED','CREATED') AND created_at<? "
@@ -1009,8 +1010,36 @@ public final class MinionService {
                 query.setLong(1, staleBefore);
                 query.setInt(2, MAX_BATCH);
                 try (ResultSet rows = query.executeQuery()) {
-                    while (rows.next()) purchases.add(new Purchase(rows.getString(1), rows.getString(2), rows.getString(3)));
+                    while (rows.next()) {
+                        String purchaseId = rows.getString(1);
+                        String escrowId = rows.getString(2);
+                        String state = rows.getString(3);
+                        try {
+                            UUID.fromString(purchaseId);
+                            if (escrowId == null || !escrowId.startsWith("minion-purchase:")
+                                    || !escrowId.substring("minion-purchase:".length()).equals(purchaseId)
+                                    || !List.of("PREPARED", "RESERVED", "CREATED").contains(state)) {
+                                throw new IllegalArgumentException("Invalid purchase journal fields.");
+                            }
+                            purchases.add(new Purchase(purchaseId, escrowId, state));
+                        } catch (RuntimeException corrupt) {
+                            invalidPurchases.add(purchaseId);
+                            plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                    "Minion purchase journal " + purchaseId + " is corrupt; manual recovery required.", corrupt);
+                        }
+                    }
                 }
+            }
+            try (PreparedStatement quarantine = connection.prepareStatement(
+                    "UPDATE sourcecore_minion_purchases SET state='MANUAL_REVIEW',updated_at=?,last_error=? "
+                            + "WHERE purchase_id=? AND state IN ('PREPARED','RESERVED','CREATED')")) {
+                for (String purchaseId : invalidPurchases) {
+                    quarantine.setLong(1, System.currentTimeMillis());
+                    quarantine.setString(2, "Invalid purchase or escrow identifier/state; manual recovery required.");
+                    quarantine.setString(3, purchaseId);
+                    quarantine.addBatch();
+                }
+                if (!invalidPurchases.isEmpty()) quarantine.executeBatch();
             }
             return purchases;
         }).thenCompose(purchases -> {
