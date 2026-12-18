@@ -2,6 +2,7 @@ package dev.sourcecore.core;
 
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.api.event.ModuleStateChangedEvent;
+import dev.sourcecore.warp.WarpPaymentCoordinator;
 import org.bukkit.Bukkit;
 
 import java.io.IOException;
@@ -120,6 +121,7 @@ public final class ModuleManager {
             }
         }
         plugin.commands().syncPlayers();
+        recoverWarpPaymentsIfAvailable();
     }
 
     /** Notifica a los módulos activos que la configuración cambió, en orden de dependencias. */
@@ -162,6 +164,18 @@ public final class ModuleManager {
         if (commandsChanged) {
             plugin.commands().syncPlayers();
         }
+        recoverWarpPaymentsIfAvailable();
+    }
+
+    private void recoverWarpPaymentsIfAvailable() {
+        if (!isActive("economy")) return;
+        plugin.services().find(WarpPaymentCoordinator.class).ifPresent(coordinator ->
+                coordinator.recover().whenComplete((count, failure) -> {
+                    if (failure != null) plugin.getLogger().log(Level.SEVERE,
+                            "Paid warp payment recovery failed.", failure);
+                    else if (count != null && count > 0) plugin.getLogger().info(
+                            "Paid warp operations recovered: " + count);
+                }));
     }
 
     private void persistDisabledState(String id, String reason) {
