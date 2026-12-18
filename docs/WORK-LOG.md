@@ -399,3 +399,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Failed grouped-summary queries are throttled to one retry window rather than retried on every tick.
 - PAPI minion metrics remain snapshot-only and perform no database access from placeholder request threads.
 - No build/tests/simulations run.
+
+## 2026-12-18 — Shared administrative audit journal
+
+- Added migration 26 for an append-only SQLite audit journal with actor/time and action/time indexes.
+- Added AuditService with asynchronous writes/queries, input bounds, outcome validation, 90-day retention and a 100,000-row cap.
+- Added `/sourcecore audit recent [amount]` and `/sourcecore audit player <online-player> [amount]`; results are capped at 100 and queried off the server thread.
+- Added `sourcecore.audit` permission and granted it to `sourcecore.admin`; English/Spanish messages and help text added.
+- Module enable/disable, configuration reload and manual cleanup confirmation now write audit entries.
+- No builds/tests/simulations run.
