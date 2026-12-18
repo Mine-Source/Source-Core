@@ -47,6 +47,12 @@ commands:
   back:
     description: "Return to your previous location."
     usage: "/back"
+  spawn:
+    description: "Travel to this world's spawn point."
+    usage: "/spawn"
+  setspawn:
+    description: "Set this world's spawn point."
+    usage: "/setspawn"
   home:
     description: "Teleport to one of your saved homes."
     usage: "/home [name|list|favorite <name>]"
