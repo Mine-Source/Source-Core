@@ -285,6 +285,11 @@ public final class AuctionBidCoordinator {
             throw new IllegalArgumentException("Esta publicación no admite pujas.");
         }
         if (snapshot.ends() <= System.currentTimeMillis()) throw new IllegalArgumentException("La subasta terminó.");
+        if (snapshot.startPrice() == null || snapshot.startPrice().signum() <= 0
+                || (snapshot.currentBid() != null && snapshot.currentBid().signum() <= 0)
+                || (snapshot.buyNow() != null && snapshot.buyNow().signum() <= 0)) {
+            throw new IllegalStateException("La subasta contiene precios inválidos y requiere revisión.");
+        }
         if (snapshot.seller().equals(bidder)) throw new IllegalArgumentException("No puedes pujar por tu propia publicación.");
         if ((snapshot.bidder() == null) != (snapshot.currentBid() == null)) {
             throw new IllegalStateException("La publicación tiene datos de puja inconsistentes y requiere revisión.");
