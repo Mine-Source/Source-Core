@@ -31,6 +31,7 @@ public final class SocialChatModule implements Module, Listener {
     private final SourceCorePlugin plugin;
     private final Map<UUID, UUID> replies = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastMessage = new ConcurrentHashMap<>();
+    private final Map<UUID, String> selectedChannels = new ConcurrentHashMap<>();
 
     public SocialChatModule(SourceCorePlugin plugin) { this.plugin = plugin; }
 
@@ -40,7 +41,8 @@ public final class SocialChatModule implements Module, Listener {
     @Override
     public void enable() {
         plugin.commands().register(id(), new MessageCommand(), new ReplyCommand(),
-                new IgnoreCommand(), new StaffChatCommand(), new MailCommand());
+                new IgnoreCommand(), new StaffChatCommand(), new MailCommand(),
+                new ChannelCommand(), new ChannelMessageCommand());
         Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
@@ -50,6 +52,7 @@ public final class SocialChatModule implements Module, Listener {
         HandlerList.unregisterAll(this);
         replies.clear();
         lastMessage.clear();
+        selectedChannels.clear();
     }
 
     private boolean rateAllowed(Player player) {
@@ -85,6 +88,7 @@ public final class SocialChatModule implements Module, Listener {
         replies.remove(id);
         replies.entrySet().removeIf(entry -> entry.getValue().equals(id));
         lastMessage.remove(id);
+        selectedChannels.remove(id);
     }
 
     private final class MessageCommand extends SimpleCommand {
@@ -523,6 +527,102 @@ public final class SocialChatModule implements Module, Listener {
                         .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
             }
             return List.of();
+        }
+    }
+
+    private final class ChannelCommand extends SimpleCommand {
+        private ChannelCommand() { super(plugin, "channel", "sourcecore.chat.channel"); }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage(Component.text("Solo los jugadores pueden seleccionar un canal.", NamedTextColor.RED));
+                return;
+            }
+            if (args.length == 0 || args[0].equalsIgnoreCase("list")) {
+                player.sendMessage(Component.text("Canales: global, trade, help, staff.", NamedTextColor.GOLD));
+                player.sendMessage(Component.text("Canal actual: " + selectedChannels.getOrDefault(player.getUniqueId(), "global"), NamedTextColor.YELLOW));
+                return;
+            }
+            String channel = args[0].toLowerCase(Locale.ROOT);
+            String permission = switch (channel) {
+                case "global" -> "sourcecore.chat.channel";
+                case "trade" -> "sourcecore.chat.channel.trade";
+                case "help" -> "sourcecore.chat.channel.help";
+                case "staff" -> "sourcecore.chat.staff";
+                default -> null;
+            };
+            if (permission == null) {
+                player.sendMessage(Component.text("Canal desconocido. Opciones: global, trade, help, staff.", NamedTextColor.RED));
+                return;
+            }
+            if (!player.hasPermission(permission)) {
+                player.sendMessage(Component.text("No tienes permiso para entrar a ese canal.", NamedTextColor.RED));
+                return;
+            }
+            selectedChannels.put(player.getUniqueId(), channel);
+            player.sendMessage(Component.text("Canal seleccionado: " + channel + ". Usa /ch <mensaje>.", NamedTextColor.GREEN));
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            if (args.length == 1) return List.of("list", "global", "trade", "help", "staff").stream()
+                    .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+            return List.of();
+        }
+    }
+
+    private final class ChannelMessageCommand extends SimpleCommand {
+        private ChannelMessageCommand() { super(plugin, "ch", "sourcecore.chat.channel"); }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage(Component.text("Solo los jugadores pueden enviar mensajes a canales.", NamedTextColor.RED));
+                return;
+            }
+            if (args.length == 0) {
+                player.sendMessage(Component.text("Uso: /ch <mensaje>", NamedTextColor.YELLOW));
+                return;
+            }
+            if (!rateAllowed(player)) {
+                player.sendMessage(Component.text("Espera un momento antes de enviar otro mensaje.", NamedTextColor.RED));
+                return;
+            }
+            String channel = selectedChannels.getOrDefault(player.getUniqueId(), "global");
+            String permission = switch (channel) {
+                case "trade" -> "sourcecore.chat.channel.trade";
+                case "help" -> "sourcecore.chat.channel.help";
+                case "staff" -> "sourcecore.chat.staff";
+                default -> "sourcecore.chat.channel";
+            };
+            if (!player.hasPermission(permission)) {
+                selectedChannels.remove(player.getUniqueId());
+                player.sendMessage(Component.text("Ya no tienes permiso para usar ese canal.", NamedTextColor.RED));
+                return;
+            }
+            String message = String.join(" ", args).trim();
+            if (message.isBlank() || message.length() > MAX_MESSAGE) {
+                player.sendMessage(Component.text("El mensaje debe tener entre 1 y " + MAX_MESSAGE + " caracteres.", NamedTextColor.RED));
+                return;
+            }
+            NamedTextColor color = switch (channel) {
+                case "trade" -> NamedTextColor.GOLD;
+                case "help" -> NamedTextColor.AQUA;
+                case "staff" -> NamedTextColor.RED;
+                default -> NamedTextColor.WHITE;
+            };
+            Component formatted = Component.text("[" + channel.toUpperCase(Locale.ROOT) + "] " + player.getName() + ": " + message, color);
+            for (Player recipient : Bukkit.getOnlinePlayers()) {
+                boolean receives = switch (channel) {
+                    case "trade" -> recipient.hasPermission("sourcecore.chat.channel.trade");
+                    case "help" -> recipient.hasPermission("sourcecore.chat.channel.help");
+                    case "staff" -> recipient.hasPermission("sourcecore.chat.staff");
+                    default -> true;
+                };
+                if (receives) recipient.sendMessage(formatted);
+            }
+            Bukkit.getConsoleSender().sendMessage(formatted);
         }
     }
 
