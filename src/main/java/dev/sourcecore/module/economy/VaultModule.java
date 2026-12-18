@@ -159,8 +159,7 @@ public final class VaultModule implements Module, Listener {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            meta.displayName(plugin.localization().component(plugin.localization().defaultLanguage(), "general.prefix")
-                    .append(plugin.localization().parse(miniMessage)));
+            meta.displayName(plugin.localization().parse(miniMessage));
             item.setItemMeta(meta);
         }
         return item;
@@ -261,7 +260,10 @@ public final class VaultModule implements Module, Listener {
         }
         if (raw < session.inventory.getSize()) {
             ItemStack incoming = null;
-            if (event.getClick() == ClickType.NUMBER_KEY) {
+            if (event.isShiftClick() || event.getClick() == ClickType.DOUBLE_CLICK
+                    || event.getClick() == ClickType.DROP || event.getClick() == ClickType.CONTROL_DROP) {
+                incoming = null;
+            } else if (event.getClick() == ClickType.NUMBER_KEY) {
                 int hotbar = event.getHotbarButton();
                 if (hotbar >= 0) incoming = session.viewer.getInventory().getItem(hotbar);
             } else if (event.getClick() == ClickType.SWAP_OFFHAND) {
