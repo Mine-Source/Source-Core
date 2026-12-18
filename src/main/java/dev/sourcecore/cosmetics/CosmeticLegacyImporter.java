@@ -113,20 +113,29 @@ final class CosmeticLegacyImporter {
             return CompletableFuture.completedFuture(0);
         }
         List<LegacyYaml> sources = new ArrayList<>();
+        boolean unreadableSource = false;
         for (String directory : List.of("SourceCosmetics", "SourceChat")) {
             Path root = plugins.resolve(directory).normalize();
             if (!root.startsWith(plugins) || Files.isSymbolicLink(root)
                     || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) continue;
             Path file = root.resolve("data.yml").normalize();
-            if (Files.isSymbolicLink(file) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) continue;
+            if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) continue;
+            if (Files.isSymbolicLink(file) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+                unreadableSource = true;
+                continue;
+            }
             if (legacyUsesNameIdentity(plugin, root)) {
                 plugin.getLogger().warning("Legacy cosmetics data in " + directory
                         + " uses name-derived identities. Automatic UUID import is deferred to avoid assigning cosmetics to the wrong account; the legacy file remains untouched.");
-                return CompletableFuture.completedFuture(0);
+                return CompletableFuture.failedFuture(new IllegalStateException(
+                        "Legacy cosmetics identity mode requires manual UUID reconciliation."));
             }
             LegacyYaml source = readLegacyYaml(plugin, file);
             if (source != null) sources.add(source);
+            else unreadableSource = true;
         }
+        if (unreadableSource) return CompletableFuture.failedFuture(new IllegalStateException(
+                "A legacy cosmetics data file exists but could not be read safely."));
         if (sources.isEmpty()) return CompletableFuture.completedFuture(0);
 
         String sourceKey = "sourcecosmetics:player-data:" + sources.stream()
@@ -197,12 +206,12 @@ final class CosmeticLegacyImporter {
 
         if (importTruncated) {
             plugin.getLogger().warning("Legacy cosmetics player-data import was deferred because a safe import cap was exceeded. No partial import marker was written; the legacy files remain untouched.");
-            return CompletableFuture.completedFuture(0);
+            return CompletableFuture.failedFuture(new IllegalStateException("Legacy cosmetics data exceeds safe import bounds."));
         }
         if (unresolvedCatalogEntries > 0) {
             plugin.getLogger().warning("Legacy cosmetics ownership import deferred: " + unresolvedCatalogEntries
                     + " owned/equipped entries are missing from the imported catalog. Legacy YAML files remain untouched.");
-            return CompletableFuture.completedFuture(0);
+            return CompletableFuture.failedFuture(new IllegalStateException("Legacy cosmetics catalog reconciliation is required."));
         }
         return plugin.database().supply(connection -> {
             try (PreparedStatement query = connection.prepareStatement(
@@ -214,8 +223,11 @@ final class CosmeticLegacyImporter {
             }
         }).thenCompose(existing -> {
             if (existing != null) {
-                if (!existing.equals(fingerprint)) plugin.getLogger().warning(
-                        "Legacy cosmetics player data changed after its one-time import. Automatic re-import was skipped to avoid restoring deleted ownership.");
+                if (!existing.equals(fingerprint)) {
+                    plugin.getLogger().warning("Legacy cosmetics player data changed after its one-time import. Automatic re-import was skipped to avoid restoring deleted ownership.");
+                    return CompletableFuture.failedFuture(new IllegalStateException(
+                            "Legacy cosmetics source changed after import; manual reconciliation is required."));
+                }
                 return CompletableFuture.completedFuture(0);
             }
             return plugin.database().transaction(connection -> {
