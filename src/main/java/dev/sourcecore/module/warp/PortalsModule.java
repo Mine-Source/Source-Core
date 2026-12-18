@@ -619,6 +619,10 @@ public final class PortalsModule implements Module {
 
     private void delete(CommandSender sender, String name) {
         String portalKey = key(name);
+        if (inFlight.stream().anyMatch(value -> value.endsWith(":" + portalKey))) {
+            sender.sendMessage(Component.text("No se puede eliminar mientras hay un teletransporte en proceso.", NamedTextColor.RED));
+            return;
+        }
         plugin.database().transaction(connection -> {
             try (PreparedStatement pending = connection.prepareStatement(
                     "SELECT 1 FROM sourcecore_warp_payment_operations WHERE target_type='PORTAL' AND warp_name=? "
@@ -644,6 +648,11 @@ public final class PortalsModule implements Module {
     }
 
     private void save(CommandSender sender, Portal portal, boolean update) {
+        String portalKey = key(portal.name());
+        if (update && inFlight.stream().anyMatch(value -> value.endsWith(":" + portalKey))) {
+            sender.sendMessage(Component.text("No se puede editar mientras hay un teletransporte en proceso.", NamedTextColor.RED));
+            return;
+        }
         plugin.database().transaction(connection -> {
             if (!update) {
                 try (PreparedStatement exists = connection.prepareStatement(
