@@ -207,7 +207,7 @@ public final class ModuleManager {
             return false;
         }
         boolean started = startModule(module);
-        if (started && "economy".equals(id)) recoverWarpPaymentsIfAvailable();
+        if (started && "economy".equals(id)) reconcile();
         return started;
     }
 
