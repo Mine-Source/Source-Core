@@ -579,3 +579,5 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - No tests/builds/simulations run; continue programming before final QA.
 
 - Migration 29 stores one durable back location per player. HomesModule records previous locations for successful PlayerTeleportEvent transitions, and external teleports invalidate pending home/back requests so they cannot unexpectedly override a newer destination.
+
+- Migration 30 adds per-world spawn storage. /setspawn is admin-gated; /spawn teleports within the current world using the shared async chunk-load/safe-location pipeline and audits the operation. Spawn records are validated before teleport.
