@@ -31,13 +31,12 @@ public final class EconomyCurrencyRegistry {
         this.database = java.util.Objects.requireNonNull(database, "database");
         try {
             load(configuration);
-        } catch (SQLException ex) {
+        } catch (SQLException | IllegalArgumentException ex) {
             throw new IllegalStateException("Could not initialize the SourceCore currency registry.", ex);
         }
     }
 
     private void load(YamlConfiguration configuration) throws SQLException {
-        List<CurrencyInfo> configured = readConfiguration(configuration);
         List<CurrencyInfo> persisted;
         try {
             persisted = database.supply(connection -> {
@@ -59,6 +58,7 @@ public final class EconomyCurrencyRegistry {
         }
 
         if (persisted.isEmpty()) {
+            List<CurrencyInfo> configured = readConfiguration(configuration);
             if (configured.isEmpty()) {
                 throw new SQLException("No economy currencies are configured and the persistent registry is empty.");
             }
