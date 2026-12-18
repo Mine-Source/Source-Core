@@ -243,7 +243,10 @@ public final class CosmeticService implements Listener {
         if (type == null || id == null) return null;
         return catalog.getOrDefault(type, Map.of()).get(id.toLowerCase(Locale.ROOT));
     }
-    public Profile profile(UUID owner) { return profiles.getOrDefault(owner, new Profile(Set.of(), Map.of())); }
+    public Profile profile(UUID owner) {
+        return owner == null ? new Profile(Set.of(), Map.of())
+                : profiles.getOrDefault(owner, new Profile(Set.of(), Map.of()));
+    }
     public boolean owns(UUID owner, Item item) {
         return item != null && (item.price().signum() == 0 || profile(owner).owns(item.type(), item.id()));
     }
@@ -259,11 +262,13 @@ public final class CosmeticService implements Listener {
     }
 
     public boolean owns(UUID owner, Type type, String id) {
+        if (owner == null) return false;
         Item item = item(type, id);
         return item != null && owns(owner, item);
     }
 
     public String value(UUID owner, Type type) {
+        if (owner == null || type == null) return "";
         String id = profile(owner).equippedId(type);
         Item item = id == null ? null : item(type, id);
         return item == null || !item.enabled() ? "" : item.value();
