@@ -317,7 +317,16 @@ public final class Migrations {
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_minion_collections_recovery "
                             + "ON sourcecore_minion_collections(state,created_at)")),
             new Migration(24, List.of(
-                    "ALTER TABLE sourcecore_minion_upgrades ADD COLUMN storage_capacity INTEGER NOT NULL DEFAULT 576"))
+                    "ALTER TABLE sourcecore_minion_upgrades ADD COLUMN storage_capacity INTEGER NOT NULL DEFAULT 576")),
+            new Migration(25, List.of(
+                    "ALTER TABLE sourcecore_minions ADD COLUMN fuel_until INTEGER NOT NULL DEFAULT 0",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_minion_fuel_operations ("
+                            + "operation_id TEXT PRIMARY KEY,minion_id TEXT NOT NULL,owner TEXT NOT NULL,"
+                            + "fuel_until INTEGER NOT NULL,hours INTEGER NOT NULL,currency TEXT NOT NULL,cost TEXT NOT NULL,"
+                            + "state TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,last_error TEXT,"
+                            + "UNIQUE(minion_id,fuel_until))",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_minion_fuel_recovery "
+                            + "ON sourcecore_minion_fuel_operations(state,updated_at)"))
     );
 
     private Migrations() {
