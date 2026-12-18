@@ -711,3 +711,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Unsupported particle data types and named animation patterns are rejected rather than sold as nonfunctional effects.
 - Legacy player-data migration now detects name-derived identity mode and defers import instead of trusting UUID-shaped derived keys. Oversized player/ownership lists also defer the whole import; no partial import marker is written.
 - No build/tests/simulations run.
+
+## 2026-12-18 — Cosmetics purchase journal and crash recovery
+
+- Added migration 44 with a durable purchase journal and a partial unique index preventing concurrent PREPARED/MANUAL_REVIEW purchases for the same owner/item.
+- Purchases now persist a unique purchase ID and fixed currency/amount before transferring funds. The economy operation ID is derived from that purchase ID, not merely the cosmetic ID.
+- Ownership/equipment and purchase COMPLETED state commit atomically after payment. If the process stops after debit, retry/startup recovery repeats the same idempotent transfer and completes ownership without a second charge.
+- Insufficient-funds attempts are marked FAILED and may be retried with a new purchase ID. Unexpected/corrupt operations are quarantined as MANUAL_REVIEW and block duplicate charges.
+- Buy/equip/grant/revoke are gated on successful legacy reconciliation; name-derived identity, unreadable/changed sources, missing catalog entries and safety-cap overflow fail closed.
+- No build/tests/simulations run.
