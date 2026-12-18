@@ -723,3 +723,9 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Permission bypass is maintained in a main-thread cache refreshed every 60 seconds; no permission API call is made from the async event.
 - Hard bounds: 500 blocked words, 512 chars max message setting, 10-second cooldown max, 30-second duplicate window max.
 - No build/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — shared chat filter API
+
+- ChatFilterModule publishes an owned service via ServiceRegistry; SocialChatModule uses it for `/ch` and player-issued `/staffchat`.
+- Normal chat and explicit public/staff channels share filter rules; PM/offline mail remain private and bypass public-channel filtering.
+- No build/tests/simulations run.
