@@ -740,3 +740,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added audit entries for successful and failed auction bids and favorite changes, complementing existing records for reports, moderation tools, snapshots, freeze, maintenance, cosmetics, warp administration and core settings.
 - Hardened audit history reads against malformed actor UUIDs so one corrupt row no longer hides an entire result page; ordering is deterministic when timestamps collide.
 - No build/tests/simulations run.
+
+## 2026-12-18 — Expanded SourceWarp migration
+
+- Added a forward-only schema migration for legacy server-warp and player-warp metadata (display, descriptions, icons, categories, price/cost, visibility, permissions, limits, visit counts, active/suspended state, ratings and favorites), plus normalized destination tables for portal and auxiliary Warp data.
+- Expanded the read-only importer to validate and import server warps and player warps alongside homes/spawns, retaining legacy metadata and using stable legacy IDs.
+- Added a new importer marker version so installations that already imported homes can receive the newly supported warp records. If the source DB fingerprint differs from the previous import, the expanded pass is skipped to avoid restoring changed/deleted legacy state.
+- Invalid rows are isolated and left untouched in the legacy database; names support Unicode letters and digits.
+- No builds/tests/simulations run.
