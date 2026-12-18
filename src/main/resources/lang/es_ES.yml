@@ -2068,7 +2068,7 @@ minions:
 
 cosmetics:
   usage: "<yellow>Uso: /cosmetics"
-  admin-usage: "<yellow>Uso: /cosmetics reload | grant <jugador> <tipo> <id> | revoke <jugador> <tipo> <id>"
+  admin-usage: "<yellow>Uso: /cosmetics reload | grant <jugador> <tipo> <id> | revoke <jugador> <tipo> <id> | status <jugador> <tipo> <id>"
   item-not-found: "<red>No existe ese tipo o cosmético en el catálogo."
   admin-no-change: "<yellow>No hubo cambios: revisa el jugador, la propiedad y el cosmético."
   admin-status: "<yellow>Compra de <player> para <item>: <state> · <amount> <currency> · operación <operation> · <error>"
