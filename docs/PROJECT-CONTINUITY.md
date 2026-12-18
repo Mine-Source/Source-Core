@@ -661,3 +661,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Visits increment transactionally; teleport uses shared safe path and dedicated permission/audit category.
 - Pending parity: player warp fees/earnings, ratings, favorites, categories/ranking, suspension/moderation and GUI.
 - No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — async safety pass
+
+- Captured player identity, permissions and location values before DB worker execution in reports, HelpOP, suggestions, chat and warp creation.
+- Bukkit lookups in HelpOP/report async completion paths are marshalled to the server thread.
+- Public warp tab cache is invalidated on module stop; RTP search timeout tasks are cancelled on every exit path.
+- No build/tests/simulations run.
