@@ -1693,3 +1693,26 @@ system:
   reload-failed: "<red>Nothing was reloaded because of errors: <white><errors></white>"
   reloaded: "<green>Configuration and languages reloaded successfully."
   storage-restart-required: "<yellow>Storage settings changed. Restart the server to apply the new SQLite configuration.</yellow>"
+
+economy:
+  admin-adjusted: "<green>Applied <white><action></white> of <white><amount></white> to <white><player></white>."
+  admin-adjusted-target: "<yellow>An administrator applied <white><action></white> of <white><amount></white> to your account."
+  balance-header: "<aqua>Balances for <white><player></white>:"
+  balance-line: "<gray><currency>: <white><amount>"
+  currency-not-transferable: "<red>Currency <white><currency></white> does not allow transfers."
+  minimum-transfer: "<red>The minimum transfer is <white><amount></white>."
+  no-currencies: "<yellow>No currencies are configured."
+  pay-received: "<green>You received <white><amount></white> from <white><player></white>."
+  pay-self: "<red>You cannot send money to yourself."
+  pay-sent: "<green>You sent <white><amount></white> to <white><player></white>."
+  unknown-currency: "<red>Unknown currency: <white><currency></white>."
+commands:
+  balance:
+    description: "View your balance or another player's balances."
+    usage: "/balance [player] [currency]"
+  pay:
+    description: "Send money to another player."
+    usage: "/pay <player> <amount> [currency]"
+  eco:
+    description: "Administer economy balances."
+    usage: "/eco <give|take> <player> <amount> [currency]"
