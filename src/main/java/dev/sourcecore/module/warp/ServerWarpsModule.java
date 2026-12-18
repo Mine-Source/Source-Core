@@ -148,10 +148,14 @@ public final class ServerWarpsModule implements Module {
                 }
                 java.math.BigDecimal cost;
                 try { cost = new java.math.BigDecimal(warp.cost() == null ? "0" : warp.cost()); }
-                catch (NumberFormatException invalid) { cost = java.math.BigDecimal.ONE; }
-                if (cost.signum() != 0) {
+                catch (NumberFormatException invalid) {
                     pendingUses.remove(useKey);
-                    player.sendMessage(Component.text("Este warp tiene un coste. El pago seguro todavía no está habilitado; no se realizará un acceso gratuito.", NamedTextColor.RED));
+                    player.sendMessage(Component.text("El precio de este warp no es válido; acceso bloqueado.", NamedTextColor.RED));
+                    return;
+                }
+                if (cost.signum() < 0) {
+                    pendingUses.remove(useKey);
+                    player.sendMessage(Component.text("El precio de este warp no es válido; acceso bloqueado.", NamedTextColor.RED));
                     return;
                 }
                 HomeService homes = plugin.services().find(HomeService.class).orElse(null);
@@ -174,29 +178,7 @@ public final class ServerWarpsModule implements Module {
                                 : "No se pudo reservar el uso del warp.", NamedTextColor.RED));
                         return;
                     }
-                    World world = null;
-                    try { world = Bukkit.getWorld(UUID.fromString(warp.home().world())); }
-                    catch (IllegalArgumentException ignored) { }
-                    if (world == null) world = Bukkit.getWorld(warp.home().world());
-                    if (world == null) {
-                        pendingUses.remove(useKey);
-                        releaseUse(warp, player.getUniqueId(), !bypassLimit);
-                        player.sendMessage(Component.text("El mundo de destino no está disponible.", NamedTextColor.RED));
-                        return;
-                    }
-                    homes.teleportLocationAsync(player,
-                            new Location(world, warp.home().x(), warp.home().y(), warp.home().z(),
-                                    warp.home().yaw(), warp.home().pitch()),
-                            "sourcecore.warp.warp.use", "warp.teleport", warp.home().name())
-                            .whenComplete((moved, teleportFailure) -> plugin.runSync(() -> {
-                                pendingUses.remove(useKey);
-                                if (teleportFailure == null && Boolean.TRUE.equals(moved) && active) {
-                                    if (warp.cooldownSeconds() > 0) cooldowns.put(useKey,
-                                            System.currentTimeMillis() + warp.cooldownSeconds() * 1000L);
-                                } else {
-                                    releaseUse(warp, player.getUniqueId(), !bypassLimit);
-                                }
-                            }));
+                    beginWarpTeleport(player, warp, homes, cost, useKey, bypassLimit);
                 }));
             }));
         }
@@ -207,6 +189,125 @@ public final class ServerWarpsModule implements Module {
             return cachedNames.stream().filter(name -> name.toLowerCase(Locale.ROOT)
                     .startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         }
+    }
+
+    private void beginWarpTeleport(Player player, WarpAccess warp, HomeService homes,
+                                    java.math.BigDecimal cost, String useKey, boolean bypassLimit) {
+        if (!active || !player.isOnline()) {
+            pendingUses.remove(useKey);
+            releaseUse(warp, player.getUniqueId(), !bypassLimit);
+            return;
+        }
+        World world = null;
+        try { world = Bukkit.getWorld(UUID.fromString(warp.home().world())); }
+        catch (IllegalArgumentException ignored) { }
+        if (world == null) world = Bukkit.getWorld(warp.home().world());
+        if (world == null) {
+            pendingUses.remove(useKey);
+            releaseUse(warp, player.getUniqueId(), !bypassLimit);
+            player.sendMessage(Component.text("El mundo de destino no está disponible.", NamedTextColor.RED));
+            return;
+        }
+        String currency = plugin.configs().get("warps.yml").getString("economy.currency", "coins");
+        if (currency == null || !currency.matches("[a-z0-9_-]{1,32}")) {
+            pendingUses.remove(useKey);
+            releaseUse(warp, player.getUniqueId(), !bypassLimit);
+            player.sendMessage(Component.text("La moneda de warps no está configurada correctamente.", NamedTextColor.RED));
+            return;
+        }
+        java.util.Optional<dev.sourcecore.api.SourceCoreApi.CurrencyInfo> currencyInfo =
+                plugin.api().economy().currency(currency);
+        if (currencyInfo.isEmpty()) {
+            pendingUses.remove(useKey);
+            releaseUse(warp, player.getUniqueId(), !bypassLimit);
+            player.sendMessage(Component.text("La moneda de warps no existe.", NamedTextColor.RED));
+            return;
+        }
+        try {
+            cost = cost.setScale(currencyInfo.get().decimals(), java.math.RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException invalidPrecision) {
+            pendingUses.remove(useKey);
+            releaseUse(warp, player.getUniqueId(), !bypassLimit);
+            player.sendMessage(Component.text("El precio del warp supera la precisión de la moneda.", NamedTextColor.RED));
+            return;
+        }
+        dev.sourcecore.warp.WarpPaymentCoordinator coordinator = payments;
+        java.util.concurrent.CompletableFuture<String> prepared = cost.signum() == 0
+                ? java.util.concurrent.CompletableFuture.completedFuture(null)
+                : coordinator.prepare(player.getUniqueId(), warp.key(), cost, currency);
+        prepared.whenComplete((operationId, prepareFailure) -> plugin.runSync(() -> {
+            if (prepareFailure != null) {
+                pendingUses.remove(useKey);
+                releaseUse(warp, player.getUniqueId(), !bypassLimit);
+                player.sendMessage(Component.text("No se pudo reservar el pago del warp: "
+                        + safeFailure(prepareFailure), NamedTextColor.RED));
+                return;
+            }
+            if (!active || !player.isOnline()) {
+                pendingUses.remove(useKey);
+                if (operationId != null) coordinator.refund(operationId, "player/module unavailable before teleport");
+                releaseUse(warp, player.getUniqueId(), !bypassLimit);
+                return;
+            }
+            java.util.concurrent.CompletableFuture<Void> mark = operationId == null
+                    ? java.util.concurrent.CompletableFuture.completedFuture(null)
+                    : coordinator.markTeleporting(operationId);
+            mark.whenComplete((ignored, markFailure) -> plugin.runSync(() -> {
+                if (markFailure != null) {
+                    pendingUses.remove(useKey);
+                    if (operationId != null) coordinator.refund(operationId, "could not begin teleport");
+                    releaseUse(warp, player.getUniqueId(), !bypassLimit);
+                    player.sendMessage(Component.text("No se pudo iniciar el pago seguro del warp.", NamedTextColor.RED));
+                    return;
+                }
+                homes.teleportLocationAsync(player,
+                        new Location(world, warp.home().x(), warp.home().y(), warp.home().z(),
+                                warp.home().yaw(), warp.home().pitch()),
+                        "sourcecore.warp.warp.use", "warp.teleport", warp.home().name())
+                        .whenComplete((moved, teleportFailure) -> {
+                            if (Boolean.TRUE.equals(moved) && teleportFailure == null) {
+                                if (operationId == null) {
+                                    plugin.runSync(() -> {
+                                        pendingUses.remove(useKey);
+                                        if (active && warp.cooldownSeconds() > 0) cooldowns.put(useKey,
+                                                System.currentTimeMillis() + warp.cooldownSeconds() * 1000L);
+                                    });
+                                } else {
+                                    coordinator.markTeleported(operationId).thenCompose(done -> coordinator.settle(operationId))
+                                            .whenComplete((done, settlementFailure) -> {
+                                                if (settlementFailure != null) plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                                        "Warp was successful but payment settlement is pending recovery: " + operationId,
+                                                        settlementFailure);
+                                            });
+                                    plugin.runSync(() -> {
+                                        pendingUses.remove(useKey);
+                                        if (active && warp.cooldownSeconds() > 0) cooldowns.put(useKey,
+                                                System.currentTimeMillis() + warp.cooldownSeconds() * 1000L);
+                                    });
+                                }
+                            } else {
+                                if (operationId != null) coordinator.refund(operationId, "safe warp teleport failed")
+                                        .exceptionally(refundFailure -> {
+                                            plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                                    "Could not refund failed paid warp " + operationId, refundFailure);
+                                            return null;
+                                        });
+                                releaseUse(warp, player.getUniqueId(), !bypassLimit);
+                                plugin.runSync(() -> pendingUses.remove(useKey));
+                            }
+                        });
+            }));
+        }));
+    }
+
+    private static String safeFailure(Throwable failure) {
+        Throwable current = failure;
+        while ((current instanceof java.util.concurrent.CompletionException
+                || current instanceof java.util.concurrent.ExecutionException) && current.getCause() != null) {
+            current = current.getCause();
+        }
+        String message = current.getMessage();
+        return message == null || message.isBlank() ? current.getClass().getSimpleName() : message;
     }
 
     private java.util.concurrent.CompletableFuture<Boolean> reserveUse(WarpAccess warp, UUID playerId, boolean bypassLimit) {
