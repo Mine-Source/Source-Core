@@ -264,7 +264,7 @@ public final class MinionService {
         if (!running || !plugin.api().itemDelivery().isAvailable() || !tickInFlight.compareAndSet(false, true)) {
             return CompletableFuture.completedFuture(0);
         }
-        CompletableFuture<Integer> work = recoverPending().thenCompose(recovered -> dueMinions().thenCompose(minions -> {
+        CompletableFuture<Integer> work = recoverPurchases().thenCompose(purchases -> recoverPending().thenCompose(recovered -> dueMinions().thenCompose(minions -> {
             CompletableFuture<Integer> chain = CompletableFuture.completedFuture(recovered);
             for (Minion minion : minions) {
                 chain = chain.thenCompose(count -> processDue(minion).handle((done, failure) -> {
@@ -275,8 +275,8 @@ public final class MinionService {
                     return count + done;
                 }));
             }
-            return chain;
-        }));
+            return chain.thenApply(done -> done + purchases + recovered);
+        })));
         return work.whenComplete((ignored, failure) -> tickInFlight.set(false));
     }
 
@@ -354,6 +354,67 @@ public final class MinionService {
             return null;
         })).thenCompose(ignored -> cycle < target ? processCycle(minion, cycle + 1, target)
                 : CompletableFuture.completedFuture(1));
+    }
+
+    private CompletableFuture<Integer> recoverPurchases() {
+        long staleBefore = System.currentTimeMillis() - 300_000L;
+        return plugin.database().supply(connection -> {
+            List<Purchase> purchases = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT purchase_id,escrow_id,state FROM sourcecore_minion_purchases "
+                            + "WHERE state IN ('PREPARED','RESERVED','CREATED') AND created_at<? "
+                            + "ORDER BY created_at ASC LIMIT ?")) {
+                query.setLong(1, staleBefore);
+                query.setInt(2, MAX_BATCH);
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) purchases.add(new Purchase(rows.getString(1), rows.getString(2), rows.getString(3)));
+                }
+            }
+            return purchases;
+        }).thenCompose(purchases -> {
+            CompletableFuture<Integer> chain = CompletableFuture.completedFuture(0);
+            for (Purchase purchase : purchases) {
+                chain = chain.thenCompose(count -> plugin.api().economy().escrow(purchase.escrowId())
+                        .thenCompose(found -> {
+                            if (found.isEmpty()) {
+                                return markPurchase(purchase.purchaseId(), "REFUNDED", "Escrow not created before interruption")
+                                        .thenApply(ignored -> count + 1);
+                            }
+                            EconomyEscrow escrow = found.get();
+                            if ("CREATED".equals(purchase.state())) {
+                                if ("SETTLED".equals(escrow.state())) {
+                                    return markPurchase(purchase.purchaseId(), "COMPLETED", null).thenApply(ignored -> count + 1);
+                                }
+                                if (!"HELD".equals(escrow.state())) {
+                                    return markPurchase(purchase.purchaseId(), "MANUAL_REVIEW",
+                                            "Unexpected created-purchase escrow state: " + escrow.state())
+                                            .thenApply(ignored -> count);
+                                }
+                                return plugin.api().economy().settle(purchase.escrowId(), EconomyAccounts.treasury(),
+                                        "minion purchase recovery").thenCompose(result -> {
+                                    if (result == EconomyOperationResult.APPLIED || result == EconomyOperationResult.ALREADY_APPLIED) {
+                                        return markPurchase(purchase.purchaseId(), "COMPLETED", null).thenApply(ignored -> count + 1);
+                                    }
+                                    return CompletableFuture.completedFuture(count);
+                                });
+                            }
+                            if ("REFUNDED".equals(escrow.state())) {
+                                return markPurchase(purchase.purchaseId(), "REFUNDED", "Recovered refunded purchase")
+                                        .thenApply(ignored -> count + 1);
+                            }
+                            if ("HELD".equals(escrow.state())) {
+                                return plugin.api().economy().refund(purchase.escrowId(), "interrupted minion purchase")
+                                        .thenCompose(result -> markPurchase(purchase.purchaseId(), "REFUNDED",
+                                                "Rolled back interrupted purchase"))
+                                        .thenApply(ignored -> count + 1);
+                            }
+                            return markPurchase(purchase.purchaseId(), "MANUAL_REVIEW",
+                                    "Unexpected interrupted-purchase escrow state: " + escrow.state())
+                                    .thenApply(ignored -> count);
+                        }));
+            }
+            return chain;
+        });
     }
 
     private CompletableFuture<Integer> recoverPending() {
@@ -435,4 +496,5 @@ public final class MinionService {
     }
 
     private record MinionCycle(String operationId, String minionId, long cycle, UUID owner, Type type, int amount) { }
+    private record Purchase(String purchaseId, String escrowId, String state) { }
 }
