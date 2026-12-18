@@ -55,6 +55,15 @@ permissions:
   sourcecore.warp.spawn.set:
     description: Establecer el spawn del mundo actual
     default: op
+  sourcecore.warp.tpa.use:
+    description: Enviar solicitudes de teletransporte
+    default: true
+  sourcecore.warp.tpa.accept:
+    description: Aceptar o rechazar solicitudes de teletransporte
+    default: true
+  sourcecore.warp.tpa.ignore:
+    description: Rechazar automáticamente solicitudes de teletransporte
+    default: false
   sourcecore.warp.home.use:
     description: Crear, listar y usar hogares personales
     default: true
@@ -84,6 +93,8 @@ permissions:
       sourcecore.warp.home.unlimited: true
       sourcecore.warp.back.use: true
       sourcecore.warp.spawn.set: true
+      sourcecore.warp.tpa.use: true
+      sourcecore.warp.tpa.accept: true
       sourcecore.language: true
       sourcecore.protection.bypass: true
       sourcecore.afk.exempt: true
