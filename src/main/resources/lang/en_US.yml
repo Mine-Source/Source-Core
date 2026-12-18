@@ -1889,12 +1889,6 @@ vault:
   unlocked: "<green>Unlocked vault page <white><page></white>."
   already-unlocked: "<yellow>Vault page <white><page></white> was already unlocked."
   save-error: "<red>This page could not be saved. Your previous stored data was preserved."
-  refuel-failed: "<red>Could not refuel minion: <detail>"
-  refueled: "<green>Fuel added: <white><hours></white> hours."
-  gui:
-    fuel-unlimited: "<gray>Fuel: <green>unlimited"
-    fuel-empty: "<gray>Fuel: <red>empty"
-    fuel-hours: "<gray>Fuel remaining: <white><hours> h"
   gui:
     unavailable: "<dark_gray>—"
     page-current: "<green>▶ Page <page>"
@@ -1920,6 +1914,8 @@ minions:
   collected: "<green>Collected <white><amount></white> units from your minion."
   storage: "<gray>Stored: <white><stored>/<capacity>"
   empty-storage: "<yellow>This minion has no stored resources."
+  refuel-failed: "<red>Could not refuel minion: <detail>"
+  refueled: "<green>Fuel added: <white><hours></white> hours."
   gui:
     title: "SourceCore - Minions"
     minion-name: "<white><type> <gray>#<id>"
@@ -1929,6 +1925,9 @@ minions:
     paused: "<red>Paused"
     production: "<gray>Production: <white><amount> <material>"
     interval: "<gray>Every: <white><seconds>s"
+    fuel-unlimited: "<gray>Fuel: <green>unlimited"
+    fuel-empty: "<gray>Fuel: <red>empty"
+    fuel-hours: "<gray>Fuel remaining: <white><hours> h"
     toggle: "<yellow>Left-click: pause/resume"
     upgrade: "<aqua>Middle-click: upgrade"
     remove: "<red>Right-click: remove"
