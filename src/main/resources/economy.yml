@@ -8,3 +8,4 @@ currencies:
     decimals: 2
     start-balance: "100"
     transferable: true
+    color: "&e"
