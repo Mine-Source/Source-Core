@@ -490,7 +490,14 @@ public final class Migrations {
                             + "ON sourcecore_cosmetics_purchases(state,updated_at)",
                     "CREATE UNIQUE INDEX IF NOT EXISTS idx_sourcecore_cosmetics_purchase_active "
                             + "ON sourcecore_cosmetics_purchases(owner_uuid,cosmetic_type,cosmetic_id) "
-                            + "WHERE state IN ('PREPARED','MANUAL_REVIEW')"))
+                            + "WHERE state IN ('PREPARED','MANUAL_REVIEW')")),
+            new Migration(45, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_back_history ("
+                            + "owner TEXT NOT NULL,idx INTEGER NOT NULL,world TEXT NOT NULL,x REAL NOT NULL,y REAL NOT NULL,z REAL NOT NULL,"
+                            + "yaw REAL NOT NULL,pitch REAL NOT NULL,reason TEXT NOT NULL,created_at INTEGER NOT NULL,"
+                            + "PRIMARY KEY(owner,idx))",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_warp_back_history_time "
+                            + "ON sourcecore_warp_back_history(owner,created_at DESC)"))
     );
 
     private Migrations() {
