@@ -458,3 +458,5 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Completed the homes GUI workflow with name-prompt creation, right-click favorite toggling, safe teleport on left-click, search/pagination, and a confirmation dialog before deletion. Tab completion uses an asynchronously refreshed name cache and does not block SQLite on the main thread.
 
 - Added migration 29 and persistent /back history. The HomesModule observes successful player teleport events, stores the previous location, and cancels a pending home destination if another plugin teleports the player before it completes.
+
+- Back history also captures player death locations, so /back can return to the death point as well as locations before plugin/server teleports.
