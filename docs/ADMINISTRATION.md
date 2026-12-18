@@ -167,4 +167,4 @@ Players open the shared cosmetics catalog with `/cosmetics`. Staff with `sourcec
 /cosmetics revoke <player-or-uuid> <type> <id>
 ```
 
-Types currently supported: `prefix`, `tag`, `namecolor`, `chatcolor`, `joinmsg`, `quitmsg`, `jointitle`. Purchases are charged through the SourceCore economy ledger; the catalog currency and prices are configured in `cosmetics.yml`. Grant/revoke operations are audit logged.
+Types currently supported: `prefix`, `tag`, `namecolor`, `chatcolor`, `joinmsg`, `quitmsg`, `jointitle`, `glow`, `particle` and `arrowtrail`. Purchases are charged through the SourceCore economy ledger; the catalog currency and prices are configured in `cosmetics.yml`. Grant/revoke operations are audit logged.
