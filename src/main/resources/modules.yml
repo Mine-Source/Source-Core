@@ -15,6 +15,7 @@ modules:
   warps: true
   player-warps: true
   warp-payments: true
+  portals: true
   rtp: true
   tpa: true
   economy: true
