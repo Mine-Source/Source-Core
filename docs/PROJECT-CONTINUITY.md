@@ -505,3 +505,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Minion collection retry first resumes an existing PREPARED collection journal, then returns empty only when no pending collection exists and stored amount is zero.
 - Corrupt collection/fuel journal entries are quarantined MANUAL_REVIEW and isolated from unrelated recovery. Minion deletion remains blocked while PREPARED or MANUAL_REVIEW operations reference it.
 - No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — mailbox recovery audit
+
+- Code head before this entry: da1d7f65aec734f0dbc4ef3f166bd9d1bc5cb15d. Re-fetch branch ref before the next write.
+- Mailbox delivery uses persisted claim tokens and inventory baselines. Ambiguous claim reconciliation is quarantined rather than blindly reissued.
+- Receipt idempotency now uses operation ID + owner + payload hash + amount; source is immutable provenance metadata. Minion collection recovery reuses its original source label and operation ID.
+- Retrying /minion collect reuses a PREPARED journaled collection; corrupt collection/fuel entries become MANUAL_REVIEW and remain preserved. No tests/builds/simulations run.
