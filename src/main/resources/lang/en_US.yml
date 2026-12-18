@@ -270,6 +270,42 @@ errors:
 general:
   prefix: "<dark_gray>[<gradient:#4facfe:#00f2fe>SourceCore</gradient>]</dark_gray> "
 gui:
+  mob-stacking:
+    title: "<dark_aqua>Mob stacking"
+    number-prompt: "the new value"
+    pick-spawn-reason: "<dark_aqua>Allowed spawn reasons"
+    pick-entity: "<dark_aqua>Choose an entity type"
+    saved: "<green>Mob stacking settings saved."
+    radius:
+      name: "<aqua>Merge radius"
+      lore: "<gray>Merge radius: <white><value> blocks"
+    max-stack-size:
+      name: "<aqua>Maximum stack size"
+      lore: "<gray>Maximum mobs per group: <white><value>"
+    batch-size:
+      name: "<aqua>Batch size"
+      lore: "<gray>Checks per batch: <white><value>"
+    drops-on:
+      name: "<green>Multiply drops"
+      lore: "<gray>Multiply drops by group size.\n<green>Enabled"
+    drops-off:
+      name: "<red>Multiply drops"
+      lore: "<gray>Multiply drops by group size.\n<red>Disabled"
+    experience-on:
+      name: "<green>Multiply experience"
+      lore: "<gray>Multiply experience by group size.\n<green>Enabled"
+    experience-off:
+      name: "<red>Multiply experience"
+      lore: "<gray>Multiply experience by group size.\n<red>Disabled"
+    spawn-reasons:
+      name: "<aqua>Spawn reasons"
+      lore: "<gray>Allowed reasons: <white><count>\n<yellow>Select to toggle."
+    disabled-entities:
+      name: "<red>Excluded entities"
+      lore: "<gray>Excluded types: <white><count>\n<yellow>Select to toggle."
+    disabled-worlds:
+      name: "<red>Excluded worlds"
+      lore: "<gray>Excluded worlds: <white><count>\n<yellow>Select to toggle."
   alerts:
     clear:
       lore: "<gray>Deletes all stored alerts."
@@ -454,6 +490,9 @@ gui:
     title: "<dark_aqua>SourceCore - Dashboard"
     tools:
       lore: "<gray>Safe cleanup, limit editors,\n<gray>backups and presets."
+      mob-stacking:
+        name: "<gold>Mob stacking"
+        lore: "<gray>Configure merging, rewards and mob safety filters."
       name: "<gold>Tools"
   diagnose:
     action-hint: "<yellow>Click to run the suggested action"
