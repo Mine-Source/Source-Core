@@ -212,6 +212,9 @@ public final class PlayerFreezeModule implements Module, Listener {
             resolve(targetName).thenCompose(target -> {
                 if (target == null) return CompletableFuture.completedFuture(false);
                 UUID targetId = target.uuid();
+                if (actorId != null && actorId.equals(targetId)) {
+                    return CompletableFuture.completedFuture(false);
+                }
                 String safeName = target.name();
                 return plugin.database().transaction(connection -> {
                     try (PreparedStatement upsert = connection.prepareStatement(
@@ -239,7 +242,7 @@ public final class PlayerFreezeModule implements Module, Listener {
                 });
             }).whenComplete((saved, failure) -> plugin.runSync(() -> {
                 if (failure != null) sender.sendMessage(Component.text("No se pudo aplicar el bloqueo.", NamedTextColor.RED));
-                else if (!Boolean.TRUE.equals(saved)) sender.sendMessage(Component.text("Jugador no encontrado.", NamedTextColor.RED));
+                else if (!Boolean.TRUE.equals(saved)) sender.sendMessage(Component.text("Jugador no encontrado o no puedes inmovilizarte a ti mismo.", NamedTextColor.RED));
                 else {
                     sender.sendMessage(Component.text(targetName + " inmovilizado.", NamedTextColor.GREEN));
                     if (plugin.audit() != null) plugin.audit().record(actorId, actorName,
