@@ -44,6 +44,21 @@ cleanup:
   too-many: "<red>La vista previa supera el máximo seguro de <white><limit></white> entidades. Reduce el alcance o divide la limpieza."
   preview-limit: "<yellow>Vista previa detenida por el límite seguro: <white><limit></white> candidatos o <white><scanned></white> entidades inspeccionadas. Reduce el área o las categorías y vuelve a previsualizar."
 commands:
+  tpa:
+    description: "Solicita teletransportarte a otro jugador."
+    usage: "/tpa <jugador>"
+  tpahere:
+    description: "Solicita que otro jugador venga a ti."
+    usage: "/tpahere <jugador>"
+  tpaccept:
+    description: "Acepta la solicitud de teletransporte pendiente."
+    usage: "/tpaccept"
+  tpdeny:
+    description: "Rechaza la solicitud de teletransporte pendiente."
+    usage: "/tpdeny"
+  tpcancel:
+    description: "Cancela tu solicitud de teletransporte saliente."
+    usage: "/tpcancel"
   back:
     description: "Vuelve a tu ubicación anterior."
     usage: "/back"
