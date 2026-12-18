@@ -43,6 +43,9 @@ cleanup:
   too-many: "<red>La vista previa supera el máximo seguro de <white><limit></white> entidades. Reduce el alcance o divide la limpieza."
   preview-limit: "<yellow>Vista previa detenida por el límite seguro: <white><limit></white> candidatos o <white><scanned></white> entidades inspeccionadas. Reduce el área o las categorías y vuelve a previsualizar."
 commands:
+  minion:
+    description: "Administra tus minions virtuales y recoge su producción."
+    usage: "/minion [place|list|pause|resume|collect|upgrade|remove|help]"
   afk:
     description: "Activa o desactiva tu estado AFK."
     usage: "/afk"
