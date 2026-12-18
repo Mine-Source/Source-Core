@@ -103,8 +103,11 @@ public final class HomeService {
         UUID owner = player.getUniqueId();
         String id = UUID.randomUUID().toString();
         Location location = player.getLocation().clone();
-        int limit = player.hasPermission("sourcecore.warp.home.unlimited") ? 1_000
-                : Math.max(1, Math.min(1_000, config.getInt("homes.default-limit", 5)));
+        int limit = Math.max(1, Math.min(1_000, config.getInt("homes.default-limit", 5)));
+        for (int tier = limit + 1; tier <= 1_000; tier++) {
+            if (player.hasPermission("sourcecore.warp.home.limit." + tier)) limit = tier;
+        }
+        if (player.hasPermission("sourcecore.warp.home.unlimited")) limit = 1_000;
         long now = System.currentTimeMillis();
         return plugin.database().transaction(connection -> {
             try (PreparedStatement count = connection.prepareStatement(
