@@ -457,6 +457,10 @@ public final class PlayerWarpsModule implements Module {
             }
             String key = normalize(args[1]);
             UUID ownerId = player.getUniqueId();
+            if (pendingVisits.stream().anyMatch(value -> value.endsWith(":" + key))) {
+                player.sendMessage(Component.text("No se puede cambiar la visibilidad mientras hay una visita en proceso.", NamedTextColor.RED));
+                return;
+            }
             plugin.database().transaction(connection -> {
                 try (PreparedStatement update = connection.prepareStatement(
                         "UPDATE sourcecore_warp_player_warps SET is_public=?,updated_at=? WHERE name_key=? AND owner_uuid=?")) {
