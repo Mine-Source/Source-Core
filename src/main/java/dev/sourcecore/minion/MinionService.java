@@ -262,11 +262,11 @@ public final class MinionService {
                     amount = row.getInt(2);
                 }
             }
-            if (amount <= 0) return null;
             Material material = Material.matchMaterial(resource);
             if (material == null || !material.isItem() || material.isAir()) {
                 throw new SQLException("Minion storage contains an invalid resource; contents were preserved.");
             }
+            if (amount <= 0) return new Collection(collectionId, owner, material, 0);
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT INTO sourcecore_minion_collections(collection_id,minion_id,owner,resource,amount,state,created_at,updated_at,last_error)"
                             + " VALUES(?,?,?,?,?,'PREPARED',?,?,NULL)")) {
@@ -290,7 +290,8 @@ public final class MinionService {
             }
             return new Collection(collectionId, owner, material, amount);
         }).thenCompose(collection -> {
-            if (collection == null) return CompletableFuture.completedFuture(0);
+            if (collection == null) return CompletableFuture.completedFuture(-1);
+            if (collection.amount() == 0) return CompletableFuture.completedFuture(0);
             return enqueueOnMain(collection.owner(), collection.material(), collection.amount(),
                     "minion-collection", collection.collectionId())
                     .thenCompose(ignored -> markCollectionCompleted(collection.collectionId()))
