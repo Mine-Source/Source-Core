@@ -247,6 +247,104 @@ public final class MinionService {
         });
     }
 
+    public CompletableFuture<Boolean> collect(UUID owner, String id) {
+        String collectionId = UUID.randomUUID().toString();
+        return plugin.database().transaction(connection -> {
+            String resource;
+            int amount;
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT resource,stored_amount FROM sourcecore_minions WHERE id=? AND owner=?")) {
+                query.setString(1, id);
+                query.setString(2, owner.toString());
+                try (ResultSet row = query.executeQuery()) {
+                    if (!row.next()) return null;
+                    resource = row.getString(1);
+                    amount = row.getInt(2);
+                }
+            }
+            if (amount <= 0) return null;
+            Material material = Material.matchMaterial(resource);
+            if (material == null || !material.isItem() || material.isAir()) {
+                throw new SQLException("Minion storage contains an invalid resource; contents were preserved.");
+            }
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_minion_collections(collection_id,minion_id,owner,resource,amount,state,created_at,updated_at,last_error)"
+                            + " VALUES(?,?,?,?,?,'PREPARED',?,?,NULL)")) {
+                long now = System.currentTimeMillis();
+                insert.setString(1, collectionId);
+                insert.setString(2, id);
+                insert.setString(3, owner.toString());
+                insert.setString(4, material.name());
+                insert.setInt(5, amount);
+                insert.setLong(6, now);
+                insert.setLong(7, now);
+                insert.executeUpdate();
+            }
+            try (PreparedStatement clear = connection.prepareStatement(
+                    "UPDATE sourcecore_minions SET stored_amount=0,updated_at=? WHERE id=? AND owner=? AND stored_amount=?")) {
+                clear.setLong(1, System.currentTimeMillis());
+                clear.setString(2, id);
+                clear.setString(3, owner.toString());
+                clear.setInt(4, amount);
+                if (clear.executeUpdate() != 1) throw new SQLException("Minion storage changed during collection.");
+            }
+            return new Collection(collectionId, owner, material, amount);
+        }).thenCompose(collection -> {
+            if (collection == null) return CompletableFuture.completedFuture(false);
+            return enqueueOnMain(collection.owner(), collection.material(), collection.amount(),
+                    "minion-collection", collection.collectionId())
+                    .thenCompose(ignored -> markCollectionCompleted(collection.collectionId()))
+                    .thenApply(ignored -> true);
+        });
+    }
+
+    private CompletableFuture<Void> markCollectionCompleted(String collectionId) {
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_minion_collections SET state='COMPLETED',updated_at=?,last_error=NULL "
+                            + "WHERE collection_id=? AND state='PREPARED'")) {
+                update.setLong(1, System.currentTimeMillis());
+                update.setString(2, collectionId);
+                update.executeUpdate();
+            }
+            return null;
+        });
+    }
+
+    private CompletableFuture<Integer> recoverCollections() {
+        return plugin.database().supply(connection -> {
+            List<Collection> pending = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT collection_id,owner,resource,amount FROM sourcecore_minion_collections "
+                            + "WHERE state='PREPARED' ORDER BY created_at ASC LIMIT ?")) {
+                query.setInt(1, MAX_BATCH);
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) {
+                        Material material = Material.matchMaterial(rows.getString(3));
+                        if (material == null || !material.isItem() || material.isAir()) continue;
+                        pending.add(new Collection(rows.getString(1), UUID.fromString(rows.getString(2)),
+                                material, rows.getInt(4)));
+                    }
+                }
+            }
+            return pending;
+        }).thenCompose(pending -> {
+            CompletableFuture<Integer> chain = CompletableFuture.completedFuture(0);
+            for (Collection collection : pending) {
+                chain = chain.thenCompose(count -> enqueueOnMain(collection.owner(), collection.material(),
+                        collection.amount(), "minion-collection-recovery", collection.collectionId())
+                        .thenCompose(ignored -> markCollectionCompleted(collection.collectionId()))
+                        .thenApply(ignored -> count + 1)
+                        .exceptionally(failure -> {
+                            plugin.getLogger().warning("Minion collection recovery pending for "
+                                    + collection.collectionId() + ": " + unwrap(failure).getMessage());
+                            return count;
+                        }));
+            }
+            return chain;
+        });
+    }
+
     public CompletableFuture<Integer> upgrade(UUID owner, String id) {
         return list(owner).thenCompose(minions -> {
             Minion minion = minions.stream().filter(candidate -> candidate.id().equals(id)).findFirst()
@@ -414,7 +512,8 @@ public final class MinionService {
             if (!plugin.api().itemDelivery().isAvailable()) {
                 return CompletableFuture.completedFuture(purchases + upgrades);
             }
-            return recoverPending().thenCompose(recovered -> dueMinions().thenCompose(minions -> {
+            return recoverPending().thenCompose(recovered -> recoverCollections().thenCompose(collections ->
+                    dueMinions().thenCompose(minions -> {
             CompletableFuture<Integer> chain = CompletableFuture.completedFuture(0);
             for (Minion minion : minions) {
                 chain = chain.thenCompose(count -> processDue(minion).handle((done, failure) -> {
@@ -425,8 +524,8 @@ public final class MinionService {
                     return count + done;
                 }));
             }
-            return chain.thenApply(done -> done + purchases + upgrades + recovered);
-            }));
+            return chain.thenApply(done -> done + purchases + upgrades + recovered + collections);
+            })));
         }));
         return work.whenComplete((ignored, failure) -> tickInFlight.set(false));
     }
@@ -716,4 +815,5 @@ public final class MinionService {
     private record Purchase(String purchaseId, String escrowId, String state) { }
     private record UpgradeRecovery(String operationId, UUID owner, String currency,
                                    java.math.BigDecimal cost, int targetLevel) { }
+    private record Collection(String collectionId, UUID owner, Material material, int amount) { }
 }
