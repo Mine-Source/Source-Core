@@ -1,0 +1,618 @@
+package dev.sourcecore.module.warp;
+
+import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.api.EconomyAccounts;
+import dev.sourcecore.command.SimpleCommand;
+import dev.sourcecore.core.Module;
+import dev.sourcecore.warp.HomeService;
+import dev.sourcecore.warp.WarpPaymentCoordinator;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.HandlerList;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
+
+/**
+ * Safe region portals. Imported command/fill/effect metadata is retained but never executed by this
+ * module until an explicit allowlisted command/effect implementation is available.
+ */
+public final class PortalsModule implements Module {
+    private record Portal(String name, String world, int minX, int minY, int minZ, int maxX, int maxY, int maxZ,
+                          String destType, String destRef, String destWorld, Double destX, Double destY, Double destZ,
+                          Float destYaw, Float destPitch, boolean enabled, int cooldown, String permission,
+                          String cost, String costCurrency, boolean particles, boolean insecure, String fillType,
+                          String fillMaterial, String particle, String particleMode, int particleCount,
+                          String soundEnter, String soundArrive, float soundVolume, float soundPitch, String commands) {
+        boolean contains(String worldName, int x, int y, int z) {
+            return world.equalsIgnoreCase(worldName) && x >= minX && x <= maxX
+                    && y >= minY && y <= maxY && z >= minZ && z <= maxZ;
+        }
+    }
+
+    private record Destination(String world, double x, double y, double z, float yaw, float pitch, String label) { }
+
+    private final SourceCorePlugin plugin;
+    private final Map<String, Portal> portals = new ConcurrentHashMap<>();
+    private final Map<String, Long> cooldowns = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> playerThrottle = new ConcurrentHashMap<>();
+    private Listener listener;
+    private volatile boolean active;
+
+    public PortalsModule(SourceCorePlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    @Override public String id() { return "portals"; }
+    @Override public java.util.Set<String> dependencies() { return java.util.Set.of("homes"); }
+
+    @Override
+    public void enable() {
+        active = true;
+        listener = new PortalListener();
+        Bukkit.getPluginManager().registerEvents(listener, plugin);
+        plugin.commands().register(id(), new PortalCommand());
+        refresh();
+    }
+
+    @Override
+    public void disable() {
+        active = false;
+        if (listener != null) HandlerList.unregisterAll(listener);
+        listener = null;
+        plugin.commands().unregisterAll(id());
+        portals.clear();
+        cooldowns.clear();
+        playerThrottle.clear();
+    }
+
+    private void refresh() {
+        plugin.database().supply(connection -> {
+            List<Portal> loaded = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT name,world,min_x,min_y,min_z,max_x,max_y,max_z,dest_type,dest_ref,dest_world,"
+                            + "dest_x,dest_y,dest_z,dest_yaw,dest_pitch,enabled,cooldown,permission,cost,cost_currency,"
+                            + "particles,insecure,fill_type,fill_material,particle,particle_mode,particle_count,"
+                            + "sound_enter,sound_arrive,sound_volume,sound_pitch,commands FROM sourcecore_warp_portals");
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    try {
+                        loaded.add(new Portal(rows.getString(1), rows.getString(2),
+                                rows.getInt(3), rows.getInt(4), rows.getInt(5),
+                                rows.getInt(6), rows.getInt(7), rows.getInt(8),
+                                rows.getString(9), rows.getString(10), rows.getString(11),
+                                nullableDouble(rows, 12), nullableDouble(rows, 13), nullableDouble(rows, 14),
+                                nullableFloat(rows, 15), nullableFloat(rows, 16),
+                                rows.getInt(17) == 1, rows.getInt(18), rows.getString(19),
+                                rows.getString(20), rows.getString(21), rows.getInt(22) == 1,
+                                rows.getInt(23) == 1, rows.getString(24), rows.getString(25),
+                                rows.getString(26), rows.getString(27), rows.getInt(28),
+                                rows.getString(29), rows.getString(30), rows.getFloat(31), rows.getFloat(32),
+                                rows.getString(33)));
+                    } catch (RuntimeException corrupt) {
+                        plugin.getLogger().log(Level.SEVERE, "Skipping corrupt portal row; source data remains preserved.", corrupt);
+                    }
+                }
+            }
+            return loaded;
+        }).whenComplete((loaded, failure) -> {
+            if (!active) return;
+            if (failure != null) plugin.getLogger().log(Level.SEVERE, "Could not load region portals.", failure);
+            else {
+                portals.clear();
+                for (Portal portal : loaded) portals.put(key(portal.name()), portal);
+            }
+        });
+    }
+
+    private static Double nullableDouble(ResultSet rows, int index) throws SQLException {
+        double value = rows.getDouble(index);
+        return rows.wasNull() ? null : value;
+    }
+
+    private static Float nullableFloat(ResultSet rows, int index) throws SQLException {
+        float value = rows.getFloat(index);
+        return rows.wasNull() ? null : value;
+    }
+
+    private static String key(String value) {
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private final class PortalListener implements Listener {
+        @EventHandler(ignoreCancelled = true)
+        public void onMove(PlayerMoveEvent event) {
+            if (!active || event.getTo() == null || portals.isEmpty()) return;
+            Location from = event.getFrom(), to = event.getTo();
+            if (from.getWorld() == null || to.getWorld() == null) return;
+            if (from.getBlockX() == to.getBlockX() && from.getBlockY() == to.getBlockY()
+                    && from.getBlockZ() == to.getBlockZ() && from.getWorld().equals(to.getWorld())) return;
+            Portal destination = portalAt(to);
+            if (destination == null) return;
+            Portal previous = portalAt(from);
+            if (previous != null && key(previous.name()).equals(key(destination.name()))) return;
+            trigger(event.getPlayer(), destination);
+        }
+    }
+
+    private Portal portalAt(Location location) {
+        if (location.getWorld() == null) return null;
+        int x = location.getBlockX(), y = location.getBlockY(), z = location.getBlockZ();
+        for (Portal portal : portals.values()) {
+            if (portal.enabled() && portal.contains(location.getWorld().getName(), x, y, z)) return portal;
+        }
+        return null;
+    }
+
+    private void trigger(Player player, Portal portal) {
+        if (!active || !player.isOnline()) return;
+        long now = System.currentTimeMillis();
+        String cooldownKey = player.getUniqueId() + ":" + key(portal.name());
+        if (now - playerThrottle.getOrDefault(player.getUniqueId(), 0L) < 500L) return;
+        if (now < cooldowns.getOrDefault(cooldownKey, 0L)) return;
+        String permission = portal.permission() == null ? "" : portal.permission().trim();
+        if (!permission.isBlank() && !player.hasPermission(permission)) return;
+        playerThrottle.put(player.getUniqueId(), now);
+        resolveDestination(portal).whenComplete((destination, failure) -> plugin.runSync(() -> {
+            if (!active || !player.isOnline()) return;
+            if (failure != null || destination == null) {
+                player.sendActionBar(Component.text("El destino de este portal no está disponible.", NamedTextColor.RED));
+                return;
+            }
+            World world = Bukkit.getWorld(destination.world());
+            if (world == null) {
+                player.sendActionBar(Component.text("El mundo del portal no está cargado.", NamedTextColor.RED));
+                return;
+            }
+            HomeService homes = plugin.services().find(HomeService.class).orElse(null);
+            if (homes == null) return;
+            BigDecimal cost;
+            try { cost = new BigDecimal(portal.cost() == null ? "0" : portal.cost()); }
+            catch (NumberFormatException invalid) {
+                player.sendActionBar(Component.text("El precio del portal es inválido.", NamedTextColor.RED));
+                return;
+            }
+            if (cost.signum() < 0) return;
+            if (cost.signum() == 0) {
+                teleport(player, portal, destination, world, homes, null);
+                return;
+            }
+            String currency = plugin.configs().get("warps.yml").getString("economy.currency", "coins");
+            currency = currency == null ? null : currency.trim().toLowerCase(Locale.ROOT);
+            if (currency == null || !currency.matches("[a-z0-9_-]{1,32}") || !currency.equals(portal.costCurrency())) {
+                player.sendActionBar(Component.text("La moneda del portal no coincide con la moneda configurada.", NamedTextColor.RED));
+                return;
+            }
+            var info = plugin.api().economy().currency(currency);
+            if (info.isEmpty()) {
+                player.sendActionBar(Component.text("La moneda del portal no está disponible.", NamedTextColor.RED));
+                return;
+            }
+            try { cost = cost.setScale(info.get().decimals(), RoundingMode.UNNECESSARY); }
+            catch (ArithmeticException invalidPrecision) {
+                player.sendActionBar(Component.text("El precio del portal supera la precisión de la moneda.", NamedTextColor.RED));
+                return;
+            }
+            WarpPaymentCoordinator payments = plugin.services().find(WarpPaymentCoordinator.class).orElse(null);
+            if (payments == null) return;
+            final String currencyId = currency;
+            final BigDecimal amount = cost;
+            payments.preparePortal(player.getUniqueId(), key(portal.name()), amount, currencyId)
+                    .whenComplete((operationId, prepareFailure) -> plugin.runSync(() -> {
+                        if (prepareFailure != null) {
+                            player.sendActionBar(Component.text("No se pudo reservar el pago del portal.", NamedTextColor.RED));
+                            return;
+                        }
+                        if (!active || !player.isOnline()) {
+                            payments.refund(operationId, "player/module unavailable before portal teleport");
+                            return;
+                        }
+                        payments.markTeleporting(operationId).whenComplete((ignored, markFailure) -> plugin.runSync(() -> {
+                            if (markFailure != null || !active || !player.isOnline()) {
+                                payments.refund(operationId, "could not begin portal teleport");
+                                return;
+                            }
+                            teleport(player, portal, destination, world, homes, operationId, payments);
+                        }));
+                    }));
+        }));
+    }
+
+    private CompletableFuture<Destination> resolveDestination(Portal portal) {
+        String type = portal.destType() == null ? "NONE" : portal.destType().toUpperCase(Locale.ROOT);
+        if ("LOCATION".equals(type)) {
+            if (portal.destWorld() == null || portal.destX() == null || portal.destY() == null || portal.destZ() == null
+                    || portal.destYaw() == null || portal.destPitch() == null) return CompletableFuture.completedFuture(null);
+            return CompletableFuture.completedFuture(new Destination(portal.destWorld(), portal.destX(), portal.destY(),
+                    portal.destZ(), portal.destYaw(), portal.destPitch(), portal.name()));
+        }
+        if ("WORLD_SPAWN".equals(type) || "SPAWN".equals(type)) {
+            String world = portal.destWorld() == null || portal.destWorld().isBlank() ? portal.world() : portal.destWorld();
+            return CompletableFuture.completedFuture(new Destination(world, 0, 0, 0, 0, 0, "spawn"));
+        }
+        if ("WARP".equals(type)) {
+            return plugin.database().supply(connection -> {
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT name,world,x,y,z,yaw,pitch,cost,cost_currency,permission,visibility "
+                                + "FROM sourcecore_warp_server_warps WHERE name_key=?")) {
+                    query.setString(1, key(portal.destRef()));
+                    try (ResultSet row = query.executeQuery()) {
+                        if (!row.next()) return null;
+                        BigDecimal destinationCost = new BigDecimal(row.getString(8) == null ? "0" : row.getString(8));
+                        if (destinationCost.signum() > 0) return null;
+                        String visibility = row.getString(11) == null ? "PUBLIC" : row.getString(11);
+                        if (!"PUBLIC".equalsIgnoreCase(visibility)) return null;
+                        String required = row.getString(10);
+                        return new Destination(row.getString(2), row.getDouble(3), row.getDouble(4), row.getDouble(5),
+                                row.getFloat(6), row.getFloat(7), row.getString(1));
+                    }
+                }
+            });
+        }
+        if ("PLAYER_WARP".equals(type)) {
+            return plugin.database().supply(connection -> {
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT name,world,x,y,z,yaw,pitch,price,is_public,active,suspended "
+                                + "FROM sourcecore_warp_player_warps WHERE name_key=?")) {
+                    query.setString(1, key(portal.destRef()));
+                    try (ResultSet row = query.executeQuery()) {
+                        if (!row.next() || row.getInt(9) != 1 || row.getInt(10) != 1 || row.getInt(11) != 0) return null;
+                        BigDecimal destinationCost = new BigDecimal(row.getString(8) == null ? "0" : row.getString(8));
+                        if (destinationCost.signum() > 0) return null;
+                        return new Destination(row.getString(2), row.getDouble(3), row.getDouble(4), row.getDouble(5),
+                                row.getFloat(6), row.getFloat(7), row.getString(1));
+                    }
+                }
+            });
+        }
+        return CompletableFuture.completedFuture(null);
+    }
+
+    private void teleport(Player player, Portal portal, Destination destination, World world, HomeService homes,
+                          String operationId) {
+        teleport(player, portal, destination, world, homes, operationId, null);
+    }
+
+    private void teleport(Player player, Portal portal, Destination destination, World world, HomeService homes,
+                          String operationId, WarpPaymentCoordinator payments) {
+        homes.teleportLocationAsync(player,
+                new Location(world, destination.x(), destination.y(), destination.z(), destination.yaw(), destination.pitch()),
+                "sourcecore.warp.portal.use", "portal.teleport", destination.label())
+                .whenComplete((moved, failure) -> {
+                    if (Boolean.TRUE.equals(moved) && failure == null) {
+                        if (operationId != null && payments != null) {
+                            payments.markTeleported(operationId).thenCompose(ignored -> payments.settle(operationId))
+                                    .whenComplete((ignored, settleFailure) -> {
+                                        if (settleFailure != null) plugin.getLogger().log(Level.SEVERE,
+                                                "Portal teleport succeeded but payment settlement is pending recovery: " + operationId,
+                                                settleFailure);
+                                    });
+                        }
+                        plugin.runSync(() -> cooldowns.put(player.getUniqueId() + ":" + key(portal.name()),
+                                System.currentTimeMillis() + portal.cooldown() * 1000L));
+                    } else if (operationId != null && payments != null) {
+                        payments.refund(operationId, "portal safe teleport failed")
+                                .exceptionally(refundFailure -> {
+                                    plugin.getLogger().log(Level.SEVERE, "Could not refund failed portal payment.", refundFailure);
+                                    return null;
+                                });
+                    }
+                });
+    }
+
+    private final class PortalCommand extends SimpleCommand {
+        private PortalCommand() { super(plugin, "portal", "sourcecore.warp.portal.admin"); }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            if (args.length == 1 && args[0].equalsIgnoreCase("list")) {
+                List<String> names = portals.values().stream().map(Portal::name).sorted().toList();
+                sender.sendMessage(Component.text(names.isEmpty() ? "No hay portales." : "Portales: " + String.join(", ", names),
+                        NamedTextColor.YELLOW));
+                return;
+            }
+            if (args.length == 9 && args[0].equalsIgnoreCase("create")) {
+                create(sender, args);
+                return;
+            }
+            if (args.length == 2 && args[0].equalsIgnoreCase("delete")) {
+                delete(sender, args[1]);
+                return;
+            }
+            if (args.length == 3 && args[0].equalsIgnoreCase("enable")) {
+                setEnabled(sender, args[1], true);
+                return;
+            }
+            if (args.length == 3 && args[0].equalsIgnoreCase("disable")) {
+                setEnabled(sender, args[1], false);
+                return;
+            }
+            if (args.length == 3 && args[0].equalsIgnoreCase("permission")) {
+                update(sender, args[1], "permission", args[2]);
+                return;
+            }
+            if (args.length == 3 && args[0].equalsIgnoreCase("cooldown")) {
+                update(sender, args[1], "cooldown", args[2]);
+                return;
+            }
+            if (args.length == 3 && args[0].equalsIgnoreCase("price")) {
+                updatePrice(sender, args[1], args[2]);
+                return;
+            }
+            if (args.length >= 3 && args[0].equalsIgnoreCase("destination")) {
+                setDestination(sender, args);
+                return;
+            }
+            sender.sendMessage(Component.text("Uso: /portal list | create <nombre> <mundo> <minX> <minY> <minZ> <maxX> <maxY> <maxZ> | destination ... | permission <nombre> <permiso> | cooldown <nombre> <segundos> | price <nombre> <cantidad> | enable/disable <nombre> | delete <nombre>",
+                    NamedTextColor.YELLOW));
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            if (args.length == 1) return filter(args[0], List.of("list", "create", "delete", "destination", "permission", "cooldown", "price", "enable", "disable"));
+            if (args.length == 2 && !args[0].equalsIgnoreCase("create")) {
+                return filter(args[1], portals.values().stream().map(Portal::name).toList());
+            }
+            if (args.length == 3 && args[0].equalsIgnoreCase("destination")) {
+                return filter(args[2], List.of("spawn", "worldspawn", "location", "warp", "playerwarp", "none"));
+            }
+            return List.of();
+        }
+    }
+
+    private void create(CommandSender sender, String[] args) {
+        String name = key(args[1]);
+        String world = args[2];
+        if (!name.matches("[a-z0-9_-]{2,32}") || Bukkit.getWorld(world) == null) {
+            sender.sendMessage(Component.text("Nombre o mundo inválido.", NamedTextColor.RED));
+            return;
+        }
+        int[] bounds = new int[6];
+        try { for (int i = 0; i < 6; i++) bounds[i] = Integer.parseInt(args[i + 3]); }
+        catch (NumberFormatException invalid) {
+            sender.sendMessage(Component.text("Coordenadas inválidas.", NamedTextColor.RED));
+            return;
+        }
+        int minX = Math.min(bounds[0], bounds[3]), minY = Math.min(bounds[1], bounds[4]), minZ = Math.min(bounds[2], bounds[5]);
+        int maxX = Math.max(bounds[0], bounds[3]), maxY = Math.max(bounds[1], bounds[4]), maxZ = Math.max(bounds[2], bounds[5]);
+        long volume = (long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
+        if (volume <= 0 || volume > 1_000_000L || minY < -4096 || maxY > 4096
+                || Math.abs((long) minX) > 30_000_000L || Math.abs((long) maxX) > 30_000_000L
+                || Math.abs((long) minZ) > 30_000_000L || Math.abs((long) maxZ) > 30_000_000L) {
+            sender.sendMessage(Component.text("Región fuera de los límites permitidos.", NamedTextColor.RED));
+            return;
+        }
+        Portal portal = new Portal(name, world, minX, minY, minZ, maxX, maxY, maxZ, "SPAWN", "",
+                null, null, null, null, null, null, true, 3, "", "0",
+                plugin.configs().get("warps.yml").getString("economy.currency", "coins"),
+                false, false, "NONE", "", "", "EDGES", 1, "", "", 1f, 1f, "");
+        save(sender, portal, false);
+    }
+
+    private void setDestination(CommandSender sender, String[] args) {
+        Portal old = portals.get(key(args[1]));
+        if (old == null) { sender.sendMessage(Component.text("Portal inexistente.", NamedTextColor.RED)); return; }
+        String type = args[2].toUpperCase(Locale.ROOT);
+        Portal updated;
+        try {
+            switch (type) {
+                case "NONE" -> updated = withDestination(old, "NONE", "", null, null, null, null, null, null);
+                case "SPAWN" -> updated = withDestination(old, "SPAWN", "", args.length >= 4 ? args[3] : old.world(), null, null, null, null, null);
+                case "WORLDSPAWN" -> {
+                    if (args.length != 4) throw new IllegalArgumentException();
+                    updated = withDestination(old, "WORLD_SPAWN", "", args[3], null, null, null, null, null);
+                }
+                case "WARP", "PLAYERWARP" -> {
+                    if (args.length != 4) throw new IllegalArgumentException();
+                    updated = withDestination(old, type.equals("WARP") ? "WARP" : "PLAYER_WARP",
+                            key(args[3]), null, null, null, null, null, null);
+                }
+                case "LOCATION" -> {
+                    if (args.length != 9) throw new IllegalArgumentException();
+                    String world = args[3];
+                    double x = Double.parseDouble(args[4]), y = Double.parseDouble(args[5]), z = Double.parseDouble(args[6]);
+                    float yaw = Float.parseFloat(args[7]), pitch = Float.parseFloat(args[8]);
+                    if (Bukkit.getWorld(world) == null || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
+                            || Math.abs(x) > 30_000_000 || Math.abs(z) > 30_000_000 || y < -4096 || y > 4096
+                            || !Float.isFinite(yaw) || !Float.isFinite(pitch)) throw new IllegalArgumentException();
+                    updated = withDestination(old, "LOCATION", "", world, x, y, z, yaw, pitch);
+                }
+                default -> throw new IllegalArgumentException();
+            }
+        } catch (RuntimeException invalid) {
+            sender.sendMessage(Component.text("Destino inválido. Revisa el tipo y sus argumentos.", NamedTextColor.RED));
+            return;
+        }
+        save(sender, updated, true);
+    }
+
+    private static Portal withDestination(Portal p, String type, String ref, String world,
+                                           Double x, Double y, Double z, Float yaw, Float pitch) {
+        return new Portal(p.name(), p.world(), p.minX(), p.minY(), p.minZ(), p.maxX(), p.maxY(), p.maxZ(),
+                type, ref, world, x, y, z, yaw, pitch, p.enabled(), p.cooldown(), p.permission(), p.cost(),
+                p.costCurrency(), p.particles(), p.insecure(), p.fillType(), p.fillMaterial(), p.particle(),
+                p.particleMode(), p.particleCount(), p.soundEnter(), p.soundArrive(), p.soundVolume(), p.soundPitch(), p.commands());
+    }
+
+    private void updatePrice(CommandSender sender, String name, String rawAmount) {
+        Portal old = portals.get(key(name));
+        if (old == null) { sender.sendMessage(Component.text("Portal inexistente.", NamedTextColor.RED)); return; }
+        BigDecimal amount;
+        try { amount = new BigDecimal(rawAmount); }
+        catch (NumberFormatException invalid) {
+            sender.sendMessage(Component.text("Cantidad inválida.", NamedTextColor.RED));
+            return;
+        }
+        if (amount.signum() < 0 || amount.compareTo(new BigDecimal("1000000000000")) > 0) {
+            sender.sendMessage(Component.text("Precio fuera de rango.", NamedTextColor.RED));
+            return;
+        }
+        String currency = plugin.configs().get("warps.yml").getString("economy.currency", "coins");
+        currency = currency == null ? null : currency.trim().toLowerCase(Locale.ROOT);
+        var info = currency == null ? java.util.Optional.<dev.sourcecore.api.SourceCoreApi.CurrencyInfo>empty()
+                : plugin.api().economy().currency(currency);
+        if (info.isEmpty()) { sender.sendMessage(Component.text("Moneda no disponible.", NamedTextColor.RED)); return; }
+        try { amount = amount.setScale(info.get().decimals(), RoundingMode.UNNECESSARY); }
+        catch (ArithmeticException invalid) { sender.sendMessage(Component.text("Precisión de precio inválida.", NamedTextColor.RED)); return; }
+        Portal updated = new Portal(old.name(), old.world(), old.minX(), old.minY(), old.minZ(), old.maxX(), old.maxY(),
+                old.maxZ(), old.destType(), old.destRef(), old.destWorld(), old.destX(), old.destY(), old.destZ(),
+                old.destYaw(), old.destPitch(), old.enabled(), old.cooldown(), old.permission(), amount.toPlainString(),
+                currency, old.particles(), old.insecure(), old.fillType(), old.fillMaterial(), old.particle(),
+                old.particleMode(), old.particleCount(), old.soundEnter(), old.soundArrive(), old.soundVolume(),
+                old.soundPitch(), old.commands());
+        save(sender, updated, true);
+    }
+
+    private void update(CommandSender sender, String name, String field, String value) {
+        Portal old = portals.get(key(name));
+        if (old == null) { sender.sendMessage(Component.text("Portal inexistente.", NamedTextColor.RED)); return; }
+        Portal updated;
+        if ("permission".equals(field)) {
+            if (value.length() > 128) { sender.sendMessage(Component.text("Permiso demasiado largo.", NamedTextColor.RED)); return; }
+            updated = new Portal(old.name(), old.world(), old.minX(), old.minY(), old.minZ(), old.maxX(), old.maxY(),
+                    old.maxZ(), old.destType(), old.destRef(), old.destWorld(), old.destX(), old.destY(), old.destZ(),
+                    old.destYaw(), old.destPitch(), old.enabled(), old.cooldown(), value, old.cost(), old.costCurrency(),
+                    old.particles(), old.insecure(), old.fillType(), old.fillMaterial(), old.particle(), old.particleMode(),
+                    old.particleCount(), old.soundEnter(), old.soundArrive(), old.soundVolume(), old.soundPitch(), old.commands());
+        } else {
+            int seconds;
+            try { seconds = Integer.parseInt(value); }
+            catch (NumberFormatException invalid) { sender.sendMessage(Component.text("Cooldown inválido.", NamedTextColor.RED)); return; }
+            if (seconds < 0 || seconds > 86400) { sender.sendMessage(Component.text("Cooldown fuera de rango.", NamedTextColor.RED)); return; }
+            updated = new Portal(old.name(), old.world(), old.minX(), old.minY(), old.minZ(), old.maxX(), old.maxY(),
+                    old.maxZ(), old.destType(), old.destRef(), old.destWorld(), old.destX(), old.destY(), old.destZ(),
+                    old.destYaw(), old.destPitch(), old.enabled(), seconds, old.permission(), old.cost(), old.costCurrency(),
+                    old.particles(), old.insecure(), old.fillType(), old.fillMaterial(), old.particle(), old.particleMode(),
+                    old.particleCount(), old.soundEnter(), old.soundArrive(), old.soundVolume(), old.soundPitch(), old.commands());
+        }
+        save(sender, updated, true);
+    }
+
+    private void setEnabled(CommandSender sender, String name, boolean enabled) {
+        Portal old = portals.get(key(name));
+        if (old == null) { sender.sendMessage(Component.text("Portal inexistente.", NamedTextColor.RED)); return; }
+        Portal updated = new Portal(old.name(), old.world(), old.minX(), old.minY(), old.minZ(), old.maxX(), old.maxY(),
+                old.maxZ(), old.destType(), old.destRef(), old.destWorld(), old.destX(), old.destY(), old.destZ(),
+                old.destYaw(), old.destPitch(), enabled, old.cooldown(), old.permission(), old.cost(), old.costCurrency(),
+                old.particles(), old.insecure(), old.fillType(), old.fillMaterial(), old.particle(), old.particleMode(),
+                old.particleCount(), old.soundEnter(), old.soundArrive(), old.soundVolume(), old.soundPitch(), old.commands());
+        save(sender, updated, true);
+    }
+
+    private void delete(CommandSender sender, String name) {
+        String portalKey = key(name);
+        plugin.database().transaction(connection -> {
+            try (PreparedStatement pending = connection.prepareStatement(
+                    "SELECT 1 FROM sourcecore_warp_payment_operations WHERE target_type='PORTAL' AND warp_name=? "
+                            + "AND state NOT IN ('SETTLED','REFUNDED') LIMIT 1")) {
+                pending.setString(1, portalKey);
+                try (ResultSet row = pending.executeQuery()) { if (row.next()) return false; }
+            }
+            try (PreparedStatement delete = connection.prepareStatement(
+                    "DELETE FROM sourcecore_warp_portals WHERE lower(name)=?")) {
+                delete.setString(1, portalKey);
+                return delete.executeUpdate() == 1;
+            }
+        }).whenComplete((deleted, failure) -> plugin.runSync(() -> {
+            if (failure != null) sender.sendMessage(Component.text("No se pudo eliminar el portal.", NamedTextColor.RED));
+            else if (!Boolean.TRUE.equals(deleted)) sender.sendMessage(Component.text(
+                    "Portal inexistente o con pagos pendientes; resuelve los pagos antes de eliminarlo.", NamedTextColor.RED));
+            else {
+                portals.remove(portalKey);
+                cooldowns.keySet().removeIf(value -> value.endsWith(":" + portalKey));
+                sender.sendMessage(Component.text("Portal eliminado.", NamedTextColor.GREEN));
+            }
+        }));
+    }
+
+    private void save(CommandSender sender, Portal portal, boolean update) {
+        plugin.database().transaction(connection -> {
+            if (update) {
+                try (PreparedStatement pending = connection.prepareStatement(
+                        "SELECT 1 FROM sourcecore_warp_payment_operations WHERE target_type='PORTAL' AND warp_name=? "
+                                + "AND state NOT IN ('SETTLED','REFUNDED') LIMIT 1")) {
+                    pending.setString(1, key(portal.name()));
+                    try (ResultSet row = pending.executeQuery()) {
+                        if (row.next()) throw new SQLException("Portal has unresolved payments; edit is blocked.");
+                    }
+                }
+            }
+            try (PreparedStatement upsert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_warp_portals(name,world,min_x,min_y,min_z,max_x,max_y,max_z,dest_type,dest_ref,"
+                            + "dest_world,dest_x,dest_y,dest_z,dest_yaw,dest_pitch,enabled,cooldown,permission,cost,cost_currency,"
+                            + "particles,insecure,fill_type,fill_material,particle,particle_mode,particle_count,sound_enter,sound_arrive,"
+                            + "sound_volume,sound_pitch,commands) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+                            + "ON CONFLICT(name) DO UPDATE SET world=excluded.world,min_x=excluded.min_x,min_y=excluded.min_y,"
+                            + "min_z=excluded.min_z,max_x=excluded.max_x,max_y=excluded.max_y,max_z=excluded.max_z,"
+                            + "dest_type=excluded.dest_type,dest_ref=excluded.dest_ref,dest_world=excluded.dest_world,"
+                            + "dest_x=excluded.dest_x,dest_y=excluded.dest_y,dest_z=excluded.dest_z,dest_yaw=excluded.dest_yaw,"
+                            + "dest_pitch=excluded.dest_pitch,enabled=excluded.enabled,cooldown=excluded.cooldown,"
+                            + "permission=excluded.permission,cost=excluded.cost,cost_currency=excluded.cost_currency,"
+                            + "particles=excluded.particles,insecure=excluded.insecure,fill_type=excluded.fill_type,"
+                            + "fill_material=excluded.fill_material,particle=excluded.particle,particle_mode=excluded.particle_mode,"
+                            + "particle_count=excluded.particle_count,sound_enter=excluded.sound_enter,sound_arrive=excluded.sound_arrive,"
+                            + "sound_volume=excluded.sound_volume,sound_pitch=excluded.sound_pitch,commands=excluded.commands")) {
+                bindPortal(upsert, portal);
+                upsert.executeUpdate();
+            }
+            return null;
+        }).whenComplete((ignored, failure) -> plugin.runSync(() -> {
+            if (failure != null) sender.sendMessage(Component.text("No se pudo guardar el portal: " + safeFailure(failure), NamedTextColor.RED));
+            else {
+                portals.put(key(portal.name()), portal);
+                sender.sendMessage(Component.text("Portal guardado: " + portal.name(), NamedTextColor.GREEN));
+            }
+        }));
+    }
+
+    private static void bindPortal(PreparedStatement ps, Portal p) throws SQLException {
+        ps.setString(1, p.name()); ps.setString(2, p.world());
+        ps.setInt(3, p.minX()); ps.setInt(4, p.minY()); ps.setInt(5, p.minZ());
+        ps.setInt(6, p.maxX()); ps.setInt(7, p.maxY()); ps.setInt(8, p.maxZ());
+        ps.setString(9, p.destType()); ps.setString(10, p.destRef());
+        if (p.destWorld() == null) {
+            ps.setNull(11, java.sql.Types.VARCHAR); ps.setNull(12, java.sql.Types.REAL);
+            ps.setNull(13, java.sql.Types.REAL); ps.setNull(14, java.sql.Types.REAL);
+            ps.setNull(15, java.sql.Types.REAL); ps.setNull(16, java.sql.Types.REAL);
+        } else {
+            ps.setString(11, p.destWorld()); ps.setDouble(12, p.destX()); ps.setDouble(13, p.destY());
+            ps.setDouble(14, p.destZ()); ps.setFloat(15, p.destYaw()); ps.setFloat(16, p.destPitch());
+        }
+        ps.setInt(17, p.enabled() ? 1 : 0); ps.setInt(18, p.cooldown());
+        ps.setString(19, p.permission()); ps.setString(20, p.cost()); ps.setString(21, p.costCurrency());
+        ps.setInt(22, p.particles() ? 1 : 0); ps.setInt(23, p.insecure() ? 1 : 0);
+        ps.setString(24, p.fillType()); ps.setString(25, p.fillMaterial());
+        ps.setString(26, p.particle()); ps.setString(27, p.particleMode());
+        ps.setInt(28, p.particleCount()); ps.setString(29, p.soundEnter());
+        ps.setString(30, p.soundArrive()); ps.setFloat(31, p.soundVolume());
+        ps.setFloat(32, p.soundPitch()); ps.setString(33, p.commands());
+    }
+
+    private static String safeFailure(Throwable failure) {
+        Throwable current = failure;
+        while ((current instanceof java.util.concurrent.CompletionException
+                || current instanceof java.util.concurrent.ExecutionException) && current.getCause() != null) {
+            current = current.getCause();
+        }
+        String message = current.getMessage();
+        return message == null || message.isBlank() ? current.getClass().getSimpleName() : message;
+    }
+}
