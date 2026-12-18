@@ -440,7 +440,7 @@ public final class WarpLegacyImporter {
                             || world == null || world.isBlank() || world.length() > 64
                             || permission == null || permission.length() > 128
                             || visibility == null || !List.of("PUBLIC", "PRIVATE", "RESTRICTED").contains(visibility.toUpperCase(Locale.ROOT))
-                            || !validLocation(x, y, z, yaw, pitch) || !Double.isFinite(cost) || cost < 0
+                            || !validLocation(x, y, z, yaw, pitch) || !Double.isFinite(cost) || cost < 0 || cost > 1_000_000_000_000d
                             || (featured != 0 && featured != 1) || cooldown < 0 || maxUses < 0
                             || visits < 0 || created <= 0 || (insecure != 0 && insecure != 1)) {
                         throw new IllegalArgumentException("Invalid server warp fields.");
@@ -497,8 +497,8 @@ public final class WarpLegacyImporter {
                             || description == null || description.length() > 256
                             || category == null || category.isBlank() || category.length() > 32
                             || world == null || world.isBlank() || world.length() > 64
-                            || !validLocation(x, y, z, yaw, pitch) || !Double.isFinite(price) || price < 0
-                            || !Double.isFinite(earnings) || earnings < 0
+                            || !validLocation(x, y, z, yaw, pitch) || !Double.isFinite(price) || price < 0 || price > 1_000_000_000_000d
+                            || !Double.isFinite(earnings) || earnings < 0 || earnings > 1_000_000_000_000_000d
                             || (isPublic != 0 && isPublic != 1) || (active != 0 && active != 1)
                             || (suspended != 0 && suspended != 1) || visits < 0 || created <= 0
                             || ratingSum < 0 || ratingCount < 0 || (long) ratingSum > (long) ratingCount * 5L
@@ -818,7 +818,7 @@ public final class WarpLegacyImporter {
                             || !validOptionalLocation(destWorld, dx, dy, dz, dyaw, dpitch)
                             || (enabled != 0 && enabled != 1) || cooldown < 0 || cooldown > 86_400
                             || permission == null || permission.length() > 128
-                            || !Double.isFinite(cost) || cost < 0 || (particles != 0 && particles != 1)
+                            || !Double.isFinite(cost) || cost < 0 || cost > 1_000_000_000_000d || (particles != 0 && particles != 1)
                             || !List.of("NONE", "WATER", "LAVA", "NETHER_PORTAL", "END_PORTAL", "END_GATEWAY", "COBWEB")
                                     .contains(fillType.toUpperCase(Locale.ROOT))
                             || fillMaterial == null || fillMaterial.length() > 64
