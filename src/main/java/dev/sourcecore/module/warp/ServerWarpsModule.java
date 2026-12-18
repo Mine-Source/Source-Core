@@ -171,18 +171,25 @@ public final class ServerWarpsModule implements Module {
                     try { world = Bukkit.getWorld(UUID.fromString(warp.home().world())); }
                     catch (IllegalArgumentException ignored) { }
                     if (world == null) world = Bukkit.getWorld(warp.home().world());
-                    boolean accepted = world != null && homes.teleportLocation(player,
+                    if (world == null) {
+                        pendingUses.remove(useKey);
+                        releaseUse(warp, player.getUniqueId(), !bypassLimit);
+                        player.sendMessage(Component.text("El mundo de destino no está disponible.", NamedTextColor.RED));
+                        return;
+                    }
+                    homes.teleportLocationAsync(player,
                             new Location(world, warp.home().x(), warp.home().y(), warp.home().z(),
                                     warp.home().yaw(), warp.home().pitch()),
-                            "sourcecore.warp.warp.use", "warp.teleport", warp.home().name());
-                    pendingUses.remove(useKey);
-                    if (accepted) {
-                        if (warp.cooldownSeconds() > 0) cooldowns.put(useKey,
-                                System.currentTimeMillis() + warp.cooldownSeconds() * 1000L);
-                    } else {
-                        releaseUse(warp, player.getUniqueId(), !bypassLimit);
-                        player.sendMessage(Component.text("No se pudo iniciar el teletransporte.", NamedTextColor.RED));
-                    }
+                            "sourcecore.warp.warp.use", "warp.teleport", warp.home().name())
+                            .whenComplete((moved, teleportFailure) -> plugin.runSync(() -> {
+                                pendingUses.remove(useKey);
+                                if (teleportFailure == null && Boolean.TRUE.equals(moved) && active) {
+                                    if (warp.cooldownSeconds() > 0) cooldowns.put(useKey,
+                                            System.currentTimeMillis() + warp.cooldownSeconds() * 1000L);
+                                } else {
+                                    releaseUse(warp, player.getUniqueId(), !bypassLimit);
+                                }
+                            }));
                 }));
             }));
         }
