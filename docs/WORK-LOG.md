@@ -346,3 +346,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Retains per-cycle fuel-expiry checks, capacity clamping and rollback if any cycle's compare-and-set update fails.
 - Reduces database executor/transaction churn during catch-up without changing the configured per-pass cycle cap.
 - No build/tests/simulations run.
+
+## 2026-12-18 — Minion fuel UX and final scheduling refinements
+
+- Minion creation now explicitly tells owners when fuel is enabled and the new minion needs a first refuel before production.
+- Added anchor coordinates and fuel state to the paginated GUI; localized command usage includes collection and refueling.
+- Minion catch-up writes all cycles for a minion in one SQLite transaction, preserving atomicity and reducing database churn.
+- Fuel purchase races are blocked by snapshot validation and a single pending purchase per minion. Recovery retries the same ledger idempotency key.
+- No build/tests/simulations run.
