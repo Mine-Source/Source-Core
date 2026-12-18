@@ -470,3 +470,5 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Imports are transactional and idempotent. Existing SourceCore homes are preserved via INSERT OR IGNORE. The legacy database is never modified; corrupt rows remain in the source and are logged. Changed legacy files after import are not silently re-imported.
 - SourceWarp stores world names, not UUIDs; HomeService now resolves UUIDs first and falls back to Bukkit world-name lookup so imported homes remain usable.
 - Import failure is isolated and does not disable SourceCore.
+
+- Extended the read-only importer to include legacy sw_spawns records (global, per-world and permission-group keys). Migration 30 now supports generic spawn keys; /spawn resolves configured group priority, UUID/world-name spawn, then global, with the world's native spawn as fallback.
