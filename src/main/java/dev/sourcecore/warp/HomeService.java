@@ -1,0 +1,271 @@
+package dev.sourcecore.warp;
+
+import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.util.Platform;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
+
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+
+/** Durable personal-home storage and safe, non-blocking destination teleportation. */
+public final class HomeService {
+    public record Home(String id, UUID owner, String name, String world, double x, double y, double z,
+                       float yaw, float pitch, String description, String icon, boolean favorite, long createdAt) { }
+
+    private final SourceCorePlugin plugin;
+
+    public HomeService(SourceCorePlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    public CompletableFuture<List<Home>> list(UUID owner) {
+        return plugin.database().supply(connection -> {
+            List<Home> homes = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id,owner,name,world,x,y,z,yaw,pitch,description,icon,favorite,created_at "
+                            + "FROM sourcecore_warp_homes WHERE owner=? ORDER BY favorite DESC,created_at ASC LIMIT 100")) {
+                query.setString(1, owner.toString());
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) homes.add(map(rows));
+                }
+            }
+            return List.copyOf(homes);
+        });
+    }
+
+    public CompletableFuture<Home> find(UUID owner, String rawName) {
+        String key = nameKey(rawName);
+        return plugin.database().supply(connection -> {
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id,owner,name,world,x,y,z,yaw,pitch,description,icon,favorite,created_at "
+                            + "FROM sourcecore_warp_homes WHERE owner=? AND name_key=?")) {
+                query.setString(1, owner.toString());
+                query.setString(2, key);
+                try (ResultSet rows = query.executeQuery()) {
+                    return rows.next() ? map(rows) : null;
+                }
+            }
+        });
+    }
+
+    public CompletableFuture<Home> create(Player player, String rawName) {
+        if (player == null || !player.isOnline() || !Bukkit.isPrimaryThread()) {
+            return CompletableFuture.failedFuture(new IllegalStateException("Home creation must be requested by an online player on the server thread."));
+        }
+        String name = cleanName(rawName);
+        String key = nameKey(name);
+        String worldName = player.getWorld().getName();
+        var config = plugin.configs().get("warps.yml");
+        if (config.getStringList("homes.denied-worlds").stream().anyMatch(value -> value.equalsIgnoreCase(worldName))) {
+            return CompletableFuture.failedFuture(new IllegalStateException("Homes are disabled in this world."));
+        }
+        UUID owner = player.getUniqueId();
+        String id = UUID.randomUUID().toString();
+        Location location = player.getLocation().clone();
+        int limit = player.hasPermission("sourcecore.warp.home.unlimited") ? 100
+                : Math.max(1, Math.min(100, config.getInt("homes.default-limit", 5)));
+        long now = System.currentTimeMillis();
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement count = connection.prepareStatement(
+                    "SELECT COUNT(*) FROM sourcecore_warp_homes WHERE owner=?")) {
+                count.setString(1, owner.toString());
+                try (ResultSet rows = count.executeQuery()) {
+                    if (rows.next() && rows.getInt(1) >= limit) {
+                        throw new SQLException("Home limit reached (" + limit + ").");
+                    }
+                }
+            }
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_warp_homes(id,owner,name,name_key,world,x,y,z,yaw,pitch,description,icon,favorite,created_at,updated_at)"
+                            + " VALUES(?,?,?,?,?,?,?,?,?,'','RED_BED',0,?,?)")) {
+                insert.setString(1, id);
+                insert.setString(2, owner.toString());
+                insert.setString(3, name);
+                insert.setString(4, key);
+                insert.setString(5, location.getWorld().getUID().toString());
+                insert.setDouble(6, location.getX());
+                insert.setDouble(7, location.getY());
+                insert.setDouble(8, location.getZ());
+                insert.setFloat(9, location.getYaw());
+                insert.setFloat(10, location.getPitch());
+                insert.setLong(11, now);
+                insert.setLong(12, now);
+                insert.executeUpdate();
+            }
+            return new Home(id, owner, name, location.getWorld().getUID().toString(),
+                    location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch(),
+                    "", "RED_BED", false, now);
+        });
+    }
+
+    public CompletableFuture<Boolean> delete(UUID owner, String rawName) {
+        String key = nameKey(rawName);
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement delete = connection.prepareStatement(
+                    "DELETE FROM sourcecore_warp_homes WHERE owner=? AND name_key=?")) {
+                delete.setString(1, owner.toString());
+                delete.setString(2, key);
+                return delete.executeUpdate() == 1;
+            }
+        });
+    }
+
+    public CompletableFuture<Boolean> rename(UUID owner, String rawOldName, String rawNewName) {
+        String name = cleanName(rawNewName);
+        String key = nameKey(name);
+        String oldKey = nameKey(rawOldName);
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_warp_homes SET name=?,name_key=?,updated_at=? WHERE owner=? AND name_key=?")) {
+                update.setString(1, name);
+                update.setString(2, key);
+                update.setLong(3, System.currentTimeMillis());
+                update.setString(4, owner.toString());
+                update.setString(5, oldKey);
+                return update.executeUpdate() == 1;
+            }
+        });
+    }
+
+    public CompletableFuture<Boolean> toggleFavorite(UUID owner, String rawName) {
+        String key = nameKey(rawName);
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_warp_homes SET favorite=CASE WHEN favorite=1 THEN 0 ELSE 1 END,updated_at=? "
+                            + "WHERE owner=? AND name_key=?")) {
+                update.setLong(1, System.currentTimeMillis());
+                update.setString(2, owner.toString());
+                update.setString(3, key);
+                return update.executeUpdate() == 1;
+            }
+        });
+    }
+
+    public Home defaultHome(List<Home> homes) {
+        if (homes == null || homes.isEmpty()) return null;
+        if (homes.size() == 1) return homes.get(0);
+        for (Home home : homes) if (home.name().equalsIgnoreCase("home")) return home;
+        return homes.stream().filter(Home::favorite).findFirst().orElse(null);
+    }
+
+    public void teleport(Player player, Home home) {
+        if (player == null || home == null || !player.isOnline()) return;
+        if (!player.hasPermission("sourcecore.warp.home.use")) {
+            plugin.messenger().error(player, "errors.no-permission");
+            return;
+        }
+        World world;
+        try {
+            world = Bukkit.getWorld(UUID.fromString(home.world()));
+        } catch (IllegalArgumentException invalidWorldId) {
+            plugin.messenger().error(player, "homes.world-unavailable");
+            return;
+        }
+        if (world == null) {
+            plugin.messenger().error(player, "homes.world-unavailable");
+            return;
+        }
+        boolean allowCrossWorld = plugin.configs().get("warps.yml").getBoolean("homes.teleport.allow-cross-world", true);
+        if (!allowCrossWorld && !player.getWorld().equals(world)) {
+            plugin.messenger().error(player, "homes.cross-world-disabled");
+            return;
+        }
+        Location target = new Location(world, home.x(), home.y(), home.z(), home.yaw(), home.pitch());
+        int chunkX = target.getBlockX() >> 4;
+        int chunkZ = target.getBlockZ() >> 4;
+        Platform.loadChunkAsync(world, chunkX, chunkZ).whenComplete((loaded, failure) -> plugin.runSync(() -> {
+            if (!player.isOnline()) return;
+            if (failure != null || !Boolean.TRUE.equals(loaded)) {
+                plugin.messenger().error(player, "homes.chunk-unavailable");
+                return;
+            }
+            Location safe = safeLocation(target);
+            if (safe == null) {
+                plugin.messenger().error(player, "homes.no-safe-location");
+                return;
+            }
+            if (player.teleport(safe)) {
+                plugin.messenger().ok(player, "homes.teleported", dev.sourcecore.lang.Messenger.p("name", home.name()));
+            } else {
+                plugin.messenger().error(player, "homes.teleport-failed");
+            }
+        }));
+    }
+
+    private Location safeLocation(Location target) {
+        World world = target.getWorld();
+        if (world == null) return null;
+        int baseX = target.getBlockX();
+        int baseY = target.getBlockY();
+        int baseZ = target.getBlockZ();
+        int radius = Math.max(0, Math.min(8,
+                plugin.configs().get("warps.yml").getInt("homes.teleport.safe-search-radius", 3)));
+        List<int[]> offsets = new ArrayList<>();
+        for (int dy = -radius; dy <= radius; dy++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    offsets.add(new int[]{dx, dy, dz});
+                }
+            }
+        }
+        offsets.sort(Comparator.comparingInt(offset -> Math.abs(offset[0]) + Math.abs(offset[1]) + Math.abs(offset[2])));
+        for (int[] offset : offsets) {
+            int x = baseX + offset[0];
+            int y = baseY + offset[1];
+            int z = baseZ + offset[2];
+            if (y < world.getMinHeight() || y + 1 >= world.getMaxHeight()) continue;
+            Block feet = world.getBlockAt(x, y, z);
+            Block head = world.getBlockAt(x, y + 1, z);
+            Block floor = world.getBlockAt(x, y - 1, z);
+            if (!feet.isPassable() || !head.isPassable() || feet.isLiquid() || head.isLiquid()) continue;
+            if (!floor.getType().isSolid() || dangerous(floor.getType())
+                    || dangerous(feet.getType()) || dangerous(head.getType())) continue;
+            return new Location(world, x + 0.5, y, z + 0.5, target.getYaw(), target.getPitch());
+        }
+        return null;
+    }
+
+    private static boolean dangerous(Material material) {
+        return switch (material) {
+            case LAVA, FIRE, SOUL_FIRE, MAGMA_BLOCK, CACTUS, CAMPFIRE, SOUL_CAMPFIRE,
+                    SWEET_BERRY_BUSH, POWDER_SNOW, WITHER_ROSE, POINTED_DRIPSTONE -> true;
+            default -> false;
+        };
+    }
+
+    private String cleanName(String raw) {
+        if (raw == null) throw new IllegalArgumentException("Home name is required.");
+        String name = raw.trim();
+        int max = Math.max(3, Math.min(32, plugin.configs().get("warps.yml").getInt("homes.name-max-length", 32)));
+        if (name.length() < 1 || name.length() > max || !name.matches("[\\p{L}\\p{N}_-]+")) {
+            throw new IllegalArgumentException("Home names may contain letters, numbers, underscores and hyphens (max " + max + ").");
+        }
+        return name;
+    }
+
+    private static String nameKey(String name) {
+        if (name == null || name.isBlank()) throw new IllegalArgumentException("Home name is required.");
+        return name.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static Home map(ResultSet row) throws SQLException {
+        UUID idOwner = UUID.fromString(row.getString(2));
+        String world = row.getString(4);
+        UUID.fromString(world);
+        return new Home(row.getString(1), idOwner, row.getString(3), world,
+                row.getDouble(5), row.getDouble(6), row.getDouble(7), row.getFloat(8), row.getFloat(9),
+                row.getString(10), row.getString(11), row.getInt(12) == 1, row.getLong(13));
+    }
+}
