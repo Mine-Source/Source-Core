@@ -270,6 +270,42 @@ errors:
 general:
   prefix: "<dark_gray>[<gradient:#4facfe:#00f2fe>SourceCore</gradient>]</dark_gray> "
 gui:
+  mob-stacking:
+    title: "<dark_aqua>Apilamiento de mobs"
+    number-prompt: "el nuevo valor"
+    pick-spawn-reason: "<dark_aqua>Motivos de aparición permitidos"
+    pick-entity: "<dark_aqua>Elige un tipo de entidad"
+    saved: "<green>Configuración de MobStacking guardada."
+    radius:
+      name: "<aqua>Radio de fusión"
+      lore: "<gray>Radio de fusión: <white><value> bloques"
+    max-stack-size:
+      name: "<aqua>Tamaño máximo"
+      lore: "<gray>Máximo de mobs por grupo: <white><value>"
+    batch-size:
+      name: "<aqua>Tamaño del lote"
+      lore: "<gray>Comprobaciones por lote: <white><value>"
+    drops-on:
+      name: "<green>Multiplicar drops"
+      lore: "<gray>Multiplica los objetos según el tamaño del grupo.\n<green>Activado"
+    drops-off:
+      name: "<red>Multiplicar drops"
+      lore: "<gray>Multiplica los objetos según el tamaño del grupo.\n<red>Desactivado"
+    experience-on:
+      name: "<green>Multiplicar experiencia"
+      lore: "<gray>Multiplica la experiencia según el tamaño del grupo.\n<green>Activado"
+    experience-off:
+      name: "<red>Multiplicar experiencia"
+      lore: "<gray>Multiplica la experiencia según el tamaño del grupo.\n<red>Desactivado"
+    spawn-reasons:
+      name: "<aqua>Motivos de aparición"
+      lore: "<gray>Motivos permitidos: <white><count>\n<yellow>Selecciona para alternar."
+    disabled-entities:
+      name: "<red>Entidades excluidas"
+      lore: "<gray>Tipos excluidos: <white><count>\n<yellow>Selecciona para alternar."
+    disabled-worlds:
+      name: "<red>Mundos excluidos"
+      lore: "<gray>Mundos excluidos: <white><count>\n<yellow>Selecciona para alternar."
   alerts:
     clear:
       lore: "<gray>Elimina todas las alertas guardadas."
@@ -454,6 +490,9 @@ gui:
     title: "<dark_aqua>SourceCore - Panel"
     tools:
       lore: "<gray>Limpieza segura, editores de límites,\n<gray>copias de seguridad y presets."
+      mob-stacking:
+        name: "<gold>Apilamiento de mobs"
+        lore: "<gray>Configura fusiones, recompensas y filtros de mobs."
       name: "<gold>Herramientas"
   diagnose:
     action-hint: "<yellow>Clic para ejecutar la acción sugerida"
