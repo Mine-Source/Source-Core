@@ -355,6 +355,7 @@ homes:
   teleported: "<green>Teleported to <white><name></white>."
   teleport-failed: "<red>The server rejected the teleport."
   teleport-pending: "<yellow>You already have a teleport in progress."
+  teleport-cancelled: "<yellow>Pending teleport cancelled."
   operation-failed: "<red>The home operation could not be completed."
   favorite-toggled: "<green>Home favorite updated: <white><name></white>."
 gui:
