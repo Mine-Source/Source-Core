@@ -251,7 +251,23 @@ public final class Migrations {
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_escrows_owner "
                             + "ON sourcecore_economy_escrows(owner_account,state)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_escrows_state "
-                            + "ON sourcecore_economy_escrows(state,updated_at)"))
+                            + "ON sourcecore_economy_escrows(state,updated_at)")),
+            new Migration(17, List.of(
+                    "ALTER TABLE sourcecore_economy_auctions ADD COLUMN current_escrow_id TEXT",
+                    "ALTER TABLE sourcecore_economy_auction_bids ADD COLUMN escrow_id TEXT",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_economy_auction_operations ("
+                            + "operation_id TEXT PRIMARY KEY,auction_id INTEGER NOT NULL,kind TEXT NOT NULL,"
+                            + "actor TEXT NOT NULL,escrow_id TEXT,previous_escrow_id TEXT,amount TEXT,"
+                            + "currency TEXT,payload_hash TEXT,expected_bid_count INTEGER,"
+                            + "state TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,"
+                            + "last_error TEXT)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_auction_ops_recovery "
+                            + "ON sourcecore_economy_auction_operations(state,updated_at)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_auction_ops_listing "
+                            + "ON sourcecore_economy_auction_operations(auction_id,created_at)",
+                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_sourcecore_economy_auction_one_pending_op "
+                            + "ON sourcecore_economy_auction_operations(auction_id) "
+                            + "WHERE state IN ('PREPARED','FUNDS_RESERVED','APPLIED','DELIVERY_PENDING')"))
     );
 
     private Migrations() {
