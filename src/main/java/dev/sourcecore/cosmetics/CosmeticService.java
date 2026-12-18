@@ -425,16 +425,27 @@ public final class CosmeticService implements Listener {
                             + "FROM sourcecore_cosmetics_purchases WHERE state='PREPARED' ORDER BY created_at ASC LIMIT 100");
                  ResultSet rows = query.executeQuery()) {
                 while (rows.next()) {
+                    String purchaseId = rows.getString(1);
                     try {
-                        pending.add(new Purchase(rows.getString(1), UUID.fromString(rows.getString(2)),
+                        pending.add(new Purchase(purchaseId, UUID.fromString(rows.getString(2)),
                                 Type.valueOf(rows.getString(3)), rows.getString(4), rows.getString(5),
                                 new BigDecimal(rows.getString(6)), rows.getInt(7) != 0));
                     } catch (RuntimeException corrupt) {
+                        try (PreparedStatement quarantine = connection.prepareStatement(
+                                "UPDATE sourcecore_cosmetics_purchases SET state='MANUAL_REVIEW',updated_at=?,last_error=? "
+                                        + "WHERE purchase_id=? AND state='PREPARED'")) {
+                            quarantine.setLong(1, System.currentTimeMillis());
+                            quarantine.setString(2, "Corrupt owner, type or amount; manual recovery required.");
+                            quarantine.setString(3, purchaseId);
+                            quarantine.executeUpdate();
+                        }
                         plugin.getLogger().log(Level.SEVERE,
-                                "Corrupt cosmetic purchase journal row was preserved for manual review.", corrupt);
+                                "Corrupt cosmetic purchase journal " + purchaseId + " was quarantined for manual review.", corrupt);
                     }
                 }
             }
+            if (pending.size() == 100) plugin.getLogger().warning(
+                    "Cosmetic purchase recovery reached its 100-operation startup batch; remaining operations will be recovered on the next startup or player retry.");
             return pending;
         }).thenCompose(pending -> {
             CompletableFuture<Integer> chain = CompletableFuture.completedFuture(0);
