@@ -338,6 +338,128 @@ public final class WarpLegacyImporter {
                 + "The legacy database was opened read-only and left unchanged.");
     }
 
+    private static List<LegacyServerWarp> readServerWarps(SourceCorePlugin plugin, Connection legacy) throws SQLException {
+        List<LegacyServerWarp> result = new ArrayList<>();
+        if (!tableExists(legacy, "sw_server_warps")) return result;
+        try (Statement count = legacy.createStatement();
+             ResultSet row = count.executeQuery("SELECT COUNT(*) FROM sw_server_warps")) {
+            if (row.next() && row.getLong(1) > MAX_WARPS) {
+                throw new SQLException("SourceWarp server-warps table exceeds the safe import cap.");
+            }
+        }
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery("SELECT name,display_name,description,icon,category,world,x,y,z,yaw,pitch,"
+                     + "cost,permission,visibility,featured,cooldown,max_uses,visits,created_at,insecure "
+                     + "FROM sw_server_warps ORDER BY created_at ASC")) {
+            while (rows.next()) {
+                try {
+                    String name = rows.getString(1);
+                    String display = rows.getString(2);
+                    String description = rows.getString(3);
+                    String category = rows.getString(5);
+                    String world = rows.getString(6);
+                    String permission = rows.getString(13);
+                    String visibility = rows.getString(14);
+                    double x = rows.getDouble(7), y = rows.getDouble(8), z = rows.getDouble(9);
+                    float yaw = rows.getFloat(10), pitch = rows.getFloat(11);
+                    double cost = rows.getDouble(12);
+                    int featured = rows.getInt(15), cooldown = rows.getInt(16), maxUses = rows.getInt(17);
+                    long visits = rows.getLong(18), created = rows.getLong(19);
+                    int insecure = rows.getInt(20);
+                    if (name == null || !name.matches("[A-Za-z0-9_-]{1,48}")
+                            || display == null || display.isBlank() || display.length() > 64
+                            || description == null || description.length() > 256
+                            || category == null || category.isBlank() || category.length() > 32
+                            || world == null || world.isBlank() || world.length() > 64
+                            || permission == null || permission.length() > 128
+                            || visibility == null || !List.of("PUBLIC", "PRIVATE", "HIDDEN").contains(visibility.toUpperCase(Locale.ROOT))
+                            || !validLocation(x, y, z, yaw, pitch) || !Double.isFinite(cost) || cost < 0
+                            || (featured != 0 && featured != 1) || cooldown < 0 || maxUses < 0
+                            || visits < 0 || created <= 0 || (insecure != 0 && insecure != 1)) {
+                        throw new IllegalArgumentException("Invalid server warp fields.");
+                    }
+                    Material material = Material.matchMaterial(rows.getString(4));
+                    String icon = material != null && material.isItem() && !material.isAir()
+                            ? material.name() : "ENDER_PEARL";
+                    result.add(new LegacyServerWarp(name, display, description, icon, category, world,
+                            x, y, z, yaw, pitch, java.math.BigDecimal.valueOf(cost).stripTrailingZeros().toPlainString(),
+                            permission, visibility.toUpperCase(Locale.ROOT), featured == 1, cooldown,
+                            maxUses, visits, created, insecure == 1));
+                } catch (RuntimeException invalid) {
+                    plugin.getLogger().log(Level.WARNING,
+                            "Skipping corrupt SourceWarp server warp row " + rows.getRow() + "; legacy data preserved.", invalid);
+                }
+            }
+        }
+        return result;
+    }
+
+    private static List<LegacyPlayerWarp> readPlayerWarps(SourceCorePlugin plugin, Connection legacy) throws SQLException {
+        List<LegacyPlayerWarp> result = new ArrayList<>();
+        if (!tableExists(legacy, "sw_player_warps")) return result;
+        try (Statement count = legacy.createStatement();
+             ResultSet row = count.executeQuery("SELECT COUNT(*) FROM sw_player_warps")) {
+            if (row.next() && row.getLong(1) > MAX_WARPS) {
+                throw new SQLException("SourceWarp player-warps table exceeds the safe import cap.");
+            }
+        }
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery("SELECT id,owner,owner_name,name,name_key,description,icon,category,world,"
+                     + "x,y,z,yaw,pitch,price,is_public,active,suspended,visits,earnings,created_at,rating_sum,rating_count,favorites "
+                     + "FROM sw_player_warps ORDER BY created_at ASC")) {
+            while (rows.next()) {
+                try {
+                    String rawId = rows.getString(1);
+                    UUID owner = UUID.fromString(rows.getString(2));
+                    String ownerName = rows.getString(3), name = rows.getString(4), nameKey = rows.getString(5);
+                    String description = rows.getString(6), category = rows.getString(8), world = rows.getString(9);
+                    double x = rows.getDouble(10), y = rows.getDouble(11), z = rows.getDouble(12);
+                    float yaw = rows.getFloat(13), pitch = rows.getFloat(14);
+                    double price = rows.getDouble(15);
+                    int isPublic = rows.getInt(16), active = rows.getInt(17), suspended = rows.getInt(18);
+                    long visits = rows.getLong(19);
+                    double earnings = rows.getDouble(20);
+                    long created = rows.getLong(21);
+                    int ratingSum = rows.getInt(22), ratingCount = rows.getInt(23), favorites = rows.getInt(24);
+                    if (rawId == null || rawId.isBlank() || rawId.length() > 32
+                            || ownerName == null || ownerName.isBlank() || ownerName.length() > 32
+                            || name == null || !name.matches("[A-Za-z0-9_-]{1,48}")
+                            || nameKey == null || !nameKey.equals(name.toLowerCase(Locale.ROOT))
+                            || description == null || description.length() > 256
+                            || category == null || category.isBlank() || category.length() > 32
+                            || world == null || world.isBlank() || world.length() > 64
+                            || !validLocation(x, y, z, yaw, pitch) || !Double.isFinite(price) || price < 0
+                            || !Double.isFinite(earnings) || earnings < 0
+                            || (isPublic != 0 && isPublic != 1) || (active != 0 && active != 1)
+                            || (suspended != 0 && suspended != 1) || visits < 0 || created <= 0
+                            || ratingSum < 0 || ratingCount < 0 || ratingSum > ratingCount * 5
+                            || favorites < 0) {
+                        throw new IllegalArgumentException("Invalid player warp fields.");
+                    }
+                    Material material = Material.matchMaterial(rows.getString(7));
+                    String icon = material != null && material.isItem() && !material.isAir()
+                            ? material.name() : "ENDER_PEARL";
+                    result.add(new LegacyPlayerWarp("legacy-player-warp:" + rawId, owner, ownerName, name,
+                            nameKey, description, icon, category, world, x, y, z, yaw, pitch,
+                            java.math.BigDecimal.valueOf(price).stripTrailingZeros().toPlainString(),
+                            isPublic == 1, active == 1, suspended == 1, visits,
+                            java.math.BigDecimal.valueOf(earnings).stripTrailingZeros().toPlainString(),
+                            created, ratingSum, ratingCount, favorites));
+                } catch (RuntimeException invalid) {
+                    plugin.getLogger().log(Level.WARNING,
+                            "Skipping corrupt SourceWarp player warp row " + rows.getRow() + "; legacy data preserved.", invalid);
+                }
+            }
+        }
+        return result;
+    }
+
+    private static boolean validLocation(double x, double y, double z, float yaw, float pitch) {
+        return Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z)
+                && Math.abs(x) <= 30_000_000 && Math.abs(z) <= 30_000_000
+                && Double.isFinite(yaw) && Double.isFinite(pitch);
+    }
+
     private static Connection openReadOnly(Path source) throws Exception {
         Class<?> type = Class.forName("org.sqlite.JDBC", true, WarpLegacyImporter.class.getClassLoader());
         Driver driver = (Driver) type.getDeclaredConstructor().newInstance();
