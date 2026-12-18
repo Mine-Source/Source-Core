@@ -139,7 +139,10 @@ public final class Migrations {
                     "ALTER TABLE sourcecore_economy_imports ADD COLUMN tax_exemptions INTEGER NOT NULL DEFAULT 0")),
             new Migration(10, List.of(
                     "ALTER TABLE sourcecore_economy_accounts ADD COLUMN balance_sort TEXT NOT NULL DEFAULT '00000000000000000000000000000000'",
-                    "ALTER TABLE sourcecore_economy_transactions ADD COLUMN target_balance TEXT"))
+                    "ALTER TABLE sourcecore_economy_transactions ADD COLUMN target_balance TEXT")),
+            new Migration(11, List.of(
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_top "
+                            + "ON sourcecore_economy_accounts(currency_id,balance_sort DESC,account_id)"))
     );
 
     private Migrations() {
