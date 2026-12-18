@@ -595,9 +595,19 @@ public final class MinionService {
                     return plugin.api().economy().transfer(EconomyAccounts.player(upgrade.owner()),
                             EconomyAccounts.treasury(), upgrade.currency(), upgrade.cost(), upgrade.operationId(),
                             "minion upgrade recovery to level " + upgrade.targetLevel())
-                            .thenCompose(result -> result == EconomyOperationResult.INSUFFICIENT_FUNDS
-                                    ? CompletableFuture.completedFuture(count)
-                                    : applyUpgrade(upgrade.operationId()).thenApply(level -> count + 1));
+                            .thenCompose(result -> {
+                                if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                                    return plugin.database().transaction(connection -> {
+                                        try (PreparedStatement delete = connection.prepareStatement(
+                                                "DELETE FROM sourcecore_minion_upgrades WHERE operation_id=? AND state='PREPARED'")) {
+                                            delete.setString(1, upgrade.operationId());
+                                            delete.executeUpdate();
+                                        }
+                                        return count;
+                                    });
+                                }
+                                return applyUpgrade(upgrade.operationId()).thenApply(level -> count + 1);
+                            });
                 }).exceptionally(failure -> {
                     plugin.getLogger().warning("Minion upgrade recovery pending for " + operationId + ": " + unwrap(failure).getMessage());
                     return count;
@@ -648,7 +658,12 @@ public final class MinionService {
                                     advance.executeUpdate();
                                 }
                                 return null;
-                            })).thenApply(ignored -> count + 1);
+                            })).thenApply(ignored -> count + 1)
+                            .exceptionally(failure -> {
+                                plugin.getLogger().warning("Minion operation recovery pending for "
+                                        + cycle.operationId() + ": " + unwrap(failure).getMessage());
+                                return count;
+                            });
                 });
             }
             return chain;
