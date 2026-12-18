@@ -11,6 +11,7 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import dev.sourcecore.util.Platform;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -91,7 +92,7 @@ public final class AuditMenu extends PagedMenu<AuditService.AuditEntry> {
     @Override
     protected void onSelect(AuditService.AuditEntry entry, MenuItem.MenuClick click) {
         viewer.closeInventory();
-        viewer.sendMessage(Component.text("[" + TIME.format(Instant.ofEpochMilli(entry.createdAt())) + "] "
+        Platform.send(viewer, Component.text("[" + TIME.format(Instant.ofEpochMilli(entry.createdAt())) + "] "
                 + entry.outcome() + " " + entry.actorName() + " -> " + entry.action()
                 + " (" + entry.target() + "): " + entry.details()));
     }
