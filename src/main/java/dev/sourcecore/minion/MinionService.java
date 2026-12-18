@@ -346,6 +346,169 @@ public final class MinionService {
         });
     }
 
+    public CompletableFuture<Long> refuel(UUID owner, String id, int hours) {
+        boolean enabled = plugin.configs().get("minions.yml").getBoolean("fuel.enabled", false);
+        if (!enabled) return CompletableFuture.failedFuture(new IllegalStateException("El combustible está desactivado."));
+        int maxHours = Math.max(1, Math.min(720,
+                plugin.configs().get("minions.yml").getInt("fuel.max-hours-per-refuel", 168)));
+        if (hours < 1 || hours > maxHours) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Las horas deben estar entre 1 y " + maxHours + "."));
+        }
+        return list(owner).thenCompose(minions -> {
+            Minion minion = minions.stream().filter(candidate -> candidate.id().equals(id)).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("No se encontró ese minion."));
+            String currency = plugin.configs().get("minions.yml").getString("fuel.currency",
+                    plugin.configs().get("minions.yml").getString("costs.currency", plugin.api().economy().defaultCurrency()));
+            java.math.BigDecimal costPerHour;
+            try {
+                costPerHour = new java.math.BigDecimal(plugin.configs().get("minions.yml")
+                        .getString("fuel.cost-per-hour", "25"));
+                if (costPerHour.signum() <= 0 || costPerHour.compareTo(new java.math.BigDecimal("1000000000")) > 0
+                        || plugin.api().economy().currency(currency).isEmpty()) {
+                    throw new NumberFormatException("invalid fuel price or currency");
+                }
+            } catch (RuntimeException invalid) {
+                return CompletableFuture.failedFuture(new IllegalStateException("El precio o moneda del combustible está mal configurado."));
+            }
+            java.math.BigDecimal cost = costPerHour.multiply(java.math.BigDecimal.valueOf(hours));
+            long now = System.currentTimeMillis();
+            long newFuelUntil;
+            try {
+                newFuelUntil = Math.addExact(Math.max(now, minion.fuelUntil()), Math.multiplyExact(hours, 3_600_000L));
+            } catch (ArithmeticException overflow) {
+                return CompletableFuture.failedFuture(new IllegalArgumentException("La duración de combustible es demasiado grande."));
+            }
+            String operationId = "minion-fuel:" + minion.id() + ":" + newFuelUntil;
+            return plugin.database().transaction(connection -> {
+                try (PreparedStatement insert = connection.prepareStatement(
+                        "INSERT OR IGNORE INTO sourcecore_minion_fuel_operations(operation_id,minion_id,owner,fuel_until,"
+                                + "hours,currency,cost,state,created_at,updated_at,last_error)"
+                                + " VALUES(?,?,?,?,?,?,?,'PREPARED',?,?,NULL)")) {
+                    insert.setString(1, operationId);
+                    insert.setString(2, minion.id());
+                    insert.setString(3, owner.toString());
+                    insert.setLong(4, newFuelUntil);
+                    insert.setInt(5, hours);
+                    insert.setString(6, currency);
+                    insert.setString(7, cost.toPlainString());
+                    insert.setLong(8, now);
+                    insert.setLong(9, now);
+                    insert.executeUpdate();
+                }
+                try (PreparedStatement verify = connection.prepareStatement(
+                        "SELECT owner,hours,currency,cost,state FROM sourcecore_minion_fuel_operations WHERE operation_id=?")) {
+                    verify.setString(1, operationId);
+                    try (ResultSet row = verify.executeQuery()) {
+                        if (!row.next() || !owner.toString().equals(row.getString(1)) || row.getInt(2) != hours
+                                || !currency.equals(row.getString(3))
+                                || cost.compareTo(new java.math.BigDecimal(row.getString(4))) != 0
+                                || "FAILED".equals(row.getString(5))) {
+                            throw new SQLException("Fuel operation conflicts with an existing journal entry.");
+                        }
+                        if ("COMPLETED".equals(row.getString(5))) return newFuelUntil;
+                    }
+                }
+                return 0L;
+            }).thenCompose(existing -> {
+                if (existing > 0) return CompletableFuture.completedFuture(existing);
+                return plugin.api().economy().transfer(EconomyAccounts.player(owner), EconomyAccounts.treasury(),
+                        currency, cost, operationId, "minion fuel purchase " + hours + " hours")
+                        .thenCompose(result -> {
+                            if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                                return plugin.database().transaction(connection -> {
+                                    try (PreparedStatement delete = connection.prepareStatement(
+                                            "DELETE FROM sourcecore_minion_fuel_operations WHERE operation_id=? AND state='PREPARED'")) {
+                                        delete.setString(1, operationId);
+                                        delete.executeUpdate();
+                                    }
+                                    return 0L;
+                                }).thenCompose(ignored -> CompletableFuture.failedFuture(
+                                        new IllegalStateException("Saldo insuficiente para comprar combustible.")));
+                            }
+                            return applyFuel(operationId);
+                        });
+            });
+        });
+    }
+
+    private CompletableFuture<Long> applyFuel(String operationId) {
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT minion_id,owner,fuel_until,state FROM sourcecore_minion_fuel_operations WHERE operation_id=?")) {
+                query.setString(1, operationId);
+                try (ResultSet row = query.executeQuery()) {
+                    if (!row.next()) throw new SQLException("Fuel journal entry is missing.");
+                    String minionId = row.getString(1);
+                    String owner = row.getString(2);
+                    long fuelUntil = row.getLong(3);
+                    String state = row.getString(4);
+                    if ("COMPLETED".equals(state)) return fuelUntil;
+                    try (PreparedStatement update = connection.prepareStatement(
+                            "UPDATE sourcecore_minions SET fuel_until=MAX(fuel_until,?),updated_at=? WHERE id=? AND owner=?")) {
+                        update.setLong(1, fuelUntil);
+                        update.setLong(2, System.currentTimeMillis());
+                        update.setString(3, minionId);
+                        update.setString(4, owner);
+                        if (update.executeUpdate() != 1) {
+                            throw new SQLException("Fuel was charged but could not be applied; journal recovery will retry.");
+                        }
+                    }
+                    try (PreparedStatement complete = connection.prepareStatement(
+                            "UPDATE sourcecore_minion_fuel_operations SET state='COMPLETED',updated_at=?,last_error=NULL "
+                                    + "WHERE operation_id=?")) {
+                        complete.setLong(1, System.currentTimeMillis());
+                        complete.setString(2, operationId);
+                        complete.executeUpdate();
+                    }
+                    return fuelUntil;
+                }
+            }
+        });
+    }
+
+    private CompletableFuture<Integer> recoverFuelPurchases() {
+        long staleBefore = System.currentTimeMillis() - 300_000L;
+        return plugin.database().supply(connection -> {
+            List<FuelRecovery> pending = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT operation_id,owner,currency,cost FROM sourcecore_minion_fuel_operations "
+                            + "WHERE state='PREPARED' AND created_at<? ORDER BY created_at ASC LIMIT ?")) {
+                query.setLong(1, staleBefore);
+                query.setInt(2, MAX_BATCH);
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) pending.add(new FuelRecovery(rows.getString(1), UUID.fromString(rows.getString(2)),
+                            rows.getString(3), new java.math.BigDecimal(rows.getString(4))));
+                }
+            }
+            return pending;
+        }).thenCompose(operations -> {
+            CompletableFuture<Integer> chain = CompletableFuture.completedFuture(0);
+            for (FuelRecovery fuel : operations) {
+                chain = chain.thenCompose(count -> plugin.api().economy().transfer(EconomyAccounts.player(fuel.owner()),
+                        EconomyAccounts.treasury(), fuel.currency(), fuel.cost(), fuel.operationId(),
+                        "minion fuel purchase recovery")
+                        .thenCompose(result -> {
+                            if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                                return plugin.database().transaction(connection -> {
+                                    try (PreparedStatement delete = connection.prepareStatement(
+                                            "DELETE FROM sourcecore_minion_fuel_operations WHERE operation_id=? AND state='PREPARED'")) {
+                                        delete.setString(1, fuel.operationId());
+                                        delete.executeUpdate();
+                                    }
+                                    return count;
+                                });
+                            }
+                            return applyFuel(fuel.operationId()).thenApply(until -> count + 1);
+                        }).exceptionally(failure -> {
+                            plugin.getLogger().warning("Minion fuel recovery pending for " + fuel.operationId()
+                                    + ": " + unwrap(failure).getMessage());
+                            return count;
+                        }));
+            }
+            return chain;
+        });
+    }
+
     public CompletableFuture<Integer> upgrade(UUID owner, String id) {
         return list(owner).thenCompose(minions -> {
             Minion minion = minions.stream().filter(candidate -> candidate.id().equals(id)).findFirst()
@@ -516,7 +679,7 @@ public final class MinionService {
             return CompletableFuture.completedFuture(0);
         }
         CompletableFuture<Integer> work = recoverPurchases().thenCompose(purchases ->
-                recoverUpgrades().thenCompose(upgrades -> {
+                recoverUpgrades().thenCompose(upgrades -> recoverFuelPurchases().thenCompose(fuelPurchases -> {
                     CompletableFuture<Integer> deliveryRecovery = plugin.api().itemDelivery().isAvailable()
                             ? recoverPending().thenCompose(pending -> recoverCollections().thenApply(collections -> pending + collections))
                             : CompletableFuture.completedFuture(0);
@@ -532,9 +695,9 @@ public final class MinionService {
                                 return count + done;
                             }));
                         }
-                        return chain.thenApply(done -> done + purchases + upgrades + recovered);
+                        return chain.thenApply(done -> done + purchases + upgrades + fuelPurchases + recovered);
                     }));
-                }));
+                })));
         return work.whenComplete((ignored, failure) -> tickInFlight.set(false));
     }
 
@@ -853,4 +1016,5 @@ public final class MinionService {
     private record UpgradeRecovery(String operationId, UUID owner, String currency,
                                    java.math.BigDecimal cost, int targetLevel) { }
     private record Collection(String collectionId, UUID owner, Material material, int amount) { }
+    private record FuelRecovery(String operationId, UUID owner, String currency, java.math.BigDecimal cost) { }
 }
