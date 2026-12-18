@@ -324,7 +324,7 @@ public final class CosmeticService implements Listener {
                 return;
             }
             Item title = equippedItem(player.getUniqueId(), Type.JOINTITLE);
-            if (title != null) {
+            if (title != null && visibleTo(player, title)) {
                 Component main = plugin.localization().parse(title.value(), Placeholder.unparsed("player", player.getName()));
                 Component sub = title.subtitle().isBlank() ? Component.empty()
                         : plugin.localization().parse(title.subtitle(), Placeholder.unparsed("player", player.getName()));
@@ -332,7 +332,7 @@ public final class CosmeticService implements Listener {
             }
         }));
         Item join = equippedItem(player.getUniqueId(), Type.JOINMSG);
-        if (join != null) event.setJoinMessage(Platform.legacy(plugin.localization().parse(join.value(),
+        if (join != null && visibleTo(player, join)) event.setJoinMessage(Platform.legacy(plugin.localization().parse(join.value(),
                 Placeholder.unparsed("player", player.getName()))));
     }
 
@@ -340,7 +340,7 @@ public final class CosmeticService implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
         Item quit = equippedItem(player.getUniqueId(), Type.QUITMSG);
-        if (quit != null) event.setQuitMessage(Platform.legacy(plugin.localization().parse(quit.value(),
+        if (quit != null && visibleTo(player, quit)) event.setQuitMessage(Platform.legacy(plugin.localization().parse(quit.value(),
                 Placeholder.unparsed("player", player.getName()))));
         profiles.remove(player.getUniqueId());
     }
