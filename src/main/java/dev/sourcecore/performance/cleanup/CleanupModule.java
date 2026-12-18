@@ -106,6 +106,8 @@ public final class CleanupModule extends AbstractModule {
 
     private final Map<String, Pending> pending = new HashMap<>();
     private BukkitTask running;
+    private BukkitTask autoTask;
+    private BukkitTask countdownTask;
 
     public CleanupModule(SourceCorePlugin plugin) {
         super(plugin, "cleanup");
@@ -113,16 +115,110 @@ public final class CleanupModule extends AbstractModule {
 
     @Override
     protected void start() {
-        // Sin listeners ni tareas permanentes: la limpieza solo actúa bajo petición.
+        scheduleAutomaticCleanup();
+    }
+
+    @Override
+    public void reload() {
+        scheduleAutomaticCleanup();
     }
 
     @Override
     protected void stop() {
         pending.clear();
+        cancelAutomaticTasks();
         if (running != null) {
             running.cancel();
             running = null;
         }
+    }
+
+    private void cancelAutomaticTasks() {
+        if (autoTask != null) {
+            autoTask.cancel();
+            autoTask = null;
+        }
+        if (countdownTask != null) {
+            countdownTask.cancel();
+            countdownTask = null;
+        }
+    }
+
+    /** Automatic cleanup is opt-in and always uses the same bounded preview and protection rules. */
+    private void scheduleAutomaticCleanup() {
+        cancelAutomaticTasks();
+        if (!cfg().getBoolean("cleanup.auto.enabled", false)) return;
+        long intervalMinutes = Math.max(1, Math.min(1440, cfg().getLong("cleanup.auto.interval-minutes", 30)));
+        long intervalTicks = intervalMinutes * 60L * 20L;
+        autoTask = repeat(this::beginAutomaticCleanup, intervalTicks, intervalTicks);
+    }
+
+    private void beginAutomaticCleanup() {
+        if (!isActive() || running != null || countdownTask != null
+                || !cfg().getBoolean("cleanup.auto.enabled", false)) return;
+        Selection selection = new Selection();
+        selection.items = cfg().getBoolean("cleanup.auto.items", true);
+        for (String raw : cfg().getStringList("cleanup.auto.mobs")) {
+            try {
+                EntityCategory category = EntityCategory.valueOf(raw.toUpperCase(Locale.ROOT));
+                if (category.limitable() && MOB_CATEGORIES.contains(category)) selection.mobs.add(category);
+            } catch (IllegalArgumentException invalid) {
+                plugin.getLogger().warning("performance.yml cleanup.auto.mobs contiene una categoría desconocida: " + raw);
+            }
+        }
+        String worldName = cfg().getString("cleanup.auto.world", "").trim();
+        if (!worldName.isEmpty()) {
+            World world = Bukkit.getWorld(worldName);
+            if (world == null) {
+                plugin.getLogger().warning("Limpieza automática omitida: el mundo configurado no está cargado: " + worldName);
+                return;
+            }
+            selection.world = world.getUID();
+        }
+        if (!selection.items && selection.mobs.isEmpty()) return;
+        Preview preview = preview(selection);
+        if (preview.exceedsSafeCandidateLimit()) {
+            plugin.getLogger().warning("Limpieza automática omitida: la vista previa alcanzó el límite poka-yoke.");
+            return;
+        }
+        if (preview.totalToRemove() <= 0) return;
+        int countdown = Math.max(0, Math.min(300, cfg().getInt("cleanup.auto.countdown-seconds", 30)));
+        if (countdown == 0) {
+            execute(Bukkit.getConsoleSender(), selection, preview.candidateIds());
+            return;
+        }
+        int[] remaining = {countdown};
+        countdownTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (!isActive() || !cfg().getBoolean("cleanup.auto.enabled", false) || running != null) {
+                if (countdownTask != null) countdownTask.cancel();
+                countdownTask = null;
+                return;
+            }
+            int seconds = remaining[0];
+            if (seconds == countdown || seconds == 10 || seconds == 5 || seconds == 3 || seconds == 2 || seconds == 1) {
+                broadcastAutomaticWarning(seconds, preview.totalToRemove());
+            }
+            if (seconds <= 0) {
+                BukkitTask task = countdownTask;
+                countdownTask = null;
+                if (task != null) task.cancel();
+                execute(Bukkit.getConsoleSender(), selection, preview.candidateIds());
+                return;
+            }
+            remaining[0]--;
+        }, 0L, 20L);
+    }
+
+    private void broadcastAutomaticWarning(int seconds, int candidates) {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            var data = plugin.players().get(player.getUniqueId());
+            if (data == null || data.notifications()) {
+                plugin.messenger().sendRaw(player, "cleanup.auto-warning",
+                        Messenger.p("seconds", seconds), Messenger.p("count", candidates));
+            }
+        }
+        plugin.messenger().sendRaw(Bukkit.getConsoleSender(), "cleanup.auto-warning",
+                Messenger.p("seconds", seconds), Messenger.p("count", candidates));
     }
 
     public boolean isRunning() {
