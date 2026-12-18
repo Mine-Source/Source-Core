@@ -63,6 +63,15 @@ public final class SocialChatModule implements Module, Listener {
         selectedChannels.clear();
     }
 
+    private boolean filterAllowed(Player player, String message) {
+        ChatFilterModule filter = plugin.services().find(ChatFilterModule.class).orElse(null);
+        if (filter != null && !filter.accept(player.getUniqueId(), message)) {
+            player.sendMessage(Component.text("Tu mensaje fue bloqueado por el filtro de chat.", NamedTextColor.RED));
+            return false;
+        }
+        return true;
+    }
+
     private boolean rateAllowed(Player player) {
         long now = System.currentTimeMillis();
         lastMessage.entrySet().removeIf(entry -> now - entry.getValue() > MESSAGE_INTERVAL_MILLIS * 4);
@@ -628,6 +637,7 @@ public final class SocialChatModule implements Module, Listener {
                 player.sendMessage(Component.text("El mensaje debe tener entre 1 y " + MAX_MESSAGE + " caracteres.", NamedTextColor.RED));
                 return;
             }
+            if (!filterAllowed(player, message)) return;
             NamedTextColor color = switch (channel) {
                 case "trade" -> NamedTextColor.GOLD;
                 case "help" -> NamedTextColor.AQUA;
@@ -662,6 +672,7 @@ public final class SocialChatModule implements Module, Listener {
                 sender.sendMessage(Component.text("Mensaje inválido.", NamedTextColor.RED));
                 return;
             }
+            if (sender instanceof Player player && !filterAllowed(player, message)) return;
             Component formatted = Component.text("[Staff] " + sender.getName() + ": " + message, NamedTextColor.RED);
             for (Player player : Bukkit.getOnlinePlayers()) {
                 if (player.hasPermission("sourcecore.chat.staff")) player.sendMessage(formatted);
