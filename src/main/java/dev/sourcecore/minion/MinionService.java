@@ -683,7 +683,8 @@ public final class MinionService {
                                 || row.getInt(2) != targetLevel || row.getInt(3) != nextAmount
                                 || row.getInt(4) != nextInterval || !currency.equals(row.getString(5))
                                 || cost.compareTo(new java.math.BigDecimal(row.getString(6))) != 0
-                                || row.getInt(8) != nextStorageCapacity || "FAILED".equals(row.getString(7))) {
+                                || row.getInt(8) != nextStorageCapacity || "FAILED".equals(row.getString(7))
+                                || "MANUAL_REVIEW".equals(row.getString(7))) {
                             throw new SQLException("Upgrade operation conflicts with an existing journal entry.");
                         }
                         if ("COMPLETED".equals(row.getString(7))) return targetLevel;
