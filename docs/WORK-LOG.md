@@ -756,3 +756,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added a durable table for server-warp usage counters and normalized destination tables for all imported auxiliary records.
 - All auxiliary table scans are capped; malformed records are skipped with a warning and remain untouched in the source database.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Warp import fail-closed policy
+
+- The expanded SourceWarp importer now propagates migration failures to the plugin startup guard. If the legacy warp database cannot be read or its import transaction fails, SourceCore disables itself instead of starting with an incomplete warp dataset.
+- Existing homes-only import fingerprints are checked before the expanded pass. If the legacy source changed since that prior import, startup fails with a reconciliation message rather than re-importing and potentially restoring records intentionally removed from SourceCore.
+- SourceWarp itself remains opened read-only; all normalized imports are transactionally committed with the versioned import marker.
+- No builds/tests/simulations run.
