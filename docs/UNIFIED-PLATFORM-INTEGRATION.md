@@ -154,6 +154,29 @@ Available placeholders include:
 
 Minion placeholders are backed by a grouped SQLite summary refreshed asynchronously at a bounded interval and published as an immutable UUID-keyed cache. When the Minions module is disabled, those placeholders return no value rather than performing fallback database work.
 
+
+## Shared cosmetics module
+
+The unified `cosmetics` module stores ownership and one equipped item per cosmetic type in SourceCore SQLite. It uses the shared economy ledger for purchases with stable operation IDs and an atomic ownership/equip write after payment. The catalog is configured in `cosmetics.yml`; the GUI supports categories, pagination, purchase, equip and unequip.
+
+Supported types in this implementation:
+- Prefix and tag values (available as PlaceholderAPI values for chat/tab integrations).
+- Name color and chat color (chat color accepts bounded legacy color codes).
+- Join/quit messages and join titles.
+
+PlaceholderAPI values (identifier `sourcecore`):
+- `%sourcecore_cosmetics_prefix%`
+- `%sourcecore_cosmetics_tag%`
+- `%sourcecore_cosmetics_namecolor%`
+- `%sourcecore_cosmetics_chatcolor%`
+- `%sourcecore_cosmetics_joinmsg%`
+- `%sourcecore_cosmetics_quitmsg%`
+- `%sourcecore_cosmetics_jointitle%`
+
+The one-time importer merges supported catalog entries and UUID-keyed ownership/equipment from legacy `plugins/SourceCosmetics` and `plugins/SourceChat` files. It creates a backup before changing the new SourceCore catalog, fingerprints player-data imports, and never edits or deletes the legacy files. Unsupported legacy effect types and name-based data without UUID keys are not converted automatically; keep the old data as a recovery source until those types are migrated.
+
+Particle animations, arrow trails, glow, loadouts, limited-circulation serials, admin testing, and the full legacy catalog editor are not part of this initial unified module yet.
+
 ## Rules for every migration PR
 
 - One domain or one shared foundation per PR.
