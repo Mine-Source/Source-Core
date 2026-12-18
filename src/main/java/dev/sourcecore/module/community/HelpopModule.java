@@ -260,12 +260,14 @@ public final class HelpopModule implements Module {
                 }
             }).thenAccept(owner -> {
                 if (owner == null) return;
-                Player player;
-                try { player = Bukkit.getPlayer(UUID.fromString(owner)); }
-                catch (IllegalArgumentException invalid) { return; }
-                if (player != null) plugin.runSync(() -> player.sendMessage(Component.text(
-                        "[HelpOP #" + ticketId + "] " + senderName + ": " + message,
-                        staff ? NamedTextColor.GOLD : NamedTextColor.AQUA)));
+                plugin.runSync(() -> {
+                    Player player;
+                    try { player = Bukkit.getPlayer(UUID.fromString(owner)); }
+                    catch (IllegalArgumentException invalid) { return; }
+                    if (player != null) player.sendMessage(Component.text(
+                            "[HelpOP #" + ticketId + "] " + senderName + ": " + message,
+                            staff ? NamedTextColor.GOLD : NamedTextColor.AQUA));
+                });
             });
         }
 
