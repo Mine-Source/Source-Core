@@ -22,7 +22,8 @@ import java.util.concurrent.CompletableFuture;
  */
 public final class AuctionBidCoordinator {
     private record Snapshot(long id, UUID seller, String bidder, BigDecimal currentBid, BigDecimal startPrice,
-                            String currency, String type, String state, long ends, int bidCount, String currentEscrowId) { }
+                            BigDecimal buyNow, String currency, String type, String state, long ends, int bidCount,
+                            String currentEscrowId) { }
 
     private final SourceCorePlugin plugin;
     private final AuctionOperationJournal journal;
@@ -228,14 +229,14 @@ public final class AuctionBidCoordinator {
     private CompletableFuture<Snapshot> load(long auctionId) {
         return plugin.database().supply(connection -> {
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT seller,bidder,current_bid,start_price,currency,type,state,ends,bid_count,current_escrow_id "
+                    "SELECT seller,bidder,current_bid,start_price,buy_now,currency,type,state,ends,bid_count,current_escrow_id "
                             + "FROM sourcecore_economy_auctions WHERE id=?")) {
                 query.setLong(1, auctionId);
                 try (ResultSet row = query.executeQuery()) {
                     if (!row.next()) throw new IllegalArgumentException("No existe esa subasta.");
                     return new Snapshot(auctionId, UUID.fromString(row.getString(1)), row.getString(2),
-                            decimal(row.getString(3)), decimal(row.getString(4)), row.getString(5),
-                            row.getString(6), row.getString(7), row.getLong(8), row.getInt(9), row.getString(10));
+                            decimal(row.getString(3)), decimal(row.getString(4)), decimal(row.getString(5)), row.getString(6),
+                            row.getString(7), row.getString(8), row.getLong(9), row.getInt(10), row.getString(11));
                 }
             }
         });
@@ -257,12 +258,21 @@ public final class AuctionBidCoordinator {
         }
         if (snapshot.ends() <= System.currentTimeMillis()) throw new IllegalArgumentException("La subasta terminó.");
         if (snapshot.seller().equals(bidder)) throw new IllegalArgumentException("No puedes pujar por tu propia publicación.");
+        if ((snapshot.bidder() == null) != (snapshot.currentBid() == null)) {
+            throw new IllegalStateException("La publicación tiene datos de puja inconsistentes y requiere revisión.");
+        }
+        if ((snapshot.bidder() == null) != (snapshot.currentEscrowId() == null)) {
+            throw new IllegalStateException("La publicación tiene un depósito inconsistente y requiere revisión.");
+        }
         if (snapshot.bidder() != null && snapshot.currentEscrowId() == null) {
             throw new IllegalStateException("Esta subasta contiene una puja heredada cuyo depósito requiere reconciliación administrativa.");
         }
         int decimals = plugin.api().economy().currency(snapshot.currency())
                 .orElseThrow(() -> new IllegalArgumentException("Moneda desconocida.")).decimals();
         BigDecimal unit = BigDecimal.ONE.movePointLeft(decimals);
+        if (snapshot.buyNow() != null && amount.compareTo(snapshot.buyNow()) >= 0) {
+            throw new IllegalArgumentException("La compra directa aún no está habilitada; ofrece una puja inferior.");
+        }
         BigDecimal minimum = snapshot.currentBid() == null ? snapshot.startPrice()
                 : snapshot.currentBid().add(snapshot.currentBid().multiply(bidIncrementPercent)
                         .divide(BigDecimal.valueOf(100), decimals, RoundingMode.CEILING).max(unit));
