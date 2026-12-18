@@ -294,8 +294,8 @@ public final class EconomyLegacyImporter {
              ResultSet rows = query.executeQuery(
                      "SELECT owner_type,owner_id,currency,amount FROM balances ORDER BY owner_type,owner_id,currency");
              PreparedStatement insert = destination.prepareStatement(
-                     "INSERT INTO sourcecore_economy_accounts(account_id,currency_id,balance,updated_at)"
-                             + " VALUES(?,?,?,?)");
+                     "INSERT INTO sourcecore_economy_accounts(account_id,currency_id,balance,balance_sort,updated_at)"
+                             + " VALUES(?,?,?,?,?)");
              PreparedStatement archiveSystem = destination.prepareStatement(
                      "INSERT INTO sourcecore_economy_legacy_balances(owner_type,owner_id,currency_id,balance)"
                              + " VALUES(?,?,?,?)");
@@ -320,7 +320,8 @@ public final class EconomyLegacyImporter {
                     insert.setString(1, accountId(ownerType, ownerId));
                     insert.setString(2, currency);
                     insert.setString(3, amount);
-                    insert.setLong(4, System.currentTimeMillis());
+                    insert.setString(4, EconomyCurrencyRegistry.balanceSortKey(new java.math.BigDecimal(amount)));
+                    insert.setLong(5, System.currentTimeMillis());
                     insert.executeUpdate();
                 }
                 count++;
