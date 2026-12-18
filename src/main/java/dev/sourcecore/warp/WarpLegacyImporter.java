@@ -128,9 +128,9 @@ public final class WarpLegacyImporter {
             }
         }).join();
         if (previousHomesFingerprint != null && !previousHomesFingerprint.equals(fingerprintBefore)) {
-            plugin.getLogger().warning("SourceWarp changed after the previous homes import. The expanded warp import was skipped "
-                    + "to avoid restoring deleted or superseded records; reconcile legacy changes manually.");
-            return;
+            throw new SQLException("SourceWarp changed after the previous homes-only import. The expanded warp import cannot "
+                    + "safely determine which legacy records were intentionally changed or deleted. Reconcile the source "
+                    + "database and existing SourceCore data manually before starting this version.");
         }
         String existing = target.supply(connection -> {
             try (PreparedStatement query = connection.prepareStatement(
