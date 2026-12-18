@@ -1937,6 +1937,11 @@ server:
     failed: "<red>Could not change playersSleepingPercentage."
     invalid: "<red>Percentage must be between 0 and 100."
     world-unknown: "<red>That world does not exist or is not loaded."
+    worldrule-usage: "<yellow>Usage: /worldrule [world] <rule> [value]"
+    rule-unknown: "<red>Unknown gamerule: <rule>"
+    rule-current: "<gray><world> · <rule>: <white><value>"
+    rule-invalid: "<red>Invalid value for <rule>: <value>"
+    rule-changed: "<green><world> · <rule> set to <value>"
   world:
     border: "<gray>Border: <white><size> blocks"
     chunks: "<gray>Chunks: <white><chunks> <dark_gray>| <gray>Entities: <white><entities> <dark_gray>| <gray>Tiles: <white><tiles>"
