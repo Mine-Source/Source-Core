@@ -804,3 +804,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - ModuleManager now triggers bounded payment recovery after reconciliation/reload and whenever Economy is enabled directly. The coordinator prevents overlapping recovery scans.
 - This also permits PlayerWarps to remain independently enabled while using the same escrow service when Economy is active.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Independent paid-warp recovery module
+
+- Moved /warppayments into a dedicated WarpPaymentsModule that depends on Economy, not on the server-warps module. Player-warp escrow recovery and manual review remain available even if server warps are disabled.
+- Registered warp-payments in modules.yml and SourceCorePlugin; command ownership now has a single module lifecycle and cannot collide with server-warps.
+- ModuleManager recovers the shared journal whenever Economy becomes active.
+- No builds/tests/simulations run.
