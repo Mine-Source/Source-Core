@@ -31,6 +31,15 @@ permissions:
   sourcecore.maintenance.bypass:
     description: Entrar al servidor durante mantenimiento
     default: op
+  sourcecore.chat.private:
+    description: Enviar y responder mensajes privados
+    default: true
+  sourcecore.chat.ignore:
+    description: Administrar la lista de jugadores ignorados
+    default: true
+  sourcecore.chat.staff:
+    description: Leer y enviar mensajes al chat privado del equipo
+    default: op
   sourcecore.use:
     description: Acceso a /sourcecore help e info
     default: true
