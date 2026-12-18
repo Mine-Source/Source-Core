@@ -29,9 +29,7 @@ final class CosmeticLegacyImporter {
     static void importCatalog(SourceCorePlugin plugin) {
         Path plugins = plugin.getDataFolder().toPath().toAbsolutePath().normalize().getParent();
         if (plugins == null || !Files.isDirectory(plugins, LinkOption.NOFOLLOW_LINKS)) return;
-        var target = plugin.configs().get("cosmetics.yml");
-        boolean changed = false;
-        int imported = 0;
+        List<LegacyYaml> sources = new ArrayList<>();
         for (String directory : List.of("SourceCosmetics", "SourceChat")) {
             Path root = plugins.resolve(directory).normalize();
             if (!root.startsWith(plugins) || Files.isSymbolicLink(root)
@@ -41,53 +39,70 @@ final class CosmeticLegacyImporter {
                     || !Files.isDirectory(catalog, LinkOption.NOFOLLOW_LINKS)) continue;
             for (CosmeticService.Type type : CosmeticService.Type.values()) {
                 Path file = catalog.resolve(type.name().toLowerCase(Locale.ROOT) + ".yml");
-                YamlConfiguration yaml = loadBounded(plugin, file);
-                if (yaml == null) continue;
-                ConfigurationSection items = yaml.getConfigurationSection("items");
-                if (items == null) continue;
-                for (String rawId : items.getKeys(false)) {
-                    String id = rawId.toLowerCase(Locale.ROOT);
-                    if (!id.matches("[a-z0-9_-]{1,32}") || target.contains("catalog." + type.name().toLowerCase(Locale.ROOT) + "." + id)) continue;
-                    ConfigurationSection item = items.getConfigurationSection(rawId);
-                    if (item == null) continue;
-                    String value = item.getString("value", "");
-                    if (value == null || value.isBlank() || value.length() > 256) continue;
-                    String display = item.getString("name", id);
-                    if (display == null || display.isBlank()) display = id;
-                    if (display.length() > 64) display = display.substring(0, 64);
-                    long price = item.getLong("price", 0L);
-                    if (price < 0 || price > 1_000_000_000_000L) continue;
-                    Material icon = Material.matchMaterial(item.getString("icon", "NAME_TAG"));
-                    if (icon == null || !icon.isItem() || icon.isAir()) icon = Material.NAME_TAG;
-                    String base = "catalog." + type.name().toLowerCase(Locale.ROOT) + "." + id + ".";
-                    target.set(base + "display", display);
-                    target.set(base + "value", value);
-                    target.set(base + "price", Long.toString(price));
-                    target.set(base + "icon", icon.name());
-                    target.set(base + "enabled", item.getBoolean("enabled", true));
-                    String subtitle = item.getString("subtitle", "");
-                    if (subtitle != null && !subtitle.isBlank() && subtitle.length() <= 128) {
-                        target.set(base + "subtitle", subtitle);
-                    }
-                    String permission = item.getString("permission", "");
-                    if (permission != null && permission.matches("[a-zA-Z0-9._-]{1,128}")) {
-                        target.set(base + "permission", permission);
-                    }
-                    changed = true;
-                    imported++;
-                }
+                LegacyYaml source = readLegacyYaml(plugin, file);
+                if (source != null) sources.add(source);
             }
         }
-        if (changed) {
-            try {
-                plugin.configs().backup("cosmetics.yml");
-                plugin.configs().save("cosmetics.yml");
-                plugin.getLogger().info("Imported " + imported + " legacy cosmetics catalog entries. Legacy files were left untouched.");
-            } catch (IOException failure) {
-                plugin.getLogger().log(Level.SEVERE,
-                        "Legacy cosmetics catalog could not be saved. The legacy files were preserved; no player ownership import will be attempted.", failure);
-                throw new IllegalStateException("Could not persist imported cosmetics catalog.", failure);
+        if (sources.isEmpty()) return;
+        String fingerprint = fingerprint(sources);
+        var target = plugin.configs().get("cosmetics.yml");
+        String previousFingerprint = target.getString("legacy-imports.catalog-fingerprint");
+        if (previousFingerprint != null && !previousFingerprint.isBlank()) {
+            if (!previousFingerprint.equals(fingerprint)) plugin.getLogger().warning(
+                    "Legacy cosmetics catalog changed after the initial import. Automatic re-import was skipped; reconcile catalog changes manually to avoid restoring deliberately removed entries.");
+            return;
+        }
+
+        int imported = 0;
+        for (LegacyYaml source : sources) {
+            ConfigurationSection items = source.yaml().getConfigurationSection("items");
+            if (items == null) continue;
+            String typeName = source.path().getFileName().toString().replace(".yml", "").toLowerCase(Locale.ROOT);
+            CosmeticService.Type type;
+            try { type = CosmeticService.Type.valueOf(typeName.toUpperCase(Locale.ROOT)); }
+            catch (IllegalArgumentException invalid) { continue; }
+            for (String rawId : items.getKeys(false)) {
+                String id = rawId.toLowerCase(Locale.ROOT);
+                if (!id.matches("[a-z0-9_-]{1,32}") || target.contains("catalog." + typeName + "." + id)) continue;
+                ConfigurationSection item = items.getConfigurationSection(rawId);
+                if (item == null) continue;
+                String value = item.getString("value", "");
+                if (value == null || value.isBlank() || value.length() > 256) continue;
+                String display = item.getString("name", id);
+                if (display == null || display.isBlank()) display = id;
+                if (display.length() > 64) display = display.substring(0, 64);
+                long price = item.getLong("price", 0L);
+                if (price < 0 || price > 1_000_000_000_000L) continue;
+                Material icon = Material.matchMaterial(item.getString("icon", "NAME_TAG"));
+                if (icon == null || !icon.isItem() || icon.isAir()) icon = Material.NAME_TAG;
+                String base = "catalog." + typeName + "." + id + ".";
+                target.set(base + "display", display);
+                target.set(base + "value", value);
+                target.set(base + "price", Long.toString(price));
+                target.set(base + "icon", icon.name());
+                target.set(base + "enabled", item.getBoolean("enabled", true));
+                String subtitle = item.getString("subtitle", "");
+                if (subtitle != null && !subtitle.isBlank() && subtitle.length() <= 128) {
+                    target.set(base + "subtitle", subtitle);
+                }
+                String permission = item.getString("permission", "");
+                if (permission != null && permission.matches("[a-zA-Z0-9._-]{1,128}")) {
+                    target.set(base + "permission", permission);
+                }
+                imported++;
             }
+        }
+        target.set("legacy-imports.catalog-fingerprint", fingerprint);
+        target.set("legacy-imports.catalog-imported-at", System.currentTimeMillis());
+        try {
+            plugin.configs().backup("cosmetics.yml");
+            plugin.configs().save("cosmetics.yml");
+            plugin.getLogger().info("Initial legacy cosmetics catalog import completed: " + imported
+                    + " entries. Legacy files were left untouched.");
+        } catch (IOException failure) {
+            plugin.getLogger().log(Level.SEVERE,
+                    "Legacy cosmetics catalog could not be saved. The legacy files were preserved; no player ownership import will be attempted.", failure);
+            throw new IllegalStateException("Could not persist imported cosmetics catalog.", failure);
         }
     }
 
