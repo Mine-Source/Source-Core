@@ -471,3 +471,18 @@ Para un servidor general:
 7. Cambia una sola familia de ajustes y verifica el resultado.
 
 No existe una configuración universal óptima: población, granjas, plugins, hardware y estilo de juego cambian el resultado.
+
+### Auction house
+
+`economy.yml` also controls the escrow-backed auction bidding policy:
+
+```yaml
+auction-house:
+  min-bid-increment-percent: "5"
+  anti-snipe:
+    window-seconds: 120
+    extend-seconds: 120
+    max-extensions: 10
+```
+
+The minimum increment is applied to the current bid and rounded up to the currency's smallest unit. Anti-sniping extends an auction only while it is inside the configured window and has not reached the extension cap. These settings reload with the auction module. Buy-now, listing creation, cancellation and expiry settlement remain disabled until their item/funds recovery workflows are implemented.
