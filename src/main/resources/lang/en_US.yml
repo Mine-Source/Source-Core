@@ -29,6 +29,7 @@ alerts:
   tps-critical: "<gray>Critical TPS: <red><tps></red> (recent average)."
   tps-warn: "<gray>Low TPS: <yellow><tps></yellow> (recent average)."
 cleanup:
+  auto-warning: "<yellow>Automatic cleanup in <white><seconds></white> seconds: up to <white><count></white> candidate entities. Protected items and mobs will be preserved."
   busy: "<red>A cleanup is already running."
   done: "<green>Cleanup finished: <white><items></white> items and <white><mobs></white> mobs removed."
   expired: "<red>The confirmation expired. Request the cleanup again."
