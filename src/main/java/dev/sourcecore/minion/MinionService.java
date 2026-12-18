@@ -153,7 +153,8 @@ public final class MinionService {
                             if (update.executeUpdate() != 1) throw new SQLException("Minion purchase journal changed unexpectedly.");
                         }
                         return new Minion(id, ownerId, worldId, x, y, z, type, 1, interval, amount, 0, true, now, now + interval * 1000L, 0,
-                                Math.max(64, plugin.configs().get("minions.yml").getInt("storage.base-capacity", 576)), 0L);
+                                Math.max(64, Math.min(100_000,
+                                        plugin.configs().get("minions.yml").getInt("storage.base-capacity", 576))), 0L);
                     }).handle((minion, failure) -> {
                         if (failure != null) {
                             return refundPurchase(purchaseId, escrowId, failure).thenCompose(ignoredRefund ->
