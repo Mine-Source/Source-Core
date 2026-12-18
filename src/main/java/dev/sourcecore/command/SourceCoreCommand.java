@@ -604,8 +604,10 @@ public final class SourceCoreCommand extends SimpleCommand {
         if (args.length > 0 && args[0].equalsIgnoreCase("clear")) {
             plugin.alerts().clearHistory().whenComplete((ignored, error) -> plugin.runSync(() -> {
                 if (error == null) {
+                    recordAudit(sender, "alerts.clear", "all", "SUCCESS", "Alert history cleared.");
                     msg().ok(sender, "gui.alerts.cleared");
                 } else {
+                    recordAudit(sender, "alerts.clear", "all", "FAILURE", "Database error while clearing alert history.");
                     msg().error(sender, "errors.database");
                 }
             }));
