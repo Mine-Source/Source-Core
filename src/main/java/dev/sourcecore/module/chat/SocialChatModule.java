@@ -12,6 +12,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -39,7 +40,7 @@ public final class SocialChatModule implements Module, Listener {
     @Override
     public void enable() {
         plugin.commands().register(id(), new MessageCommand(), new ReplyCommand(),
-                new IgnoreCommand(), new StaffChatCommand());
+                new IgnoreCommand(), new StaffChatCommand(), new MailCommand());
         Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
@@ -58,6 +59,24 @@ public final class SocialChatModule implements Module, Listener {
         if (previous != null && now - previous < MESSAGE_INTERVAL_MILLIS) return false;
         lastMessage.put(player.getUniqueId(), now);
         return true;
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        UUID owner = player.getUniqueId();
+        plugin.database().supply(connection -> {
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT COUNT(*) FROM sourcecore_chat_mail WHERE recipient_uuid=? "
+                            + "AND deleted_by_recipient=0 AND read_at IS NULL")) {
+                query.setString(1, owner.toString());
+                try (ResultSet rows = query.executeQuery()) { return rows.next() ? rows.getInt(1) : 0; }
+            }
+        }).whenComplete((count, failure) -> plugin.runSync(() -> {
+            if (failure == null && count != null && count > 0 && player.isOnline()) {
+                player.sendMessage(Component.text("Tienes " + count + " mensajes pendientes. Usa /mail inbox.", NamedTextColor.GOLD));
+            }
+        }));
     }
 
     @EventHandler
@@ -266,6 +285,220 @@ public final class SocialChatModule implements Module, Listener {
                         .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(args[0].toLowerCase(Locale.ROOT)))
                         .forEach(names::add);
                 return names;
+            }
+            return List.of();
+        }
+    }
+
+    private final class MailCommand extends SimpleCommand {
+        private MailCommand() { super(plugin, "mail", "sourcecore.chat.mail"); }
+
+        private record MailEntry(long id, String sender, String recipient, String message, long createdAt, Long readAt) { }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage(Component.text("Solo los jugadores pueden usar el correo.", NamedTextColor.RED));
+                return;
+            }
+            if (args.length == 0 || args[0].equalsIgnoreCase("inbox")) {
+                inbox(player);
+            } else if (args[0].equalsIgnoreCase("send")) {
+                send(player, args);
+            } else if (args[0].equalsIgnoreCase("read")) {
+                read(player, args);
+            } else if (args[0].equalsIgnoreCase("delete")) {
+                delete(player, args);
+            } else {
+                player.sendMessage(Component.text("Uso: /mail send <jugador> <mensaje> | inbox | read <id> | delete <id>", NamedTextColor.YELLOW));
+            }
+        }
+
+        private void send(Player sender, String[] args) {
+            if (args.length < 3) {
+                sender.sendMessage(Component.text("Uso: /mail send <jugador> <mensaje>", NamedTextColor.YELLOW));
+                return;
+            }
+            String recipientName = args[1];
+            String message = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length)).trim();
+            if (message.isBlank() || message.length() > 1000) {
+                sender.sendMessage(Component.text("El mensaje debe tener entre 1 y 1000 caracteres.", NamedTextColor.RED));
+                return;
+            }
+            if (!rateAllowed(sender)) {
+                sender.sendMessage(Component.text("Espera un momento antes de enviar otro mensaje.", NamedTextColor.RED));
+                return;
+            }
+            UUID senderId = sender.getUniqueId();
+            String senderName = sender.getName();
+            Player online = Bukkit.getPlayerExact(recipientName);
+            java.util.concurrent.CompletableFuture<java.util.Optional<dev.sourcecore.storage.PlayerData>> recipientFuture;
+            if (online != null) {
+                if (online.getUniqueId().equals(senderId)) {
+                    sender.sendMessage(Component.text("No puedes enviarte correo a ti mismo.", NamedTextColor.RED));
+                    return;
+                }
+                recipientFuture = java.util.concurrent.CompletableFuture.completedFuture(
+                        java.util.Optional.of(new dev.sourcecore.storage.PlayerData(online.getUniqueId(), online.getName())));
+            } else {
+                recipientFuture = plugin.players().repository().findByName(recipientName);
+            }
+            recipientFuture.thenCompose(found -> {
+                if (found.isEmpty() || found.get().uuid().equals(senderId)) {
+                    return java.util.concurrent.CompletableFuture.completedFuture(-1L);
+                }
+                UUID recipientId = found.get().uuid();
+                String safeRecipientName = found.get().name();
+                long now = System.currentTimeMillis();
+                return plugin.database().transaction(connection -> {
+                    try (PreparedStatement count = connection.prepareStatement(
+                            "SELECT COUNT(*) FROM sourcecore_chat_mail WHERE recipient_uuid=? "
+                                    + "AND deleted_by_recipient=0 AND read_at IS NULL")) {
+                        count.setString(1, recipientId.toString());
+                        try (ResultSet rows = count.executeQuery()) {
+                            if (rows.next() && rows.getInt(1) >= 100) return -2L;
+                        }
+                    }
+                    try (PreparedStatement insert = connection.prepareStatement(
+                            "INSERT INTO sourcecore_chat_mail(sender_uuid,sender_name,recipient_uuid,recipient_name,message,created_at) "
+                                    + "VALUES(?,?,?,?,?,?)", java.sql.Statement.RETURN_GENERATED_KEYS)) {
+                        insert.setString(1, senderId.toString());
+                        insert.setString(2, senderName);
+                        insert.setString(3, recipientId.toString());
+                        insert.setString(4, safeRecipientName);
+                        insert.setString(5, message);
+                        insert.setLong(6, now);
+                        insert.executeUpdate();
+                        try (ResultSet keys = insert.getGeneratedKeys()) {
+                            if (!keys.next()) throw new java.sql.SQLException("Mail insert did not return an ID");
+                            return keys.getLong(1);
+                        }
+                    }
+                }).thenApply(id -> {
+                    if (id > 0) {
+                        Player recipient = Bukkit.getPlayer(recipientId);
+                        if (recipient != null && recipient.isOnline()) plugin.runSync(() ->
+                                recipient.sendMessage(Component.text("Tienes un nuevo correo de " + senderName + ". Usa /mail inbox.", NamedTextColor.GOLD)));
+                    }
+                    return id;
+                });
+            }).whenComplete((id, failure) -> plugin.runSync(() -> {
+                if (failure != null) sender.sendMessage(Component.text("No se pudo enviar el correo.", NamedTextColor.RED));
+                else if (id == null || id == -1L) sender.sendMessage(Component.text("No se encontró ese jugador en el historial del servidor.", NamedTextColor.RED));
+                else if (id == -2L) sender.sendMessage(Component.text("El destinatario tiene 100 mensajes sin leer.", NamedTextColor.RED));
+                else sender.sendMessage(Component.text("Correo #" + id + " enviado.", NamedTextColor.GREEN));
+            }));
+        }
+
+        private void inbox(Player player) {
+            UUID owner = player.getUniqueId();
+            plugin.database().supply(connection -> {
+                List<MailEntry> entries = new ArrayList<>();
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT id,sender_name,recipient_name,message,created_at,read_at FROM sourcecore_chat_mail "
+                                + "WHERE recipient_uuid=? AND deleted_by_recipient=0 ORDER BY created_at DESC LIMIT 50")) {
+                    query.setString(1, owner.toString());
+                    try (ResultSet rows = query.executeQuery()) {
+                        while (rows.next()) {
+                            long read = rows.getLong(6);
+                            Long readAt = rows.wasNull() ? null : read;
+                            entries.add(new MailEntry(rows.getLong(1), rows.getString(2), rows.getString(3),
+                                    rows.getString(4), rows.getLong(5), readAt));
+                        }
+                    }
+                }
+                return List.copyOf(entries);
+            }).whenComplete((entries, failure) -> plugin.runSync(() -> {
+                if (failure != null) player.sendMessage(Component.text("No se pudo cargar tu bandeja.", NamedTextColor.RED));
+                else if (entries.isEmpty()) player.sendMessage(Component.text("No tienes correo.", NamedTextColor.GRAY));
+                else {
+                    player.sendMessage(Component.text("Correo (máximo 50 recientes):", NamedTextColor.GOLD));
+                    for (MailEntry entry : entries) {
+                        player.sendMessage(Component.text("#" + entry.id() + " " + entry.sender()
+                                + (entry.readAt() == null ? " [NUEVO]" : " [leído]") + ": "
+                                + (entry.message().length() > 80 ? entry.message().substring(0, 80) + "…" : entry.message()),
+                                entry.readAt() == null ? NamedTextColor.YELLOW : NamedTextColor.GRAY));
+                    }
+                }
+            }));
+        }
+
+        private void read(Player player, String[] args) {
+            if (args.length != 2) {
+                player.sendMessage(Component.text("Uso: /mail read <id>", NamedTextColor.YELLOW));
+                return;
+            }
+            long id = parseId(player, args[1]);
+            if (id <= 0) return;
+            UUID owner = player.getUniqueId();
+            plugin.database().transaction(connection -> {
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT sender_name,message,created_at FROM sourcecore_chat_mail "
+                                + "WHERE id=? AND recipient_uuid=? AND deleted_by_recipient=0")) {
+                    query.setLong(1, id);
+                    query.setString(2, owner.toString());
+                    try (ResultSet row = query.executeQuery()) {
+                        if (!row.next()) return null;
+                        MailEntry entry = new MailEntry(id, row.getString(1), player.getName(),
+                                row.getString(2), row.getLong(3), System.currentTimeMillis());
+                        try (PreparedStatement update = connection.prepareStatement(
+                                "UPDATE sourcecore_chat_mail SET read_at=COALESCE(read_at,?) WHERE id=? AND recipient_uuid=?")) {
+                            update.setLong(1, System.currentTimeMillis());
+                            update.setLong(2, id);
+                            update.setString(3, owner.toString());
+                            update.executeUpdate();
+                        }
+                        return entry;
+                    }
+                }
+            }).whenComplete((entry, failure) -> plugin.runSync(() -> {
+                if (failure != null) player.sendMessage(Component.text("No se pudo leer ese correo.", NamedTextColor.RED));
+                else if (entry == null) player.sendMessage(Component.text("Correo no encontrado.", NamedTextColor.RED));
+                else {
+                    player.sendMessage(Component.text("Correo #" + id + " de " + entry.sender() + ":", NamedTextColor.GOLD));
+                    player.sendMessage(Component.text(entry.message(), NamedTextColor.WHITE));
+                }
+            }));
+        }
+
+        private void delete(Player player, String[] args) {
+            if (args.length != 2) {
+                player.sendMessage(Component.text("Uso: /mail delete <id>", NamedTextColor.YELLOW));
+                return;
+            }
+            long id = parseId(player, args[1]);
+            if (id <= 0) return;
+            UUID owner = player.getUniqueId();
+            plugin.database().transaction(connection -> {
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE sourcecore_chat_mail SET deleted_by_recipient=1 WHERE id=? AND recipient_uuid=? AND deleted_by_recipient=0")) {
+                    update.setLong(1, id);
+                    update.setString(2, owner.toString());
+                    return update.executeUpdate();
+                }
+            }).whenComplete((deleted, failure) -> plugin.runSync(() -> {
+                if (failure != null) player.sendMessage(Component.text("No se pudo eliminar el correo.", NamedTextColor.RED));
+                else if (deleted == 0) player.sendMessage(Component.text("Correo no encontrado.", NamedTextColor.RED));
+                else player.sendMessage(Component.text("Correo eliminado.", NamedTextColor.GREEN));
+            }));
+        }
+
+        private long parseId(Player player, String raw) {
+            try {
+                long id = Long.parseLong(raw);
+                if (id > 0) return id;
+            } catch (NumberFormatException ignored) { }
+            player.sendMessage(Component.text("ID de correo inválido.", NamedTextColor.RED));
+            return -1;
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            if (args.length == 1) return List.of("send", "inbox", "read", "delete").stream()
+                    .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+            if (args.length == 2 && args[0].equalsIgnoreCase("send")) {
+                return Bukkit.getOnlinePlayers().stream().map(Player::getName)
+                        .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
             }
             return List.of();
         }
