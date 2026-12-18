@@ -166,7 +166,13 @@ public final class MinionService {
         CompletableFuture<Integer> work = recoverPending().thenCompose(recovered -> dueMinions().thenCompose(minions -> {
             CompletableFuture<Integer> chain = CompletableFuture.completedFuture(recovered);
             for (Minion minion : minions) {
-                chain = chain.thenCompose(count -> processDue(minion).thenApply(done -> count + done));
+                chain = chain.thenCompose(count -> processDue(minion).handle((done, failure) -> {
+                    if (failure != null) {
+                        plugin.getLogger().warning("Minion " + minion.id() + " cycle failed: " + failure.getMessage());
+                        return count;
+                    }
+                    return count + done;
+                }));
             }
             return chain;
         }));
@@ -223,12 +229,11 @@ public final class MinionService {
             }
             return null;
         }).thenCompose(ignored -> {
-            Material material = Material.matchMaterial(minion.type().output().name());
-            if (material == null || !material.isItem()) {
+            Material material = minion.type().output();
+            if (!material.isItem()) {
                 return CompletableFuture.failedFuture(new IllegalStateException("Invalid minion output material."));
             }
-            org.bukkit.inventory.ItemStack item = new org.bukkit.inventory.ItemStack(material);
-            return enqueueOnMain(minion.owner(), item, minion.amountPerCycle(),
+            return enqueueOnMain(minion.owner(), material, minion.amountPerCycle(),
                     "minion-" + minion.type().name().toLowerCase(Locale.ROOT), operationId);
         }).thenCompose(ignored -> plugin.database().transaction(connection -> {
             try (PreparedStatement mark = connection.prepareStatement(
@@ -268,9 +273,12 @@ public final class MinionService {
             CompletableFuture<Integer> chain = CompletableFuture.completedFuture(0);
             for (MinionCycle cycle : pending) {
                 chain = chain.thenCompose(count -> {
-                    if (cycle.type() == null) return CompletableFuture.completedFuture(count);
+                    if (cycle.type() == null) {
+                        plugin.getLogger().severe("Minion operation " + cycle.operationId() + " has an invalid type and needs manual review.");
+                        return CompletableFuture.completedFuture(count);
+                    }
                     Material material = cycle.type().output();
-                    return enqueueOnMain(cycle.owner(), new org.bukkit.inventory.ItemStack(material), cycle.amount(),
+                    return enqueueOnMain(cycle.owner(), material, cycle.amount(),
                             "minion-recovery", cycle.operationId())
                             .thenCompose(ignored -> plugin.database().transaction(connection -> {
                                 try (PreparedStatement mark = connection.prepareStatement(
@@ -294,7 +302,7 @@ public final class MinionService {
         });
     }
 
-    private CompletableFuture<Void> enqueueOnMain(UUID owner, org.bukkit.inventory.ItemStack item,
+    private CompletableFuture<Void> enqueueOnMain(UUID owner, Material material,
                                                    int amount, String source, String operationId) {
         CompletableFuture<Void> result = new CompletableFuture<>();
         plugin.runSync(() -> {
@@ -303,7 +311,7 @@ public final class MinionService {
                 return;
             }
             try {
-                plugin.api().itemDelivery().enqueue(owner, item, amount, source, operationId)
+                plugin.api().itemDelivery().enqueue(owner, new org.bukkit.inventory.ItemStack(material), amount, source, operationId)
                         .whenComplete((ignored, failure) -> {
                             if (failure != null) result.completeExceptionally(failure);
                             else result.complete(null);
