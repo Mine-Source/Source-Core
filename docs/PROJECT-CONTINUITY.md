@@ -940,3 +940,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Migration 51 seeds sourcecore_warp_player_earnings from existing player-warp earnings before any new settlement, preserving historical totals.
 - Legacy import writes price/earnings currency identities using warps.yml. Existing Core rows use the safe 'coins' default and paid access is denied if active config currency differs.
 - No tests/builds/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-18 — warp price currency and lifetime usage
+
+- Code head before this checkpoint: d249acda00dc6ccc7a24bf1a4ee7bb617fcd5db2; docs commit follows.
+- Server/player warp prices carry explicit currency IDs. A config currency change cannot reinterpret a saved amount; paid access fails closed until the price is explicitly reset.
+- /setwarp price and /pwarp price update amount and currency together.
+- Migration 51 seeds the per-warp/per-currency earnings ledger from existing rows. Paid player-warp earnings are credited by canonical warp ID.
+- Server warp usage counters continue accumulating for unlimited and bypassed users; failed teleports roll back the reservation.
+- No tests/builds/simulations/merge performed.
