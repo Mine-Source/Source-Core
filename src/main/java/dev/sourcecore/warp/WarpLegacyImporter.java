@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -61,7 +62,13 @@ public final class WarpLegacyImporter {
             databaseName = legacyConfig.getString("database.sqlite-file", "sourcewarp.db");
         }
         if (databaseName == null || databaseName.isBlank()) return;
-        Path configuredName = Path.of(databaseName);
+        Path configuredName;
+        try {
+            configuredName = Path.of(databaseName);
+        } catch (InvalidPathException invalidPath) {
+            plugin.getLogger().warning("SourceWarp legacy import skipped: invalid database filename.");
+            return;
+        }
         if (configuredName.isAbsolute() || configuredName.getNameCount() != 1
                 || !configuredName.getFileName().toString().equals(databaseName)
                 || !databaseName.toLowerCase(Locale.ROOT).endsWith(".db")
@@ -226,6 +233,9 @@ public final class WarpLegacyImporter {
         try (Statement statement = connection.createStatement()) {
             statement.execute("PRAGMA query_only=ON");
             statement.execute("PRAGMA busy_timeout=5000");
+        } catch (SQLException failure) {
+            try { connection.close(); } catch (SQLException closeFailure) { failure.addSuppressed(closeFailure); }
+            throw failure;
         }
         return connection;
     }
