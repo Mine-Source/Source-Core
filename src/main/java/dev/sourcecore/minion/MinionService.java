@@ -810,6 +810,7 @@ public final class MinionService {
                 summaryCache = next;
                 lastSummaryRefreshAt = System.currentTimeMillis();
             } else if (failure != null) {
+                lastSummaryRefreshAt = System.currentTimeMillis();
                 plugin.getLogger().warning("Minion summary cache refresh failed: " + unwrap(failure).getMessage());
             }
             summaryRefreshInFlight.set(false);
