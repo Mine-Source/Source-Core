@@ -101,26 +101,26 @@ public final class PerformanceBudget {
         double degradedTps = decimal(config, "adaptive.degraded-tps", 18.0, 1.0, 20.0);
         double criticalTps = Math.min(degradedTps - 0.5,
                 decimal(config, "adaptive.critical-tps", 12.0, 1.0, 19.5));
-        double recoverTps = Math.max(degradedTps + 0.5,
-                decimal(config, "adaptive.recover-tps", 19.5, 1.0, 20.0));
+        double recoverTps = Math.min(20.0, Math.max(degradedTps + 0.5,
+                decimal(config, "adaptive.recover-tps", 19.5, 1.0, 20.0)));
 
         double degradedHeap = decimal(config, "adaptive.degraded-heap-percent", 85.0, 1.0, 100.0);
-        double criticalHeap = Math.max(degradedHeap,
-                decimal(config, "adaptive.critical-heap-percent", 92.0, 1.0, 100.0));
-        double recoverHeap = Math.min(degradedHeap,
-                decimal(config, "adaptive.recover-heap-percent", 80.0, 0.0, 100.0));
+        double criticalHeap = Math.min(100.0, Math.max(degradedHeap + 1.0,
+                decimal(config, "adaptive.critical-heap-percent", 92.0, 1.0, 100.0)));
+        double recoverHeap = Math.max(0.0, Math.min(degradedHeap - 1.0,
+                decimal(config, "adaptive.recover-heap-percent", 80.0, 0.0, 100.0)));
 
         double degradedGc = decimal(config, "adaptive.degraded-gc-percent", 15.0, 0.0, 100.0);
-        double criticalGc = Math.max(degradedGc,
-                decimal(config, "adaptive.critical-gc-percent", 25.0, 0.0, 100.0));
-        double recoverGc = Math.min(degradedGc,
-                decimal(config, "adaptive.recover-gc-percent", 8.0, 0.0, 100.0));
+        double criticalGc = Math.min(100.0, Math.max(degradedGc + 1.0,
+                decimal(config, "adaptive.critical-gc-percent", 25.0, 0.0, 100.0)));
+        double recoverGc = Math.max(0.0, Math.min(degradedGc - 1.0,
+                decimal(config, "adaptive.recover-gc-percent", 8.0, 0.0, 100.0)));
 
         double degradedCpu = decimal(config, "adaptive.degraded-cpu-load", 0.90, 0.1, 1.0);
-        double criticalCpu = Math.max(degradedCpu,
-                decimal(config, "adaptive.critical-cpu-load", 0.98, 0.1, 1.0));
-        double recoverCpu = Math.min(degradedCpu,
-                decimal(config, "adaptive.recover-cpu-load", 0.75, 0.0, 1.0));
+        double criticalCpu = Math.min(1.0, Math.max(degradedCpu + 0.05,
+                decimal(config, "adaptive.critical-cpu-load", 0.98, 0.1, 1.0)));
+        double recoverCpu = Math.max(0.0, Math.min(degradedCpu - 0.05,
+                decimal(config, "adaptive.recover-cpu-load", 0.75, 0.0, 1.0)));
 
         boolean msptCritical = valid(mspt) && mspt >= criticalMspt;
         boolean tpsCritical = valid(tps) && tps <= criticalTps;
@@ -143,6 +143,12 @@ public final class PerformanceBudget {
                 && (!valid(gcPercent) || gcPercent <= recoverGc)
                 && (!valid(cpuLoad) || cpuLoad <= recoverCpu);
 
+        String pressureReason = pressureReason(tps, mspt, heapPercent, gcPercent, cpuLoad,
+                msptCritical || (valid(mspt) && mspt >= degradedMspt),
+                tpsCritical || (valid(tps) && tps <= degradedTps),
+                memoryCritical || memoryPressure,
+                cpuCritical || cpuPressure);
+
         criticalStreak = critical ? criticalStreak + 1 : 0;
         degradedStreak = degraded && !critical ? degradedStreak + 1 : 0;
         recoveryStreak = recovered ? recoveryStreak + 1 : 0;
@@ -155,13 +161,13 @@ public final class PerformanceBudget {
         boolean canRelax = System.nanoTime() - changedAtNanos >= minimumHoldNanos;
 
         if (tier != Tier.CRITICAL && criticalStreak >= criticalSamples) {
-            return transition(Tier.CRITICAL, pressureReason(tps, mspt, heapPercent, gcPercent, cpuLoad));
+            return transition(Tier.CRITICAL, pressureReason);
         }
         if (tier == Tier.NORMAL && degradedStreak >= degradedSamples) {
-            return transition(Tier.DEGRADED, pressureReason(tps, mspt, heapPercent, gcPercent, cpuLoad));
+            return transition(Tier.DEGRADED, pressureReason);
         }
         if (tier == Tier.CRITICAL && degradedStreak >= degradedSamples && canRelax) {
-            return transition(Tier.DEGRADED, "presión reducida; " + pressureReason(tps, mspt, heapPercent, gcPercent, cpuLoad));
+            return transition(Tier.DEGRADED, "presión reducida; " + pressureReason);
         }
         if (tier != Tier.NORMAL && recoveryStreak >= recoverySamples && canRelax) {
             return transition(Tier.NORMAL, "métricas recuperadas");
@@ -207,13 +213,15 @@ public final class PerformanceBudget {
         return Math.max(min, Math.min(max, config.getInt(path, fallback)));
     }
 
-    private static String pressureReason(double tps, double mspt, double heap, double gc, double cpu) {
-        if (valid(mspt) && mspt >= 42.0) return "MSPT=" + PerformanceModule.fmt(mspt);
-        if (valid(tps) && tps <= 18.0) return "TPS=" + PerformanceModule.fmt(tps);
-        if (valid(gc) && valid(heap) && gc >= 15.0 && heap >= 85.0) {
+    private static String pressureReason(double tps, double mspt, double heap, double gc, double cpu,
+                                          boolean msptPressure, boolean tpsPressure,
+                                          boolean memoryPressure, boolean cpuPressure) {
+        if (msptPressure && valid(mspt)) return "MSPT=" + PerformanceModule.fmt(mspt);
+        if (tpsPressure && valid(tps)) return "TPS=" + PerformanceModule.fmt(tps);
+        if (memoryPressure && valid(gc) && valid(heap)) {
             return "GC=" + PerformanceModule.fmt(gc) + "%, heap=" + PerformanceModule.fmt(heap) + "%";
         }
-        if (valid(cpu)) return "CPU=" + PerformanceModule.fmt(cpu * 100.0) + "%";
+        if (cpuPressure && valid(cpu)) return "CPU=" + PerformanceModule.fmt(cpu * 100.0) + "%";
         return "presión sostenida de rendimiento";
     }
 }
