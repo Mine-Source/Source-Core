@@ -223,7 +223,9 @@ public final class SocialChatModule implements Module, Listener {
                 plugin.database().supply(connection -> {
                     List<String> ignored = new ArrayList<>();
                     try (PreparedStatement query = connection.prepareStatement(
-                            "SELECT ignored_uuid FROM sourcecore_chat_ignores WHERE owner_uuid=? ORDER BY created_at DESC LIMIT 100")) {
+                            "SELECT COALESCE(p.name,i.ignored_uuid) FROM sourcecore_chat_ignores i "
+                                    + "LEFT JOIN player_data p ON p.uuid=i.ignored_uuid "
+                                    + "WHERE i.owner_uuid=? ORDER BY i.created_at DESC LIMIT 100")) {
                         query.setString(1, ownerId.toString());
                         try (ResultSet rows = query.executeQuery()) { while (rows.next()) ignored.add(rows.getString(1)); }
                     }
@@ -232,7 +234,7 @@ public final class SocialChatModule implements Module, Listener {
                     if (failure != null) player.sendMessage(Component.text("No se pudo cargar tu lista de ignorados.", NamedTextColor.RED));
                     else if (ignored.isEmpty()) player.sendMessage(Component.text("No estás ignorando a nadie.", NamedTextColor.GRAY));
                     else {
-                        player.sendMessage(Component.text("Jugadores ignorados (UUID):", NamedTextColor.GOLD));
+                        player.sendMessage(Component.text("Jugadores ignorados:", NamedTextColor.GOLD));
                         ignored.forEach(id -> player.sendMessage(Component.text(id, NamedTextColor.YELLOW)));
                     }
                 }));
