@@ -28,6 +28,7 @@ public final class HomeService {
 
     private final SourceCorePlugin plugin;
     private final Map<UUID, List<Home>> cache = new ConcurrentHashMap<>();
+    private final java.util.Set<UUID> teleporting = ConcurrentHashMap.newKeySet();
 
     public HomeService(SourceCorePlugin plugin) {
         this.plugin = plugin;
@@ -204,10 +205,16 @@ public final class HomeService {
             plugin.messenger().error(player, "homes.cross-world-disabled");
             return;
         }
+        UUID playerId = player.getUniqueId();
+        if (!teleporting.add(playerId)) {
+            plugin.messenger().error(player, "homes.teleport-pending");
+            return;
+        }
         Location target = new Location(world, home.x(), home.y(), home.z(), home.yaw(), home.pitch());
         int chunkX = target.getBlockX() >> 4;
         int chunkZ = target.getBlockZ() >> 4;
         Platform.loadChunkAsync(world, chunkX, chunkZ).whenComplete((loaded, failure) -> plugin.runSync(() -> {
+            teleporting.remove(playerId);
             if (!player.isOnline()) return;
             if (failure != null || !Boolean.TRUE.equals(loaded)) {
                 plugin.messenger().error(player, "homes.chunk-unavailable");
