@@ -79,50 +79,61 @@ public final class MailboxService implements Listener {
         } catch (RuntimeException failure) {
             return CompletableFuture.failedFuture(failure);
         }
-        String hash = sha256(itemData);
         return plugin.database().transaction(connection -> {
-            try (PreparedStatement prior = connection.prepareStatement(
-                    "SELECT owner,payload_hash,amount,source FROM sourcecore_economy_mailbox_receipts WHERE operation_id=?")) {
-                prior.setString(1, operationId);
-                try (ResultSet rows = prior.executeQuery()) {
-                    if (rows.next()) {
-                        boolean same = owner.toString().equals(rows.getString(1))
-                                && hash.equals(rows.getString(2))
-                                && amount == rows.getInt(3)
-                                && source.equals(rows.getString(4));
-                        if (!same) throw new SQLException("Mailbox idempotency key conflicts with a different delivery.");
-                        return null;
-                    }
-                }
-            }
-            try (PreparedStatement receipt = connection.prepareStatement(
-                    "INSERT INTO sourcecore_economy_mailbox_receipts(operation_id,owner,payload_hash,amount,source,created)"
-                            + " VALUES(?,?,?,?,?,?)")) {
-                receipt.setString(1, operationId);
-                receipt.setString(2, owner.toString());
-                receipt.setString(3, hash);
-                receipt.setInt(4, amount);
-                receipt.setString(5, source);
-                receipt.setLong(6, System.currentTimeMillis());
-                receipt.executeUpdate();
-            }
-            try (PreparedStatement pending = connection.prepareStatement(
-                    "INSERT INTO sourcecore_economy_pending_items"
-                            + "(owner,item_data,amount,source,ts,delivery_key,claim_token,claim_amount,claim_baseline,claimed_at)"
-                            + " VALUES(?,?,?,?,?,?,NULL,0,0,0)")) {
-                pending.setString(1, owner.toString());
-                pending.setString(2, itemData);
-                pending.setInt(3, amount);
-                pending.setString(4, source);
-                pending.setLong(5, System.currentTimeMillis());
-                pending.setString(6, operationId);
-                pending.executeUpdate();
-            }
+            addWithin(connection, owner, itemData, amount, source, operationId);
             return null;
         }).thenRun(() -> plugin.runSync(() -> {
             Player player = Bukkit.getPlayer(owner);
             if (player != null) deliver(player);
         }));
+    }
+
+    static void addWithin(Connection connection, UUID owner, String itemData, int amount,
+                          String source, String operationId) throws SQLException {
+        if (amount <= 0) return;
+        if (owner == null || itemData == null || itemData.isBlank() || itemData.length() > 8_388_608
+                || source == null || source.length() > 128 || operationId == null
+                || operationId.isBlank() || operationId.length() > 128) {
+            throw new IllegalArgumentException("Invalid mailbox delivery payload.");
+        }
+        String hash = sha256(itemData);
+        try (PreparedStatement prior = connection.prepareStatement(
+                "SELECT owner,payload_hash,amount,source FROM sourcecore_economy_mailbox_receipts WHERE operation_id=?")) {
+            prior.setString(1, operationId);
+            try (ResultSet rows = prior.executeQuery()) {
+                if (rows.next()) {
+                    boolean same = owner.toString().equals(rows.getString(1))
+                            && hash.equals(rows.getString(2))
+                            && amount == rows.getInt(3)
+                            && source.equals(rows.getString(4));
+                    if (!same) throw new SQLException("Mailbox idempotency key conflicts with a different delivery.");
+                    return;
+                }
+            }
+        }
+        try (PreparedStatement receipt = connection.prepareStatement(
+                "INSERT INTO sourcecore_economy_mailbox_receipts(operation_id,owner,payload_hash,amount,source,created)"
+                        + " VALUES(?,?,?,?,?,?)")) {
+            receipt.setString(1, operationId);
+            receipt.setString(2, owner.toString());
+            receipt.setString(3, hash);
+            receipt.setInt(4, amount);
+            receipt.setString(5, source);
+            receipt.setLong(6, System.currentTimeMillis());
+            receipt.executeUpdate();
+        }
+        try (PreparedStatement pending = connection.prepareStatement(
+                "INSERT INTO sourcecore_economy_pending_items"
+                        + "(owner,item_data,amount,source,ts,delivery_key,claim_token,claim_amount,claim_baseline,claimed_at)"
+                        + " VALUES(?,?,?,?,?,?,NULL,0,0,0)")) {
+            pending.setString(1, owner.toString());
+            pending.setString(2, itemData);
+            pending.setInt(3, amount);
+            pending.setString(4, source);
+            pending.setLong(5, System.currentTimeMillis());
+            pending.setString(6, operationId);
+            pending.executeUpdate();
+        }
     }
 
     public CompletableFuture<Integer> pendingCount(UUID owner) {
@@ -537,7 +548,7 @@ public final class MailboxService implements Listener {
         return item == null || item.getType().isAir() || item.getAmount() <= 0;
     }
 
-    private static String encode(ItemStack template) {
+    static String encode(ItemStack template) {
         try {
             ItemStack item = template.clone();
             item.setAmount(1);
@@ -554,7 +565,7 @@ public final class MailboxService implements Listener {
         }
     }
 
-    private static ItemStack decode(String data) {
+    static ItemStack decode(String data) {
         if (data == null || data.isBlank() || data.length() > (MAX_ITEM_BYTES * 4L / 3L) + 8L) return null;
         try {
             byte[] bytes = Base64.getDecoder().decode(data);
@@ -568,7 +579,7 @@ public final class MailboxService implements Listener {
         }
     }
 
-    private static String sha256(String value) {
+    static String sha256(String value) {
         try {
             byte[] hash = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
             StringBuilder result = new StringBuilder(hash.length * 2);
