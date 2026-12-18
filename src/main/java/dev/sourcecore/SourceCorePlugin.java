@@ -23,6 +23,7 @@ import dev.sourcecore.module.community.HelpopModule;
 import dev.sourcecore.module.community.SuggestionModule;
 import dev.sourcecore.module.community.MaintenanceModule;
 import dev.sourcecore.module.community.PlayerNotesModule;
+import dev.sourcecore.module.community.PlayerSnapshotsModule;
 import dev.sourcecore.module.chat.SocialChatModule;
 import dev.sourcecore.module.chat.ChatFilterModule;
 import dev.sourcecore.module.economy.EconomyModule;
@@ -191,6 +192,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules.register(new SuggestionModule(this));
         modules.register(new MaintenanceModule(this));
         modules.register(new PlayerNotesModule(this));
+        modules.register(new PlayerSnapshotsModule(this));
         modules.register(new SocialChatModule(this));
         modules.register(new ChatFilterModule(this));
         modules.register(new EconomyModule(this));
