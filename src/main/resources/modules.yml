@@ -4,6 +4,7 @@ modules:
   economy: true
   bank: true
   vault: true
+  auction-house: true
   player-utilities: true
   player-info: true
   preferences: true
