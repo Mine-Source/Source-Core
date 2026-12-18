@@ -344,6 +344,21 @@ public final class EconomyLedger implements EconomyService {
             insert.setString(10, tax.toPlainString());
             insert.executeUpdate();
         }
+        if ((operationType.equals("DEPOSIT") || operationType.equals("WITHDRAW"))
+                && reason.startsWith("admin-")) {
+            int separator = reason.indexOf(':');
+            String actor = separator >= 0 ? reason.substring(separator + 1) : "admin";
+            String target = operationType.equals("DEPOSIT") ? to : from;
+            try (PreparedStatement audit = connection.prepareStatement(
+                    "INSERT INTO sourcecore_economy_audit(created_at,actor,action,target,detail) VALUES(?,?,?,?,?)")) {
+                audit.setLong(1, System.currentTimeMillis());
+                audit.setString(2, actor.isBlank() ? "admin" : actor);
+                audit.setString(3, operationType.equals("DEPOSIT") ? "balance.give" : "balance.take");
+                audit.setString(4, target);
+                audit.setString(5, "currency=" + currency + " amount=" + amount.toPlainString());
+                audit.executeUpdate();
+            }
+        }
         return EconomyOperationResult.APPLIED;
     }
 
