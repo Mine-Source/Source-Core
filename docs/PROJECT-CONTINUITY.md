@@ -668,3 +668,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Bukkit lookups in HelpOP/report async completion paths are marshalled to the server thread.
 - Public warp tab cache is invalidated on module stop; RTP search timeout tasks are cancelled on every exit path.
 - No build/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — offline mail
+
+- Added migration 38 for `sourcecore_chat_mail`.
+- Registered `/mail send <player> <message>`, `/mail inbox`, `/mail read <id>`, `/mail delete <id>` under the existing chat module.
+- Offline name resolution uses PlayerRepository; mail has 1,000-character message limit, 100 unread messages per recipient and enforces recipient ignore rules inside the same transaction.
+- Login notification and online delivery notification are marshalled to the main thread. Mail content is not audit-logged.
+- No build/tests/simulations run.
