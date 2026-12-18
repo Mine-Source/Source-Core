@@ -51,7 +51,8 @@ public final class HomesModule implements Module, Listener {
         registration = plugin.services().register(HomeService.class, service, id());
         Bukkit.getPluginManager().registerEvents(this, plugin);
         plugin.commands().register(id(), new HomeCommand(), new SetHomeCommand(),
-                new DeleteHomeCommand(), new RenameHomeCommand(), new BackCommand());
+                new DeleteHomeCommand(), new RenameHomeCommand(), new BackCommand(),
+                new SpawnCommand(), new SetSpawnCommand());
     }
 
     @Override
@@ -158,6 +159,48 @@ public final class HomesModule implements Module, Listener {
                 return filter(args[1], service.cachedNames(player.getUniqueId()));
             }
             return List.of();
+        }
+    }
+
+    private final class SpawnCommand extends SimpleCommand {
+        private SpawnCommand() {
+            super(plugin, "spawn", "sourcecore.warp.spawn.use");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            Player player = requirePlayer(sender);
+            if (player == null || service == null) return;
+            if (args.length != 0) {
+                usage(sender);
+                return;
+            }
+            service.spawn(player);
+        }
+    }
+
+    private final class SetSpawnCommand extends SimpleCommand {
+        private SetSpawnCommand() {
+            super(plugin, "setspawn", "sourcecore.warp.spawn.set");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            Player player = requirePlayer(sender);
+            if (player == null || service == null) return;
+            if (args.length != 0) {
+                usage(sender);
+                return;
+            }
+            service.setSpawn(player).whenComplete((saved, failure) -> plugin.runSync(() -> {
+                if (!player.isOnline()) return;
+                if (failure != null) plugin.messenger().error(player, "homes.operation-failed");
+                else {
+                    if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                            "spawn.set", player.getWorld().getUID().toString(), "SUCCESS", "Per-world spawn updated.");
+                    plugin.messenger().ok(player, "homes.spawn-set");
+                }
+            }));
         }
     }
 
