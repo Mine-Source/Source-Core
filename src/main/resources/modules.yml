@@ -6,6 +6,7 @@ modules:
   suggestions: true
   maintenance: true
   player-notes: true
+  player-snapshots: true
   chat: true
   chat-filters: true
   homes: true
