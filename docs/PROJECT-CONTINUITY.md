@@ -277,3 +277,15 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - PR #20 latest head: `e763e7da71614b5cb754d53f4016a60f8d9bfb31`; its Build and Release run `50225893276` and Simulated Player Load Test run `50225893223` were still running. MobStacking is not marked complete.
 - Next coding action: define the shared financial transaction/economy contract against the audited Source-Economy behavior, then migrate the actual economy module and persistence without replacing legacy data. Do not add guessed methods or dependencies.
 - No PRs merged; `main` unchanged.
+
+
+## Checkpoint 2026-12-18 — shared economy ledger foundation
+
+- PR #21 remains open Draft and unmerged. Latest code checkpoint: `3c8ed7821767ee207d2223d306ae8b2f8eae560f` (economy contract documentation); verify the live PR head before resuming.
+- Added a functional shared account ledger in `dev.sourcecore.economy.EconomyLedger`, exposed through `SourceCoreApi.EconomyService` and registered in the internal typed service registry.
+- Added SQLite schema migration 3 with isolated `sourcecore_economy_accounts` and `sourcecore_economy_transactions` tables. Existing SourceCore and legacy Source-Economy tables are not rewritten.
+- Ledger supports asynchronous exact-`BigDecimal` balance reads, atomic account transfers, explicit deposit/mint and withdrawal/burn, insufficient-funds rejection, and idempotency keys. Reusing a key with different transaction details fails closed. Direct transfers cannot access the internal mint/burn account.
+- Limits are explicit: configured currency registry and currency-specific scale rules, account authorization/ownership, historical reporting, fee/tax routing, Vault/PAPI bridges, escrow workflows, legacy data import, commands and GUIs are not yet implemented. This is a shared transaction primitive, not completion of the Economy migration.
+- Comprehensive tests remain deferred by user instruction. Existing CI is not disabled or weakened; only investigate a compile or safety/data-integrity blocker before final QA.
+- Next programming action: implement currency registry and account initialization/import mapping against the complete Source-Economy schema, then migrate the actual economy module feature-by-feature without replacing its database.
+- No PRs merged; `main` unchanged.
