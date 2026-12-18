@@ -785,3 +785,14 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Code head before this checkpoint: b10239e4c26fa373db8283da660df702b06685e9.
 - /sourcecore audit player <name-or-uuid> [amount] supports online/offline actors via the persistent player directory or direct UUID. Lookup and history query are asynchronous; display remains bounded to 100 rows.
 - Added bilingual not-found text. No tests/builds/simulations run.
+
+## Resume checkpoint — 2026-12-18 — unified cosmetics module
+
+- Branch: integration/unified-platform-foundation; PR #21 remains open, Draft and unmerged.
+- Added CosmeticsModule, CosmeticService, CosmeticsMenu and CosmeticLegacyImporter. Enabled by default and dependent on the shared economy module.
+- Supported types: prefix, tag, namecolor, chatcolor, joinmsg, quitmsg, jointitle. Commands: /cosmetics, /cosmetics reload, /cosmetics grant <player-or-uuid> <type> <id>, /cosmetics revoke <player-or-uuid> <type> <id>.
+- Migration 42 stores ownership/equipment; migration 43 stores one-time player-data import fingerprints. Catalog defaults and imported items are in cosmetics.yml.
+- Purchases are stable-idempotent shared-ledger transfers followed by atomic ownership/equip persistence. Free items remain freely ownable. Permission restrictions are checked at display and action time.
+- PlaceholderAPI exposes sourcecore_cosmetics_* values from cached profiles. Chat color is applied using bounded legacy codes; chat filter normalizes formatting before policy checks.
+- Legacy importer reads SourceCosmetics and SourceChat catalogs/data within size/player/entry bounds, backs up cosmetics.yml, fingerprints catalog and player data, defers if supported owned IDs are missing, and never edits source files.
+- Still pending for cosmetics: particles/animations, arrow trails, glow, loadouts, serial/circulation limits, full catalog editor, and final validation. No builds/tests/simulations run.
