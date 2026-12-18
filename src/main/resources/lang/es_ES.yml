@@ -1810,3 +1810,7 @@ bank:
   currency-mismatch: "<red>Las cuentas usan monedas diferentes."
   not-shared: "<red>Solo las cuentas compartidas admiten miembros."
   owner-fixed: "<red>No se puede cambiar el propietario de la cuenta."
+
+mailbox:
+  full: "<yellow>Tu inventario está lleno. Los objetos restantes siguen en el buzón."
+  delivered: "<green>Recibiste <white><amount></white> objeto(s) del buzón."
