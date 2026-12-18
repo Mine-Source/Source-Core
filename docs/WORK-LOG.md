@@ -565,3 +565,13 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Player warp visits read the row before issuing the counter update, avoiding overlapping result-set mutation on the same SQLite connection.
 - RTP timeout cleanup cancels scheduled tasks on quit, cancellation and module disable.
 - Static review only. No compile/build/tests/simulations run.
+
+## 2026-12-18 — Offline player mail
+
+- Added migration 38 for namespaced player mail with recipient/sender indexes, read state and recipient deletion state.
+- Added `/mail send <jugador> <mensaje>`, `/mail inbox`, `/mail read <id>`, and `/mail delete <id>`.
+- Offline recipient resolution uses the shared persisted PlayerRepository rather than a blocking profile lookup. Unknown names fail closed.
+- Mail is capped at 1,000 characters and 100 unread messages per recipient. The recipient's ignore list is enforced transactionally before insertion.
+- On join, players with unread mail receive a notification. Online recipients are notified after the insert completes on the server thread.
+- Mail content is private and is not copied into the audit journal.
+- No builds/tests/simulations run.
