@@ -209,8 +209,8 @@ public final class MobStackingModule extends AbstractModule implements Listener 
         }
         if (scanLimitReached) {
             plugin.getLogger().warning("MobStacking: el escaneo manual alcanzó el límite seguro de "
-                    + MAX_SCAN_QUEUE_CHUNKS + " chunks cargados; ejecuta el escaneo de nuevo para continuar "
-                    + "con los chunks restantes.");
+                    + MAX_SCAN_QUEUE_CHUNKS + " chunks cargados; el escaneo actual procesará únicamente los primeros "
+                    + MAX_SCAN_QUEUE_CHUNKS + " chunks.");
         }
         if (!scanQueue.isEmpty() && !scanScheduled) {
             scanScheduled = true;
