@@ -492,7 +492,7 @@ public final class HomeService {
         String name = row.getString(3);
         String world = row.getString(4);
         if (world == null || world.isBlank() || world.length() > 64
-                || !world.matches("[A-Za-z0-9_.-]+")) {
+                || world.chars().anyMatch(Character::isISOControl)) {
             throw new IllegalArgumentException("Home world identifier is invalid.");
         }
         double x = row.getDouble(5);
