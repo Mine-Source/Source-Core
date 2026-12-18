@@ -19,6 +19,7 @@ import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerItemDamageEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.ItemStack;
@@ -139,7 +140,7 @@ public final class MailboxService implements Listener {
     public void deliver(Player player) {
         if (player == null || !player.isOnline() || !Bukkit.isPrimaryThread()) return;
         UUID owner = player.getUniqueId();
-        if (!busy.add(owner) || quarantined.contains(owner)) return;
+        if (quarantined.contains(owner) || !busy.add(owner)) return;
         locked.add(owner);
         reconcile(player, 0);
     }
@@ -290,10 +291,6 @@ public final class MailboxService implements Listener {
                     int inserted;
                     try {
                         inserted = give(player, withToken(template, token), take);
-                        if (!savePlayer(player, "mailbox item delivery")) {
-                            retry(player, 1, null);
-                            return;
-                        }
                     } catch (RuntimeException | LinkageError error) {
                         plugin.getLogger().warning("Mailbox insertion failed; reconciling tagged inventory: " + error.getMessage());
                         retry(player, 1, error);
@@ -304,6 +301,10 @@ public final class MailboxService implements Listener {
                         plugin.getLogger().severe("Mailbox insertion could not be reconciled exactly; claim remains locked. owner="
                                 + owner + " row=" + row.id() + " token=" + token);
                         retry(player, 1, null);
+                        return;
+                    }
+                    if (!savePlayer(player, "mailbox item delivery")) {
+                        retryPersist(player, row, token, tagged, rows, index, deliveredTotal, 0);
                         return;
                     }
                     if (tagged == 0) {
@@ -320,6 +321,31 @@ public final class MailboxService implements Listener {
                     }
                     acknowledgeDelivery(player, row, token, tagged, rows, index, deliveredTotal, 0);
                 }));
+    }
+
+    private void retryPersist(Player player, Row row, String token, int amount,
+                              List<Row> rows, int index, int deliveredTotal, int attempt) {
+        if (!player.isOnline()) {
+            busy.remove(player.getUniqueId());
+            locked.remove(player.getUniqueId());
+            return;
+        }
+        if (savePlayer(player, "mailbox item delivery retry")) {
+            if (amount > 0) acknowledgeDelivery(player, row, token, amount, rows, index, deliveredTotal, 0);
+            else plugin.database().transaction(connection -> release(connection, row.id(),
+                    player.getUniqueId(), token)).whenComplete((released, failure) -> plugin.runSync(() -> {
+                if (Boolean.TRUE.equals(released) && failure == null) {
+                    stripTokens(player, Set.of(token));
+                    savePlayer(player, "mailbox empty claim cleanup");
+                    finish(player, deliveredTotal);
+                } else retry(player, attempt + 1, failure);
+            }));
+            return;
+        }
+        if (attempt % 30 == 0) plugin.getLogger().warning("Mailbox delivery save is retrying; inventory remains locked. owner="
+                + player.getUniqueId() + " row=" + row.id());
+        Bukkit.getScheduler().runTaskLater(plugin,
+                () -> retryPersist(player, row, token, amount, rows, index, deliveredTotal, attempt + 1), 20L);
     }
 
     private void acknowledgeDelivery(Player player, Row row, String token, int amount,
@@ -355,6 +381,11 @@ public final class MailboxService implements Listener {
 
     private void retryAck(Player player, Row row, String token, int amount,
                           List<Row> rows, int index, int deliveredTotal, int attempt) {
+        if (!player.isOnline()) {
+            busy.remove(player.getUniqueId());
+            locked.remove(player.getUniqueId());
+            return;
+        }
         if (attempt % 30 == 1) plugin.getLogger().warning("Mailbox acknowledgement is retrying; inventory remains locked. owner="
                 + player.getUniqueId() + " row=" + row.id());
         Bukkit.getScheduler().runTaskLater(plugin,
@@ -576,6 +607,19 @@ public final class MailboxService implements Listener {
             statement.setString(3, token);
             return statement.executeUpdate() == 1;
         }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent event) {
+        Bukkit.getScheduler().runTaskLater(plugin, () -> deliver(event.getPlayer()), 1L);
+    }
+
+    /** Clears a quarantined claim after an administrator has reconciled the inventory/database state. */
+    public void retryRecovery(UUID owner) {
+        if (owner == null) return;
+        quarantined.remove(owner);
+        Player player = Bukkit.getPlayer(owner);
+        if (player != null) deliver(player);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
