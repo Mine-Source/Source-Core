@@ -81,8 +81,11 @@ public final class HomesMenu extends PagedMenu<HomeService.Home> {
                     plugin.runSync(() -> {
                         if (!viewer.isOnline()) return;
                         if (failure != null) msg().error(viewer, "homes.operation-failed");
-                        else if (Boolean.TRUE.equals(changed)) msg().ok(viewer, "homes.favorite-toggled",
-                                Messenger.p("name", home.name()));
+                        else if (Boolean.TRUE.equals(changed)) {
+                            if (plugin.audit() != null) plugin.audit().record(viewer.getUniqueId(), viewer.getName(),
+                                    "home.favorite", home.id(), "SUCCESS", "name=" + home.name() + ", source=gui");
+                            msg().ok(viewer, "homes.favorite-toggled", Messenger.p("name", home.name()));
+                        }
                         openFor(plugin, viewer, service);
                     }));
             return;
