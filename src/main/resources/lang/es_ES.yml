@@ -2087,6 +2087,7 @@ cosmetics:
     joinmsg: "Mensaje de entrada"
     quitmsg: "Mensaje de salida"
     jointitle: "Título de entrada"
+    glow: "Brillo"
   gui:
     title: "<gold>Cosméticos"
     category-title: "<gold>Cosméticos · <category>"
