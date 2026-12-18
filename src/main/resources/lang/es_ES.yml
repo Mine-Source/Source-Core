@@ -221,7 +221,7 @@ commands:
     usage: "/pay <jugador> <cantidad> [moneda]"
   eco:
     description: "Administra saldos económicos."
-    usage: "/eco <give|take|set> <jugador> <cantidad> [moneda]"
+    usage: "/eco <give|take|set|history> <jugador> <cantidad|moneda> [moneda]"
 diag:
   all-good: "<green>No se detectan problemas de rendimiento."
   chunks-per-player: "<gray>Hay <yellow><chunks></yellow> chunks cargados para <yellow><players></yellow> jugadores (<ratio> por jugador). Reducir la distancia de visión puede ayudar."
