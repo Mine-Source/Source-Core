@@ -605,3 +605,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Player command: `/report <player> <reason>`; includes self-report prevention, 60-second cooldown, 3-open-report cap and transactional duplicate detection.
 - Staff commands: `/reports [limit]` and `/reports close <id> <resolution>`; separate `sourcecore.reports.manage` permission. Report actions are audited and no sanction is applied automatically.
 - Latest implementation commits include report schema/module/registration/config/permissions and documentation. No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — HelpOP module
+
+- Added migration 33 for `sourcecore_helpop_tickets` and `sourcecore_helpop_messages`.
+- Registered the `helpop` module, enabled by default. Commands: `/helpop <mensaje>`, `/helpop reply <id> <mensaje>`, `/helpop list [cantidad]`, `/helpop close <id>`.
+- Creation cooldown: 30 seconds; transactional open-ticket cap: three per player. Players can reply only to their own open tickets; staff need `sourcecore.helpop.manage` to list/reply/close any ticket.
+- Staff are notified of new tickets and player replies; ticket owners receive staff replies and closure notifications. All ticket actions are audit logged.
+- No build/tests/simulations run.
