@@ -86,6 +86,7 @@ public final class ServerWarpsModule implements Module {
             String key = normalize(args[0]);
             String useKey = player.getUniqueId() + ":" + key;
             long now = System.currentTimeMillis();
+            if (cooldowns.size() > 4096) cooldowns.entrySet().removeIf(entry -> entry.getValue() <= now);
             Long cooldownUntil = cooldowns.get(useKey);
             if (cooldownUntil != null && cooldownUntil > now) {
                 player.sendMessage(Component.text("Debes esperar " + Math.max(1, (cooldownUntil - now + 999) / 1000)
@@ -113,7 +114,7 @@ public final class ServerWarpsModule implements Module {
                     }
                 }
             }).whenComplete((warp, failure) -> plugin.runSync(() -> {
-                if (!player.isOnline()) { pendingUses.remove(useKey); return; }
+                if (!active || !player.isOnline()) { pendingUses.remove(useKey); return; }
                 if (failure != null) {
                     pendingUses.remove(useKey);
                     player.sendMessage(Component.text("No se pudo consultar el destino.", NamedTextColor.RED));
@@ -141,7 +142,7 @@ public final class ServerWarpsModule implements Module {
                 java.math.BigDecimal cost;
                 try { cost = new java.math.BigDecimal(warp.cost() == null ? "0" : warp.cost()); }
                 catch (NumberFormatException invalid) { cost = java.math.BigDecimal.ONE; }
-                if (cost.signum() > 0) {
+                if (cost.signum() != 0) {
                     pendingUses.remove(useKey);
                     player.sendMessage(Component.text("Este warp tiene un coste. El pago seguro todavía no está habilitado; no se realizará un acceso gratuito.", NamedTextColor.RED));
                     return;
@@ -152,7 +153,13 @@ public final class ServerWarpsModule implements Module {
                     player.sendMessage(Component.text("El servicio de teletransporte no está disponible.", NamedTextColor.RED));
                     return;
                 }
-                reserveUse(warp, player).whenComplete((reserved, reserveFailure) -> plugin.runSync(() -> {
+                boolean bypassLimit = player.hasPermission("sourcecore.warp.bypass.limit");
+                reserveUse(warp, player.getUniqueId(), bypassLimit).whenComplete((reserved, reserveFailure) -> plugin.runSync(() -> {
+                    if (!active) {
+                        pendingUses.remove(useKey);
+                        if (Boolean.TRUE.equals(reserved)) releaseUse(warp, player.getUniqueId(), !bypassLimit);
+                        return;
+                    }
                     if (reserveFailure != null || !Boolean.TRUE.equals(reserved)) {
                         pendingUses.remove(useKey);
                         player.sendMessage(Component.text(reserveFailure == null
@@ -173,7 +180,7 @@ public final class ServerWarpsModule implements Module {
                         if (warp.cooldownSeconds() > 0) cooldowns.put(useKey,
                                 System.currentTimeMillis() + warp.cooldownSeconds() * 1000L);
                     } else {
-                        releaseUse(warp, player.getUniqueId());
+                        releaseUse(warp, player.getUniqueId(), !bypassLimit);
                         player.sendMessage(Component.text("No se pudo iniciar el teletransporte.", NamedTextColor.RED));
                     }
                 }));
@@ -188,23 +195,16 @@ public final class ServerWarpsModule implements Module {
         }
     }
 
-    private java.util.concurrent.CompletableFuture<Boolean> reserveUse(WarpAccess warp, Player player) {
+    private java.util.concurrent.CompletableFuture<Boolean> reserveUse(WarpAccess warp, UUID playerId, boolean bypassLimit) {
         return plugin.database().transaction(connection -> {
-            if (warp.maxUses() > 0 && !player.hasPermission("sourcecore.warp.bypass.limit")) {
+            if (warp.maxUses() > 0 && !bypassLimit) {
                 try (PreparedStatement query = connection.prepareStatement(
                         "SELECT uses FROM sourcecore_warp_server_uses WHERE warp_name=? AND player_uuid=?")) {
                     query.setString(1, warp.key());
-                    query.setString(2, player.getUniqueId().toString());
+                    query.setString(2, playerId.toString());
                     try (ResultSet row = query.executeQuery()) {
                         if (row.next() && row.getInt(1) >= warp.maxUses()) return false;
                     }
-                }
-                try (PreparedStatement update = connection.prepareStatement(
-                        "INSERT INTO sourcecore_warp_server_uses(warp_name,player_uuid,uses) VALUES(?,?,1) "
-                                + "ON CONFLICT(warp_name,player_uuid) DO UPDATE SET uses=uses+1")) {
-                    update.setString(1, warp.key());
-                    update.setString(2, player.getUniqueId().toString());
-                    update.executeUpdate();
                 }
             }
             try (PreparedStatement update = connection.prepareStatement(
@@ -212,13 +212,22 @@ public final class ServerWarpsModule implements Module {
                 update.setString(1, warp.key());
                 if (update.executeUpdate() != 1) return false;
             }
+            if (warp.maxUses() > 0 && !bypassLimit) {
+                try (PreparedStatement update = connection.prepareStatement(
+                        "INSERT INTO sourcecore_warp_server_uses(warp_name,player_uuid,uses) VALUES(?,?,1) "
+                                + "ON CONFLICT(warp_name,player_uuid) DO UPDATE SET uses=uses+1")) {
+                    update.setString(1, warp.key());
+                    update.setString(2, playerId.toString());
+                    update.executeUpdate();
+                }
+            }
             return true;
         });
     }
 
-    private void releaseUse(WarpAccess warp, UUID player) {
+    private void releaseUse(WarpAccess warp, UUID player, boolean decrementUsage) {
         plugin.database().transaction(connection -> {
-            if (warp.maxUses() > 0) {
+            if (warp.maxUses() > 0 && decrementUsage) {
                 try (PreparedStatement update = connection.prepareStatement(
                         "UPDATE sourcecore_warp_server_uses SET uses=MAX(0,uses-1) WHERE warp_name=? AND player_uuid=?")) {
                     update.setString(1, warp.key());
