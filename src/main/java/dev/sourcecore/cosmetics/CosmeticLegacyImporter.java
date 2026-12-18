@@ -266,7 +266,10 @@ final class CosmeticLegacyImporter {
         String mode = yaml.yaml().getString("identity.mode", "auto");
         if (mode == null) mode = "auto";
         mode = mode.trim().toLowerCase(Locale.ROOT);
-        return mode.equals("name") || (mode.equals("auto") && !Bukkit.getOnlineMode());
+        if (mode.equals("uuid")) return false;
+        if (mode.equals("name")) return true;
+        if (mode.equals("auto")) return !Bukkit.getOnlineMode();
+        return true; // Unknown identity modes must fail closed.
     }
 
     private record LegacyYaml(Path path, String fingerprint, YamlConfiguration yaml) { }
