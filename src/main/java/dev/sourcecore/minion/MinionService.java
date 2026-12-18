@@ -388,7 +388,7 @@ public final class MinionService {
             try (PreparedStatement update = connection.prepareStatement(
                     "UPDATE sourcecore_minions SET enabled=?,updated_at=?,"
                             + "next_cycle_at=CASE WHEN ?=1 THEN ?+(interval_seconds*1000) ELSE next_cycle_at END "
-                            + "WHERE id=? AND owner=?")) {
+                            + "WHERE id=? AND owner=? AND enabled<>?")) {
                 long now = System.currentTimeMillis();
                 update.setInt(1, enabled ? 1 : 0);
                 update.setLong(2, now);
@@ -396,6 +396,7 @@ public final class MinionService {
                 update.setLong(4, now);
                 update.setString(5, id);
                 update.setString(6, owner.toString());
+                update.setInt(7, enabled ? 1 : 0);
                 return update.executeUpdate() == 1;
             }
         });
@@ -403,10 +404,14 @@ public final class MinionService {
 
     /** Processes a bounded page of pending delivery operations and due virtual cycles. */
     public CompletableFuture<Integer> tick() {
-        if (!running || !plugin.api().itemDelivery().isAvailable() || !tickInFlight.compareAndSet(false, true)) {
+        if (!running || !tickInFlight.compareAndSet(false, true)) {
             return CompletableFuture.completedFuture(0);
         }
-        CompletableFuture<Integer> work = recoverPurchases().thenCompose(purchases -> recoverUpgrades().thenCompose(upgrades -> recoverPending().thenCompose(recovered -> dueMinions().thenCompose(minions -> {
+        CompletableFuture<Integer> work = recoverPurchases().thenCompose(purchases -> recoverUpgrades().thenCompose(upgrades -> {
+            if (!plugin.api().itemDelivery().isAvailable()) {
+                return CompletableFuture.completedFuture(purchases + upgrades);
+            }
+            return recoverPending().thenCompose(recovered -> dueMinions().thenCompose(minions -> {
             CompletableFuture<Integer> chain = CompletableFuture.completedFuture(0);
             for (Minion minion : minions) {
                 chain = chain.thenCompose(count -> processDue(minion).handle((done, failure) -> {
@@ -418,7 +423,8 @@ public final class MinionService {
                 }));
             }
             return chain.thenApply(done -> done + purchases + upgrades + recovered);
-        }))));
+            }));
+        }));
         return work.whenComplete((ignored, failure) -> tickInFlight.set(false));
     }
 
