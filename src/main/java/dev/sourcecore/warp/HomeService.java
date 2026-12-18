@@ -25,9 +25,11 @@ import java.util.concurrent.CompletableFuture;
 public final class HomeService {
     public record Home(String id, UUID owner, String name, String world, double x, double y, double z,
                        float yaw, float pitch, String description, String icon, boolean favorite, long createdAt) { }
+    private record BackLocation(String world, double x, double y, double z, float yaw, float pitch) { }
 
     private final SourceCorePlugin plugin;
     private final Map<UUID, List<Home>> cache = new ConcurrentHashMap<>();
+    private final Map<UUID, BackLocation> backCache = new ConcurrentHashMap<>();
     private final java.util.Set<UUID> teleporting = ConcurrentHashMap.newKeySet();
 
     public HomeService(SourceCorePlugin plugin) {
@@ -198,6 +200,66 @@ public final class HomeService {
         return homes.stream().filter(Home::favorite).findFirst().orElse(null);
     }
 
+    public void back(Player player) {
+        if (player == null || !player.isOnline()) return;
+        UUID owner = player.getUniqueId();
+        BackLocation cached = backCache.get(owner);
+        CompletableFuture<BackLocation> locationFuture = cached == null
+                ? plugin.database().supply(connection -> {
+                    try (PreparedStatement query = connection.prepareStatement(
+                            "SELECT world,x,y,z,yaw,pitch FROM sourcecore_warp_back WHERE owner=?")) {
+                        query.setString(1, owner.toString());
+                        try (ResultSet row = query.executeQuery()) {
+                            if (!row.next()) return null;
+                            return new BackLocation(row.getString(1), row.getDouble(2), row.getDouble(3),
+                                    row.getDouble(4), row.getFloat(5), row.getFloat(6));
+                        }
+                    }
+                }) : CompletableFuture.completedFuture(cached);
+        locationFuture.whenComplete((location, failure) -> plugin.runSync(() -> {
+            if (!player.isOnline() || !plugin.modules().isActive("homes")) return;
+            if (failure != null) {
+                plugin.messenger().error(player, "homes.operation-failed");
+                return;
+            }
+            if (location == null) {
+                plugin.messenger().error(player, "homes.back-none");
+                return;
+            }
+            Home back = new Home("back", owner, "back", location.world(), location.x(), location.y(),
+                    location.z(), location.yaw(), location.pitch(), "", "COMPASS", false, System.currentTimeMillis());
+            teleport(player, back);
+        }));
+    }
+
+    private void saveBack(UUID owner, Location location) {
+        if (location == null || location.getWorld() == null) return;
+        BackLocation back = new BackLocation(location.getWorld().getUID().toString(), location.getX(),
+                location.getY(), location.getZ(), location.getYaw(), location.getPitch());
+        backCache.put(owner, back);
+        plugin.database().transaction(connection -> {
+            try (PreparedStatement upsert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_warp_back(owner,world,x,y,z,yaw,pitch,updated_at) VALUES(?,?,?,?,?,?,?,?) "
+                            + "ON CONFLICT(owner) DO UPDATE SET world=excluded.world,x=excluded.x,y=excluded.y,z=excluded.z,"
+                            + "yaw=excluded.yaw,pitch=excluded.pitch,updated_at=excluded.updated_at")) {
+                upsert.setString(1, owner.toString());
+                upsert.setString(2, back.world());
+                upsert.setDouble(3, back.x());
+                upsert.setDouble(4, back.y());
+                upsert.setDouble(5, back.z());
+                upsert.setFloat(6, back.yaw());
+                upsert.setFloat(7, back.pitch());
+                upsert.setLong(8, System.currentTimeMillis());
+                upsert.executeUpdate();
+            }
+            return null;
+        }).exceptionally(failure -> {
+            plugin.getLogger().warning("Could not persist back location for " + owner + ": "
+                    + failure.getClass().getSimpleName());
+            return null;
+        });
+    }
+
     public void teleport(Player player, Home home) {
         if (player == null || home == null || !player.isOnline() || !plugin.modules().isActive("homes")) return;
         if (!player.hasPermission("sourcecore.warp.home.use")) {
@@ -225,6 +287,7 @@ public final class HomeService {
             plugin.messenger().error(player, "homes.teleport-pending");
             return;
         }
+        Location origin = player.getLocation().clone();
         Location target = new Location(world, home.x(), home.y(), home.z(), home.yaw(), home.pitch());
         int chunkX = target.getBlockX() >> 4;
         int chunkZ = target.getBlockZ() >> 4;
@@ -241,8 +304,10 @@ public final class HomeService {
                 return;
             }
             if (player.teleport(safe)) {
+                saveBack(playerId, origin);
                 if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
-                        "home.teleport", home.id(), "SUCCESS", "name=" + home.name() + ", world=" + home.world());
+                        home.id().equals("back") ? "back.teleport" : "home.teleport", home.id(), "SUCCESS",
+                        "name=" + home.name() + ", world=" + home.world());
                 plugin.messenger().ok(player, "homes.teleported", dev.sourcecore.lang.Messenger.p("name", home.name()));
             } else {
                 plugin.messenger().error(player, "homes.teleport-failed");
