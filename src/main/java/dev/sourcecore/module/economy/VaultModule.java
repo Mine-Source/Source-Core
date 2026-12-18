@@ -202,7 +202,7 @@ public final class VaultModule implements Module, Listener {
     }
 
     private void save(VaultSession session) {
-        if (session.inventory == null || !session.dirty) return;
+        if (session.readOnly || session.inventory == null || !session.dirty) return;
         session.dirty = false;
         String[] snapshot = new String[VaultService.PAGE_SLOTS];
         try {
@@ -261,6 +261,11 @@ public final class VaultModule implements Module, Listener {
         }
         int raw = event.getRawSlot();
         if (raw < 0) return;
+        // Admin access to another player's vault is deliberately read-only.
+        if (session.readOnly && raw >= FIRST_STORAGE_SLOT) {
+            event.setCancelled(true);
+            return;
+        }
         if (raw < FIRST_STORAGE_SLOT) {
             event.setCancelled(true);
             if (raw == 8) {
@@ -317,6 +322,10 @@ public final class VaultModule implements Module, Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDrag(InventoryDragEvent event) {
         if (!(event.getView().getTopInventory().getHolder() instanceof VaultSession session)) return;
+        if (session.readOnly) {
+            event.setCancelled(true);
+            return;
+        }
         boolean touchesStorage = false;
         for (int raw : event.getRawSlots()) {
             if (raw < FIRST_STORAGE_SLOT) {
@@ -345,6 +354,7 @@ public final class VaultModule implements Module, Listener {
         private final UUID owner;
         private final String ownerName;
         private final int page;
+        private final boolean readOnly;
         private Inventory inventory;
         private boolean dirty;
         private boolean saveScheduled;
@@ -355,6 +365,7 @@ public final class VaultModule implements Module, Listener {
             this.owner = owner;
             this.ownerName = ownerName;
             this.page = page;
+            this.readOnly = !viewer.getUniqueId().equals(owner);
         }
 
         @Override
