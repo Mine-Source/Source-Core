@@ -300,3 +300,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Economy commands currently implemented: balance (including offline targets), pay, baltop, and administrative give/take/set. Remaining Economy runtime domains include auctions, markets/shops, bazaar, traders, treasury, companies, stock exchange, player shops, showcases, vault, and full pending-mailbox workflows.
 - Comprehensive tests/simulations/load/soak certification remain deferred until all programming is complete, as requested. Existing CI is not disabled or weakened; investigate only a compile or critical data-safety blocker before final QA.
 - Next coding action: continue migrating the remaining Economy domains on the shared ledger and imported tables, then proceed through Warp, Admin, Chat, Cosmetics and Games. Do not merge PRs or modify `main`.
+
+## Checkpoint 2026-12-18 — durable mailbox delivery
+
+- Added `MailboxService` and registered it as a lifecycle-owned typed service under the Economy module.
+- The service writes idempotent mailbox receipts and pending rows into the imported namespaced schema, serializes item stacks with bounded Bukkit object streams, and delivers in bounded batches.
+- Delivery uses inventory PDC tokens, a saved baseline, transactional claims, playerdata saves and exact acknowledgement. Startup/join reconciliation releases claims with no persisted delivery, acknowledges only the persisted tagged amount, strips orphan markers, and quarantines ambiguous counts instead of risking duplicate items.
+- Inventory-changing actions are temporarily blocked while a delivery claim is unresolved. Failed playerdata saves keep the claim locked and retry; they do not acknowledge unsaved inventory.
+- This covers pending-item delivery. Durable item-removal reservations for auctions/market/trader transactions and escrow recovery are still pending.
+- No tests or simulations were run; comprehensive QA remains deferred until all programming is complete. No PRs merged; `main` unchanged.
