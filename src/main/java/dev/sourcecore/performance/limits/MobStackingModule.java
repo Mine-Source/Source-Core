@@ -46,6 +46,7 @@ public final class MobStackingModule extends AbstractModule implements Listener 
     private static final int MAX_STACK_HARD_LIMIT = 256;
     private static final int MAX_NEARBY_CANDIDATES = 128;
     private static final int MAX_SCAN_CHUNKS_PER_TICK = 8;
+    private static final int MAX_SCAN_QUEUE_CHUNKS = 8192;
 
     private record ChunkRef(UUID worldId, int x, int z) {
     }
@@ -193,10 +194,23 @@ public final class MobStackingModule extends AbstractModule implements Listener 
         scanQueue.clear();
         scanEntities = null;
         scanEntityIndex = 0;
+        boolean scanLimitReached = false;
         for (World world : Bukkit.getWorlds()) {
             for (Chunk chunk : world.getLoadedChunks()) {
+                if (scanQueue.size() >= MAX_SCAN_QUEUE_CHUNKS) {
+                    scanLimitReached = true;
+                    break;
+                }
                 scanQueue.addLast(new ChunkRef(world.getUID(), chunk.getX(), chunk.getZ()));
             }
+            if (scanLimitReached) {
+                break;
+            }
+        }
+        if (scanLimitReached) {
+            plugin.getLogger().warning("MobStacking: el escaneo manual alcanzó el límite seguro de "
+                    + MAX_SCAN_QUEUE_CHUNKS + " chunks cargados; ejecuta el escaneo de nuevo para continuar "
+                    + "con los chunks restantes.");
         }
         if (!scanQueue.isEmpty() && !scanScheduled) {
             scanScheduled = true;
