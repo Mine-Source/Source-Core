@@ -497,7 +497,40 @@ public final class Migrations {
                             + "yaw REAL NOT NULL,pitch REAL NOT NULL,reason TEXT NOT NULL,created_at INTEGER NOT NULL,"
                             + "PRIMARY KEY(owner,idx))",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_warp_back_history_time "
-                            + "ON sourcecore_warp_back_history(owner,created_at DESC)"))
+                            + "ON sourcecore_warp_back_history(owner,created_at DESC)")),
+            new Migration(46, List.of(
+                    "ALTER TABLE sourcecore_warp_server_warps ADD COLUMN display_name TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE sourcecore_warp_server_warps ADD COLUMN description TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE sourcecore_warp_server_warps ADD COLUMN icon TEXT NOT NULL DEFAULT 'ENDER_PEARL'",
+                    "ALTER TABLE sourcecore_warp_server_warps ADD COLUMN category TEXT NOT NULL DEFAULT 'general'",
+                    "ALTER TABLE sourcecore_warp_server_warps ADD COLUMN cost TEXT NOT NULL DEFAULT '0'",
+                    "ALTER TABLE sourcecore_warp_server_warps ADD COLUMN permission TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE sourcecore_warp_server_warps ADD COLUMN visibility TEXT NOT NULL DEFAULT 'PUBLIC'",
+                    "ALTER TABLE sourcecore_warp_server_warps ADD COLUMN featured INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_warp_server_warps ADD COLUMN cooldown INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_warp_server_warps ADD COLUMN max_uses INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_warp_server_warps ADD COLUMN visits INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_warp_server_warps ADD COLUMN insecure INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_warp_player_warps ADD COLUMN description TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE sourcecore_warp_player_warps ADD COLUMN icon TEXT NOT NULL DEFAULT 'ENDER_PEARL'",
+                    "ALTER TABLE sourcecore_warp_player_warps ADD COLUMN category TEXT NOT NULL DEFAULT 'general'",
+                    "ALTER TABLE sourcecore_warp_player_warps ADD COLUMN price TEXT NOT NULL DEFAULT '0'",
+                    "ALTER TABLE sourcecore_warp_player_warps ADD COLUMN active INTEGER NOT NULL DEFAULT 1",
+                    "ALTER TABLE sourcecore_warp_player_warps ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_warp_player_warps ADD COLUMN earnings TEXT NOT NULL DEFAULT '0'",
+                    "ALTER TABLE sourcecore_warp_player_warps ADD COLUMN rating_sum INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_warp_player_warps ADD COLUMN rating_count INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_warp_player_warps ADD COLUMN favorites INTEGER NOT NULL DEFAULT 0",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_server_favorites (player_uuid TEXT NOT NULL,warp_name TEXT NOT NULL,PRIMARY KEY(player_uuid,warp_name))",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_player_favorites (player_uuid TEXT NOT NULL,warp_id INTEGER NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(player_uuid,warp_id))",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_player_ratings (warp_id INTEGER NOT NULL,player_uuid TEXT NOT NULL,stars INTEGER NOT NULL CHECK(stars BETWEEN 1 AND 5),created_at INTEGER NOT NULL,PRIMARY KEY(warp_id,player_uuid))",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_visit_daily (warp_id INTEGER NOT NULL,day INTEGER NOT NULL,visits INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(warp_id,day))",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_portals (name TEXT PRIMARY KEY,world TEXT NOT NULL,min_x INTEGER NOT NULL,min_y INTEGER NOT NULL,min_z INTEGER NOT NULL,max_x INTEGER NOT NULL,max_y INTEGER NOT NULL,max_z INTEGER NOT NULL,dest_type TEXT NOT NULL,dest_ref TEXT NOT NULL DEFAULT '',dest_world TEXT,dest_x REAL,dest_y REAL,dest_z REAL,dest_yaw REAL,dest_pitch REAL,enabled INTEGER NOT NULL DEFAULT 1,cooldown INTEGER NOT NULL DEFAULT 3,permission TEXT NOT NULL DEFAULT '',cost TEXT NOT NULL DEFAULT '0',particles INTEGER NOT NULL DEFAULT 1,insecure INTEGER NOT NULL DEFAULT 0,fill_type TEXT NOT NULL DEFAULT 'NONE',fill_material TEXT NOT NULL DEFAULT '',particle TEXT NOT NULL DEFAULT '',particle_mode TEXT NOT NULL DEFAULT 'EDGES',particle_count INTEGER NOT NULL DEFAULT 1,sound_enter TEXT NOT NULL DEFAULT '',sound_arrive TEXT NOT NULL DEFAULT '',sound_volume REAL NOT NULL DEFAULT 1,sound_pitch REAL NOT NULL DEFAULT 1,commands TEXT NOT NULL DEFAULT '')",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_warp_portals_world ON sourcecore_warp_portals(world,enabled)",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_portal_commands (portal_name TEXT NOT NULL,position INTEGER NOT NULL,command TEXT NOT NULL,PRIMARY KEY(portal_name,position),FOREIGN KEY(portal_name) REFERENCES sourcecore_warp_portals(name) ON DELETE CASCADE)",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_player_preferences (player_uuid TEXT PRIMARY KEY,language TEXT,tp_enabled INTEGER NOT NULL DEFAULT 1,last_seen INTEGER NOT NULL DEFAULT 0)",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_tp_ignores (player_uuid TEXT NOT NULL,ignored_uuid TEXT NOT NULL,PRIMARY KEY(player_uuid,ignored_uuid))",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_activity (id INTEGER PRIMARY KEY AUTOINCREMENT,created_at INTEGER NOT NULL,actor_uuid TEXT,actor_name TEXT,action TEXT NOT NULL,detail TEXT NOT NULL DEFAULT '')"))
     );
 
     private Migrations() {
