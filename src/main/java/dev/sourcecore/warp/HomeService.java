@@ -208,6 +208,10 @@ public final class HomeService {
         return internalTeleports.contains(playerId);
     }
 
+    public boolean isTeleportPending(UUID playerId) {
+        return teleporting.contains(playerId);
+    }
+
     /** An unrelated teleport invalidates a pending home/back destination. */
     public void cancelPendingTeleport(UUID playerId) {
         teleporting.remove(playerId);
