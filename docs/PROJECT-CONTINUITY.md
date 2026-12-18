@@ -1,5 +1,23 @@
 # SourceCore — Project Continuity and Recovery
 
+## Latest resume checkpoint — refreshed compatibility audit
+
+- PR #21 architecture branch is open, Draft, unmerged. Functional commit e07cc57216c0276c04273e3c9ff90dd1aa6b396e passed build, Paper 1.26.3, Spigot, ARM64 and 35-client / ~12-minute synthetic load with SQLite restart validation (see quantitative evidence below).
+- The load artifact review recorded 20.0 TPS, 3.8 ms final one-minute average tick time, 48.66% mean CPU, 17.14% mean memory, clean server logs/shutdown and successful restart persistence checks. This is bounded CI evidence, not a soak or full certification.
+- Refreshed Phase 1 compatibility audit at docs/audits/PHASE-1-INITIAL-REPOSITORY-AUDIT.md: POMs are pinned to the latest observed legacy main commits. Warp, Chat, Cosmetics and Games each declare Paper API directly and have no Maven profiles; Admin has Spigot/Purpur profiles; Economy has Paper/Spigot profiles. Full source API scan remains pending.
+- PR #15 exact head 681be8b96cef5799703a462fa11a7a18a006a699: build, kit validation and security analysis all succeeded.
+- PR #20 exact head d404d401e8de530d095ac36b443ebf354bb1b417: build succeeded; isolated merge/recovery behavior still needs exact-head load evidence.
+- Source-Chat PR #52 exact head 4c421a4e1a1d7e71b275df060b3d4ad355f339d0: build, kit validation and security analysis succeeded.
+- Docs-only commits were added to PR #21 to refresh the recovery checkpoint, quantitative evidence and platform audit. CI runs created by intermediate documentation commits were superseded/cancelled by subsequent commits; validate only checks matching the final branch head.
+- No PR was merged and no main branch was changed.
+
+### Next action
+
+1. Verify build and simulated-load CI against the final PR #21 head after these audit-document commits.
+2. Continue the Java-level Paper-only API scan and feature/command/permission/storage inventory for all six legacy repos.
+3. Add isolated MobStacking merge, stack-cap, recovery and third-party reward-conservation evidence.
+4. Use the inventory to finish shared SourceCore contracts and then begin staged migrations. Do not infer dependencies or mark the project production-ready.
+
 ## Latest checkpoint — 2026-12-17 Panama / 2026-12-18 UTC
 
 - **Current architecture branch head:** `e07cc57216c0276c04273e3c9ff90dd1aa6b396e` on `integration/unified-platform-foundation`; PR [#21](https://github.com/Mine-Source/Source-Core/pull/21) remains open, Draft, unmerged.
