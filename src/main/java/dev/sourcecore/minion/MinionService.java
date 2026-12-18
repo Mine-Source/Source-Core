@@ -265,7 +265,7 @@ public final class MinionService {
             return CompletableFuture.completedFuture(0);
         }
         CompletableFuture<Integer> work = recoverPurchases().thenCompose(purchases -> recoverPending().thenCompose(recovered -> dueMinions().thenCompose(minions -> {
-            CompletableFuture<Integer> chain = CompletableFuture.completedFuture(recovered);
+            CompletableFuture<Integer> chain = CompletableFuture.completedFuture(0);
             for (Minion minion : minions) {
                 chain = chain.thenCompose(count -> processDue(minion).handle((done, failure) -> {
                     if (failure != null) {
