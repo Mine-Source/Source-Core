@@ -241,11 +241,19 @@ public final class HomesModule implements Module, Listener {
         protected void run(CommandSender sender, String label, String[] args) {
             Player player = requirePlayer(sender);
             if (player == null || service == null) return;
-            if (args.length != 0) {
+            if (args.length > 1) {
                 usage(sender);
                 return;
             }
-            service.back(player);
+            int historyIndex = 1;
+            if (args.length == 1) {
+                try { historyIndex = Integer.parseInt(args[0]); }
+                catch (NumberFormatException invalid) {
+                    plugin.messenger().error(player, "homes.back-invalid-index");
+                    return;
+                }
+            }
+            service.back(player, historyIndex);
         }
     }
 
