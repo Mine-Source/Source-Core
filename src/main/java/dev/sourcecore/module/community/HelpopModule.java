@@ -214,7 +214,9 @@ public final class HelpopModule implements Module {
                     try (ResultSet rows = messages.executeQuery()) {
                         while (rows.next()) {
                             String role = rows.getInt(2) == 1 ? "STAFF" : "PLAYER";
-                            transcript.add("[" + role + "] " + rows.getString(1) + ": " + rows.getString(3));
+                            String body = rows.getString(3);
+                            if (body.length() > 300) body = body.substring(0, 300) + "…";
+                            transcript.add("[" + role + "] " + rows.getString(1) + ": " + body);
                         }
                     }
                 }
