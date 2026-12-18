@@ -12,6 +12,14 @@
 
 # SourceCore — Work Log
 
+## 2026-12-17 Panama / 2026-12-18 UTC — Quantitative load artifact review
+
+- Inspected artifact `sourcecore-load-test-50207153114.zip` for exact PR #21 head `e07cc57216c0276c04273e3c9ff90dd1aa6b396e`.
+- Confirmed 35 distinct synthetic clients (`LoadBot00`–`LoadBot34`) and approximately 12 minutes of sustained workload. Paper periodically reported 20.0 TPS; final one-minute average tick time was 3.8 ms with a 127.2 ms maximum spike.
+- Twenty process samples averaged 48.66% CPU (34.8–80.3%) and 17.14% memory (16.8–17.2%); mean RSS was approximately 2.63 GiB.
+- No server error/severe/fatal markers or Java exceptions in the primary log. Shutdown was clean; restart against the existing database succeeded, SourceCore reported 13/14 modules active, and workflow SQLite/persisted-player checks passed.
+- This is a bounded CI workload, not soak testing or full production certification.
+
 ## 2026-12-17 Panama / 2026-12-18 UTC — Resume verification
 
 - Re-fetched PR metadata and exact-head GitHub Actions runs rather than relying on the prior conversation checkpoint.
