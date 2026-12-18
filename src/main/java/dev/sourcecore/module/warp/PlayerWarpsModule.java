@@ -405,6 +405,10 @@ public final class PlayerWarpsModule implements Module {
             String key = normalize(args[1]);
             UUID ownerId = player.getUniqueId();
             boolean admin = player.hasPermission("sourcecore.warp.playerwarp.admin");
+            if (pendingVisits.stream().anyMatch(value -> value.endsWith(":" + key))) {
+                player.sendMessage(Component.text("No se puede eliminar mientras haya una visita en proceso.", NamedTextColor.RED));
+                return;
+            }
             plugin.database().transaction(connection -> {
                 String warpOwner;
                 try (PreparedStatement ownerQuery = connection.prepareStatement(
