@@ -933,3 +933,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - /setwarp price and /pwarp price update amount and currency together. Payment preparation revalidates both.
 - Player-warp earnings are credited by canonical warp ID and currency; legacy aggregate only updates when its stored currency matches.
 - No tests/builds/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-18 — historical earnings currency backfill
+
+- Code head before this checkpoint: c094fa90efb6c491bd0590a8500b4a472b195be5; docs commit follows.
+- Migration 51 seeds sourcecore_warp_player_earnings from existing player-warp earnings before any new settlement, preserving historical totals.
+- Legacy import writes price/earnings currency identities using warps.yml. Existing Core rows use the safe 'coins' default and paid access is denied if active config currency differs.
+- No tests/builds/simulations/merge performed.
