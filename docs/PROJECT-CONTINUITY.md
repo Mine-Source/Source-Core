@@ -644,3 +644,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Name tab completion reads a bounded async cache, not SQLite on the command thread.
 - Remaining Source-Warp feature parity: player-owned warps, advanced visibility/categories/cost/ranking/favorites, portals and RTP.
 - No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — RTP module
+
+- Added `rtp` module (depends on `homes`), enabled by default; config keys in warps.yml: enabled-worlds, min-radius, max-radius, max-attempts, cooldown-seconds.
+- Commands: `/rtp [world]`, `/rtp cancel`. Samples a uniform-area ring around world spawn, uses async chunk loading, bounded attempts (hard cap 40) and 15-second timeout.
+- Reuses HomeService safe-landing checks and shared teleport lock/pipeline. On Spigot, unloaded chunks are rejected rather than synchronously loaded.
+- Added public `HomeService.teleportLocation` for shared module teleports and dedicated RTP permissions.
+- No builds/tests/simulations run.
