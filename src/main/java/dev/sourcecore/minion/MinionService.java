@@ -514,25 +514,26 @@ public final class MinionService {
         if (!running || !tickInFlight.compareAndSet(false, true)) {
             return CompletableFuture.completedFuture(0);
         }
-        CompletableFuture<Integer> work = recoverPurchases().thenCompose(purchases -> recoverUpgrades().thenCompose(upgrades -> {
-            if (!plugin.api().itemDelivery().isAvailable()) {
-                return CompletableFuture.completedFuture(purchases + upgrades);
-            }
-            return recoverPending().thenCompose(recovered -> recoverCollections().thenCompose(collections ->
-                    dueMinions().thenCompose(minions -> {
-            CompletableFuture<Integer> chain = CompletableFuture.completedFuture(0);
-            for (Minion minion : minions) {
-                chain = chain.thenCompose(count -> processDue(minion).handle((done, failure) -> {
-                    if (failure != null) {
-                        plugin.getLogger().warning("Minion " + minion.id() + " cycle failed: " + failure.getMessage());
-                        return count;
-                    }
-                    return count + done;
+        CompletableFuture<Integer> work = recoverPurchases().thenCompose(purchases ->
+                recoverUpgrades().thenCompose(upgrades -> {
+                    CompletableFuture<Integer> deliveryRecovery = plugin.api().itemDelivery().isAvailable()
+                            ? recoverPending().thenCompose(pending -> recoverCollections().thenApply(collections -> pending + collections))
+                            : CompletableFuture.completedFuture(0);
+                    return deliveryRecovery.thenCompose(recovered -> dueMinions().thenCompose(minions -> {
+                        CompletableFuture<Integer> chain = CompletableFuture.completedFuture(0);
+                        for (Minion minion : minions) {
+                            chain = chain.thenCompose(count -> processDue(minion).handle((done, failure) -> {
+                                if (failure != null) {
+                                    plugin.getLogger().warning("Minion " + minion.id()
+                                            + " cycle failed: " + unwrap(failure).getMessage());
+                                    return count;
+                                }
+                                return count + done;
+                            }));
+                        }
+                        return chain.thenApply(done -> done + purchases + upgrades + recovered);
+                    }));
                 }));
-            }
-            return chain.thenApply(done -> done + purchases + upgrades + recovered + collections);
-            })));
-        }));
         return work.whenComplete((ignored, failure) -> tickInFlight.set(false));
     }
 
