@@ -407,7 +407,30 @@ public final class MinionService {
                     insert.setString(7, cost.toPlainString());
                     insert.setLong(8, now);
                     insert.setLong(9, now);
-                    insert.executeUpdate();
+                    int inserted = insert.executeUpdate();
+                    if (inserted == 1) {
+                        try (PreparedStatement current = connection.prepareStatement(
+                                "SELECT fuel_until FROM sourcecore_minions WHERE id=? AND owner=?")) {
+                            current.setString(1, minion.id());
+                            current.setString(2, owner.toString());
+                            try (ResultSet row = current.executeQuery()) {
+                                if (!row.next() || row.getLong(1) != minion.fuelUntil()) {
+                                    throw new SQLException("Fuel balance changed; retry the refuel command.");
+                                }
+                            }
+                        }
+                        try (PreparedStatement pending = connection.prepareStatement(
+                                "SELECT COUNT(*) FROM sourcecore_minion_fuel_operations "
+                                        + "WHERE minion_id=? AND state='PREPARED' AND operation_id<>?")) {
+                            pending.setString(1, minion.id());
+                            pending.setString(2, operationId);
+                            try (ResultSet row = pending.executeQuery()) {
+                                if (row.next() && row.getInt(1) > 0) {
+                                    throw new SQLException("Another fuel purchase is still pending for this minion.");
+                                }
+                            }
+                        }
+                    }
                 }
                 try (PreparedStatement verify = connection.prepareStatement(
                         "SELECT owner,hours,currency,cost,state FROM sourcecore_minion_fuel_operations WHERE operation_id=?")) {
