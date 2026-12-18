@@ -46,3 +46,10 @@ personal-vault:
     6: "16000"
     7: "32000"
     8: "64000"
+
+auction-house:
+  min-bid-increment-percent: "5"
+  anti-snipe:
+    window-seconds: 120
+    extend-seconds: 120
+    max-extensions: 10
