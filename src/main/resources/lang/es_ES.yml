@@ -286,6 +286,22 @@ errors:
   usage: "<red>Uso: <gray><usage>"
 general:
   prefix: "<dark_gray>[<gradient:#4facfe:#00f2fe>SourceCore</gradient>]</dark_gray> "
+homes:
+  created: "<green>Hogar <white><name></white> guardado."
+  deleted: "<green>Hogar <white><name></white> eliminado."
+  renamed: "<green>Hogar renombrado a <white><name></white>."
+  not-found: "<red>No existe el hogar <white><name></white>."
+  invalid-name: "<red>Nombre inválido. Usa letras, números, guiones o guiones bajos (máximo 32)."
+  limit-reached: "<red>Has alcanzado tu límite de hogares."
+  world-denied: "<red>No puedes guardar hogares en este mundo."
+  world-unavailable: "<red>El mundo de ese hogar no está cargado o ya no existe."
+  cross-world-disabled: "<red>Los viajes entre mundos están desactivados."
+  chunk-unavailable: "<red>El destino no está cargado y este servidor no puede cargarlo sin bloquear el hilo principal."
+  no-safe-location: "<red>No se encontró una ubicación segura cerca de ese hogar."
+  teleported: "<green>Teletransportado a <white><name></white>."
+  teleport-failed: "<red>El servidor rechazó el teletransporte."
+  operation-failed: "<red>No se pudo completar la operación del hogar."
+  favorite-toggled: "<green>Preferencia de hogar actualizada: <white><name></white>."
 gui:
   mob-stacking:
     title: "<dark_aqua>Apilamiento de mobs"
