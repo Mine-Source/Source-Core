@@ -136,7 +136,10 @@ public final class Migrations {
             new Migration(9, List.of(
                     "ALTER TABLE sourcecore_economy_imports ADD COLUMN players INTEGER NOT NULL DEFAULT 0",
                     "ALTER TABLE sourcecore_economy_imports ADD COLUMN tax_brackets INTEGER NOT NULL DEFAULT 0",
-                    "ALTER TABLE sourcecore_economy_imports ADD COLUMN tax_exemptions INTEGER NOT NULL DEFAULT 0"))
+                    "ALTER TABLE sourcecore_economy_imports ADD COLUMN tax_exemptions INTEGER NOT NULL DEFAULT 0")),
+            new Migration(10, List.of(
+                    "ALTER TABLE sourcecore_economy_accounts ADD COLUMN balance_sort TEXT NOT NULL DEFAULT '00000000000000000000000000000000'",
+                    "ALTER TABLE sourcecore_economy_transactions ADD COLUMN target_balance TEXT"))
     );
 
     private Migrations() {
