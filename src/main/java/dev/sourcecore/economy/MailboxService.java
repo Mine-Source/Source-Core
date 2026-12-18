@@ -27,6 +27,7 @@ import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.util.io.BukkitObjectInputStream;
 import org.bukkit.util.io.BukkitObjectOutputStream;
 
@@ -363,8 +364,7 @@ public final class MailboxService implements Listener, ItemDeliveryService {
                     + owner + " row=" + row.id() + " token=" + token + " reason=" + reason);
             return;
         }
-        Bukkit.getScheduler().runTaskLater(plugin,
-                () -> quarantineAfterSave(player, row, token, reason, attempt + 1), 20L);
+        scheduleLater(() -> quarantineAfterSave(player, row, token, reason, attempt + 1), 20L);
     }
 
     private void retryPersist(Player player, Row row, String token, int amount,
@@ -388,8 +388,7 @@ public final class MailboxService implements Listener, ItemDeliveryService {
         }
         if (attempt % 30 == 0) plugin.getLogger().warning("Mailbox delivery save is retrying; inventory remains locked. owner="
                 + player.getUniqueId() + " row=" + row.id());
-        Bukkit.getScheduler().runTaskLater(plugin,
-                () -> retryPersist(player, row, token, amount, rows, index, deliveredTotal, attempt + 1), 20L);
+        scheduleLater(() -> retryPersist(player, row, token, amount, rows, index, deliveredTotal, attempt + 1), 20L);
     }
 
     private void acknowledgeDelivery(Player player, Row row, String token, int amount,
@@ -432,8 +431,7 @@ public final class MailboxService implements Listener, ItemDeliveryService {
         }
         if (attempt % 30 == 1) plugin.getLogger().warning("Mailbox acknowledgement is retrying; inventory remains locked. owner="
                 + player.getUniqueId() + " row=" + row.id());
-        Bukkit.getScheduler().runTaskLater(plugin,
-                () -> acknowledgeDelivery(player, row, token, amount, rows, index, deliveredTotal, attempt), 20L);
+        scheduleLater(() -> acknowledgeDelivery(player, row, token, amount, rows, index, deliveredTotal, attempt), 20L);
     }
 
     private void retry(Player player, int attempt, Throwable failure) {
@@ -441,13 +439,23 @@ public final class MailboxService implements Listener, ItemDeliveryService {
             plugin.getLogger().warning("Mailbox recovery is waiting for storage; inventory remains protected. owner="
                     + player.getUniqueId() + " error=" + failure.getMessage());
         }
-        Bukkit.getScheduler().runTaskLater(plugin, () -> reconcile(player, attempt), 20L);
+        scheduleLater(() -> reconcile(player, attempt), 20L);
     }
 
     private void retryLoad(Player player, int delivered, int attempt, Throwable failure) {
         if (failure != null && attempt % 30 == 1) plugin.getLogger().warning(
                 "Mailbox pending-item query failed; rows remain untouched. owner=" + player.getUniqueId());
-        Bukkit.getScheduler().runTaskLater(plugin, () -> loadPending(player, delivered, attempt), 20L);
+        scheduleLater(() -> loadPending(player, delivered, attempt), 20L);
+    }
+
+
+    private void scheduleLater(Runnable action, long ticks) {
+        if (!plugin.isEnabled()) return;
+        try {
+            Bukkit.getScheduler().runTaskLater(plugin, action, Math.max(1L, ticks));
+        } catch (IllegalPluginAccessException ignored) {
+            // A storage callback may finish while SourceCore is shutting down.
+        }
     }
 
     private void finish(Player player, int delivered) {
@@ -655,7 +663,7 @@ public final class MailboxService implements Listener, ItemDeliveryService {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
-        Bukkit.getScheduler().runTaskLater(plugin, () -> deliver(event.getPlayer()), 1L);
+        scheduleLater(() -> deliver(event.getPlayer()), 1L);
     }
 
     /** Clears a quarantined claim after an administrator has reconciled the inventory/database state. */
