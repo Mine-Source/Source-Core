@@ -1889,6 +1889,12 @@ vault:
   unlocked: "<green>Unlocked vault page <white><page></white>."
   already-unlocked: "<yellow>Vault page <white><page></white> was already unlocked."
   save-error: "<red>This page could not be saved. Your previous stored data was preserved."
+  refuel-failed: "<red>Could not refuel minion: <detail>"
+  refueled: "<green>Fuel added: <white><hours></white> hours."
+  gui:
+    fuel-unlimited: "<gray>Fuel: <green>unlimited"
+    fuel-empty: "<gray>Fuel: <red>empty"
+    fuel-hours: "<gray>Fuel remaining: <white><hours> h"
   gui:
     unavailable: "<dark_gray>—"
     page-current: "<green>▶ Page <page>"
