@@ -160,6 +160,12 @@ permissions:
   sourcecore.audit:
     description: Consultar el registro administrativo y de seguridad
     default: op
+  sourcecore.cosmetics.use:
+    description: Consultar, comprar y equipar cosméticos propios
+    default: true
+  sourcecore.cosmetics.admin:
+    description: Recargar y administrar el catálogo de cosméticos
+    default: op
   sourcecore.admin:
     description: Todos los permisos administrativos de SourceCore
     default: op
@@ -174,6 +180,7 @@ permissions:
       sourcecore.cleanup: true
       sourcecore.alerts: true
       sourcecore.audit: true
+      sourcecore.cosmetics.admin: true
       sourcecore.warp.home.unlimited: true
       sourcecore.warp.back.use: true
       sourcecore.warp.spawn.set: true
