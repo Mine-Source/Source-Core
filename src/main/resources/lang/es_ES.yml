@@ -750,6 +750,9 @@ gui:
     removed: "<yellow><white><value></white> eliminado."
     text-prompt: "el valor a añadir"
   modules:
+    mob-stacking:
+      desc: "<gray>Apila mobs compatibles en una sola entidad lógica y conserva sus recompensas."
+      name: "<aqua>Apilado de mobs"
     afk:
       desc: "<gray>Detección de inactividad por marcas de tiempo, sin tareas por jugador."
       name: "<aqua>AFK"
