@@ -371,7 +371,7 @@ public final class PortalsModule implements Module {
                     try (ResultSet row = query.executeQuery()) {
                         if (!row.next()) return null;
                         BigDecimal destinationCost = new BigDecimal(row.getString(8) == null ? "0" : row.getString(8));
-                        if (destinationCost.signum() > 0) return null;
+                        if (destinationCost.signum() != 0) return null;
                         String visibility = row.getString(11) == null ? "PUBLIC" : row.getString(11);
                         if (!"PUBLIC".equalsIgnoreCase(visibility)) return null;
                         String required = row.getString(10);
@@ -390,7 +390,7 @@ public final class PortalsModule implements Module {
                     try (ResultSet row = query.executeQuery()) {
                         if (!row.next() || row.getInt(9) != 1 || row.getInt(10) != 1 || row.getInt(11) != 0) return null;
                         BigDecimal destinationCost = new BigDecimal(row.getString(8) == null ? "0" : row.getString(8));
-                        if (destinationCost.signum() > 0) return null;
+                        if (destinationCost.signum() != 0) return null;
                         return new Destination(row.getString(2), row.getDouble(3), row.getDouble(4), row.getDouble(5),
                                 row.getFloat(6), row.getFloat(7), row.getString(1), null);
                     }
