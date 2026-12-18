@@ -25,6 +25,12 @@ permissions:
   sourcecore.suggestions.manage:
     description: Cambiar el estado y responder sugerencias
     default: op
+  sourcecore.maintenance:
+    description: Activar y gestionar el modo mantenimiento
+    default: op
+  sourcecore.maintenance.bypass:
+    description: Entrar al servidor durante mantenimiento
+    default: op
   sourcecore.use:
     description: Acceso a /sourcecore help e info
     default: true
