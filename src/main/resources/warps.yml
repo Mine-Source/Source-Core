@@ -3,6 +3,11 @@
 spawn:
   # Ordered permission groups: sourcecore.warp.spawn.group.<group>
   group-priority: []
+back:
+  # Keep the newest N previous locations, including death and teleport origins.
+  history-size: 10
+  save-on-death: true
+  save-on-teleport: true
 player-warps:
   default-limit: 3
   default-public: true
