@@ -4,6 +4,11 @@ import dev.sourcecore.api.SourceCoreApi.EconomyOperationResult;
 import dev.sourcecore.api.SourceCoreApi.EconomyService;
 import dev.sourcecore.api.SourceCoreApi.CurrencyInfo;
 import dev.sourcecore.api.SourceCoreApi.EconomyTransaction;
+import dev.sourcecore.api.SourceCoreApi.EconomyPayment;
+import dev.sourcecore.api.EconomyAccounts;
+import dev.sourcecore.SourceCorePlugin;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 import dev.sourcecore.storage.Database;
 
 import java.math.BigDecimal;
@@ -12,6 +17,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.Comparator;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -20,10 +27,12 @@ import java.util.concurrent.CompletableFuture;
 /** Durable exact-decimal ledger. All writes use SourceCore's serialized SQLite transaction executor. */
 public final class EconomyLedger implements EconomyService {
     private static final String SYSTEM_ACCOUNT = "system:mint-burn";
+    private final SourceCorePlugin plugin;
     private final Database database;
     private final EconomyCurrencyRegistry currencies;
 
-    public EconomyLedger(Database database, EconomyCurrencyRegistry currencies) {
+    public EconomyLedger(SourceCorePlugin plugin, Database database, EconomyCurrencyRegistry currencies) {
+        this.plugin = java.util.Objects.requireNonNull(plugin, "plugin");
         this.database = java.util.Objects.requireNonNull(database, "database");
         this.currencies = java.util.Objects.requireNonNull(currencies, "currencies");
     }
@@ -135,55 +144,178 @@ public final class EconomyLedger implements EconomyService {
 
     private CompletableFuture<EconomyOperationResult> apply(String from, String to, CurrencyInfo currencyInfo,
             BigDecimal rawAmount, String operationId, String reason, String operationType) {
-        String currency = currencyInfo.id();
         BigDecimal amount = EconomyCurrencyRegistry.normalizeAmount(currencyInfo, rawAmount);
+        return database.transaction(connection -> applyInTransaction(connection, from, to, currencyInfo,
+                amount, operationId, reason, operationType, BigDecimal.ZERO, BigDecimal.ZERO));
+    }
+
+    @Override
+    public CompletableFuture<EconomyPayment> pay(String fromPlayerAccount, String toPlayerAccount,
+            String currencyId, BigDecimal rawAmount, String operationId, String rawReason) {
+        if (!Bukkit.isPrimaryThread()) {
+            throw new IllegalStateException("EconomyService.pay must be called from the server thread to snapshot permissions safely.");
+        }
+        String from = account(fromPlayerAccount);
+        String to = account(toPlayerAccount);
+        if (!from.startsWith("player:") || !to.startsWith("player:") || from.equals(to)) {
+            throw new IllegalArgumentException("Player payments require two different player accounts.");
+        }
+        UUID payerId;
+        try {
+            payerId = UUID.fromString(from.substring("player:".length()));
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalArgumentException("Invalid payer account UUID.", invalid);
+        }
+        Player payer = Bukkit.getPlayer(payerId);
+        UUID taxSubject = payer != null && payer.hasPermission("sourcecore.economy.tax.exempt") ? null : payerId;
+        CurrencyInfo currency = currencies.require(currencyId);
+        if (!currency.transferable()) throw new IllegalArgumentException("This currency is not transferable.");
+        BigDecimal amount = EconomyCurrencyRegistry.normalizeAmount(currency, rawAmount);
+        if (amount.compareTo(plugin.economyMinTransfer()) < 0) {
+            throw new IllegalArgumentException("Payment is below the configured minimum transfer.");
+        }
+        String opId = operation(operationId);
+        String transactionReason = reason(rawReason);
+        BigDecimal feePercent = plugin.economyTransferFeePercent();
+        BigDecimal fee = amount.multiply(feePercent).divide(BigDecimal.valueOf(100),
+                currency.decimals(), RoundingMode.HALF_UP).stripTrailingZeros();
+
         return database.transaction(connection -> {
+            // A replay is resolved from the original journal entry before current tax/fee policy is read.
             try (PreparedStatement existing = connection.prepareStatement(
-                    "SELECT from_account,to_account,currency_id,amount,reason,operation_type,fee,tax,legacy_id "
+                    "SELECT from_account,to_account,currency_id,amount,reason,operation_type,fee,tax "
                             + "FROM sourcecore_economy_transactions WHERE operation_id=?")) {
-                existing.setString(1, operationId);
+                existing.setString(1, opId);
                 try (ResultSet result = existing.executeQuery()) {
                     if (result.next()) {
                         boolean same = from.equals(result.getString(1)) && to.equals(result.getString(2))
-                                && currency.equals(result.getString(3))
+                                && currency.id().equals(result.getString(3))
                                 && amount.compareTo(new BigDecimal(result.getString(4))) == 0
-                                && reason.equals(result.getString(5))
-                                && operationType.equals(result.getString(6))
-                                && new BigDecimal(result.getString(7)).signum() == 0
-                                && new BigDecimal(result.getString(8)).signum() == 0
-                                && result.getString(9) == null;
-                        if (!same) throw new SQLException("Idempotency key reused for a different economy operation.");
-                        return EconomyOperationResult.ALREADY_APPLIED;
+                                && transactionReason.equals(result.getString(5))
+                                && "PAY".equals(result.getString(6));
+                        if (!same) throw new SQLException("Idempotency key reused for a different player payment.");
+                        BigDecimal priorFee = new BigDecimal(result.getString(7));
+                        BigDecimal priorTax = new BigDecimal(result.getString(8));
+                        return new EconomyPayment(EconomyOperationResult.ALREADY_APPLIED, amount,
+                                priorFee, priorTax, amount.add(priorFee).add(priorTax));
                     }
                 }
             }
 
-            if (!SYSTEM_ACCOUNT.equals(from)) {
-                BigDecimal current = readBalance(connection, from, currency);
-                if (current.compareTo(amount) < 0) return EconomyOperationResult.INSUFFICIENT_FUNDS;
-                writeBalance(connection, from, currency, current.subtract(amount));
-            }
-            if (!SYSTEM_ACCOUNT.equals(to)) {
-                BigDecimal current = readBalance(connection, to, currency);
-                writeBalance(connection, to, currency, current.add(amount));
-            }
-
-            try (PreparedStatement insert = connection.prepareStatement(
-                    "INSERT INTO sourcecore_economy_transactions"
-                            + "(operation_id,from_account,to_account,currency_id,amount,reason,created_at,operation_type)"
-                            + " VALUES(?,?,?,?,?,?,?,?)")) {
-                insert.setString(1, operationId);
-                insert.setString(2, from);
-                insert.setString(3, to);
-                insert.setString(4, currency);
-                insert.setString(5, amount.toPlainString());
-                insert.setString(6, reason);
-                insert.setLong(7, System.currentTimeMillis());
-                insert.setString(8, operationType);
-                insert.executeUpdate();
-            }
-            return EconomyOperationResult.APPLIED;
+            BigDecimal tax = computeTransferTax(connection, currency, amount, taxSubject);
+            BigDecimal cappedTax = tax.min(amount);
+            BigDecimal cappedFee = fee.min(amount.subtract(cappedTax));
+            EconomyOperationResult result = applyInTransaction(connection, from, to, currency, amount,
+                    opId, transactionReason, "PAY", cappedFee, cappedTax);
+            BigDecimal totalDebited = result == EconomyOperationResult.INSUFFICIENT_FUNDS
+                    ? BigDecimal.ZERO : amount.add(cappedFee).add(cappedTax);
+            return new EconomyPayment(result, amount, cappedFee, cappedTax, totalDebited);
         });
+    }
+
+    private BigDecimal computeTransferTax(java.sql.Connection connection, CurrencyInfo currency,
+            BigDecimal amount, UUID subject) throws SQLException {
+        if (subject == null || amount.signum() <= 0) return BigDecimal.ZERO;
+        try (PreparedStatement exemption = connection.prepareStatement(
+                "SELECT 1 FROM sourcecore_economy_tax_exemptions "
+                        + "WHERE subject IN (?, '*') AND kind IN ('TRANSFER', '*') LIMIT 1")) {
+            exemption.setString(1, subject.toString());
+            try (ResultSet result = exemption.executeQuery()) {
+                if (result.next()) return BigDecimal.ZERO;
+            }
+        }
+
+        record Bracket(BigDecimal minimum, BigDecimal rate) { }
+        List<Bracket> brackets = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT min_amount,rate FROM sourcecore_economy_tax_brackets "
+                        + "WHERE kind='TRANSFER' AND currency IN (?, '*')")) {
+            statement.setString(1, currency.id());
+            try (ResultSet rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    BigDecimal minimum = new BigDecimal(rows.getString(1));
+                    BigDecimal rate = new BigDecimal(rows.getString(2));
+                    if (minimum.signum() < 0 || rate.signum() < 0
+                            || rate.compareTo(BigDecimal.valueOf(100)) > 0) {
+                        throw new SQLException("Invalid persisted transfer tax bracket.");
+                    }
+                    brackets.add(new Bracket(minimum, rate));
+                }
+            }
+        }
+        brackets.sort(Comparator.comparing(Bracket::minimum));
+        BigDecimal tax = BigDecimal.ZERO;
+        for (int i = 0; i < brackets.size(); i++) {
+            BigDecimal lower = brackets.get(i).minimum();
+            if (amount.compareTo(lower) <= 0) break;
+            BigDecimal upper = i + 1 < brackets.size() ? brackets.get(i + 1).minimum() : amount;
+            if (upper.compareTo(lower) < 0) throw new SQLException("Transfer tax brackets are not ordered.");
+            BigDecimal slice = amount.min(upper).subtract(lower);
+            if (slice.signum() > 0) {
+                tax = tax.add(slice.multiply(brackets.get(i).rate())
+                        .divide(BigDecimal.valueOf(100), 12, RoundingMode.HALF_UP));
+            }
+        }
+        return tax.setScale(currency.decimals(), RoundingMode.HALF_UP).stripTrailingZeros();
+    }
+
+    private EconomyOperationResult applyInTransaction(java.sql.Connection connection, String from, String to,
+            CurrencyInfo currencyInfo, BigDecimal amount, String operationId, String reason, String operationType,
+            BigDecimal fee, BigDecimal tax) throws SQLException {
+        String currency = currencyInfo.id();
+        try (PreparedStatement existing = connection.prepareStatement(
+                "SELECT from_account,to_account,currency_id,amount,reason,operation_type,fee,tax,legacy_id "
+                        + "FROM sourcecore_economy_transactions WHERE operation_id=?")) {
+            existing.setString(1, operationId);
+            try (ResultSet result = existing.executeQuery()) {
+                if (result.next()) {
+                    boolean same = from.equals(result.getString(1)) && to.equals(result.getString(2))
+                            && currency.equals(result.getString(3))
+                            && amount.compareTo(new BigDecimal(result.getString(4))) == 0
+                            && reason.equals(result.getString(5))
+                            && operationType.equals(result.getString(6))
+                            && fee.compareTo(new BigDecimal(result.getString(7))) == 0
+                            && tax.compareTo(new BigDecimal(result.getString(8))) == 0
+                            && result.getString(9) == null;
+                    if (!same) throw new SQLException("Idempotency key reused for a different economy operation.");
+                    return EconomyOperationResult.ALREADY_APPLIED;
+                }
+            }
+        }
+
+        BigDecimal totalFees = fee.add(tax);
+        BigDecimal debit = amount.add(totalFees);
+        if (!SYSTEM_ACCOUNT.equals(from)) {
+            BigDecimal current = readBalance(connection, from, currency);
+            if (current.compareTo(debit) < 0) return EconomyOperationResult.INSUFFICIENT_FUNDS;
+            writeBalance(connection, from, currency, current.subtract(debit));
+        }
+        if (!SYSTEM_ACCOUNT.equals(to)) {
+            BigDecimal current = readBalance(connection, to, currency);
+            writeBalance(connection, to, currency, current.add(amount));
+        }
+        if (totalFees.signum() > 0) {
+            BigDecimal current = readBalance(connection, EconomyAccounts.treasury(), currency);
+            writeBalance(connection, EconomyAccounts.treasury(), currency, current.add(totalFees));
+        }
+
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT INTO sourcecore_economy_transactions"
+                        + "(operation_id,from_account,to_account,currency_id,amount,reason,created_at,operation_type,fee,tax)"
+                        + " VALUES(?,?,?,?,?,?,?,?,?,?)")) {
+            insert.setString(1, operationId);
+            insert.setString(2, from);
+            insert.setString(3, to);
+            insert.setString(4, currency);
+            insert.setString(5, amount.toPlainString());
+            insert.setString(6, reason);
+            insert.setLong(7, System.currentTimeMillis());
+            insert.setString(8, operationType);
+            insert.setString(9, fee.toPlainString());
+            insert.setString(10, tax.toPlainString());
+            insert.executeUpdate();
+        }
+        return EconomyOperationResult.APPLIED;
     }
 
     private static BigDecimal readBalance(java.sql.Connection connection, String account, String currency)
