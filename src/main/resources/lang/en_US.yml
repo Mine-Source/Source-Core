@@ -43,6 +43,9 @@ cleanup:
   too-many: "<red>The preview exceeds the safe limit of <white><limit></white> entities. Narrow the selection or split the cleanup."
   preview-limit: "<yellow>Preview stopped at the safety limit: <white><limit></white> candidates or <white><scanned></white> scanned entities. Narrow the area or categories and preview again."
 commands:
+  minion:
+    description: "Manage virtual minions and collect their production."
+    usage: "/minion [place|list|pause|resume|collect|upgrade|remove|help]"
   afk:
     description: "Toggles your AFK status."
     usage: "/afk"
