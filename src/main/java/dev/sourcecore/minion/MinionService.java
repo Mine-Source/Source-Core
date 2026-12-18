@@ -356,7 +356,7 @@ public final class MinionService {
             CompletableFuture<Integer> chain = CompletableFuture.completedFuture(0);
             for (Collection collection : pending) {
                 chain = chain.thenCompose(count -> enqueueOnMain(collection.owner(), collection.material(),
-                        collection.amount(), "minion-collection-recovery", collection.collectionId())
+                        collection.amount(), "minion-collection", collection.collectionId())
                         .thenCompose(ignored -> markCollectionCompleted(collection.collectionId()))
                         .thenApply(ignored -> count + 1)
                         .exceptionally(failure -> {
