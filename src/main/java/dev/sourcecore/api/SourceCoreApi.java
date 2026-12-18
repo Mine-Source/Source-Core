@@ -160,6 +160,9 @@ public interface SourceCoreApi {
                           BigDecimal tax, BigDecimal totalDebited) {
     }
 
+    record EconomyTopBalance(String accountId, String playerName, BigDecimal balance) {
+    }
+
     interface EconomyService {
         Collection<CurrencyInfo> currencies();
 
@@ -174,6 +177,11 @@ public interface SourceCoreApi {
         /** Newest-first journal entries touching the account. Limit is clamped to 1-100. */
         CompletableFuture<List<EconomyTransaction>> history(String accountId, String currencyId,
                 int limit, long beforeId);
+
+        CompletableFuture<List<EconomyTopBalance>> topBalances(String currencyId, int limit);
+
+        CompletableFuture<EconomyOperationResult> setBalance(String accountId, String currencyId,
+                BigDecimal targetBalance, String operationId, String actor, String reason);
 
         /** Atomic account-to-account transfer. The internal mint/burn account is not a valid endpoint. */
         CompletableFuture<EconomyOperationResult> transfer(String fromAccount, String toAccount,
