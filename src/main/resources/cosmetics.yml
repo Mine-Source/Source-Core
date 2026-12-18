@@ -1,0 +1,67 @@
+# Shared SourceCore cosmetics catalog. Values use MiniMessage where applicable.
+currency: coins
+auto-equip-after-purchase: true
+catalog:
+  prefix:
+    adventurer:
+      display: "Aventurero"
+      value: "<gold>[Aventurero]</gold> "
+      price: "500"
+      icon: NAME_TAG
+    veteran:
+      display: "Veterano"
+      value: "<dark_aqua>[Veterano]</dark_aqua> "
+      price: "1500"
+      icon: NAME_TAG
+  tag:
+    friendly:
+      display: "Amigable"
+      value: "<green>[Amigable]</green>"
+      price: "350"
+      icon: OAK_SIGN
+    builder:
+      display: "Constructor"
+      value: "<yellow>[Constructor]</yellow>"
+      price: "750"
+      icon: OAK_SIGN
+  namecolor:
+    aqua:
+      display: "Aqua"
+      value: "<aqua>"
+      price: "250"
+      icon: LIGHT_BLUE_DYE
+    gold:
+      display: "Oro"
+      value: "<gold>"
+      price: "500"
+      icon: GOLD_INGOT
+  chatcolor:
+    green:
+      display: "Verde"
+      value: "&a"
+      price: "250"
+      icon: GREEN_DYE
+    light_purple:
+      display: "Rosa"
+      value: "&d"
+      price: "250"
+      icon: PINK_DYE
+  joinmsg:
+    welcome:
+      display: "Bienvenida clásica"
+      value: "<green>¡<player> ha llegado al servidor!</green>"
+      price: "1000"
+      icon: OAK_DOOR
+  quitmsg:
+    farewell:
+      display: "Despedida clásica"
+      value: "<gray><player> ha salido del servidor.</gray>"
+      price: "1000"
+      icon: IRON_DOOR
+  jointitle:
+    welcome:
+      display: "Título de bienvenida"
+      value: "<gold>¡Bienvenido!</gold>"
+      subtitle: "<gray>Disfruta tu estancia</gray>"
+      price: "1200"
+      icon: ENCHANTED_BOOK
