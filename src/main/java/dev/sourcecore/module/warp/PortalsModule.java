@@ -664,6 +664,13 @@ public final class PortalsModule implements Module {
                 }
             }
             if (update) {
+                try (PreparedStatement exists = connection.prepareStatement(
+                        "SELECT 1 FROM sourcecore_warp_portals WHERE lower(name)=?")) {
+                    exists.setString(1, key(portal.name()));
+                    try (ResultSet row = exists.executeQuery()) {
+                        if (!row.next()) throw new SQLException("Portal no longer exists.");
+                    }
+                }
                 try (PreparedStatement pending = connection.prepareStatement(
                         "SELECT 1 FROM sourcecore_warp_payment_operations WHERE target_type='PORTAL' AND warp_name=? "
                                 + "AND state NOT IN ('SETTLED','REFUNDED') LIMIT 1")) {
