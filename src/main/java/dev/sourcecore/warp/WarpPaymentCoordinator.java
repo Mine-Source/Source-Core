@@ -371,21 +371,23 @@ public final class WarpPaymentCoordinator {
                 }
             }
             String earningsCurrency;
+            String warpId;
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT owner_uuid,earnings_currency FROM sourcecore_warp_player_warps WHERE name_key=?")) {
+                    "SELECT id,owner_uuid,earnings_currency FROM sourcecore_warp_player_warps WHERE name_key=?")) {
                 query.setString(1, operation.warp());
                 try (ResultSet row = query.executeQuery()) {
                     if (!row.next()) throw new SQLException("Paid player warp no longer exists; earnings need manual reconciliation.");
-                    if (!beneficiaryOwner.toString().equals(row.getString(1))) {
+                    warpId = row.getString(1);
+                    if (!beneficiaryOwner.toString().equals(row.getString(2))) {
                         throw new SQLException("Player-warp owner changed before payment statistics were applied.");
                     }
-                    earningsCurrency = row.getString(2);
+                    earningsCurrency = row.getString(3);
                 }
             }
             BigDecimal currentEarnings = BigDecimal.ZERO;
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT amount FROM sourcecore_warp_player_earnings WHERE warp_id=? AND currency=?")) {
-                query.setString(1, "player-warp:" + operation.warp());
+                query.setString(1, warpId);
                 query.setString(2, operation.currency());
                 try (ResultSet row = query.executeQuery()) {
                     if (row.next()) currentEarnings = new BigDecimal(row.getString(1));
@@ -395,7 +397,7 @@ public final class WarpPaymentCoordinator {
             try (PreparedStatement update = connection.prepareStatement(
                     "INSERT INTO sourcecore_warp_player_earnings(warp_id,currency,amount) VALUES(?,?,?) "
                             + "ON CONFLICT(warp_id,currency) DO UPDATE SET amount=excluded.amount")) {
-                update.setString(1, "player-warp:" + operation.warp());
+                update.setString(1, warpId);
                 update.setString(2, operation.currency());
                 update.setString(3, next.toPlainString());
                 update.executeUpdate();
