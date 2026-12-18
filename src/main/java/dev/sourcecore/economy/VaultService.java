@@ -195,23 +195,26 @@ public final class VaultService {
                     return CompletableFuture.failedFuture(new IllegalStateException("insufficient-funds"));
                 }
                 return plugin.database().transaction(connection -> {
-                    try (var insert = connection.prepareStatement(
+                    int inserted;
+                    try (var statement = connection.prepareStatement(
                             "INSERT OR IGNORE INTO sourcecore_economy_vault_pages(owner,page,ts) VALUES(?,?,?)")) {
-                        insert.setString(1, owner.toString());
-                        insert.setInt(2, page);
-                        insert.setLong(3, System.currentTimeMillis());
-                        insert.executeUpdate();
+                        statement.setString(1, owner.toString());
+                        statement.setInt(2, page);
+                        statement.setLong(3, System.currentTimeMillis());
+                        inserted = statement.executeUpdate();
                     }
-                    try (var audit = connection.prepareStatement(
-                            "INSERT INTO sourcecore_economy_audit(created_at,actor,action,target,detail) VALUES(?,?,?,?,?)")) {
-                        audit.setLong(1, System.currentTimeMillis());
-                        audit.setString(2, actor.trim());
-                        audit.setString(3, "personal-vault.unlock");
-                        audit.setString(4, owner.toString());
-                        audit.setString(5, "page=" + page + (configuredFree ? " free" : ""));
-                        audit.executeUpdate();
+                    if (inserted == 1) {
+                        try (var audit = connection.prepareStatement(
+                                "INSERT INTO sourcecore_economy_audit(created_at,actor,action,target,detail) VALUES(?,?,?,?,?)")) {
+                            audit.setLong(1, System.currentTimeMillis());
+                            audit.setString(2, actor.trim());
+                            audit.setString(3, "personal-vault.unlock");
+                            audit.setString(4, owner.toString());
+                            audit.setString(5, "page=" + page + (configuredFree ? " free" : ""));
+                            audit.executeUpdate();
+                        }
                     }
-                    return true;
+                    return inserted == 1;
                 });
             });
         });
