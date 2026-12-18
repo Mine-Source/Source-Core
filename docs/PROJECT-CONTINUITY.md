@@ -490,3 +490,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - MinionModule publishes its active MinionService through the owner-scoped ServiceRegistry using owner ID minions. The module manager's owner cleanup removes the provider on stop/failure.
 - This is internal SourceCore module discovery, not yet a versioned external plugin API.
 - No tests/builds/simulations run.
+
+## Resume checkpoint — 2026-12-18 — minion consistency and bounded history
+
+- Code head before this entry: 7010f8e99a55fc8c600581275452c41a68c0c371. Re-fetch branch ref before any next write.
+- Batched production revalidates amount, interval, fuel expiry, processed-cycle counter and next due timestamp inside the same SQLite transaction. Concurrent upgrade/refuel/pause/resume causes a safe no-op and fresh retry, not stale output or schedule drift.
+- Per-minion cycle journals retain the latest 1,000 terminal rows; PREPARED legacy deliveries are never pruned. Removing a minion deletes terminal cycle rows only after checking pending operation journals.
+- Initial storage display is clamped consistently with the database value. No builds/tests/simulations run.
