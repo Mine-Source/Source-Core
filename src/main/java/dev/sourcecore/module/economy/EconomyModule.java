@@ -11,6 +11,11 @@ import dev.sourcecore.lang.Messenger;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.player.PlayerJoinEvent;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -19,7 +24,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /** First migrated player-facing economy commands. Domain services are added to this module incrementally. */
-public final class EconomyModule implements Module {
+public final class EconomyModule implements Module, Listener {
     private final SourceCorePlugin plugin;
     private final List<SimpleCommand> commands = new ArrayList<>();
 
@@ -34,6 +39,7 @@ public final class EconomyModule implements Module {
 
     @Override
     public void enable() {
+        Bukkit.getPluginManager().registerEvents(this, plugin);
         commands.clear();
         commands.add(new BalanceCommand(plugin));
         commands.add(new PayCommand(plugin));
@@ -44,7 +50,19 @@ public final class EconomyModule implements Module {
 
     @Override
     public void disable() {
+        HandlerList.unregisterAll(this);
         commands.clear();
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        plugin.api().economy().initializePlayer(event.getPlayer().getUniqueId())
+                .whenComplete((ignored, failure) -> {
+                    if (failure != null) {
+                        plugin.getLogger().warning("Could not initialize economy accounts for "
+                                + event.getPlayer().getUniqueId() + ": " + failure.getMessage());
+                    }
+                });
     }
 
     private static Player onlineTarget(CommandSender sender, String name) {
