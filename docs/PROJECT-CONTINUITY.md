@@ -850,3 +850,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - If an earlier homes-only import exists but its source fingerprint changed, the expanded migration refuses to replay and requires manual reconciliation.
 - Current expanded migration includes warp metadata, favorites, ratings, daily visits, portal settings/commands, teleport preferences/ignores, activity, usage counters and back history.
 - No build/tests/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-18 — server warp enforcement
+
+- Code head before this checkpoint: 18c8d4de07ff02d6eda3ef2ac52f1d132747440f; completion-aware teleport API and docs commits follow.
+- Server warp runtime now enforces imported visibility, custom permission, per-player cooldown and max-use rules. Usage/visit counts are reserved transactionally and rolled back if the safe landing/teleport fails.
+- HomeService exposes a completion-aware safe teleport future; existing callers keep the original boolean "accepted" API.
+- Paid server warps are denied fail-closed until the escrow payment workflow is implemented; they cannot be used for free.
+- No tests/builds/simulations/merge performed.
