@@ -459,23 +459,23 @@ public final class HomeService {
      * Shared safe teleport entry point for other SourceCore modules. Destination chunks are loaded asynchronously,
      * and the same bounded landing search/teleport lock is used for homes, warps and random teleport.
      */
-    public void teleportLocation(Player player, Location target, String permission, String auditAction, String label) {
+    public boolean teleportLocation(Player player, Location target, String permission, String auditAction, String label) {
         if (player == null || target == null || target.getWorld() == null || !player.isOnline()
-                || !plugin.modules().isActive("homes")) return;
+                || !plugin.modules().isActive("homes")) return false;
         if (!player.hasPermission(permission)) {
             plugin.messenger().error(player, "errors.no-permission");
-            return;
+            return false;
         }
         World world = target.getWorld();
         boolean allowCrossWorld = plugin.configs().get("warps.yml").getBoolean("homes.teleport.allow-cross-world", true);
         if (!allowCrossWorld && !player.getWorld().equals(world)) {
             plugin.messenger().error(player, "homes.cross-world-disabled");
-            return;
+            return false;
         }
         UUID playerId = player.getUniqueId();
         if (!teleporting.add(playerId)) {
             plugin.messenger().error(player, "homes.teleport-pending");
-            return;
+            return false;
         }
         Location destination = target.clone();
         int chunkX = destination.getBlockX() >> 4;
@@ -507,6 +507,7 @@ public final class HomeService {
                 plugin.messenger().error(player, "homes.teleport-failed");
             }
         }));
+        return true;
     }
 
     /** Returns a safe landing spot only when its chunk is already loaded; never loads terrain. */
