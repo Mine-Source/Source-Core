@@ -72,6 +72,7 @@ public final class ChatFilterModule implements Module, Listener {
 
     @Override
     public void disable() {
+        enabled = false;
         if (bypassRefreshTask != null) {
             bypassRefreshTask.cancel();
             bypassRefreshTask = null;
