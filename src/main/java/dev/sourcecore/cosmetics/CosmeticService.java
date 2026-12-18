@@ -42,7 +42,7 @@ import java.util.logging.Level;
  */
 public final class CosmeticService implements Listener {
     public enum Type {
-        PREFIX, TAG, NAMECOLOR, CHATCOLOR, JOINMSG, QUITMSG, JOINTITLE, GLOW
+        PREFIX, TAG, NAMECOLOR, CHATCOLOR, JOINMSG, QUITMSG, JOINTITLE, GLOW, PARTICLE, ARROWTRAIL
     }
 
     public record Item(Type type, String id, String display, String value, String subtitle,
