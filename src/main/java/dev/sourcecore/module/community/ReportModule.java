@@ -190,12 +190,13 @@ public final class ReportModule implements Module {
             catch (NumberFormatException invalid) { sender.sendMessage(Component.text("ID inválido.", NamedTextColor.RED)); return; }
             if (id <= 0) { sender.sendMessage(Component.text("ID inválido.", NamedTextColor.RED)); return; }
             String actor = sender instanceof Player player ? player.getUniqueId().toString() : null;
+            String actorName = sender.getName();
             plugin.database().transaction(connection -> {
                 try (PreparedStatement update = connection.prepareStatement(
                         "UPDATE sourcecore_reports SET status='IN_REVIEW',assigned_uuid=?,assigned_name=?,updated_at=? "
                                 + "WHERE id=? AND status IN ('OPEN','IN_REVIEW') AND (assigned_uuid IS NULL OR assigned_uuid=?)")) {
                     update.setString(1, actor);
-                    update.setString(2, sender.getName());
+                    update.setString(2, actorName);
                     update.setLong(3, System.currentTimeMillis());
                     update.setLong(4, id);
                     update.setString(5, actor);
