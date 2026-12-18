@@ -343,6 +343,9 @@ gui:
       name: "<red>Excluded worlds"
       lore: "<gray>Excluded worlds: <white><count>\n<yellow>Select to toggle."
   homes:
+    create:
+      name: "<green>Create home"
+      lore: "<gray>Save your current location."
     confirm-delete:
       title: "<dark_red>Delete home <name>?"
       info:
