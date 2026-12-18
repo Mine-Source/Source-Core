@@ -138,8 +138,8 @@ Full feature parity is still pending. Cosmetics and Games have not yet been migr
 ## Partial domain slices implemented in PR #21
 
 - **Warp:** shared safe teleport pipeline, homes/back/spawn/TPA, public server warps, player-owned public/private warps and bounded RTP.
-- **Admin/community:** shared audit journal, reports with claim/view/resolve, HelpOP ticket threads, suggestions/voting, private player notes and persistent maintenance countdown/bypass.
-- **Chat:** private messaging/reply, persistent ignore, staff chat, explicit global/trade/help/staff channels and offline mail with retention.
+- **Admin/community:** shared audit journal, reports with claim/view/resolve, HelpOP ticket threads/transcripts, suggestions/voting, private player notes, persistent maintenance countdown/bypass, and native per-world gamerule editing including `playersSleepingPercentage`.
+- **Chat:** private messaging/reply, persistent ignore, staff chat, explicit global/trade/help/staff channels, offline mail with retention, and configurable normal-chat filters/anti-spam.
 - These are intentionally documented as partial migrations. They do not establish full feature parity with the original repositories.
 
 ## Optional PlaceholderAPI bridge
