@@ -2,6 +2,7 @@ package dev.sourcecore.economy;
 
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.lang.Messenger;
+import dev.sourcecore.api.SourceCoreApi.ItemDeliveryService;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Entity;
@@ -53,7 +54,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Durable mailbox delivery. Inventory stacks are tagged and saved before a database claim is acknowledged;
  * interrupted claims are reconciled against those tags before any pending item can be delivered again.
  */
-public final class MailboxService implements Listener {
+public final class MailboxService implements Listener, ItemDeliveryService {
     private static final int MAX_ROWS_PER_PASS = 200;
     private static final int MAX_ITEM_BYTES = 1_048_576;
     private final SourceCorePlugin plugin;
@@ -65,6 +66,16 @@ public final class MailboxService implements Listener {
     public MailboxService(SourceCorePlugin plugin) {
         this.plugin = plugin;
         this.deliveryKey = new NamespacedKey(plugin, "mailbox-delivery");
+    }
+
+    @Override
+    public boolean isAvailable() {
+        return plugin.isEnabled();
+    }
+
+    @Override
+    public CompletableFuture<Void> enqueue(UUID owner, ItemStack template, int amount, String source, String operationId) {
+        return add(owner, template, amount, source, operationId);
     }
 
     public CompletableFuture<Void> add(UUID owner, ItemStack template, int amount, String source, String operationId) {
@@ -136,6 +147,7 @@ public final class MailboxService implements Listener {
         }
     }
 
+    @Override
     public CompletableFuture<Integer> pendingCount(UUID owner) {
         return plugin.database().supply(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(
