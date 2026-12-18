@@ -293,7 +293,6 @@ public final class HomeService {
             plugin.messenger().error(player, "homes.teleport-pending");
             return;
         }
-        Location origin = player.getLocation().clone();
         Location target = new Location(world, home.x(), home.y(), home.z(), home.yaw(), home.pitch());
         int chunkX = target.getBlockX() >> 4;
         int chunkZ = target.getBlockZ() >> 4;
