@@ -87,6 +87,8 @@ public final class PlayerWarpsModule implements Module {
             }
             createCooldowns.put(player.getUniqueId(), now);
             Location location = player.getLocation().clone();
+            UUID ownerId = player.getUniqueId();
+            String ownerName = player.getName();
             String id = UUID.randomUUID().toString();
             int limit = Math.max(1, Math.min(100, plugin.configs().get("warps.yml").getInt("player-warps.default-limit", 3)));
             for (int tier = limit + 1; tier <= 100; tier++) {
@@ -98,7 +100,7 @@ public final class PlayerWarpsModule implements Module {
             plugin.database().transaction(connection -> {
                 try (PreparedStatement count = connection.prepareStatement(
                         "SELECT COUNT(*) FROM sourcecore_warp_player_warps WHERE owner_uuid=?")) {
-                    count.setString(1, player.getUniqueId().toString());
+                    count.setString(1, ownerId.toString());
                     try (ResultSet rows = count.executeQuery()) {
                         if (rows.next() && rows.getInt(1) >= max) return -1;
                     }
@@ -112,8 +114,8 @@ public final class PlayerWarpsModule implements Module {
                         "INSERT INTO sourcecore_warp_player_warps(id,owner_uuid,owner_name,name,name_key,world,x,y,z,yaw,pitch,is_public,created_at,updated_at) "
                                 + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
                     insert.setString(1, id);
-                    insert.setString(2, player.getUniqueId().toString());
-                    insert.setString(3, player.getName());
+                    insert.setString(2, ownerId.toString());
+                    insert.setString(3, ownerName);
                     insert.setString(4, name);
                     insert.setString(5, key);
                     insert.setString(6, location.getWorld().getUID().toString());
@@ -148,7 +150,9 @@ public final class PlayerWarpsModule implements Module {
 
         private void visit(Player player, String rawName) {
             String key = normalize(rawName);
+            UUID visitorId = player.getUniqueId();
             plugin.database().transaction(connection -> {
+                HomeService.Home found;
                 try (PreparedStatement query = connection.prepareStatement(
                         "SELECT id,owner_uuid,name,world,x,y,z,yaw,pitch,created_at,is_public "
                                 + "FROM sourcecore_warp_player_warps WHERE name_key=?")) {
@@ -156,20 +160,21 @@ public final class PlayerWarpsModule implements Module {
                     try (ResultSet row = query.executeQuery()) {
                         if (!row.next()) return null;
                         String owner = row.getString(2);
-                        boolean own = owner.equals(player.getUniqueId().toString());
+                        boolean own = owner.equals(visitorId.toString());
                         if (!own && row.getInt(11) != 1) return null;
-                        try (PreparedStatement update = connection.prepareStatement(
-                                "UPDATE sourcecore_warp_player_warps SET visits=visits+1,updated_at=? WHERE id=?")) {
-                            update.setLong(1, System.currentTimeMillis());
-                            update.setString(2, row.getString(1));
-                            update.executeUpdate();
-                        }
-                        return new HomeService.Home("player-warp:" + row.getString(1), UUID.fromString(owner),
+                        found = new HomeService.Home("player-warp:" + row.getString(1), UUID.fromString(owner),
                                 row.getString(3), row.getString(4), row.getDouble(5), row.getDouble(6),
                                 row.getDouble(7), row.getFloat(8), row.getFloat(9), "", "ENDER_PEARL",
                                 false, row.getLong(10));
                     }
                 }
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE sourcecore_warp_player_warps SET visits=visits+1,updated_at=? WHERE id=?")) {
+                    update.setLong(1, System.currentTimeMillis());
+                    update.setString(2, found.id().substring("player-warp:".length()));
+                    update.executeUpdate();
+                }
+                return found;
             }).whenComplete((warp, failure) -> plugin.runSync(() -> {
                 if (failure != null) player.sendMessage(Component.text("No se pudo consultar el player warp.", NamedTextColor.RED));
                 else if (warp == null) player.sendMessage(Component.text("Ese player warp no existe o es privado.", NamedTextColor.RED));
@@ -187,12 +192,14 @@ public final class PlayerWarpsModule implements Module {
                 return;
             }
             String key = normalize(args[1]);
+            UUID ownerId = player.getUniqueId();
+            boolean admin = player.hasPermission("sourcecore.warp.playerwarp.admin");
             plugin.database().transaction(connection -> {
                 try (PreparedStatement delete = connection.prepareStatement(
                         "DELETE FROM sourcecore_warp_player_warps WHERE name_key=? AND (owner_uuid=? OR ?)")) {
                     delete.setString(1, key);
-                    delete.setString(2, player.getUniqueId().toString());
-                    delete.setBoolean(3, player.hasPermission("sourcecore.warp.playerwarp.admin"));
+                    delete.setString(2, ownerId.toString());
+                    delete.setBoolean(3, admin);
                     return delete.executeUpdate();
                 }
             }).whenComplete((deleted, failure) -> plugin.runSync(() -> {
@@ -212,13 +219,14 @@ public final class PlayerWarpsModule implements Module {
                 return;
             }
             String key = normalize(args[1]);
+            UUID ownerId = player.getUniqueId();
             plugin.database().transaction(connection -> {
                 try (PreparedStatement update = connection.prepareStatement(
                         "UPDATE sourcecore_warp_player_warps SET is_public=?,updated_at=? WHERE name_key=? AND owner_uuid=?")) {
                     update.setInt(1, makePublic ? 1 : 0);
                     update.setLong(2, System.currentTimeMillis());
                     update.setString(3, key);
-                    update.setString(4, player.getUniqueId().toString());
+                    update.setString(4, ownerId.toString());
                     return update.executeUpdate();
                 }
             }).whenComplete((updated, failure) -> plugin.runSync(() -> {
@@ -229,11 +237,12 @@ public final class PlayerWarpsModule implements Module {
         }
 
         private void listOwn(Player player) {
+            UUID ownerId = player.getUniqueId();
             plugin.database().supply(connection -> {
                 List<String> names = new ArrayList<>();
                 try (PreparedStatement query = connection.prepareStatement(
                         "SELECT name,is_public,visits FROM sourcecore_warp_player_warps WHERE owner_uuid=? ORDER BY created_at DESC LIMIT 100")) {
-                    query.setString(1, player.getUniqueId().toString());
+                    query.setString(1, ownerId.toString());
                     try (ResultSet rows = query.executeQuery()) {
                         while (rows.next()) names.add(rows.getString(1) + " [" + (rows.getInt(2) == 1 ? "público" : "privado")
                                 + ", visitas=" + rows.getLong(3) + "]");
