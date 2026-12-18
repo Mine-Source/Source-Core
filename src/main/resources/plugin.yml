@@ -85,6 +85,12 @@ permissions:
   sourcecore.warp.warp.admin:
     description: Crear y eliminar warps públicos
     default: op
+  sourcecore.warp.rtp.use:
+    description: Usar teletransporte aleatorio
+    default: true
+  sourcecore.warp.rtp.bypass:
+    description: Ignorar el cooldown de RTP
+    default: op
   sourcecore.warp.back.use:
     description: Volver a tu ubicación anterior
     default: true
