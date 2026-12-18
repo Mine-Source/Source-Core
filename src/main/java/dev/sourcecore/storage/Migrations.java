@@ -142,7 +142,46 @@ public final class Migrations {
                     "ALTER TABLE sourcecore_economy_transactions ADD COLUMN target_balance TEXT")),
             new Migration(11, List.of(
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_top "
-                            + "ON sourcecore_economy_accounts(currency_id,balance_sort DESC,account_id)"))
+                            + "ON sourcecore_economy_accounts(currency_id,balance_sort DESC,account_id)")),
+            new Migration(12, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_economy_pending_items ("
+                            + "id INTEGER PRIMARY KEY AUTOINCREMENT,owner TEXT,item_data TEXT,amount INTEGER,"
+                            + "source TEXT,ts INTEGER,delivery_key TEXT,claim_token TEXT,"
+                            + "claim_amount INTEGER NOT NULL DEFAULT 0,claim_baseline INTEGER NOT NULL DEFAULT 0,"
+                            + "claimed_at INTEGER NOT NULL DEFAULT 0)",
+                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_sourcecore_economy_pending_delivery "
+                            + "ON sourcecore_economy_pending_items(delivery_key) WHERE delivery_key IS NOT NULL",
+                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_sourcecore_economy_pending_claim "
+                            + "ON sourcecore_economy_pending_items(claim_token) WHERE claim_token IS NOT NULL",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_pending_owner "
+                            + "ON sourcecore_economy_pending_items(owner)",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_economy_mailbox_receipts ("
+                            + "operation_id TEXT PRIMARY KEY,owner TEXT NOT NULL,payload_hash TEXT NOT NULL,"
+                            + "amount INTEGER NOT NULL,source TEXT NOT NULL,created INTEGER NOT NULL)",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_economy_item_operations ("
+                            + "operation_id TEXT PRIMARY KEY,owner TEXT NOT NULL,payload_hash TEXT NOT NULL,"
+                            + "amount INTEGER NOT NULL,baseline INTEGER NOT NULL,source TEXT NOT NULL,"
+                            + "state TEXT NOT NULL,created INTEGER NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_item_operations "
+                            + "ON sourcecore_economy_item_operations(owner,state)",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_economy_analytics ("
+                            + "ts INTEGER NOT NULL,currency TEXT NOT NULL,supply TEXT,players TEXT,banks TEXT,"
+                            + "companies TEXT,treasury TEXT,escrow TEXT,tx_count INTEGER,tx_volume TEXT,accounts INTEGER,"
+                            + "PRIMARY KEY(ts,currency))",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_economy_alerts ("
+                            + "id INTEGER PRIMARY KEY AUTOINCREMENT,ts INTEGER,level TEXT,kind TEXT,"
+                            + "message TEXT,ack INTEGER DEFAULT 0)",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_economy_notifications ("
+                            + "id INTEGER PRIMARY KEY AUTOINCREMENT,uuid TEXT,ts INTEGER,key TEXT,args TEXT)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_notifications_uuid "
+                            + "ON sourcecore_economy_notifications(uuid)")),
+            new Migration(13, List.of(
+                    "ALTER TABLE sourcecore_economy_imports ADD COLUMN pending_items INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_economy_imports ADD COLUMN mailbox_receipts INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_economy_imports ADD COLUMN item_operations INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_economy_imports ADD COLUMN analytics INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_economy_imports ADD COLUMN alerts INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_economy_imports ADD COLUMN notifications INTEGER NOT NULL DEFAULT 0"))
     );
 
     private Migrations() {
