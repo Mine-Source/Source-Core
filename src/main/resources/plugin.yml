@@ -37,6 +37,12 @@ permissions:
   sourcecore.economy.bank.admin:
     description: Administrar cuentas bancarias
     default: op
+  sourcecore.economy.vault.use:
+    description: Abrir y administrar la bóveda personal
+    default: true
+  sourcecore.economy.vault.admin:
+    description: Consultar y desbloquear gratuitamente bóvedas de otros jugadores
+    default: op
   sourcecore.admin:
     description: Todos los permisos administrativos de SourceCore
     default: op
@@ -89,6 +95,7 @@ permissions:
       sourcecore.whois: true
       sourcecore.economy.admin: true
       sourcecore.economy.others: true
+      sourcecore.economy.vault.admin: true
   sourcecore.setup:
     description: Asistente de configuración
     default: op
