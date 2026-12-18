@@ -236,7 +236,11 @@ public final class PortalsModule implements Module {
                 player.sendActionBar(Component.text("El precio del portal es inválido.", NamedTextColor.RED));
                 return;
             }
-            if (cost.signum() < 0) { inFlight.remove(cooldownKey); return; }
+            if (cost.signum() < 0 || cost.compareTo(new BigDecimal("1000000000000")) > 0) {
+                inFlight.remove(cooldownKey);
+                player.sendActionBar(Component.text("El precio del portal está fuera de rango.", NamedTextColor.RED));
+                return;
+            }
             if (cost.signum() == 0) {
                 teleport(player, portal, target, world, homes, null);
                 return;
