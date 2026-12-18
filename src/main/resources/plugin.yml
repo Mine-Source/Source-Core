@@ -118,6 +118,12 @@ permissions:
   sourcecore.warp.payment.admin:
     description: Revisar y resolver pagos de warps interrumpidos
     default: op
+  sourcecore.warp.portal.use:
+    description: Usar portales regionales de SourceCore
+    default: true
+  sourcecore.warp.portal.admin:
+    description: Crear y administrar portales regionales
+    default: op
   sourcecore.warp.rtp.use:
     description: Usar teletransporte aleatorio
     default: true
