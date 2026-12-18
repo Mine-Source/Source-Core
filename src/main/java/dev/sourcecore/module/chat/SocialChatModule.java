@@ -13,6 +13,7 @@ import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -32,6 +33,7 @@ public final class SocialChatModule implements Module, Listener {
     private final Map<UUID, UUID> replies = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastMessage = new ConcurrentHashMap<>();
     private final Map<UUID, String> selectedChannels = new ConcurrentHashMap<>();
+    private BukkitTask mailPruneTask;
 
     public SocialChatModule(SourceCorePlugin plugin) { this.plugin = plugin; }
 
@@ -44,10 +46,16 @@ public final class SocialChatModule implements Module, Listener {
                 new IgnoreCommand(), new StaffChatCommand(), new MailCommand(),
                 new ChannelCommand(), new ChannelMessageCommand());
         Bukkit.getPluginManager().registerEvents(this, plugin);
+        mailPruneTask = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, this::pruneMail,
+                20L * 60L, 20L * 60L * 60L * 24L);
     }
 
     @Override
     public void disable() {
+        if (mailPruneTask != null) {
+            mailPruneTask.cancel();
+            mailPruneTask = null;
+        }
         plugin.commands().unregisterAll(id());
         HandlerList.unregisterAll(this);
         replies.clear();
@@ -62,6 +70,20 @@ public final class SocialChatModule implements Module, Listener {
         if (previous != null && now - previous < MESSAGE_INTERVAL_MILLIS) return false;
         lastMessage.put(player.getUniqueId(), now);
         return true;
+    }
+
+    private void pruneMail() {
+        long cutoff = System.currentTimeMillis() - 90L * 24L * 60L * 60L * 1000L;
+        plugin.database().transaction(connection -> {
+            try (PreparedStatement delete = connection.prepareStatement(
+                    "DELETE FROM sourcecore_chat_mail WHERE created_at<? AND (read_at IS NOT NULL OR deleted_by_recipient=1)")) {
+                delete.setLong(1, cutoff);
+                return delete.executeUpdate();
+            }
+        }).exceptionally(failure -> {
+            plugin.getLogger().warning("Offline mail retention cleanup failed: " + failure.getClass().getSimpleName());
+            return 0;
+        });
     }
 
     @EventHandler
