@@ -418,7 +418,18 @@ public final class Migrations {
                             + "x REAL NOT NULL,y REAL NOT NULL,z REAL NOT NULL,yaw REAL NOT NULL,pitch REAL NOT NULL,"
                             + "created_by TEXT NOT NULL,created_at INTEGER NOT NULL)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_warp_server_warps_created "
-                            + "ON sourcecore_warp_server_warps(created_at DESC)"))
+                            + "ON sourcecore_warp_server_warps(created_at DESC)")),
+            new Migration(37, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_player_warps ("
+                            + "id TEXT PRIMARY KEY,owner_uuid TEXT NOT NULL,owner_name TEXT NOT NULL,"
+                            + "name TEXT NOT NULL,name_key TEXT NOT NULL UNIQUE,world TEXT NOT NULL,"
+                            + "x REAL NOT NULL,y REAL NOT NULL,z REAL NOT NULL,yaw REAL NOT NULL,pitch REAL NOT NULL,"
+                            + "is_public INTEGER NOT NULL DEFAULT 1,visits INTEGER NOT NULL DEFAULT 0,"
+                            + "created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_warp_player_owner "
+                            + "ON sourcecore_warp_player_warps(owner_uuid,created_at DESC)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_warp_player_public "
+                            + "ON sourcecore_warp_player_warps(is_public,name_key)"))
     );
 
     private Migrations() {
