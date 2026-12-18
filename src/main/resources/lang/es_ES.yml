@@ -342,6 +342,11 @@ gui:
       name: "<red>Mundos excluidos"
       lore: "<gray>Mundos excluidos: <white><count>\n<yellow>Selecciona para alternar."
   homes:
+    confirm-delete:
+      title: "<dark_red>¿Eliminar el hogar <name>?"
+      info:
+        name: "<yellow>Eliminar <white><name>"
+        lore: "<gray>Esta acción no se puede deshacer."
     entry:
       name: "<aqua><name> <dark_gray><favorite>"
       location: "<gray><world> <white><x>, <y>, <z>"
