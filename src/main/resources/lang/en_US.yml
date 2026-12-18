@@ -44,6 +44,9 @@ cleanup:
   too-many: "<red>The preview exceeds the safe limit of <white><limit></white> entities. Narrow the selection or split the cleanup."
   preview-limit: "<yellow>Preview stopped at the safety limit: <white><limit></white> candidates or <white><scanned></white> scanned entities. Narrow the area or categories and preview again."
 commands:
+  back:
+    description: "Return to your previous location."
+    usage: "/back"
   home:
     description: "Teleport to one of your saved homes."
     usage: "/home [name|list|favorite <name>]"
