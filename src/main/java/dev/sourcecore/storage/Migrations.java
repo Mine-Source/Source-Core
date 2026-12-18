@@ -267,7 +267,21 @@ public final class Migrations {
                             + "ON sourcecore_economy_auction_operations(auction_id,created_at)",
                     "CREATE UNIQUE INDEX IF NOT EXISTS idx_sourcecore_economy_auction_one_pending_op "
                             + "ON sourcecore_economy_auction_operations(auction_id) "
-                            + "WHERE state IN ('PREPARED','FUNDS_RESERVED','APPLIED','DELIVERY_PENDING')"))
+                            + "WHERE state IN ('PREPARED','FUNDS_RESERVED','APPLIED','DELIVERY_PENDING')")),
+            new Migration(18, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_minions ("
+                            + "id TEXT PRIMARY KEY,owner TEXT NOT NULL,world TEXT NOT NULL,x INTEGER NOT NULL,"
+                            + "y INTEGER NOT NULL,z INTEGER NOT NULL,type TEXT NOT NULL,level INTEGER NOT NULL DEFAULT 1,"
+                            + "interval_seconds INTEGER NOT NULL,resource TEXT NOT NULL,amount_per_cycle INTEGER NOT NULL,"
+                            + "last_processed_cycle INTEGER NOT NULL DEFAULT 0,enabled INTEGER NOT NULL DEFAULT 1,"
+                            + "created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_minions_owner ON sourcecore_minions(owner,enabled)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_minions_world ON sourcecore_minions(world,x,y,z)",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_minion_operations ("
+                            + "operation_id TEXT PRIMARY KEY,minion_id TEXT NOT NULL,cycle INTEGER NOT NULL,"
+                            + "state TEXT NOT NULL,created_at INTEGER NOT NULL,UNIQUE(minion_id,cycle))",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_minion_ops_state "
+                            + "ON sourcecore_minion_operations(state,created_at)"))
     );
 
     private Migrations() {
