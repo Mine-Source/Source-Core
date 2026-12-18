@@ -49,6 +49,15 @@ cleanup:
   # Materiales que la limpieza nunca elimina.
   # Materiales adicionales configurables; los recursos valiosos habituales se protegen con protect-valuable-items.
   exclude-items: []
+  # Opt-in only. Uses the same protected-item rules, bounded preview and batched execution.
+  auto:
+    enabled: false
+    interval-minutes: 30
+    countdown-seconds: 30
+    world: "" # Empty = all loaded worlds; set a world name to scope cleanup.
+    items: true
+    mobs:
+      - HOSTILE
 
 optimization:
   # Distancias recomendadas por perfil para el Asesor de Optimización.
