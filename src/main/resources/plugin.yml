@@ -49,6 +49,9 @@ permissions:
   sourcecore.minions.use:
     description: Crear y administrar minions virtuales propios
     default: true
+  sourcecore.audit:
+    description: Consultar el registro administrativo y de seguridad
+    default: op
   sourcecore.admin:
     description: Todos los permisos administrativos de SourceCore
     default: op
