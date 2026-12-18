@@ -144,16 +144,19 @@ public final class MinionModule extends AbstractModule {
                     MinionService.Minion minion = minions.get(i);
                     Material material = minion.type() == MinionService.Type.MINER ? Material.IRON_PICKAXE : Material.WHEAT;
                     set(slots[i], ItemBuilder.of(material)
-                            .name(Component.text((minion.enabled() ? "§a" : "§c") + minion.type().name()
-                                    + " §7#" + minion.id().substring(0, 8)))
+                            .name(plugin.messenger().item(viewer, "minions.gui.minion-name",
+                                    dev.sourcecore.lang.Messenger.p("type", minion.type().name()),
+                                    dev.sourcecore.lang.Messenger.p("id", minion.id().substring(0, 8))))
                             .lore(List.of(
-                                    Component.text("§7Estado: " + (minion.enabled() ? "§aActivo" : "§cPausado")),
-                                    Component.text("§7Producción: §f" + minion.amountPerCycle() + " "
-                                            + minion.type().output().name()),
-                                    Component.text("§7Cada: §f" + minion.intervalSeconds() + "s"),
-                                    Component.text("§eClic izquierdo: pausar/reanudar"),
-                                    Component.text("§bClic central: mejorar"),
-                                    Component.text("§cClic derecho: retirar"))).build(), click -> {
+                                    plugin.messenger().item(viewer, minion.enabled() ? "minions.gui.active" : "minions.gui.paused"),
+                                    plugin.messenger().item(viewer, "minions.gui.production",
+                                            dev.sourcecore.lang.Messenger.p("amount", minion.amountPerCycle()),
+                                            dev.sourcecore.lang.Messenger.p("material", minion.type().output().name())),
+                                    plugin.messenger().item(viewer, "minions.gui.interval",
+                                            dev.sourcecore.lang.Messenger.p("seconds", minion.intervalSeconds())),
+                                    plugin.messenger().item(viewer, "minions.gui.toggle"),
+                                    plugin.messenger().item(viewer, "minions.gui.upgrade"),
+                                    plugin.messenger().item(viewer, "minions.gui.remove"))).build(), click -> {
                         if (service == null) return;
                         if (click.isMiddle()) {
                             service.upgrade(viewer.getUniqueId(), minion.id())
@@ -177,16 +180,18 @@ public final class MinionModule extends AbstractModule {
                         }
                     });
                 }
-                set(47, ItemBuilder.of(Material.IRON_PICKAXE).name(Component.text("§aCrear minero"))
-                        .lore(List.of(Component.text("§7Produce adoquín automáticamente."))).build(),
+                set(47, ItemBuilder.of(Material.IRON_PICKAXE)
+                        .name(plugin.messenger().item(viewer, "minions.gui.create-miner"))
+                        .lore(List.of(plugin.messenger().item(viewer, "minions.gui.miner-description"))).build(),
                         click -> { if (service == null) return; service.create(viewer, MinionService.Type.MINER)
                                 .whenComplete((created, error) -> plugin.runSync(() -> {
                                     if (error != null) plugin.messenger().sendRaw(viewer, "minions.purchase-failed", dev.sourcecore.lang.Messenger.p("detail", message(error)));
                                     else plugin.messenger().sendRaw(viewer, "minions.miner-created", dev.sourcecore.lang.Messenger.p("id", created.id()));
                                     refreshMenu(viewer);
                                 })); });
-                set(51, ItemBuilder.of(Material.WHEAT).name(Component.text("§aCrear granjero"))
-                        .lore(List.of(Component.text("§7Produce trigo automáticamente."))).build(),
+                set(51, ItemBuilder.of(Material.WHEAT)
+                        .name(plugin.messenger().item(viewer, "minions.gui.create-farmer"))
+                        .lore(List.of(plugin.messenger().item(viewer, "minions.gui.farmer-description"))).build(),
                         click -> { if (service == null) return; service.create(viewer, MinionService.Type.FARMER)
                                 .whenComplete((created, error) -> plugin.runSync(() -> {
                                     if (error != null) plugin.messenger().sendRaw(viewer, "minions.purchase-failed", dev.sourcecore.lang.Messenger.p("detail", message(error)));
