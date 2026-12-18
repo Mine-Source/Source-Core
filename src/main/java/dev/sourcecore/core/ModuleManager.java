@@ -206,7 +206,9 @@ public final class ModuleManager {
             plugin.getLogger().warning("No se puede activar " + id + ": " + dependencyIssue);
             return false;
         }
-        return startModule(module);
+        boolean started = startModule(module);
+        if (started && "economy".equals(id)) recoverWarpPaymentsIfAvailable();
+        return started;
     }
 
     public boolean disable(String id) {
