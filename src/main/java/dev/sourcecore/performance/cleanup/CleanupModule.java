@@ -617,6 +617,9 @@ public final class CleanupModule extends AbstractModule {
             plugin.messenger().ok(target, "cleanup.done", Messenger.p("items", items), Messenger.p("mobs", mobs));
         }
         String text = senderName + ": items=" + items + ", mobs=" + mobs;
+        if (plugin.audit() != null) {
+            plugin.audit().record(senderId, senderName, "cleanup.execute", "world-entities", "SUCCESS", text);
+        }
         plugin.getLogger().info("Limpieza segura ejecutada por " + text);
         if (!plugin.database().isClosed()) {
             plugin.alertRepository().insert(System.currentTimeMillis(), "cleanup", "INFO", "cleanup " + text)
