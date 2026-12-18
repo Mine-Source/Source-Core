@@ -204,17 +204,22 @@ public final class HomesModule implements Module, Listener {
         protected void run(CommandSender sender, String label, String[] args) {
             Player player = requirePlayer(sender);
             if (player == null || service == null) return;
-            if (args.length != 0) {
+            if (args.length > 1) {
                 usage(sender);
                 return;
             }
-            service.setSpawn(player).whenComplete((saved, failure) -> plugin.runSync(() -> {
+            String key = args.length == 0 ? null : args[0];
+            service.setSpawn(player, key).whenComplete((saved, failure) -> plugin.runSync(() -> {
                 if (!player.isOnline()) return;
-                if (failure != null) plugin.messenger().error(player, "homes.operation-failed");
-                else {
+                if (failure != null) {
+                    String detail = message(failure).toLowerCase(Locale.ROOT);
+                    plugin.messenger().error(player, detail.contains("invalid") || detail.contains("current world")
+                            ? "homes.spawn-invalid-key" : "homes.operation-failed");
+                } else {
+                    String target = key == null ? "world:" + player.getWorld().getUID() : key;
                     if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
-                            "spawn.set", player.getWorld().getUID().toString(), "SUCCESS", "Per-world spawn updated.");
-                    plugin.messenger().ok(player, "homes.spawn-set");
+                            "spawn.set", target, "SUCCESS", "Spawn point updated.");
+                    plugin.messenger().ok(player, "homes.spawn-set", Messenger.p("key", target));
                 }
             }));
         }
