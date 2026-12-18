@@ -174,6 +174,7 @@ public final class PlayerSnapshotsModule implements Module {
         try {
             for (ItemBlob blob : snapshot.items()) {
                 ItemStack item = ItemStack.deserializeBytes(blob.data());
+                if (item == null) throw new IllegalStateException("Could not deserialize snapshot item");
                 switch (blob.container()) {
                     case "storage" -> {
                         if (blob.slot() < 0 || blob.slot() >= storage.length) throw new IllegalStateException("Invalid storage slot");
@@ -313,6 +314,10 @@ public final class PlayerSnapshotsModule implements Module {
             UUID actorId = sender instanceof Player player ? player.getUniqueId() : null;
             String actorName = sender.getName();
             load(id, targetId).whenComplete((snapshot, failure) -> plugin.runSync(() -> {
+                if (!target.isOnline() || !plugin.modules().isActive("player-snapshots")) {
+                    sender.sendMessage(Component.text("El jugador se desconectó o el módulo se desactivó; no se restauró nada.", NamedTextColor.RED));
+                    return;
+                }
                 if (failure != null) sender.sendMessage(Component.text("No se pudo cargar el snapshot.", NamedTextColor.RED));
                 else if (snapshot == null) sender.sendMessage(Component.text("Ese snapshot no pertenece a ese jugador o no existe.", NamedTextColor.RED));
                 else {
@@ -326,6 +331,10 @@ public final class PlayerSnapshotsModule implements Module {
                             .whenComplete((backupId, backupFailure) -> plugin.runSync(() -> {
                                 if (backupFailure != null) {
                                     sender.sendMessage(Component.text("No se pudo guardar el snapshot de seguridad; no se restauró nada.", NamedTextColor.RED));
+                                    return;
+                                }
+                                if (!target.isOnline() || !plugin.modules().isActive("player-snapshots")) {
+                                    sender.sendMessage(Component.text("El jugador se desconectó antes de aplicar el snapshot; se conservó la copia de seguridad #" + backupId + ".", NamedTextColor.RED));
                                     return;
                                 }
                                 restore(target, snapshot);
