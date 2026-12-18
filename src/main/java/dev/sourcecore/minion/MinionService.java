@@ -43,10 +43,15 @@ public final class MinionService {
                          int level, int intervalSeconds, int amountPerCycle, long lastProcessedCycle,
                          boolean enabled, long createdAt, long nextCycleAt, int storedAmount, int storageCapacity, long fuelUntil) { }
 
+    public record MinionSummary(int total, int active, long stored) { }
+
     private static final int MAX_BATCH = 100;
     private final SourceCorePlugin plugin;
     private volatile boolean running;
     private final AtomicBoolean tickInFlight = new AtomicBoolean();
+    private final AtomicBoolean summaryRefreshInFlight = new AtomicBoolean();
+    private volatile Map<UUID, MinionSummary> summaryCache = Map.of();
+    private volatile long lastSummaryRefreshAt;
 
     public MinionService(SourceCorePlugin plugin) {
         this.plugin = plugin;
@@ -778,10 +783,44 @@ public final class MinionService {
     }
 
     /** Processes a bounded page of pending delivery operations and due virtual cycles. */
+    public MinionSummary summary(UUID owner) {
+        return summaryCache.getOrDefault(owner, new MinionSummary(0, 0, 0));
+    }
+
+    private void refreshSummaryCache() {
+        if (!running || !summaryRefreshInFlight.compareAndSet(false, true)) return;
+        plugin.database().supply(connection -> {
+            Map<UUID, MinionSummary> next = new java.util.HashMap<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT owner,COUNT(*),SUM(CASE WHEN enabled=1 THEN 1 ELSE 0 END),COALESCE(SUM(stored_amount),0) "
+                            + "FROM sourcecore_minions GROUP BY owner");
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    try {
+                        next.put(UUID.fromString(rows.getString(1)),
+                                new MinionSummary(rows.getInt(2), rows.getInt(3), rows.getLong(4)));
+                    } catch (IllegalArgumentException invalidOwner) {
+                        plugin.getLogger().warning("Skipping minion summary row with invalid owner UUID.");
+                    }
+                }
+            }
+            return Map.copyOf(next);
+        }).whenComplete((next, failure) -> {
+            if (failure == null && next != null) {
+                summaryCache = next;
+                lastSummaryRefreshAt = System.currentTimeMillis();
+            } else if (failure != null) {
+                plugin.getLogger().warning("Minion summary cache refresh failed: " + unwrap(failure).getMessage());
+            }
+            summaryRefreshInFlight.set(false);
+        });
+    }
+
     public CompletableFuture<Integer> tick() {
         if (!running || !tickInFlight.compareAndSet(false, true)) {
             return CompletableFuture.completedFuture(0);
         }
+        if (System.currentTimeMillis() - lastSummaryRefreshAt >= 30_000L) refreshSummaryCache();
         CompletableFuture<Integer> work = recoverPurchases().thenCompose(purchases ->
                 recoverUpgrades().thenCompose(upgrades -> recoverFuelPurchases().thenCompose(fuelPurchases -> {
                     CompletableFuture<Integer> deliveryRecovery = plugin.api().itemDelivery().isAvailable()
@@ -1136,8 +1175,16 @@ public final class MinionService {
         return result;
     }
 
-    public void start() { running = true; }
-    public void stop() { running = false; }
+    public void start() {
+        running = true;
+        lastSummaryRefreshAt = 0L;
+        refreshSummaryCache();
+    }
+    public void stop() {
+        running = false;
+        summaryCache = Map.of();
+        lastSummaryRefreshAt = 0L;
+    }
 
     private static Minion map(ResultSet row) throws SQLException {
         return new Minion(row.getString(1), UUID.fromString(row.getString(2)), row.getString(3),
