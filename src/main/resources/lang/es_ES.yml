@@ -1860,7 +1860,6 @@ minions:
   collected: "<green>Recogiste <white><amount></white> unidades de tu minion."
   storage: "<gray>Almacenado: <white><stored>/<capacity>"
   empty-storage: "<yellow>Este minion no tiene recursos almacenados."
-  storage: "<gray>Almacenado: <white><stored>/<capacity>"
   gui:
     title: "SourceCore - Minions"
     minion-name: "<white><type> <gray>#<id>"
