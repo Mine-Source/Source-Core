@@ -60,7 +60,7 @@ public final class ServerWarpsModule implements Module {
         payments = plugin.services().find(dev.sourcecore.warp.WarpPaymentCoordinator.class).orElse(null);
         refreshNames();
         plugin.commands().register(id(), new WarpCommand(), new WarpsCommand(),
-                new SetWarpCommand(), new DeleteWarpCommand(), new WarpPaymentsCommand());
+                new SetWarpCommand(), new DeleteWarpCommand());
     }
 
     @Override
@@ -376,64 +376,6 @@ public final class ServerWarpsModule implements Module {
             plugin.getLogger().warning("Could not roll back a rejected server-warp use reservation: " + failure.getMessage());
             return null;
         });
-    }
-
-    private final class WarpPaymentsCommand extends SimpleCommand {
-        private WarpPaymentsCommand() {
-            super(plugin, "warppayments", "sourcecore.warp.payment.admin");
-        }
-
-        @Override
-        protected void run(CommandSender sender, String label, String[] args) {
-            if (payments == null) {
-                sender.sendMessage(Component.text("El servicio de pagos de warps no está disponible.", NamedTextColor.RED));
-                return;
-            }
-            if (args.length == 1 && args[0].equalsIgnoreCase("review")) {
-                payments.manualReview(20).whenComplete((entries, failure) -> plugin.runSync(() -> {
-                    if (failure != null) {
-                        sender.sendMessage(Component.text("No se pudo consultar la revisión de pagos.", NamedTextColor.RED));
-                        return;
-                    }
-                    if (entries.isEmpty()) {
-                        sender.sendMessage(Component.text("No hay pagos de warps pendientes de revisión.", NamedTextColor.GREEN));
-                        return;
-                    }
-                    sender.sendMessage(Component.text("Pagos de warps que requieren revisión:", NamedTextColor.GOLD));
-                    for (var entry : entries) {
-                        sender.sendMessage(Component.text(entry.operationId() + " | " + entry.owner()
-                                + " | " + entry.warp() + " | " + entry.amount() + " " + entry.currency()
-                                + " | " + entry.state() + " | " + entry.lastError(), NamedTextColor.YELLOW));
-                    }
-                }));
-                return;
-            }
-            if (args.length == 2 && (args[0].equalsIgnoreCase("settle") || args[0].equalsIgnoreCase("refund"))) {
-                boolean arrived = args[0].equalsIgnoreCase("settle");
-                payments.resolveManual(args[1], arrived).whenComplete((ignored, failure) -> plugin.runSync(() -> {
-                    if (failure != null) {
-                        sender.sendMessage(Component.text("No se pudo resolver el pago: " + safeFailure(failure), NamedTextColor.RED));
-                    } else {
-                        sender.sendMessage(Component.text(arrived
-                                ? "Pago liquidado. Se confirmó que el jugador llegó al destino."
-                                : "Pago reembolsado. Se confirmó que el jugador no llegó al destino.", NamedTextColor.GREEN));
-                        if (plugin.audit() != null) plugin.audit().record(sender instanceof Player player
-                                        ? player.getUniqueId() : null, sender.getName(),
-                                arrived ? "warp.payment.manual-settle" : "warp.payment.manual-refund",
-                                args[1], "SUCCESS", "staff confirmed playerArrived=" + arrived);
-                    }
-                }));
-                return;
-            }
-            sender.sendMessage(Component.text("Uso: /warppayments review | settle <operation-id> | refund <operation-id>",
-                    NamedTextColor.YELLOW));
-        }
-
-        @Override
-        protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("review", "settle", "refund"));
-            return List.of();
-        }
     }
 
     private final class WarpsCommand extends SimpleCommand {
