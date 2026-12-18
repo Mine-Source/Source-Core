@@ -13,6 +13,12 @@ permissions:
   sourcecore.reports.manage:
     description: Consultar y resolver reportes de jugadores
     default: op
+  sourcecore.helpop:
+    description: Abrir y responder solicitudes propias de soporte
+    default: true
+  sourcecore.helpop.manage:
+    description: Consultar, responder y cerrar tickets de soporte
+    default: op
   sourcecore.use:
     description: Acceso a /sourcecore help e info
     default: true
