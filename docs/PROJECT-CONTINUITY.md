@@ -395,3 +395,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Bounded: 100 minions scanned per pass, 4 catch-up cycles per minion per pass by default, 288 max catch-up cycles; one production pass in flight. Item enqueue runs on the server thread.
 - Current supported outputs are COBBLESTONE (miner) and WHEAT (farmer). This is a virtual resource generator, not block mining or crop simulation. Still to implement: GUI, upgrades, recipe/production configuration, and any actual world-interaction mode (must remain opt-in and safe).
 - No tests/builds/simulations run. Continue programming first.
+
+
+## Resume checkpoint — 2026-12-18 — minion purchase escrow
+
+- Migration 20 adds `sourcecore_minion_purchases` with durable purchase state, escrow reference and recovery index.
+- Creating a minion now requires an economy purchase: defaults in `minions.yml` are miner=1000 coins, farmer=1500 coins. Flow: PREPARED journal -> escrow reserve -> minion insert + CREATED journal in one DB transaction -> escrow settle to treasury -> COMPLETED. Creation failure refunds the held escrow.
+- Recovery handles stale PREPARED/RESERVED/CREATED purchases after five minutes: refund interrupted pre-creation reservations; settle created minions; detect already-settled escrows; unexpected states become MANUAL_REVIEW. Recovery is run during the normal bounded service tick.
+- Continue hardening this service and implement GUI/upgrade recipes; do not run QA until programming freeze.
