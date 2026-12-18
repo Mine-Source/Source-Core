@@ -483,3 +483,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Catch-up cycles for one minion are committed in one SQLite transaction with per-cycle fuel checks, bounded storage and monotonic schedule advancement.
 - Fuel purchases are serialized per minion and recovered through the shared economy ledger with stable operation IDs. Minion deletion blocks while any purchase/upgrade/fuel/collection journal is pending.
 - No builds/tests/simulations run. Continue programming and defer final QA until the code freeze.
+
+## Resume checkpoint — 2026-12-18 — minion service publication
+
+- Code head before this entry: d707a3062a83e019a024e4d17b5b76beef09ce8d.
+- MinionModule publishes its active MinionService through the owner-scoped ServiceRegistry using owner ID minions. The module manager's owner cleanup removes the provider on stop/failure.
+- This is internal SourceCore module discovery, not yet a versioned external plugin API.
+- No tests/builds/simulations run.
