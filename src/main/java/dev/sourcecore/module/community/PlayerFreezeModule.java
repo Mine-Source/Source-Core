@@ -16,6 +16,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
@@ -26,6 +28,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 
@@ -174,6 +177,21 @@ public final class PlayerFreezeModule implements Module, Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBucketFill(PlayerBucketFillEvent event) { if (isFrozen(event.getPlayer())) event.setCancelled(true); }
 
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onDamage(EntityDamageByEntityEvent event) {
+        if (event.getDamager() instanceof Player player && isFrozen(player)) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onProjectile(ProjectileLaunchEvent event) {
+        if (event.getEntity().getShooter() instanceof Player player && isFrozen(player)) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onFish(PlayerFishEvent event) {
+        if (isFrozen(event.getPlayer())) event.setCancelled(true);
+    }
+
     private final class FreezeCommand extends SimpleCommand {
         private FreezeCommand() { super(plugin, "freeze", "sourcecore.admin.freeze"); }
 
@@ -212,6 +230,7 @@ public final class PlayerFreezeModule implements Module, Listener {
                     return true;
                 }).thenApply(saved -> {
                     if (saved) plugin.runSync(() -> {
+                        if (!plugin.modules().isActive(id())) return;
                         frozen.put(targetId, new FreezeInfo(safeName, reason));
                         Player online = Bukkit.getPlayer(targetId);
                         if (online != null) online.sendMessage(Component.text("Has sido inmovilizado por el equipo. Motivo: " + reason, NamedTextColor.RED));
@@ -259,6 +278,7 @@ public final class PlayerFreezeModule implements Module, Listener {
                     }
                 }).thenApply(removed -> {
                     if (removed) plugin.runSync(() -> {
+                        if (!plugin.modules().isActive(id())) return;
                         frozen.remove(targetId);
                         Player online = Bukkit.getPlayer(targetId);
                         if (online != null) online.sendMessage(Component.text("Tu inmovilización fue retirada.", NamedTextColor.GREEN));
