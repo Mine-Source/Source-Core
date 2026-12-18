@@ -1797,6 +1797,9 @@ economy:
   pay-received: "<green>Recibiste <white><amount></white> de <white><player></white>."
   pay-self: "<red>No puedes enviarte dinero a ti mismo."
   pay-sent: "<green>Enviaste <white><amount></white> a <white><player></white>."
+  history-header: "<gold>Historial de <white><player></white> · <currency>"
+  history-line: "<gray><type> <dark_gray>| <white><amount> <dark_gray>| <gray><from> → <gray><to> <dark_gray>| <gray><reason>"
+  history-empty: "<yellow>No hay movimientos recientes para <white><player></white> en <white><currency></white>."
   unknown-currency: "<red>Moneda desconocida: <white><currency></white>."
 
 bank:
