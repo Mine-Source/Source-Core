@@ -37,7 +37,16 @@ public final class WarpLegacyImporter {
 
     private WarpLegacyImporter() { }
 
-    public static void importIfPresent(SourceCorePlugin plugin) throws Exception {
+    public static void importIfPresent(SourceCorePlugin plugin) {
+        try {
+            importHomes(plugin);
+        } catch (Exception failure) {
+            plugin.getLogger().log(Level.SEVERE,
+                    "SourceWarp homes import failed. SourceCore will continue; the legacy database was not modified.", failure);
+        }
+    }
+
+    private static void importHomes(SourceCorePlugin plugin) throws Exception {
         Path plugins = plugin.getDataFolder().toPath().toAbsolutePath().normalize().getParent();
         if (plugins == null || !Files.isDirectory(plugins, LinkOption.NOFOLLOW_LINKS)) return;
         Path legacyDirectory = plugins.resolve("SourceWarp").normalize();
