@@ -27,3 +27,10 @@ Record durable project decisions here. Do not silently reverse a decision; add a
 - Every work session records exact branch/head SHA, PR links, CI evidence, completed work, blockers and a single next action.
 - A successful build or isolated smoke test is not full production certification.
 - Never claim completion without evidence tied to an exact commit SHA.
+ 
+## 2026-12-18 — Implementation before comprehensive testing
+
+- Complete the agreed programming scope before spending the main effort on full QA, load simulations and certification.
+- Existing automated workflows may continue to execute, and basic compilation/static feedback remains useful, but runtime failures are triaged in the final assurance phase unless they block safe implementation or reveal an immediate data-loss/security defect.
+- Do not disable, weaken or delete tests/workflows to enforce this order.
+- Feature-complete means actual end-to-end behavior and preservation of legacy functionality/data, not just API interfaces or GUI shells.
