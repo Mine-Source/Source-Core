@@ -444,3 +444,13 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added minion health-state quarantine (migration 27). Invalid persisted UUIDs, types, timing, production amounts or storage bounds are isolated as MANUAL_REVIEW, disabled without deleting their rows, excluded from normal summaries/scheduling, and protected from player-side modification/removal.
 
 - Completed cleanup executions (manual or scheduled) now emit a shared audit record with actor/console, removed item count and mob count; the existing operational alert remains in place.
+
+## 2026-12-18 — Warp foundation: personal homes
+
+- Added migration 28 and namespaced sourcecore_warp_homes persistence with unique per-owner name keys, favorites, world UUID/location, icon and description fields.
+- Added warps.yml, independent homes module, and commands /home (alias /homes), /sethome, /delhome, /renamehome, plus /home favorite <name>.
+- Added searchable paginated homes GUI and dashboard entry. Destructive deletion requires a GUI confirmation; favorite, create, delete, rename and successful teleport operations are audited.
+- Added a shared reflective async chunk-load capability. Paper uses its async chunk API; Spigot refuses an unloaded destination rather than synchronously loading a chunk. Safe-location checks run on the server thread and only inspect already-loaded chunks.
+- Added per-player in-flight teleport protection, safe floor/head/feet validation, denied-world settings, cross-world toggle and bounded safe-search radius.
+- This is the first Warp migration slice. Legacy Source-Warp homes import, costs/discounts, warmups/cooldowns, /back, TPA, RTP, spawn, warps, portals and player warps remain pending.
+- No builds/tests/simulations run.
