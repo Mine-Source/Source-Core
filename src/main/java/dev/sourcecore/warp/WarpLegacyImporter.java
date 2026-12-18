@@ -39,13 +39,13 @@ public final class WarpLegacyImporter {
                                     String category, String world, double x, double y, double z,
                                     float yaw, float pitch, String cost, String permission, String visibility,
                                     boolean featured, int cooldown, int maxUses, long visits, long createdAt,
-                                    boolean insecure) { }
+                                    boolean insecure, String costCurrency) { }
     private record LegacyPlayerWarp(String id, UUID owner, String ownerName, String name, String nameKey,
                                     String description, String icon, String category, String world,
                                     double x, double y, double z, float yaw, float pitch, String price,
                                     boolean isPublic, boolean active, boolean suspended, long visits,
                                     String earnings, long createdAt, int ratingSum, int ratingCount,
-                                    int favorites) { }
+                                    int favorites, String priceCurrency, String earningsCurrency) { }
     private record LegacyServerFavorite(UUID player, String warpName) { }
     private record LegacyPlayerFavorite(UUID player, String warpId, long createdAt) { }
     private record LegacyRating(String warpId, UUID player, int stars, long createdAt) { }
@@ -394,6 +394,7 @@ public final class WarpLegacyImporter {
 
     private static List<LegacyServerWarp> readServerWarps(SourceCorePlugin plugin, Connection legacy) throws SQLException {
         List<LegacyServerWarp> result = new ArrayList<>();
+        String currency = warpCurrency(plugin);
         if (!tableExists(legacy, "sw_server_warps")) return result;
         try (Statement count = legacy.createStatement();
              ResultSet row = count.executeQuery("SELECT COUNT(*) FROM sw_server_warps")) {
@@ -438,7 +439,7 @@ public final class WarpLegacyImporter {
                     result.add(new LegacyServerWarp(name, display, description, icon, category, world,
                             x, y, z, yaw, pitch, java.math.BigDecimal.valueOf(cost).stripTrailingZeros().toPlainString(),
                             permission, visibility.toUpperCase(Locale.ROOT), featured == 1, cooldown,
-                            maxUses, visits, created, insecure == 1));
+                            maxUses, visits, created, insecure == 1, currency));
                 } catch (RuntimeException invalid) {
                     plugin.getLogger().log(Level.WARNING,
                             "Skipping corrupt SourceWarp server warp row " + rows.getRow() + "; legacy data preserved.", invalid);
@@ -450,6 +451,7 @@ public final class WarpLegacyImporter {
 
     private static List<LegacyPlayerWarp> readPlayerWarps(SourceCorePlugin plugin, Connection legacy) throws SQLException {
         List<LegacyPlayerWarp> result = new ArrayList<>();
+        String currency = warpCurrency(plugin);
         if (!tableExists(legacy, "sw_player_warps")) return result;
         try (Statement count = legacy.createStatement();
              ResultSet row = count.executeQuery("SELECT COUNT(*) FROM sw_player_warps")) {
@@ -499,7 +501,7 @@ public final class WarpLegacyImporter {
                             java.math.BigDecimal.valueOf(price).stripTrailingZeros().toPlainString(),
                             isPublic == 1, active == 1, suspended == 1, visits,
                             java.math.BigDecimal.valueOf(earnings).stripTrailingZeros().toPlainString(),
-                            created, ratingSum, ratingCount, favorites));
+                            created, ratingSum, ratingCount, favorites, currency, currency));
                 } catch (RuntimeException invalid) {
                     plugin.getLogger().log(Level.WARNING,
                             "Skipping corrupt SourceWarp player warp row " + rows.getRow() + "; legacy data preserved.", invalid);
@@ -507,6 +509,16 @@ public final class WarpLegacyImporter {
             }
         }
         return result;
+    }
+
+    private static String warpCurrency(SourceCorePlugin plugin) throws SQLException {
+        String currency = plugin.configs().get("warps.yml").getString("economy.currency", "coins");
+        if (currency == null) throw new SQLException("warps.yml economy.currency is missing.");
+        String normalized = currency.trim().toLowerCase(Locale.ROOT);
+        if (!normalized.matches("[a-z0-9_-]{1,32}")) {
+            throw new SQLException("warps.yml economy.currency is invalid.");
+        }
+        return normalized;
     }
 
     private static void ensureRowCap(Connection connection, String table, int maximum) throws SQLException {
