@@ -12,6 +12,18 @@
 
 # SourceCore — Work Log
 
+## 2026-12-17 Panama / 2026-12-18 UTC — Resume verification
+
+- Re-fetched PR metadata and exact-head GitHub Actions runs rather than relying on the prior conversation checkpoint.
+- PR #21 head `e07cc57216c0276c04273e3c9ff90dd1aa6b396e`: Build and Release succeeded (build, Paper 1.26.3 smoke, Spigot smoke, ARM64 smoke); release skipped because this is an unmerged PR. Simulated Player Load Test succeeded through sustained workload, clean shutdown, SQLite integrity, persisted player records, restart against the existing database and post-restart integrity. Runs: [50207153187](https://github.com/Mine-Source/Source-Core/actions/runs/50207153187), [50207153114](https://github.com/Mine-Source/Source-Core/actions/runs/50207153114).
+- PR #15 head `681be8b96cef5799703a462fa11a7a18a006a699`: build, assurance-kit validation and security analysis succeeded (runs 50206946759, 50206946758, 50206946787).
+- PR #20 MobStacking head `d404d401e8de530d095ac36b443ebf354bb1b417`: build succeeded (run 50189069078); no exact-head behavioral merge/recovery load evidence was found in the queried run list.
+- Source-Chat PR #52 head `4c421a4e1a1d7e71b275df060b3d4ad355f339d0`: build, assurance-kit validation and security analysis succeeded (runs 50187412108, 50187412009, 50187412169).
+- Re-read `ServiceRegistry`, `ModuleManager`, `PerformanceBudget` and `PerformanceModule`; no speculative runtime patch was made from static inspection alone.
+- Updated `docs/PROJECT-CONTINUITY.md` with exact current heads, CI evidence, limitations and next actions. No PR merged; no `main` branch modified.
+- **Next:** inspect the quantitative load-test artifact, then continue the commit-pinned legacy inventory and MobStacking behavioral validation.
+
+
 ## 2026-12-17 — Runtime service registry and dependency-aware modules
 
 - Source-Core PR #21 now includes runtime code, not only documentation: owner-scoped typed ServiceRegistry; Module.dependencies() defaulting to no dependencies; ModuleManager topological startup; cycle/missing-dependency blocking; reverse-order dependent shutdown; module-owned service cleanup; and core service publication before module startup.
