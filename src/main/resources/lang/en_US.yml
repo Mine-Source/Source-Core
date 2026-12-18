@@ -2011,6 +2011,7 @@ vault:
   busy: "<red>This vault is currently being used by <white><player></white>."
   blacklisted: "<red>That item cannot be stored in the vault."
   insufficient: "<red>You do not have enough balance to unlock that page."
+  purchase-review: "<red>This purchase requires staff review. Do not retry; contact staff."
   unlocked: "<green>Unlocked vault page <white><page></white>."
   already-unlocked: "<yellow>Vault page <white><page></white> was already unlocked."
   save-error: "<red>This page could not be saved. Your previous stored data was preserved."
