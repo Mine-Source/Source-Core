@@ -352,6 +352,14 @@ public final class SocialChatModule implements Module, Listener {
                 String safeRecipientName = found.get().name();
                 long now = System.currentTimeMillis();
                 return plugin.database().transaction(connection -> {
+                    try (PreparedStatement blocked = connection.prepareStatement(
+                            "SELECT 1 FROM sourcecore_chat_ignores WHERE owner_uuid=? AND ignored_uuid=?")) {
+                        blocked.setString(1, recipientId.toString());
+                        blocked.setString(2, senderId.toString());
+                        try (ResultSet rows = blocked.executeQuery()) {
+                            if (rows.next()) return -3L;
+                        }
+                    }
                     try (PreparedStatement count = connection.prepareStatement(
                             "SELECT COUNT(*) FROM sourcecore_chat_mail WHERE recipient_uuid=? "
                                     + "AND deleted_by_recipient=0 AND read_at IS NULL")) {
@@ -380,6 +388,7 @@ public final class SocialChatModule implements Module, Listener {
                 if (failure != null) sender.sendMessage(Component.text("No se pudo enviar el correo.", NamedTextColor.RED));
                 else if (result == null || result.id() == -1L) sender.sendMessage(Component.text("No se encontró ese jugador en el historial del servidor.", NamedTextColor.RED));
                 else if (result.id() == -2L) sender.sendMessage(Component.text("El destinatario tiene 100 mensajes sin leer.", NamedTextColor.RED));
+                else if (result.id() == -3L) sender.sendMessage(Component.text("Ese jugador no acepta tu correo.", NamedTextColor.RED));
                 else {
                     sender.sendMessage(Component.text("Correo #" + result.id() + " enviado.", NamedTextColor.GREEN));
                     Player recipient = result.recipientId() == null ? null : Bukkit.getPlayer(result.recipientId());
