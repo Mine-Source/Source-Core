@@ -867,3 +867,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Admin recovery command: /warppayments review, /warppayments settle <operation-id>, /warppayments refund <operation-id>; requires sourcecore.warp.payment.admin and records audit events.
 - Currency defaults to coins in warps.yml and is validated against the active economy registry.
 - No tests/builds/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-18 — paid player-warps
+
+- Code head before this checkpoint: 3cc2f651655aba263643f0cbc2d897e36e2f78a0; docs commit follows.
+- Paid player warps now reserve escrow from visitor and settle to owner account; own visits remain free. Failed teleports refund.
+- Migrations 49-50 add beneficiary_account and stats_applied to the payment journal. Earnings and visit statistics are applied once after settlement, transactionally.
+- Payment preparation revalidates that the warp still exists, is active, unsuspended, and belongs to the beneficiary. Deletion is blocked while payment operations or unapplied earnings are pending.
+- Server warp beneficiary remains treasury; manual review settles to the operation's stored beneficiary.
+- No tests/builds/simulations/merge performed.
