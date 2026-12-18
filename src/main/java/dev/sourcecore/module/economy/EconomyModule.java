@@ -4,6 +4,7 @@ import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.api.EconomyAccounts;
 import dev.sourcecore.api.SourceCoreApi.CurrencyInfo;
 import dev.sourcecore.api.SourceCoreApi.EconomyOperationResult;
+import dev.sourcecore.api.SourceCoreApi.EconomyPlayer;
 import dev.sourcecore.api.SourceCoreApi.EconomyService;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
@@ -13,8 +14,8 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
-import org.bukkit.event.Listener;
 import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 
 import java.math.BigDecimal;
@@ -23,7 +24,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-/** First migrated player-facing economy commands. Domain services are added to this module incrementally. */
+/** Migrated player-facing economy entry point. */
 public final class EconomyModule implements Module, Listener {
     private final SourceCorePlugin plugin;
     private final List<SimpleCommand> commands = new ArrayList<>();
@@ -65,22 +66,6 @@ public final class EconomyModule implements Module, Listener {
                 });
     }
 
-    private static Player onlineTarget(CommandSender sender, String name) {
-        Player target = Bukkit.getPlayerExact(name);
-        if (target == null) {
-            for (Player online : Bukkit.getOnlinePlayers()) {
-                if (online.getName().equalsIgnoreCase(name)) {
-                    target = online;
-                    break;
-                }
-            }
-        }
-        if (target != null && sender instanceof Player viewer && !viewer.equals(target) && !viewer.canSee(target)) {
-            return null;
-        }
-        return target;
-    }
-
     private static BigDecimal parseAmount(String input) {
         BigDecimal value = parseNonNegative(input);
         return value != null && value.signum() > 0 ? value : null;
@@ -100,6 +85,12 @@ public final class EconomyModule implements Module, Listener {
                 : economy.currency(id).orElse(null);
     }
 
+    private static boolean hiddenFrom(CommandSender sender, UUID targetId) {
+        if (!(sender instanceof Player viewer)) return false;
+        Player target = Bukkit.getPlayer(targetId);
+        return target != null && !viewer.equals(target) && !viewer.canSee(target);
+    }
+
     private static final class BalanceCommand extends SimpleCommand {
         private BalanceCommand(SourceCorePlugin plugin) {
             super(plugin, "balance", "sourcecore.economy.use", "bal", "money");
@@ -111,69 +102,84 @@ public final class EconomyModule implements Module, Listener {
                 usage(sender);
                 return;
             }
-            Player target;
-            CurrencyInfo selected = null;
+            EconomyService economy = plugin.api().economy();
             if (args.length == 0) {
-                target = requirePlayer(sender);
-                if (target == null) return;
-            } else if (args.length == 1) {
-                CurrencyInfo possibleCurrency = plugin.api().economy().currency(args[0]).orElse(null);
-                if (possibleCurrency != null) {
-                    target = requirePlayer(sender);
-                    if (target == null) return;
-                    selected = possibleCurrency;
-                } else {
-                    target = onlineTarget(sender, args[0]);
-                }
-            } else {
-                target = onlineTarget(sender, args[0]);
-                if (target == null) {
-                    plugin.messenger().error(sender, "errors.player-not-found", Messenger.p("player", args[0]));
-                    return;
-                }
-                selected = resolveCurrency(plugin.api().economy(), args[1]);
-                if (selected == null) {
-                    plugin.messenger().error(sender, "economy.unknown-currency",
-                            Messenger.p("currency", args[1]));
-                    return;
-                }
-            }
-            if (target == null) {
-                plugin.messenger().error(sender, "errors.player-not-found",
-                        Messenger.p("player", args.length == 0 ? "" : args[0]));
+                Player self = requirePlayer(sender);
+                if (self != null) show(sender, economy, new EconomyPlayer(self.getUniqueId(), self.getName()), null);
                 return;
             }
-            if (!target.equals(sender) && !sender.hasPermission("sourcecore.economy.others")) {
+            if (args.length == 1) {
+                CurrencyInfo possibleCurrency = economy.currency(args[0]).orElse(null);
+                if (possibleCurrency != null) {
+                    Player self = requirePlayer(sender);
+                    if (self != null) show(sender, economy, new EconomyPlayer(self.getUniqueId(), self.getName()), possibleCurrency);
+                    return;
+                }
+                lookup(sender, economy, args[0], null);
+                return;
+            }
+            CurrencyInfo selected = economy.currency(args[1]).orElse(null);
+            if (selected == null) {
+                plugin.messenger().error(sender, "economy.unknown-currency", Messenger.p("currency", args[1]));
+                return;
+            }
+            lookup(sender, economy, args[0], selected);
+        }
+
+        private void lookup(CommandSender sender, EconomyService economy, String name, CurrencyInfo selected) {
+            economy.player(name).whenComplete((player, failure) -> plugin.runSync(() -> {
+                if (failure != null) {
+                    plugin.getLogger().warning("Could not resolve economy player " + name + ": " + failure.getMessage());
+                    plugin.messenger().error(sender, "errors.internal");
+                    return;
+                }
+                if (player.isEmpty()) {
+                    plugin.messenger().error(sender, "errors.player-not-found", Messenger.p("player", name));
+                    return;
+                }
+                show(sender, economy, player.get(), selected);
+            }));
+        }
+
+        private void show(CommandSender sender, EconomyService economy, EconomyPlayer target, CurrencyInfo selected) {
+            boolean self = sender instanceof Player viewer && viewer.getUniqueId().equals(target.uuid());
+            if (!self && !sender.hasPermission("sourcecore.economy.others")) {
                 plugin.messenger().error(sender, "errors.no-permission");
                 return;
             }
-            EconomyService economy = plugin.api().economy();
-            String account = EconomyAccounts.player(target.getUniqueId());
-            List<CurrencyInfo> currencies = selected == null ? List.copyOf(economy.currencies()) : List.of(selected);
-            if (currencies.isEmpty()) {
-                plugin.messenger().send(sender, "economy.no-currencies");
+            if (hiddenFrom(sender, target.uuid())) {
+                plugin.messenger().error(sender, "errors.player-not-found", Messenger.p("player", target.name()));
                 return;
             }
-            List<CompletableFuture<BigDecimal>> futures = currencies.stream()
-                    .map(currency -> economy.balance(account, currency.id()))
-                    .toList();
-            CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).whenComplete((ignored, failure) ->
-                    plugin.runSync(() -> {
-                        if (failure != null) {
-                            plugin.getLogger().warning("Could not read economy balance: " + failure.getMessage());
-                            plugin.messenger().error(sender, "errors.internal");
-                            return;
-                        }
-                        plugin.messenger().sendRaw(sender, "economy.balance-header",
-                                Messenger.p("player", target.getName()));
-                        for (int i = 0; i < currencies.size(); i++) {
-                            BigDecimal balance = futures.get(i).join();
-                            CurrencyInfo currency = currencies.get(i);
-                            plugin.messenger().sendRaw(sender, "economy.balance-line",
-                                    Messenger.p("currency", currency.name()),
-                                    Messenger.p("amount", economy.format(currency.id(), balance)));
-                        }
-                    }));
+            String account = EconomyAccounts.player(target.uuid());
+            if (selected != null) {
+                economy.balance(account, selected.id()).whenComplete((balance, failure) -> plugin.runSync(() -> {
+                    if (failure != null) {
+                        plugin.getLogger().warning("Could not read economy balance: " + failure.getMessage());
+                        plugin.messenger().error(sender, "errors.internal");
+                        return;
+                    }
+                    plugin.messenger().sendRaw(sender, "economy.balance-header", Messenger.p("player", target.name()));
+                    plugin.messenger().sendRaw(sender, "economy.balance-line",
+                            Messenger.p("currency", selected.name()),
+                            Messenger.p("amount", economy.format(selected.id(), balance)));
+                }));
+                return;
+            }
+            economy.balances(target.uuid()).whenComplete((balances, failure) -> plugin.runSync(() -> {
+                if (failure != null) {
+                    plugin.getLogger().warning("Could not read economy balances: " + failure.getMessage());
+                    plugin.messenger().error(sender, "errors.internal");
+                    return;
+                }
+                plugin.messenger().sendRaw(sender, "economy.balance-header", Messenger.p("player", target.name()));
+                for (CurrencyInfo currency : economy.currencies()) {
+                    BigDecimal balance = balances.getOrDefault(currency.id(), BigDecimal.ZERO);
+                    plugin.messenger().sendRaw(sender, "economy.balance-line",
+                            Messenger.p("currency", currency.name()),
+                            Messenger.p("amount", economy.format(currency.id(), balance)));
+                }
+            }));
         }
 
         @Override
@@ -181,7 +187,8 @@ public final class EconomyModule implements Module, Listener {
             if (args.length == 1) {
                 List<String> options = new ArrayList<>(onlineNames(sender, args[0]));
                 plugin.api().economy().currencies().stream().map(CurrencyInfo::id)
-                        .filter(id -> id.toLowerCase(java.util.Locale.ROOT).startsWith(args[0].toLowerCase(java.util.Locale.ROOT)))
+                        .filter(id -> id.toLowerCase(java.util.Locale.ROOT)
+                                .startsWith(args[0].toLowerCase(java.util.Locale.ROOT)))
                         .forEach(options::add);
                 return options;
             }
@@ -203,15 +210,6 @@ public final class EconomyModule implements Module, Listener {
             if (payer == null) return;
             if (args.length < 2 || args.length > 3) {
                 usage(sender);
-                return;
-            }
-            Player target = onlineTarget(sender, args[0]);
-            if (target == null) {
-                plugin.messenger().error(sender, "errors.player-not-found", Messenger.p("player", args[0]));
-                return;
-            }
-            if (target.equals(payer)) {
-                plugin.messenger().error(sender, "economy.pay-self");
                 return;
             }
             BigDecimal amount = parseAmount(args[1]);
@@ -236,39 +234,61 @@ public final class EconomyModule implements Module, Listener {
                 minimum = new BigDecimal(plugin.configs().get("economy.yml").getString("min-transfer", "0.01"));
             } catch (NumberFormatException invalidMinimum) {
                 minimum = new BigDecimal("0.01");
-                plugin.getLogger().warning("economy.yml min-transfer is invalid; using 0.01.");
             }
             if (amount.compareTo(minimum) < 0) {
                 plugin.messenger().error(sender, "economy.minimum-transfer",
                         Messenger.p("amount", economy.format(currency.id(), minimum)));
                 return;
             }
-            String from = EconomyAccounts.player(payer.getUniqueId());
-            String to = EconomyAccounts.player(target.getUniqueId());
-            String operationId = "pay:" + UUID.randomUUID();
-            economy.pay(from, to, currency.id(), amount, operationId,
-                    "player-pay:" + payer.getUniqueId() + "->" + target.getUniqueId())
-                    .whenComplete((payment, failure) -> plugin.runSync(() -> {
-                        if (failure != null) {
-                            plugin.getLogger().warning("Economy payment failed: " + failure.getMessage());
-                            plugin.messenger().error(payer, "errors.internal");
-                            return;
-                        }
-                        if (payment.result() == EconomyOperationResult.INSUFFICIENT_FUNDS) {
-                            plugin.messenger().error(payer, "errors.insufficient-funds");
-                            return;
-                        }
-                        String formatted = economy.format(currency.id(), payment.amount());
-                        if (payment.fee().signum() > 0 || payment.tax().signum() > 0) {
-                            plugin.messenger().send(payer, "economy.pay-fees",
-                                    Messenger.p("fee", economy.format(currency.id(), payment.fee())),
-                                    Messenger.p("tax", economy.format(currency.id(), payment.tax())));
-                        }
-                        plugin.messenger().send(payer, "economy.pay-sent",
-                                Messenger.p("amount", formatted), Messenger.p("player", target.getName()));
-                        plugin.messenger().send(target, "economy.pay-received",
-                                Messenger.p("amount", formatted), Messenger.p("player", payer.getName()));
-                    }));
+
+            economy.player(args[0]).whenComplete((target, lookupFailure) -> plugin.runSync(() -> {
+                if (lookupFailure != null) {
+                    plugin.getLogger().warning("Could not resolve payment target: " + lookupFailure.getMessage());
+                    plugin.messenger().error(payer, "errors.internal");
+                    return;
+                }
+                if (target.isEmpty()) {
+                    plugin.messenger().error(payer, "errors.player-not-found", Messenger.p("player", args[0]));
+                    return;
+                }
+                EconomyPlayer receiver = target.get();
+                if (receiver.uuid().equals(payer.getUniqueId())) {
+                    plugin.messenger().error(payer, "economy.pay-self");
+                    return;
+                }
+                if (hiddenFrom(payer, receiver.uuid())) {
+                    plugin.messenger().error(payer, "errors.player-not-found", Messenger.p("player", args[0]));
+                    return;
+                }
+                String operationId = "pay:" + UUID.randomUUID();
+                economy.pay(EconomyAccounts.player(payer.getUniqueId()), EconomyAccounts.player(receiver.uuid()),
+                        currency.id(), amount, operationId,
+                        "player-pay:" + payer.getUniqueId() + "->" + receiver.uuid())
+                        .whenComplete((payment, failure) -> plugin.runSync(() -> {
+                            if (failure != null) {
+                                plugin.getLogger().warning("Economy payment failed: " + failure.getMessage());
+                                plugin.messenger().error(payer, "errors.internal");
+                                return;
+                            }
+                            if (payment.result() == EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                                plugin.messenger().error(payer, "errors.insufficient-funds");
+                                return;
+                            }
+                            String formatted = economy.format(currency.id(), payment.amount());
+                            if (payment.fee().signum() > 0 || payment.tax().signum() > 0) {
+                                plugin.messenger().send(payer, "economy.pay-fees",
+                                        Messenger.p("fee", economy.format(currency.id(), payment.fee())),
+                                        Messenger.p("tax", economy.format(currency.id(), payment.tax())));
+                            }
+                            plugin.messenger().send(payer, "economy.pay-sent",
+                                    Messenger.p("amount", formatted), Messenger.p("player", receiver.name()));
+                            Player onlineReceiver = Bukkit.getPlayer(receiver.uuid());
+                            if (onlineReceiver != null) {
+                                plugin.messenger().send(onlineReceiver, "economy.pay-received",
+                                        Messenger.p("amount", formatted), Messenger.p("player", payer.getName()));
+                            }
+                        }));
+            }));
         }
 
         @Override
@@ -344,11 +364,6 @@ public final class EconomyModule implements Module, Listener {
                 usage(sender);
                 return;
             }
-            Player target = onlineTarget(sender, args[1]);
-            if (target == null) {
-                plugin.messenger().error(sender, "errors.player-not-found", Messenger.p("player", args[1]));
-                return;
-            }
             BigDecimal amount = action.equals("set") ? parseNonNegative(args[2]) : parseAmount(args[2]);
             if (amount == null) {
                 plugin.messenger().error(sender, "errors.invalid-amount");
@@ -361,32 +376,47 @@ public final class EconomyModule implements Module, Listener {
                         Messenger.p("currency", args.length == 4 ? args[3] : ""));
                 return;
             }
-            String account = EconomyAccounts.player(target.getUniqueId());
-            String operationId = "admin:" + UUID.randomUUID();
-            String reason = "admin-" + action + ":" + sender.getName();
-            CompletableFuture<EconomyOperationResult> operation = switch (action) {
-                case "give" -> economy.deposit(account, currency.id(), amount, operationId, reason);
-                case "take" -> economy.withdraw(account, currency.id(), amount, operationId, reason);
-                case "set" -> economy.setBalance(account, currency.id(), amount, operationId,
-                        sender.getName(), reason);
-                default -> throw new IllegalStateException("Unsupported economy admin action.");
-            };
-            operation.whenComplete((result, failure) -> plugin.runSync(() -> {
-                if (failure != null) {
-                    plugin.getLogger().warning("Admin economy adjustment failed: " + failure.getMessage());
+            economy.player(args[1]).whenComplete((target, lookupFailure) -> plugin.runSync(() -> {
+                if (lookupFailure != null) {
+                    plugin.getLogger().warning("Could not resolve admin economy target: " + lookupFailure.getMessage());
                     plugin.messenger().error(sender, "errors.internal");
                     return;
                 }
-                if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) {
-                    plugin.messenger().error(sender, "errors.insufficient-funds");
+                if (target.isEmpty()) {
+                    plugin.messenger().error(sender, "errors.player-not-found", Messenger.p("player", args[1]));
                     return;
                 }
-                String formatted = economy.format(currency.id(), amount);
-                plugin.messenger().send(sender, "economy.admin-adjusted",
-                        Messenger.p("action", action), Messenger.p("amount", formatted),
-                        Messenger.p("player", target.getName()));
-                plugin.messenger().send(target, "economy.admin-adjusted-target",
-                        Messenger.p("action", action), Messenger.p("amount", formatted));
+                EconomyPlayer player = target.get();
+                String account = EconomyAccounts.player(player.uuid());
+                String operationId = "admin:" + UUID.randomUUID();
+                String reason = "admin-" + action + ":" + sender.getName();
+                CompletableFuture<EconomyOperationResult> operation = switch (action) {
+                    case "give" -> economy.deposit(account, currency.id(), amount, operationId, reason);
+                    case "take" -> economy.withdraw(account, currency.id(), amount, operationId, reason);
+                    case "set" -> economy.setBalance(account, currency.id(), amount, operationId,
+                            sender.getName(), reason);
+                    default -> throw new IllegalStateException("Unsupported economy admin action.");
+                };
+                operation.whenComplete((result, failure) -> plugin.runSync(() -> {
+                    if (failure != null) {
+                        plugin.getLogger().warning("Admin economy adjustment failed: " + failure.getMessage());
+                        plugin.messenger().error(sender, "errors.internal");
+                        return;
+                    }
+                    if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                        plugin.messenger().error(sender, "errors.insufficient-funds");
+                        return;
+                    }
+                    String formatted = economy.format(currency.id(), amount);
+                    plugin.messenger().send(sender, "economy.admin-adjusted",
+                            Messenger.p("action", action), Messenger.p("amount", formatted),
+                            Messenger.p("player", player.name()));
+                    Player onlineTarget = Bukkit.getPlayer(player.uuid());
+                    if (onlineTarget != null) {
+                        plugin.messenger().send(onlineTarget, "economy.admin-adjusted-target",
+                                Messenger.p("action", action), Messenger.p("amount", formatted));
+                    }
+                }));
             }));
         }
 
@@ -394,7 +424,9 @@ public final class EconomyModule implements Module, Listener {
         protected List<String> complete(CommandSender sender, String[] args) {
             if (args.length == 1) return filter(args[0], List.of("give", "take", "set"));
             if (args.length == 2) return onlineNames(sender, args[1]);
-            if (args.length == 4) return filter(args[3], plugin.api().economy().currencies().stream().map(CurrencyInfo::id).toList());
+            if (args.length == 4) {
+                return filter(args[3], plugin.api().economy().currencies().stream().map(CurrencyInfo::id).toList());
+            }
             return List.of();
         }
     }
