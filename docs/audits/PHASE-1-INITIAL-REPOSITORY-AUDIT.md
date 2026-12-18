@@ -113,3 +113,23 @@ This pass inventories repository structure, POMs, selected workflows, open PRs a
 - Inspected `Doctor.java`, `Cosmetics.java`, `CatalogPack.java`, `Styler.java` and `CType.java` on Source-Cosmetics main.
 - `NAMECOLOR` and `CHATCOLOR` values are intentionally color specifications that are converted through `Styler.spec` and `QuickSetup.build` into MiniMessage color/gradient markup. The diagnostics report's 81 invalid config values therefore needs deeper tracing through the generated `cosmetics/namecolor.yml` and `cosmetics/chatcolor.yml` contents and the strict parser; do not assume that raw palette strings themselves are stored in the final YAML.
 - This is recorded as an unresolved runtime configuration/diagnostics defect until the generated data and exact offending entries are captured from the assurance artifact. Do not patch the catalog or disable Doctor validation without that evidence.
+
+
+## 2026-12-17 Panama / 2026-12-18 UTC — refreshed platform compatibility evidence
+
+The following default-branch commits and POM blob SHAs were re-fetched during the resume audit. These are the exact source snapshots for this compatibility matrix:
+
+| Legacy repository | `main` commit | `pom.xml` blob | Server API declaration / Maven profile evidence |
+|---|---|---|---|
+| Source-Warp | `dcc967a74dcce2ac9ca408595b5780e3c081333d` | `52509f41b9554178910fb038f0fd67616b8743b7` | Direct `io.papermc.paper:paper-api`; no Maven `<profiles>` block. |
+| Source-Chat | `ea390340f263cd9d5cd2d1294be38cb78dae92c4` | `4bc417dbba4696481ff1b3354bfa5c0c41ef6628` | Direct `io.papermc.paper:paper-api`; no Maven `<profiles>` block. |
+| Source-Cosmetics | `578aad369e472b49cf5554ea2c600f578657c906` | `02ba0a82d7bcb0c04da821ef1f8baffe20578080` | Direct `io.papermc.paper:paper-api`; no Maven `<profiles>` block. |
+| Source-Games | `3782bd92a233d339a19a5c0f30c6eeb19744ee17` | `95d0b071e47ee2f8d55c7ef461eb59b1c50b7940` | Direct `io.papermc.paper:paper-api`; no Maven `<profiles>` block. |
+| Source-Admin | `4c29ca3d514118e807b188613215566e12259856` | `0498e1c268ff3c416842f8bc151fad048666c3bd` | Defines `spigot-compatibility` and `purpur-compatibility` profiles; profile-selected server API. |
+| Source-Economy | `bb6ba4cff82270a55c4ebb5f0b5d87453fc51a65` | `51a41654bf3d832a45826e8e426ddbbd72364996` | Defines `paper-api` and `spigot-api` profiles. |
+
+### Migration consequence
+
+- Warp, Chat, Cosmetics and Games cannot be treated as Spigot-buildable by simply moving their packages into SourceCore. Their dependency and source API boundaries must be audited and adapted before a mandatory Spigot build can pass.
+- Admin and Economy have explicit compatibility profiles, but their profile-specific source usage still requires compile/runtime verification after integration; a profile's presence is not proof of API portability.
+- This is a POM-level result only. A complete Java import/API usage scan and per-feature adapter map remain outstanding. No legacy repository was modified.
