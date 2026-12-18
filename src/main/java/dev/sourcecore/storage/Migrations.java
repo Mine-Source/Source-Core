@@ -546,7 +546,12 @@ public final class Migrations {
                     "ALTER TABLE sourcecore_warp_player_warps ADD COLUMN earnings_currency TEXT NOT NULL DEFAULT 'coins'",
                     "CREATE TABLE IF NOT EXISTS sourcecore_warp_player_earnings (warp_id TEXT NOT NULL,currency TEXT NOT NULL,amount TEXT NOT NULL DEFAULT '0',PRIMARY KEY(warp_id,currency))",
                     "INSERT OR IGNORE INTO sourcecore_warp_player_earnings(warp_id,currency,amount) "
-                            + "SELECT id,earnings_currency,earnings FROM sourcecore_warp_player_warps"))
+                            + "SELECT id,earnings_currency,earnings FROM sourcecore_warp_player_warps")),
+            new Migration(52, List.of(
+                    "ALTER TABLE sourcecore_warp_payment_operations ADD COLUMN target_type TEXT NOT NULL DEFAULT 'SERVER_WARP'",
+                    "ALTER TABLE sourcecore_warp_portals ADD COLUMN cost_currency TEXT NOT NULL DEFAULT 'coins'",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_warp_payment_target "
+                            + "ON sourcecore_warp_payment_operations(target_type,warp_name,state)"))
     );
 
     private Migrations() {
