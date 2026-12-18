@@ -84,10 +84,13 @@ public final class ReportModule implements Module {
             cooldowns.put(reporter.getUniqueId(), now);
             Location location = target.getLocation();
             UUID reporterId = reporter.getUniqueId();
-            String reporterName = reporterName;
+            String reporterName = reporter.getName();
             UUID targetId = target.getUniqueId();
-            String targetName = targetName;
-            String worldName = worldName;
+            String targetName = target.getName();
+            String worldName = location.getWorld().getName();
+            double reportX = location.getX();
+            double reportY = location.getY();
+            double reportZ = location.getZ();
             String description = "Ubicación al reportar: " + worldName + " "
                     + location.getBlockX() + " " + location.getBlockY() + " " + location.getBlockZ();
             plugin.database().transaction(connection -> {
@@ -118,9 +121,9 @@ public final class ReportModule implements Module {
                     insert.setString(5, reason);
                     insert.setString(6, description);
                     insert.setString(7, worldName);
-                    insert.setDouble(8, location.getX());
-                    insert.setDouble(9, location.getY());
-                    insert.setDouble(10, location.getZ());
+                    insert.setDouble(8, reportX);
+                    insert.setDouble(9, reportY);
+                    insert.setDouble(10, reportZ);
                     insert.setLong(11, now);
                     insert.setLong(12, now);
                     insert.executeUpdate();
