@@ -1,0 +1,6 @@
+# SourceCore maintenance mode
+enabled: false
+countdown-seconds: 30
+kick-message: "<red>Servidor en mantenimiento. Inténtalo de nuevo más tarde.</red>"
+broadcast: "<yellow>El servidor entrará en mantenimiento en <white>{seconds}</white> segundos.</yellow>"
+cancel-broadcast: "<green>El mantenimiento programado fue cancelado.</green>"
