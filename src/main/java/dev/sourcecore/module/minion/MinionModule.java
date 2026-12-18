@@ -92,6 +92,16 @@ public final class MinionModule extends AbstractModule {
                                 else plugin.messenger().sendRaw(sender, "minions.not-found");
                             }));
                 }
+                case "collect" -> {
+                    if (args.length != 2) { usage(sender); return; }
+                    service.collect(player.getUniqueId(), args[1]).whenComplete((collected, failure) -> plugin.runSync(() -> {
+                        if (failure != null) plugin.messenger().sendRaw(sender, "minions.collect-failed",
+                                dev.sourcecore.lang.Messenger.p("detail", message(failure)));
+                        else if (Boolean.TRUE.equals(collected)) plugin.messenger().sendRaw(sender, "minions.collected",
+                                dev.sourcecore.lang.Messenger.p("amount", "stored resources"));
+                        else plugin.messenger().sendRaw(sender, "minions.empty-storage");
+                    }));
+                }
                 case "upgrade" -> {
                     if (args.length != 2) { usage(sender); return; }
                     service.upgrade(player.getUniqueId(), args[1]).whenComplete((level, failure) -> plugin.runSync(() -> {
@@ -154,6 +164,9 @@ public final class MinionModule extends AbstractModule {
                                             dev.sourcecore.lang.Messenger.p("material", minion.type().output().name())),
                                     plugin.messenger().item(viewer, "minions.gui.interval",
                                             dev.sourcecore.lang.Messenger.p("seconds", minion.intervalSeconds())),
+                                    plugin.messenger().item(viewer, "minions.storage",
+                                            dev.sourcecore.lang.Messenger.p("stored", minion.storedAmount()),
+                                            dev.sourcecore.lang.Messenger.p("capacity", minion.storageCapacity())),
                                     plugin.messenger().item(viewer, "minions.gui.toggle"),
                                     plugin.messenger().item(viewer, "minions.gui.upgrade"),
                                     plugin.messenger().item(viewer, "minions.gui.remove"))).build(), click -> {
@@ -209,7 +222,7 @@ public final class MinionModule extends AbstractModule {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("place", "list", "pause", "resume", "upgrade", "remove", "help"));
+            if (args.length == 1) return filter(args[0], List.of("place", "list", "pause", "resume", "collect", "upgrade", "remove", "help"));
             if (args.length == 2 && args[0].equalsIgnoreCase("place")) {
                 return filter(args[1], List.of("miner", "farmer"));
             }
