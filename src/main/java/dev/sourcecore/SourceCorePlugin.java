@@ -9,6 +9,7 @@ import dev.sourcecore.config.Settings;
 import dev.sourcecore.core.CoreListener;
 import dev.sourcecore.core.ModuleManager;
 import dev.sourcecore.core.ServiceRegistry;
+import dev.sourcecore.performance.PerformanceBudget;
 import dev.sourcecore.gui.MenuManager;
 import dev.sourcecore.integration.PapiHook;
 import dev.sourcecore.lang.Localization;
@@ -63,6 +64,7 @@ public final class SourceCorePlugin extends JavaPlugin {
     private EntityTracker tracker;
     private ModuleManager modules;
     private ServiceRegistry services;
+    private PerformanceBudget performanceBudget;
     private SourceCoreApiImpl api;
     private PapiHook papiHook;
     private StorageSettings activeStorageSettings;
@@ -71,6 +73,7 @@ public final class SourceCorePlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         services = new ServiceRegistry();
+        performanceBudget = new PerformanceBudget();
         configs = new ConfigManager(this);
         List<String> errors = configs.loadAll();
         validateSettings();
@@ -336,6 +339,7 @@ public final class SourceCorePlugin extends JavaPlugin {
     public EntityTracker tracker() { return tracker; }
     public ModuleManager modules() { return modules; }
     public ServiceRegistry services() { return services; }
+    public PerformanceBudget performanceBudget() { return performanceBudget; }
     public SourceCoreApiImpl api() { return api; }
 
     private void registerCoreServices() {
@@ -350,6 +354,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         services.register(MenuManager.class, menus, "core");
         services.register(EntityTracker.class, tracker, "core");
         services.register(ModuleManager.class, modules, "core");
+        services.register(PerformanceBudget.class, performanceBudget, "core");
         services.register(SourceCoreApi.class, api, "core");
         services.register(SourceCoreApiImpl.class, api, "core");
     }
