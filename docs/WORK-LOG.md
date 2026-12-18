@@ -520,3 +520,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Active maintenance kicks online non-bypass players and rejects non-bypass joins. `sourcecore.maintenance.bypass` is separate from the management permission.
 - Start, cancel and toggle operations are written to the shared audit journal. Module is enabled by default.
 - No build/tests/simulations run.
+
+## 2026-12-18 — Shared social chat foundation
+
+- Added migration 35 for persistent player ignore relationships, with a composite key and self-ignore constraint.
+- Added `/msg` (aliases `/tell`, `/whisper`), `/reply` (alias `/r`), `/ignore [jugador|list]` and `/staffchat <mensaje>`.
+- Private messages are rate-limited, length-bounded and check the recipient's persistent ignore list before delivery, including reply paths. Reply targets and cooldown state are transient and cleared on disconnect/module shutdown.
+- Staff chat is permission-gated and is not written to the audit log with message contents; only a metadata event is recorded.
+- This is the first shared chat slice; channels, filters, chat formatting, mail and Discord transport remain to be migrated.
+- No builds/tests/simulations run.
