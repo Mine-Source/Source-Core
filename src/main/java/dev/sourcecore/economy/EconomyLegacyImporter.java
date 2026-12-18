@@ -47,32 +47,32 @@ public final class EconomyLegacyImporter {
         if (source == null) return;
 
         String sourceKey = SOURCE_KEY_PREFIX + source.toRealPath();
-        String fingerprint = fingerprint(source);
         Database target = plugin.database();
-
-        String existingFingerprint = target.supply(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "SELECT fingerprint FROM sourcecore_economy_imports WHERE source_key=?")) {
-                statement.setString(1, sourceKey);
-                try (ResultSet result = statement.executeQuery()) {
-                    return result.next() ? result.getString(1) : null;
-                }
-            }
-        }).join();
-
-        if (existingFingerprint != null) {
-            if (!existingFingerprint.equals(fingerprint)) {
-                plugin.getLogger().warning("La base antigua de Source-Economy cambió después de su importación. "
-                        + "No se repetirá la importación automáticamente; los datos originales se conservan.");
-            } else {
-                plugin.getLogger().info("La importación de Source-Economy ya está registrada; no se duplicarán saldos ni transacciones.");
-            }
-            return;
-        }
 
         try (Connection legacy = openReadOnly(source)) {
             verifyLegacyDatabase(legacy);
-            legacy.setAutoCommit(false); // One stable SQLite read snapshot for the whole import.
+            legacy.setAutoCommit(false); // One stable SQLite read snapshot for fingerprint and import.
+            String fingerprint = logicalFingerprint(legacy);
+            String existingFingerprint = target.supply(connection -> {
+                try (PreparedStatement statement = connection.prepareStatement(
+                        "SELECT fingerprint FROM sourcecore_economy_imports WHERE source_key=?")) {
+                    statement.setString(1, sourceKey);
+                    try (ResultSet result = statement.executeQuery()) {
+                        return result.next() ? result.getString(1) : null;
+                    }
+                }
+            }).join();
+
+            if (existingFingerprint != null) {
+                if (!existingFingerprint.equals(fingerprint)) {
+                    throw new SQLException("Legacy Source-Economy core balances or journal changed after import. "
+                            + "SourceCore will not start with potentially stale balances; reconcile the source before retrying.");
+                }
+                plugin.getLogger().info("La importación de Source-Economy ya está registrada; no se duplicarán saldos ni transacciones.");
+                legacy.rollback();
+                return;
+            }
+
             Counts counts = target.transaction(destination -> {
                 ensureDestinationIsEmpty(destination);
                 int currencyCount = importCurrencies(legacy, destination);
@@ -222,11 +222,17 @@ public final class EconomyLegacyImporter {
                              + " VALUES(?,?,?,?)");
              PreparedStatement archiveSystem = destination.prepareStatement(
                      "INSERT INTO sourcecore_economy_legacy_balances(owner_type,owner_id,currency_id,balance)"
-                             + " VALUES(?,?,?,?)")) {
+                             + " VALUES(?,?,?,?)");
+             PreparedStatement currencyExists = destination.prepareStatement(
+                     "SELECT 1 FROM sourcecore_economy_currencies WHERE id=?")) {
             while (rows.next()) {
                 String ownerType = required(rows.getString("owner_type"), "balance owner type").toUpperCase(Locale.ROOT);
                 String ownerId = required(rows.getString("owner_id"), "balance owner id");
                 String currency = required(rows.getString("currency"), "balance currency").toLowerCase(Locale.ROOT);
+                currencyExists.setString(1, currency);
+                try (ResultSet known = currencyExists.executeQuery()) {
+                    if (!known.next()) throw new SQLException("Legacy balance references unknown currency: " + currency);
+                }
                 String amount = decimal(rows.getString("amount"), "account balance").toPlainString();
                 if (ownerType.equals("SYSTEM")) {
                     archiveSystem.setString(1, ownerType);
@@ -382,6 +388,37 @@ public final class EconomyLegacyImporter {
         if (value == null || value.isBlank()) return java.math.BigDecimal.ZERO;
         try { return new java.math.BigDecimal(value); }
         catch (NumberFormatException ex) { throw new SQLException("Invalid " + field + " in legacy economy database.", ex); }
+    }
+
+
+    private static String logicalFingerprint(Connection legacy) throws SQLException {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            digestQuery(digest, legacy, "SELECT id,name,symbol,decimals,start_balance,transferable,is_default FROM currencies ORDER BY id");
+            digestQuery(digest, legacy, "SELECT owner_type,owner_id,currency,amount FROM balances ORDER BY owner_type,owner_id,currency");
+            digestQuery(digest, legacy, "SELECT id,ts,type,from_type,from_id,to_type,to_id,currency,amount,fee,tax,note FROM transactions ORDER BY id");
+            digestQuery(digest, legacy, "SELECT id,ts,actor,action,target,detail FROM audit ORDER BY id");
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is not available.", impossible);
+        }
+    }
+
+    private static void digestQuery(MessageDigest digest, Connection connection, String sql) throws SQLException {
+        try (Statement statement = connection.createStatement(); ResultSet rows = statement.executeQuery(sql)) {
+            int columns = rows.getMetaData().getColumnCount();
+            while (rows.next()) {
+                for (int column = 1; column <= columns; column++) {
+                    String value = rows.getString(column);
+                    byte[] bytes = (value == null ? "\\u0000" : value).getBytes(StandardCharsets.UTF_8);
+                    digest.update((byte) (bytes.length >>> 24));
+                    digest.update((byte) (bytes.length >>> 16));
+                    digest.update((byte) (bytes.length >>> 8));
+                    digest.update((byte) bytes.length);
+                    digest.update(bytes);
+                }
+            }
+        }
     }
 
     private static String fingerprint(Path file) throws IOException {
