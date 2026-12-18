@@ -348,3 +348,13 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - This is deliberately read-only for money/items. Do **not** implement bid, buy-now, cancel, expiry settlement or item withdrawal as a direct sequence of independent calls. Next implementation must first add a durable auction-operation/saga journal and reconciliation that coordinates escrow state, auction row state and idempotent mailbox delivery across crashes/restarts. Legacy bid balances may exist in the old shared auction escrow account and need an explicit import/reconciliation policy before activating new bidding.
 - No build/tests/simulations were run per the implementation-first instruction. Keep all validation for the final QA phase; do not weaken workflows.
 - Current branch and PR head must be re-fetched from GitHub before further edits. PR #21 remains the working review target; do not merge or modify `main`.
+
+
+## Resume checkpoint — 2026-12-18 — auction recovery journal
+
+- PR #21 is open, Draft, unmerged. Current implementation branch is `integration/unified-platform-foundation`.
+- Added migration 17: `sourcecore_economy_auction_operations`, auction `current_escrow_id`, bid `escrow_id`, recovery indexes and one-pending-operation-per-auction guard.
+- Added `dev.sourcecore.economy.AuctionOperationJournal`: idempotent PREPARED intent insertion, CAS state transitions, bounded recoverable queue and MANUAL_REVIEW handling.
+- The journal is not yet wired to auction commands. Auction writes remain disabled. Next implementation task: build a single recovery-aware auction orchestrator that coordinates journal transitions, escrow reserve/refund/settlement, auction CAS updates and idempotent mailbox delivery; first reconcile legacy shared bid escrow and safely decode legacy item payloads. Do not enable bidding until these are complete.
+- Tests/builds/simulations remain intentionally deferred until programming freeze.
+- Latest known commits for this work: `6f4e3572da424da200857d23e5da7178f519ec4d`, `fca9c7397f743d6bd26024850f39f5c08b3b9611`, `f2b70ca789dc82a1211af97231ff0f81371f5fa3`.
