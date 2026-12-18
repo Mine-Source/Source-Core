@@ -1,0 +1,411 @@
+package dev.sourcecore.economy;
+
+import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.storage.Database;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.sql.Connection;
+import java.sql.Driver;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.Locale;
+import java.util.Properties;
+import java.util.Set;
+import java.util.logging.Level;
+
+/**
+ * One-time, read-only importer for the legacy Source-Economy SQLite database.
+ *
+ * It imports the currency registry, account balances, transaction journal and audit log.
+ * Domain tables not yet migrated are inventoried and deliberately left in the untouched legacy file.
+ */
+public final class EconomyLegacyImporter {
+    private static final Set<String> CORE_TABLES = Set.of("currencies", "balances", "transactions", "audit", "meta");
+    private static final String SOURCE_KEY_PREFIX = "legacy-economy:";
+
+    private EconomyLegacyImporter() {
+    }
+
+    public static void importIfPresent(SourceCorePlugin plugin) throws Exception {
+        Path plugins = plugin.getDataFolder().toPath().toAbsolutePath().normalize().getParent();
+        if (plugins == null) return;
+
+        Path current = plugins.resolve("Source-Economy").resolve("data").resolve("economy.db");
+        Path previous = plugins.resolve("EconomyCore").resolve("data").resolve("economy.db");
+        Path source = selectSource(current, previous);
+        if (source == null) return;
+
+        String sourceKey = SOURCE_KEY_PREFIX + source.toRealPath();
+        String fingerprint = fingerprint(source);
+        Database target = plugin.database();
+
+        String existingFingerprint = target.supply(connection -> {
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "SELECT fingerprint FROM sourcecore_economy_imports WHERE source_key=?")) {
+                statement.setString(1, sourceKey);
+                try (ResultSet result = statement.executeQuery()) {
+                    return result.next() ? result.getString(1) : null;
+                }
+            }
+        }).join();
+
+        if (existingFingerprint != null) {
+            if (!existingFingerprint.equals(fingerprint)) {
+                plugin.getLogger().warning("La base antigua de Source-Economy cambió después de su importación. "
+                        + "No se repetirá la importación automáticamente; los datos originales se conservan.");
+            } else {
+                plugin.getLogger().info("La importación de Source-Economy ya está registrada; no se duplicarán saldos ni transacciones.");
+            }
+            return;
+        }
+
+        try (Connection legacy = openReadOnly(source)) {
+            verifyLegacyDatabase(legacy);
+            legacy.setAutoCommit(false); // One stable SQLite read snapshot for the whole import.
+            Counts counts = target.transaction(destination -> {
+                ensureDestinationIsEmpty(destination);
+                int currencyCount = importCurrencies(legacy, destination);
+                int balanceCount = importBalances(legacy, destination);
+                int transactionCount = importTransactions(legacy, destination);
+                int auditCount = importAudit(legacy, destination);
+                inventoryRemainingTables(legacy, destination);
+                try (PreparedStatement marker = destination.prepareStatement(
+                        "INSERT INTO sourcecore_economy_imports"
+                                + "(source_key,fingerprint,imported_at,currencies,balances,transactions,audit_rows)"
+                                + " VALUES(?,?,?,?,?,?,?)")) {
+                    marker.setString(1, sourceKey);
+                    marker.setString(2, fingerprint);
+                    marker.setLong(3, System.currentTimeMillis());
+                    marker.setInt(4, currencyCount);
+                    marker.setInt(5, balanceCount);
+                    marker.setInt(6, transactionCount);
+                    marker.setInt(7, auditCount);
+                    marker.executeUpdate();
+                }
+                return new Counts(currencyCount, balanceCount, transactionCount, auditCount);
+            }).join();
+            legacy.rollback();
+            plugin.getLogger().info("Importación inicial de Source-Economy completada: "
+                    + counts.currencies() + " monedas, " + counts.balances() + " saldos, "
+                    + counts.transactions() + " transacciones y " + counts.auditRows() + " registros de auditoría.");
+            plugin.getLogger().warning("Los datos de mercados, subastas, bancos, empresas, bolsa, tesorería, tiendas, "
+                    + "buzón y demás módulos siguen intactos en la base antigua y quedan inventariados para su migración por dominio.");
+        } catch (java.util.concurrent.CompletionException ex) {
+            Throwable cause = ex.getCause() == null ? ex : ex.getCause();
+            if (cause instanceof Exception exception) throw exception;
+            throw new SQLException("Source-Economy import failed.", cause);
+        }
+    }
+
+    private static Path selectSource(Path current, Path previous) throws IOException {
+        boolean hasCurrent = Files.exists(current, LinkOption.NOFOLLOW_LINKS);
+        boolean hasPrevious = Files.exists(previous, LinkOption.NOFOLLOW_LINKS);
+        if (!hasCurrent && !hasPrevious) return null;
+        if (hasCurrent && hasPrevious) {
+            if (Files.isSymbolicLink(current) || Files.isSymbolicLink(previous)
+                    || !Files.isRegularFile(current, LinkOption.NOFOLLOW_LINKS)
+                    || !Files.isRegularFile(previous, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Legacy economy database path is not a regular file.");
+            }
+            if (!fingerprint(current).equals(fingerprint(previous))) {
+                throw new IOException("Both Source-Economy and EconomyCore databases exist and differ. "
+                        + "Automatic import is blocked to avoid choosing the wrong source.");
+            }
+        }
+        Path selected = hasCurrent ? current : previous;
+        if (Files.isSymbolicLink(selected) || !Files.isRegularFile(selected, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Legacy economy database is not a regular file: " + selected);
+        }
+        return selected.toRealPath();
+    }
+
+    private static Connection openReadOnly(Path source) throws Exception {
+        Class<?> driverClass = Class.forName("org.sqlite.JDBC", true, EconomyLegacyImporter.class.getClassLoader());
+        Driver driver = (Driver) driverClass.getDeclaredConstructor().newInstance();
+        Properties properties = new Properties();
+        properties.setProperty("open_mode", "1"); // SQLITE_OPEN_READONLY
+        Connection connection = driver.connect("jdbc:sqlite:" + source.toAbsolutePath(), properties);
+        if (connection == null) throw new SQLException("SQLite JDBC refused the legacy database URL.");
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("PRAGMA query_only=ON");
+            statement.execute("PRAGMA busy_timeout=5000");
+        } catch (SQLException ex) {
+            try { connection.close(); } catch (SQLException closeFailure) { ex.addSuppressed(closeFailure); }
+            throw ex;
+        }
+        return connection;
+    }
+
+    private static void verifyLegacyDatabase(Connection legacy) throws SQLException {
+        try (Statement statement = legacy.createStatement();
+             ResultSet result = statement.executeQuery("PRAGMA integrity_check")) {
+            if (!result.next() || !"ok".equalsIgnoreCase(result.getString(1)) || result.next()) {
+                throw new SQLException("Legacy Source-Economy database failed PRAGMA integrity_check.");
+            }
+        }
+        for (String table : Set.of("currencies", "balances", "transactions", "audit")) {
+            if (!tableExists(legacy, table)) {
+                throw new SQLException("Legacy Source-Economy database is missing required table: " + table);
+            }
+        }
+    }
+
+    private static void ensureDestinationIsEmpty(Connection destination) throws SQLException {
+        long currencies = count(destination, "sourcecore_economy_currencies");
+        long accounts = count(destination, "sourcecore_economy_accounts");
+        long transactions = count(destination, "sourcecore_economy_transactions");
+        if (currencies != 0 || accounts != 0 || transactions != 0) {
+            throw new SQLException("SourceCore economy tables already contain data but no legacy import marker exists. "
+                    + "Automatic import is blocked; manual reconciliation is required.");
+        }
+    }
+
+    private static int importCurrencies(Connection legacy, Connection destination) throws SQLException {
+        int count = 0;
+        int defaults = 0;
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery(
+                     "SELECT id,name,symbol,decimals,start_balance,transferable,is_default FROM currencies ORDER BY id");
+             PreparedStatement insert = destination.prepareStatement(
+                     "INSERT INTO sourcecore_economy_currencies"
+                             + "(id,name,symbol,decimals,start_balance,transferable,is_default,updated_at)"
+                             + " VALUES(?,?,?,?,?,?,?,?)")) {
+            while (rows.next()) {
+                String id = required(rows.getString("id"), "currency id").toLowerCase(Locale.ROOT);
+                String name = required(rows.getString("name"), "currency name");
+                String symbol = required(rows.getString("symbol"), "currency symbol");
+                int decimals = rows.getInt("decimals");
+                String startBalance = decimal(rows.getString("start_balance"), "currency start balance").toPlainString();
+                boolean transferable = rows.getInt("transferable") != 0;
+                boolean isDefault = rows.getInt("is_default") != 0;
+                if (!id.matches("[a-z0-9_-]{1,24}") || name.length() > 32 || symbol.length() > 6
+                        || decimals < 0 || decimals > 8) {
+                    throw new SQLException("Invalid legacy currency definition: " + id);
+                }
+                if (isDefault) defaults++;
+                insert.setString(1, id);
+                insert.setString(2, name);
+                insert.setString(3, symbol);
+                insert.setInt(4, decimals);
+                insert.setString(5, startBalance);
+                insert.setInt(6, transferable ? 1 : 0);
+                insert.setInt(7, isDefault ? 1 : 0);
+                insert.setLong(8, System.currentTimeMillis());
+                insert.executeUpdate();
+                count++;
+            }
+        }
+        if (count == 0 || defaults != 1) {
+            throw new SQLException("Legacy currency registry must contain currencies and exactly one default currency.");
+        }
+        return count;
+    }
+
+    private static int importBalances(Connection legacy, Connection destination) throws SQLException {
+        int count = 0;
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery(
+                     "SELECT owner_type,owner_id,currency,amount FROM balances ORDER BY owner_type,owner_id,currency");
+             PreparedStatement insert = destination.prepareStatement(
+                     "INSERT INTO sourcecore_economy_accounts(account_id,currency_id,balance,updated_at)"
+                             + " VALUES(?,?,?,?)");
+             PreparedStatement archiveSystem = destination.prepareStatement(
+                     "INSERT INTO sourcecore_economy_legacy_balances(owner_type,owner_id,currency_id,balance)"
+                             + " VALUES(?,?,?,?)")) {
+            while (rows.next()) {
+                String ownerType = required(rows.getString("owner_type"), "balance owner type").toUpperCase(Locale.ROOT);
+                String ownerId = required(rows.getString("owner_id"), "balance owner id");
+                String currency = required(rows.getString("currency"), "balance currency").toLowerCase(Locale.ROOT);
+                String amount = decimal(rows.getString("amount"), "account balance").toPlainString();
+                if (ownerType.equals("SYSTEM")) {
+                    archiveSystem.setString(1, ownerType);
+                    archiveSystem.setString(2, ownerId);
+                    archiveSystem.setString(3, currency);
+                    archiveSystem.setString(4, amount);
+                    archiveSystem.executeUpdate();
+                } else {
+                    insert.setString(1, accountId(ownerType, ownerId));
+                    insert.setString(2, currency);
+                    insert.setString(3, amount);
+                    insert.setLong(4, System.currentTimeMillis());
+                    insert.executeUpdate();
+                }
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static int importTransactions(Connection legacy, Connection destination) throws SQLException {
+        int count = 0;
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery(
+                     "SELECT id,ts,type,from_type,from_id,to_type,to_id,currency,amount,fee,tax,note FROM transactions ORDER BY id");
+             PreparedStatement insert = destination.prepareStatement(
+                     "INSERT INTO sourcecore_economy_transactions"
+                             + "(operation_id,from_account,to_account,currency_id,amount,reason,created_at,"
+                             + "operation_type,fee,tax,legacy_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)")) {
+            while (rows.next()) {
+                String id = required(rows.getString("id"), "transaction id");
+                String operationId = "legacy:tx:" + id;
+                String from = accountId(required(rows.getString("from_type"), "transaction source type"),
+                        required(rows.getString("from_id"), "transaction source id"));
+                String to = accountId(required(rows.getString("to_type"), "transaction destination type"),
+                        required(rows.getString("to_id"), "transaction destination id"));
+                String currency = required(rows.getString("currency"), "transaction currency").toLowerCase(Locale.ROOT);
+                String amount = decimal(rows.getString("amount"), "transaction amount").toPlainString();
+                String fee = decimal(rows.getString("fee"), "transaction fee").toPlainString();
+                String tax = decimal(rows.getString("tax"), "transaction tax").toPlainString();
+                String note = rows.getString("note");
+                String type = rows.getString("type");
+                insert.setString(1, operationId);
+                insert.setString(2, from);
+                insert.setString(3, to);
+                insert.setString(4, currency);
+                insert.setString(5, amount);
+                insert.setString(6, note == null ? "Legacy transaction" : note);
+                insert.setLong(7, Math.max(0L, rows.getLong("ts")));
+                insert.setString(8, type == null ? "LEGACY" : type);
+                insert.setString(9, fee);
+                insert.setString(10, tax);
+                insert.setString(11, "transactions:" + id);
+                insert.executeUpdate();
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static int importAudit(Connection legacy, Connection destination) throws SQLException {
+        int count = 0;
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery("SELECT id,ts,actor,action,target,detail FROM audit ORDER BY id");
+             PreparedStatement insert = destination.prepareStatement(
+                     "INSERT INTO sourcecore_economy_audit(legacy_id,created_at,actor,action,target,detail)"
+                             + " VALUES(?,?,?,?,?,?)")) {
+            while (rows.next()) {
+                String id = required(rows.getString("id"), "audit id");
+                insert.setString(1, "audit:" + id);
+                insert.setLong(2, Math.max(0L, rows.getLong("ts")));
+                insert.setString(3, safeText(rows.getString("actor")));
+                insert.setString(4, safeText(rows.getString("action")));
+                insert.setString(5, safeText(rows.getString("target")));
+                insert.setString(6, safeText(rows.getString("detail")));
+                insert.executeUpdate();
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static void inventoryRemainingTables(Connection legacy, Connection destination) throws SQLException {
+        try (Statement query = legacy.createStatement();
+             ResultSet tables = query.executeQuery(
+                     "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name");
+             PreparedStatement insert = destination.prepareStatement(
+                     "INSERT INTO sourcecore_economy_legacy_inventory(table_name,row_count,status,recorded_at)"
+                             + " VALUES(?,?,?,?)")) {
+            while (tables.next()) {
+                String table = tables.getString(1);
+                if (!table.matches("[A-Za-z0-9_]+")) continue;
+                long rows = countQuoted(legacy, table);
+                insert.setString(1, table);
+                insert.setLong(2, rows);
+                insert.setString(3, CORE_TABLES.contains(table) ? "IMPORTED_CORE" : "PENDING_DOMAIN_MIGRATION");
+                insert.setLong(4, System.currentTimeMillis());
+                insert.executeUpdate();
+            }
+        }
+    }
+
+    private static String accountId(String ownerType, String ownerId) throws SQLException {
+        String type = ownerType.toLowerCase(Locale.ROOT);
+        String prefix = switch (type) {
+            case "player" -> "player";
+            case "bank" -> "bank";
+            case "company" -> "company";
+            case "treasury" -> "treasury";
+            case "escrow" -> "escrow";
+            case "system" -> "system";
+            default -> "legacy_" + type.replaceAll("[^a-z0-9_-]", "_");
+        };
+        String id = ownerId.matches("[A-Za-z0-9][A-Za-z0-9._:-]{0,100}")
+                ? ownerId
+                : Base64.getUrlEncoder().withoutPadding().encodeToString(ownerId.getBytes(StandardCharsets.UTF_8));
+        String result = prefix + ":" + id;
+        if (result.length() > 128) throw new SQLException("Legacy account identifier exceeds SourceCore limit.");
+        return result;
+    }
+
+    private static boolean tableExists(Connection connection, String name) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")) {
+            statement.setString(1, name);
+            try (ResultSet result = statement.executeQuery()) { return result.next(); }
+        }
+    }
+
+    private static long count(Connection connection, String table) throws SQLException {
+        if (!table.matches("[A-Za-z0-9_]+")) throw new SQLException("Invalid table identifier.");
+        try (Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM " + table)) {
+            return result.next() ? result.getLong(1) : 0;
+        }
+    }
+
+    private static long countQuoted(Connection connection, String table) throws SQLException {
+        try (Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM \"" + table + "\"")) {
+            return result.next() ? result.getLong(1) : 0;
+        }
+    }
+
+    private static String required(String value, String field) throws SQLException {
+        if (value == null || value.isBlank()) throw new SQLException("Legacy economy database contains an empty " + field + ".");
+        return value.trim();
+    }
+
+    private static String safeText(String value) { return value == null ? "" : value; }
+
+    private static java.math.BigDecimal decimal(String value, String field) throws SQLException {
+        if (value == null || value.isBlank()) return java.math.BigDecimal.ZERO;
+        try { return new java.math.BigDecimal(value); }
+        catch (NumberFormatException ex) { throw new SQLException("Invalid " + field + " in legacy economy database.", ex); }
+    }
+
+    private static String fingerprint(Path file) throws IOException {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            updateDigest(digest, file);
+            Path wal = file.resolveSibling(file.getFileName() + "-wal");
+            if (Files.isRegularFile(wal, LinkOption.NOFOLLOW_LINKS)) updateDigest(digest, wal);
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is not available.", impossible);
+        }
+    }
+
+    private static void updateDigest(MessageDigest digest, Path file) throws IOException {
+        try (InputStream input = Files.newInputStream(file)) {
+            byte[] buffer = new byte[64 * 1024];
+            int read;
+            while ((read = input.read(buffer)) >= 0) {
+                if (read > 0) digest.update(buffer, 0, read);
+            }
+        }
+    }
+
+    private record Counts(int currencies, int balances, int transactions, int auditRows) {
+    }
+}
