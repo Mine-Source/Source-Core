@@ -1,3 +1,9 @@
+## Final resume pointer — latest documentation checkpoint
+
+- Latest PR #21 branch commit before this pointer: e40c54a96e28bebe904c54dc5d1f5c906f121404. This includes the refreshed POM compatibility matrix, quantitative load-artifact findings, and MobStacking test-coverage review in the work log.
+- The last code-bearing SourceCore commit remains e07cc57216c0276c04273e3c9ff90dd1aa6b396e. Its build and sustained synthetic-load workflows passed. Later commits on PR #21 are documentation-only; the latest observed rerun for documentation commit aca567e8aca81dacac142104e6fb2069cc6ac957 had Build and Release in progress and Simulated Player Load Test queued at the time of this checkpoint.
+- PR #21 remains open, Draft, unmerged. PR #15 and #20 remain open; no merge or main-branch write was performed.
+- The next active task is to verify the current PR #21 CI, then implement the missing MobStacking behavioral assertions and continue the Java-level Paper/Spigot API inventory.
 # SourceCore — Project Continuity and Recovery
 
 ## Latest resume checkpoint — refreshed compatibility audit
