@@ -306,7 +306,16 @@ public final class Migrations {
                             + "created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,last_error TEXT,"
                             + "UNIQUE(minion_id,target_level))",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_minion_upgrades_recovery "
-                            + "ON sourcecore_minion_upgrades(state,updated_at)"))
+                            + "ON sourcecore_minion_upgrades(state,updated_at)")),
+            new Migration(23, List.of(
+                    "ALTER TABLE sourcecore_minions ADD COLUMN stored_amount INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_minions ADD COLUMN storage_capacity INTEGER NOT NULL DEFAULT 576",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_minion_collections ("
+                            + "collection_id TEXT PRIMARY KEY,minion_id TEXT NOT NULL,owner TEXT NOT NULL,"
+                            + "resource TEXT NOT NULL,amount INTEGER NOT NULL,state TEXT NOT NULL,"
+                            + "created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,last_error TEXT)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_minion_collections_recovery "
+                            + "ON sourcecore_minion_collections(state,created_at)"))
     );
 
     private Migrations() {
