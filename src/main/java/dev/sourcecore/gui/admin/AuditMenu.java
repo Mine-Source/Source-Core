@@ -40,7 +40,7 @@ public final class AuditMenu extends PagedMenu<AuditService.AuditEntry> {
             plugin.messenger().error(viewer, "errors.database");
             return;
         }
-        plugin.audit().recent(500).whenComplete((entries, failure) -> plugin.runSync(() -> {
+        plugin.audit().recent(100).whenComplete((entries, failure) -> plugin.runSync(() -> {
             if (!viewer.isOnline()) return;
             if (failure != null || entries == null) {
                 plugin.messenger().error(viewer, "errors.database");
