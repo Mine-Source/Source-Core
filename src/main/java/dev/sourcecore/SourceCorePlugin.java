@@ -3,6 +3,7 @@ package dev.sourcecore;
 import dev.sourcecore.api.SourceCoreApi;
 import dev.sourcecore.api.SourceCoreApiImpl;
 import dev.sourcecore.audit.AuditService;
+import dev.sourcecore.module.cosmetics.CosmeticsModule;
 import dev.sourcecore.command.CommandRegistry;
 import dev.sourcecore.command.SourceCoreCommand;
 import dev.sourcecore.config.ConfigManager;
@@ -195,6 +196,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules.register(new PlayerNotesModule(this));
         modules.register(new PlayerSnapshotsModule(this));
         modules.register(new PlayerFreezeModule(this));
+        modules.register(new CosmeticsModule(this));
         modules.register(new SocialChatModule(this));
         modules.register(new ChatFilterModule(this));
         modules.register(new EconomyModule(this));
