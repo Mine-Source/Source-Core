@@ -89,13 +89,20 @@ public final class AuctionBidCoordinator {
 
     /** Replays all unfinished bid operations after startup; each side effect has a stable idempotency key. */
     public CompletableFuture<Integer> recover() {
+        return recoverBatch(0);
+    }
+
+    private CompletableFuture<Integer> recoverBatch(int total) {
         return journal.recoverable(250).thenCompose(operations -> {
-            CompletableFuture<Integer> chain = CompletableFuture.completedFuture(0);
+            if (operations.isEmpty()) return CompletableFuture.completedFuture(total);
+            CompletableFuture<Integer> batch = CompletableFuture.completedFuture(0);
             for (AuctionOperationJournal.Operation operation : operations) {
-                chain = chain.thenCompose(count -> recoverOne(operation).thenApply(recovered ->
+                batch = batch.thenCompose(count -> recoverOne(operation).thenApply(recovered ->
                         count + (recovered ? 1 : 0)));
             }
-            return chain;
+            return batch.thenCompose(recovered -> operations.size() < 250
+                    ? CompletableFuture.completedFuture(total + recovered)
+                    : recoverBatch(total + recovered));
         });
     }
 
