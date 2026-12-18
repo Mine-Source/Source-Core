@@ -72,6 +72,7 @@ permissions:
       sourcecore.cleanup: true
       sourcecore.alerts: true
       sourcecore.audit: true
+      sourcecore.warp.home.unlimited: true
       sourcecore.language: true
       sourcecore.protection.bypass: true
       sourcecore.afk.exempt: true
