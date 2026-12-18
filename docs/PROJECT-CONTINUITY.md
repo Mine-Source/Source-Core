@@ -834,3 +834,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Shared AuditService is registered as a core-owned service, starts only after SQLite schema migration and stops before the database closes.
 - Auction bid successes/failures and favorite changes now append audit events. Audit history survives malformed actor UUID values and uses deterministic timestamp/id ordering.
 - No builds, tests, simulations or merges performed.
+
+## Resume checkpoint — 2026-12-18 — full SourceWarp data import
+
+- Code head before this checkpoint: 5cee092b1bfa7d5766c156d6bbc6afb14723a6b6.
+- Expanded SourceWarp importer now handles homes, spawns, server warps, player warps, portals, server/player favorites, ratings, daily visit counters, player preferences, teleport ignores, activity, server-warp usage counters and back history.
+- Migration 46 adds legacy-compatible warp metadata and portal/auxiliary tables; migration 47 adds per-player server-warp usage storage.
+- The importer is read-only against SourceWarp, validates fields and row caps, and uses a versioned import marker. If a previous homes-only import marker exists and the source fingerprint has changed, the expanded import refuses to replay to avoid resurrecting deleted legacy records.
+- No builds/tests/simulations run.
