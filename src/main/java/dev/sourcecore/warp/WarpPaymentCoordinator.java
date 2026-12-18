@@ -189,7 +189,7 @@ public final class WarpPaymentCoordinator {
         String expectedOwner = EconomyAccounts.player(operation.owner());
         if (!operation.escrow().equals(escrow.id())
                 || !expectedOwner.equals(escrow.ownerAccount())
-                || !operation.currency().equals(escrow.currency())
+                || !operation.currency().equals(escrow.currencyId())
                 || operation.amount().compareTo(escrow.amount()) != 0) {
             throw new IllegalStateException("Warp payment escrow identity does not match its durable operation: "
                     + operation.id());
