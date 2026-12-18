@@ -483,3 +483,5 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added Spanish/English messages with clickable accept/deny commands, audit records for accepted requests and configurable warps.yml values.
 - Requests are intentionally ephemeral and are not persisted across server restarts.
 - No builds/tests/simulations run.
+
+- Transient back-location cache and pending home teleport state are now cleared on player disconnect; the durable back row remains in SQLite and is loaded lazily on the next /back.
