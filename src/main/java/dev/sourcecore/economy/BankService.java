@@ -108,8 +108,8 @@ public final class BankService {
             try (ResultSet rows = statement.executeQuery()) {
                 if (!rows.next()) throw new BankException("bank.not-found");
                 Account account = map(rows);
-                if (account.role().isEmpty() && !admin) throw new BankException("errors.no-permission");
-                if (account.role().isEmpty()) account = new Account(account.id(), account.name(), account.type(),
+                if (!admin && account.role().isEmpty()) throw new BankException("errors.no-permission");
+                if (admin) account = new Account(account.id(), account.name(), account.type(),
                         account.owner(), account.currency(), account.createdAt(), account.interestEnabled(),
                         account.balance(), "ADMIN");
                 return withBalance(connection, account);
