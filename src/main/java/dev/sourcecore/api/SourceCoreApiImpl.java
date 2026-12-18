@@ -307,4 +307,14 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
     public EconomyService economy() {
         return economy;
     }
+
+    /** Internal module access to the transaction-scoped ledger implementation. */
+    public EconomyLedger economyLedger() {
+        return economy;
+    }
+
+    /** Internal module access to the canonical currency registry. */
+    public EconomyCurrencyRegistry currencyRegistry() {
+        return currencies;
+    }
 }
