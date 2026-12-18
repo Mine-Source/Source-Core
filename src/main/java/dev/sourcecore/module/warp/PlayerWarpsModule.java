@@ -350,6 +350,26 @@ public final class PlayerWarpsModule implements Module {
             UUID ownerId = player.getUniqueId();
             boolean admin = player.hasPermission("sourcecore.warp.playerwarp.admin");
             plugin.database().transaction(connection -> {
+                String warpOwner;
+                try (PreparedStatement ownerQuery = connection.prepareStatement(
+                        "SELECT owner_uuid FROM sourcecore_warp_player_warps WHERE name_key=?")) {
+                    ownerQuery.setString(1, key);
+                    try (ResultSet row = ownerQuery.executeQuery()) {
+                        if (!row.next()) return 0;
+                        warpOwner = row.getString(1);
+                    }
+                }
+                if (!admin && !ownerId.toString().equals(warpOwner)) return 0;
+                String beneficiary = EconomyAccounts.player(warpOwner);
+                try (PreparedStatement pending = connection.prepareStatement(
+                        "SELECT 1 FROM sourcecore_warp_payment_operations WHERE warp_name=? AND beneficiary_account=? "
+                                + "AND (state NOT IN ('SETTLED','REFUNDED') OR (state='SETTLED' AND stats_applied=0)) LIMIT 1")) {
+                    pending.setString(1, key);
+                    pending.setString(2, beneficiary);
+                    try (ResultSet row = pending.executeQuery()) {
+                        if (row.next()) return -1;
+                    }
+                }
                 try (PreparedStatement delete = connection.prepareStatement(
                         "DELETE FROM sourcecore_warp_player_warps WHERE name_key=? AND (owner_uuid=? OR ?)")) {
                     delete.setString(1, key);
@@ -359,6 +379,8 @@ public final class PlayerWarpsModule implements Module {
                 }
             }).whenComplete((deleted, failure) -> plugin.runSync(() -> {
                 if (failure != null) player.sendMessage(Component.text("No se pudo eliminar el warp.", NamedTextColor.RED));
+                else if (deleted == -1) player.sendMessage(Component.text(
+                        "No se puede eliminar este warp mientras existan pagos pendientes o estadísticas por recuperar.", NamedTextColor.RED));
                 else if (deleted == 0) player.sendMessage(Component.text("Warp inexistente o no eres su propietario.", NamedTextColor.RED));
                 else {
                     player.sendMessage(Component.text("Player warp eliminado.", NamedTextColor.GREEN));
