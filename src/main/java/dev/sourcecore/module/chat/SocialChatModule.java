@@ -433,6 +433,7 @@ public final class SocialChatModule implements Module, Listener {
             UUID owner = player.getUniqueId();
             String playerName = player.getName();
             plugin.database().transaction(connection -> {
+                MailEntry entry;
                 try (PreparedStatement query = connection.prepareStatement(
                         "SELECT sender_name,message,created_at FROM sourcecore_chat_mail "
                                 + "WHERE id=? AND recipient_uuid=? AND deleted_by_recipient=0")) {
@@ -440,18 +441,18 @@ public final class SocialChatModule implements Module, Listener {
                     query.setString(2, owner.toString());
                     try (ResultSet row = query.executeQuery()) {
                         if (!row.next()) return null;
-                        MailEntry entry = new MailEntry(id, row.getString(1), playerName,
+                        entry = new MailEntry(id, row.getString(1), playerName,
                                 row.getString(2), row.getLong(3), System.currentTimeMillis());
-                        try (PreparedStatement update = connection.prepareStatement(
-                                "UPDATE sourcecore_chat_mail SET read_at=COALESCE(read_at,?) WHERE id=? AND recipient_uuid=?")) {
-                            update.setLong(1, System.currentTimeMillis());
-                            update.setLong(2, id);
-                            update.setString(3, owner.toString());
-                            update.executeUpdate();
-                        }
-                        return entry;
                     }
                 }
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE sourcecore_chat_mail SET read_at=COALESCE(read_at,?) WHERE id=? AND recipient_uuid=?")) {
+                    update.setLong(1, System.currentTimeMillis());
+                    update.setLong(2, id);
+                    update.setString(3, owner.toString());
+                    update.executeUpdate();
+                }
+                return entry;
             }).whenComplete((entry, failure) -> plugin.runSync(() -> {
                 if (failure != null) player.sendMessage(Component.text("No se pudo leer ese correo.", NamedTextColor.RED));
                 else if (entry == null) player.sendMessage(Component.text("Correo no encontrado.", NamedTextColor.RED));
