@@ -439,7 +439,15 @@ public final class Migrations {
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_chat_mail_recipient "
                             + "ON sourcecore_chat_mail(recipient_uuid,deleted_by_recipient,created_at DESC)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_chat_mail_sender "
-                            + "ON sourcecore_chat_mail(sender_uuid,deleted_by_sender,created_at DESC)"))
+                            + "ON sourcecore_chat_mail(sender_uuid,deleted_by_sender,created_at DESC)")),
+            new Migration(39, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_player_notes ("
+                            + "id INTEGER PRIMARY KEY AUTOINCREMENT,target_uuid TEXT NOT NULL,target_name TEXT NOT NULL,"
+                            + "author_uuid TEXT,author_name TEXT NOT NULL,note TEXT NOT NULL,created_at INTEGER NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_player_notes_target "
+                            + "ON sourcecore_player_notes(target_uuid,created_at DESC,id DESC)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_player_notes_author "
+                            + "ON sourcecore_player_notes(author_uuid,created_at DESC)"))
     );
 
     private Migrations() {
