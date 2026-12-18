@@ -71,3 +71,32 @@ catalog:
       value: "enabled"
       price: "1500"
       icon: GLOW_INK_SAC
+  particle:
+    hearts:
+      display: "Corazones"
+      value: "HEART"
+      price: "1800"
+      icon: FIREWORK_STAR
+    flame:
+      display: "Llamas"
+      value: "FLAME"
+      price: "1800"
+      icon: FIREWORK_STAR
+  arrowtrail:
+    flame:
+      display: "Estela de fuego"
+      value: "FLAME"
+      price: "1200"
+      icon: ARROW
+    endrod:
+      display: "Estela brillante"
+      value: "END_ROD"
+      price: "1200"
+      icon: ARROW
+effects:
+  particles:
+    enabled: true
+    count-per-player: 4
+  arrow-trails:
+    enabled: true
+    max-tracked-projectiles: 512
