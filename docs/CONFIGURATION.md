@@ -577,3 +577,10 @@ fuel:
 - On Paper, unloaded destination chunks are loaded asynchronously. On Spigot, unloaded chunks are refused rather than synchronously loaded on the server thread.
 
 - Spawn points can be set with `/setspawn` (current world), `/setspawn global`, or `/setspawn group:<name>`. Group selection uses `spawn.group-priority` and `sourcecore.warp.spawn.group.<name>`.
+
+## TPA configuration
+
+- `tpa.expiry-seconds`: pending request lifetime (10–300 seconds).
+- `tpa.cooldown-seconds`: minimum delay between outgoing requests (0–3600 seconds).
+- `tpa.max-pending`: global pending request cap (1–2000).
+- Permissions: `sourcecore.warp.tpa.use`, `sourcecore.warp.tpa.accept`, and optional `sourcecore.warp.tpa.ignore`.
