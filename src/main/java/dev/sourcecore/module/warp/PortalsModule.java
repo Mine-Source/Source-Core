@@ -585,6 +585,18 @@ public final class PortalsModule implements Module {
                         if (row.next()) throw new SQLException("Portal already exists.");
                     }
                 }
+                try (PreparedStatement overlap = connection.prepareStatement(
+                        "SELECT name FROM sourcecore_warp_portals WHERE lower(world)=lower(?) "
+                                + "AND min_x<=? AND max_x>=? AND min_y<=? AND max_y>=? "
+                                + "AND min_z<=? AND max_z>=? LIMIT 1")) {
+                    overlap.setString(1, portal.world());
+                    overlap.setInt(2, portal.maxX()); overlap.setInt(3, portal.minX());
+                    overlap.setInt(4, portal.maxY()); overlap.setInt(5, portal.minY());
+                    overlap.setInt(6, portal.maxZ()); overlap.setInt(7, portal.minZ());
+                    try (ResultSet row = overlap.executeQuery()) {
+                        if (row.next()) throw new SQLException("Portal region overlaps existing portal " + row.getString(1) + ".");
+                    }
+                }
             }
             if (update) {
                 try (PreparedStatement pending = connection.prepareStatement(
