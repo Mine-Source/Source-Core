@@ -814,3 +814,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Startup recovery processes at most 100 PREPARED rows per pass; corrupt rows are quarantined. Pending recovery errors retain PREPARED state for retry.
 - All purchase/equip/unequip/grant/revoke operations wait for legacy player-data reconciliation; unresolved identity/source/catalog/cap conditions block operations to avoid duplicate charges or lost ownership.
 - No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — public cosmetics API
+
+- SourceCoreApi now exposes cosmetics(): CosmeticsService with equipped(Player,type), owns(UUID,type,id) and value(Player,type).
+- SourceCoreApiImpl resolves the service dynamically; disabled/missing modules return empty/false/empty-string values. Equipped/value calls enforce item permissions.
+- API exposes immutable CosmeticInfo only; no mutation methods bypass the GUI/economy purchase and staff grant/revoke paths.
+- No builds/tests/simulations run.
