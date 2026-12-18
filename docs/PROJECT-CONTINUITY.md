@@ -378,3 +378,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Still disabled: listing creation, buy-now, cancellation, expiry settlement and item delivery. Legacy `BukkitObjectInputStream` item payloads must be converted through a bounded safe migration strategy; old shared `escrow:AH` balance must be reconciled explicitly before enabling imported bids.
 - No build/tests/simulations run; defer all QA until programming freeze.
 - Latest implementation/doc commits in this slice: `6644da3c7fa74fa0654d389f5c6e7b0fc395e6a9`, `1e43ca0d44f4f920959aedbe0b95ace38db6778b`, `45ab204b573325dbbe9e8304ff2f5a4fb63c2734`, `510f0a7ff97a3c1fb56b554477b5ca290d47dd95`, `c6685da2e3746aea9f64357698dacddb9f24f735`, `3dc64c6881aa2a7a62004855d377b200f8c241d5`.
+
+
+## Exact branch pointer — 2026-12-18
+
+- Verified Git ref `refs/heads/integration/unified-platform-foundation` and PR #21 head: `33120981154b42a0a852dbcfd92db12e682b520e`.
+- GitHub PR endpoint reports `mergeable=true`, `mergeable_state=clean`; the wrapper PR-info endpoint returned a stale `mergeable=false`/older head during the same check. Treat the exact branch ref above as authoritative and re-check before any future branch operation.
+- PR #21 remains open, Draft and unmerged. No writes were made to `main`.
