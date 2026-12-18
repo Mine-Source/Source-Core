@@ -806,7 +806,7 @@ public final class MinionService {
             }
             return Map.copyOf(next);
         }).whenComplete((next, failure) -> {
-            if (failure == null && next != null) {
+            if (failure == null && next != null && running) {
                 summaryCache = next;
                 lastSummaryRefreshAt = System.currentTimeMillis();
             } else if (failure != null) {
