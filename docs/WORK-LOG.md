@@ -733,3 +733,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added staff-only /cosmetics status <player-or-uuid> <type> <id> to inspect the latest durable purchase state, amount/currency, operation ID and last error.
 - Status lookups are asynchronous and audit logged; they do not mutate or resolve MANUAL_REVIEW rows.
 - No build/tests/simulations run.
+
+## 2026-12-18 — Shared audit coverage and resilience
+
+- Confirmed the append-only administrative audit journal is started after SQLite migrations and stopped during plugin shutdown; it is also published as a core-owned typed service.
+- Added audit entries for successful and failed auction bids and favorite changes, complementing existing records for reports, moderation tools, snapshots, freeze, maintenance, cosmetics, warp administration and core settings.
+- Hardened audit history reads against malformed actor UUIDs so one corrupt row no longer hides an entire result page; ordering is deterministic when timestamps collide.
+- No build/tests/simulations run.
