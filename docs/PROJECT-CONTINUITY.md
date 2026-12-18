@@ -652,3 +652,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Reuses HomeService safe-landing checks and shared teleport lock/pipeline. On Spigot, unloaded chunks are rejected rather than synchronously loaded.
 - Added public `HomeService.teleportLocation` for shared module teleports and dedicated RTP permissions.
 - No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — player-owned warps
+
+- Added migration 37 for `sourcecore_warp_player_warps`.
+- Registered `player-warps` module (depends on homes), enabled by default. Commands: `/pwarp set <name>`, `/pwarp <name>`, `/pwarp list`, `/pwarp delete <name>`, `/pwarp public|private <name>`, `/pwarps`.
+- Default limit 3; configurable name length and default visibility; permission tiers and unlimited bypass. Global name uniqueness and owner/admin delete rules.
+- Visits increment transactionally; teleport uses shared safe path and dedicated permission/audit category.
+- Pending parity: player warp fees/earnings, ratings, favorites, categories/ranking, suspension/moderation and GUI.
+- No builds/tests/simulations run.
