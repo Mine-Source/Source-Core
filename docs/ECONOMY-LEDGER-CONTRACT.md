@@ -47,3 +47,13 @@ The following feature implementations still need to be migrated and wired into t
 ## Final assurance
 
 Per the user's implementation-first instruction, comprehensive tests, simulations, load/soak testing and production certification are deferred until all programming and migrations are complete. Existing workflows remain enabled and are not weakened. No production certification is claimed.
+
+## Shared item-delivery API
+
+The public `SourceCoreApi.itemDelivery()` contract exposes the same durable mailbox to internal modules and external ecosystem plugins:
+- `isAvailable()` reflects whether the Economy module currently owns the service.
+- `enqueue(owner, item, amount, source, operationId)` stores an idempotent pending delivery. Replaying an identical operation is safe; reusing the key with different owner/payload/amount/source fails closed.
+- `pendingCount(owner)` asynchronously returns the number of pending item units.
+- If Economy is disabled, calls fail with an explicit unavailable-service exception rather than silently discarding an item.
+
+The player-facing `/mailbox` command reports pending item units and starts delivery. Automatic delivery also starts on join. The API is intentionally separate from the money ledger: item delivery does not create or alter currency balances.
