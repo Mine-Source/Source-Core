@@ -3,12 +3,15 @@ package dev.sourcecore.economy;
 import dev.sourcecore.api.SourceCoreApi.EconomyOperationResult;
 import dev.sourcecore.api.SourceCoreApi.EconomyService;
 import dev.sourcecore.api.SourceCoreApi.CurrencyInfo;
+import dev.sourcecore.api.SourceCoreApi.EconomyTransaction;
 import dev.sourcecore.storage.Database;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Collection;
 import java.util.Optional;
+import java.util.ArrayList;
+import java.util.List;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -73,8 +76,7 @@ public final class EconomyLedger implements EconomyService {
         if (SYSTEM_ACCOUNT.equals(from) || SYSTEM_ACCOUNT.equals(to))
             throw new IllegalArgumentException("The system mint/burn account is not available to direct transfers.");
         CurrencyInfo currency = currencies.require(currencyId);
-        if (!currency.transferable()) throw new IllegalArgumentException("This currency is not transferable.");
-        return apply(from, to, currency, amount, operation(operationId), reason(reason));
+        return apply(from, to, currency, amount, operation(operationId), reason(reason), "TRANSFER");
     }
 
     @Override
@@ -83,7 +85,7 @@ public final class EconomyLedger implements EconomyService {
         String target = account(accountId);
         if (SYSTEM_ACCOUNT.equals(target)) throw new IllegalArgumentException("Invalid deposit account.");
         return apply(SYSTEM_ACCOUNT, target, currencies.require(currencyId), amount,
-                operation(operationId), reason(reason));
+                operation(operationId), reason(reason), "DEPOSIT");
     }
 
     @Override
@@ -92,23 +94,67 @@ public final class EconomyLedger implements EconomyService {
         String source = account(accountId);
         if (SYSTEM_ACCOUNT.equals(source)) throw new IllegalArgumentException("Invalid withdrawal account.");
         return apply(source, SYSTEM_ACCOUNT, currencies.require(currencyId), amount,
-                operation(operationId), reason(reason));
+                operation(operationId), reason(reason), "WITHDRAW");
+    }
+
+    @Override
+    public CompletableFuture<List<EconomyTransaction>> history(String accountId, String currencyId,
+            int requestedLimit, long beforeId) {
+        String account = account(accountId);
+        String currency = currencies.require(currencyId).id();
+        int limit = Math.max(1, Math.min(100, requestedLimit));
+        return database.supply(connection -> {
+            String sql = beforeId > 0
+                    ? "SELECT id,operation_id,from_account,to_account,currency_id,amount,reason,created_at,"
+                            + "operation_type,fee,tax FROM sourcecore_economy_transactions "
+                            + "WHERE (from_account=? OR to_account=?) AND currency_id=? AND id<? ORDER BY id DESC LIMIT ?"
+                    : "SELECT id,operation_id,from_account,to_account,currency_id,amount,reason,created_at,"
+                            + "operation_type,fee,tax FROM sourcecore_economy_transactions "
+                            + "WHERE (from_account=? OR to_account=?) AND currency_id=? ORDER BY id DESC LIMIT ?";
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setString(1, account);
+                statement.setString(2, account);
+                statement.setString(3, currency);
+                if (beforeId > 0) {
+                    statement.setLong(4, beforeId);
+                    statement.setInt(5, limit);
+                } else {
+                    statement.setInt(4, limit);
+                }
+                try (ResultSet rows = statement.executeQuery()) {
+                    List<EconomyTransaction> result = new ArrayList<>();
+                    while (rows.next()) {
+                        result.add(new EconomyTransaction(rows.getLong(1), rows.getString(2),
+                                rows.getString(3), rows.getString(4), rows.getString(5),
+                                new BigDecimal(rows.getString(6)), rows.getString(7), rows.getLong(8),
+                                rows.getString(9), new BigDecimal(rows.getString(10)),
+                                new BigDecimal(rows.getString(11))));
+                    }
+                    return List.copyOf(result);
+                }
+            }
+        });
     }
 
     private CompletableFuture<EconomyOperationResult> apply(String from, String to, CurrencyInfo currencyInfo,
-            BigDecimal rawAmount, String operationId, String reason) {
+            BigDecimal rawAmount, String operationId, String reason, String operationType) {
         String currency = currencyInfo.id();
         BigDecimal amount = EconomyCurrencyRegistry.normalizeAmount(currencyInfo, rawAmount);
         return database.transaction(connection -> {
             try (PreparedStatement existing = connection.prepareStatement(
-                    "SELECT from_account,to_account,currency_id,amount,reason FROM sourcecore_economy_transactions WHERE operation_id=?")) {
+                    "SELECT from_account,to_account,currency_id,amount,reason,operation_type,fee,tax,legacy_id "
+                            + "FROM sourcecore_economy_transactions WHERE operation_id=?")) {
                 existing.setString(1, operationId);
                 try (ResultSet result = existing.executeQuery()) {
                     if (result.next()) {
                         boolean same = from.equals(result.getString(1)) && to.equals(result.getString(2))
                                 && currency.equals(result.getString(3))
                                 && amount.compareTo(new BigDecimal(result.getString(4))) == 0
-                                && reason.equals(result.getString(5));
+                                && reason.equals(result.getString(5))
+                                && operationType.equals(result.getString(6))
+                                && new BigDecimal(result.getString(7)).signum() == 0
+                                && new BigDecimal(result.getString(8)).signum() == 0
+                                && result.getString(9) == null;
                         if (!same) throw new SQLException("Idempotency key reused for a different economy operation.");
                         return EconomyOperationResult.ALREADY_APPLIED;
                     }
@@ -127,8 +173,8 @@ public final class EconomyLedger implements EconomyService {
 
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT INTO sourcecore_economy_transactions"
-                            + "(operation_id,from_account,to_account,currency_id,amount,reason,created_at)"
-                            + " VALUES(?,?,?,?,?,?,?)")) {
+                            + "(operation_id,from_account,to_account,currency_id,amount,reason,created_at,operation_type)"
+                            + " VALUES(?,?,?,?,?,?,?,?)")) {
                 insert.setString(1, operationId);
                 insert.setString(2, from);
                 insert.setString(3, to);
@@ -136,6 +182,7 @@ public final class EconomyLedger implements EconomyService {
                 insert.setString(5, amount.toPlainString());
                 insert.setString(6, reason);
                 insert.setLong(7, System.currentTimeMillis());
+                insert.setString(8, operationType);
                 insert.executeUpdate();
             }
             return EconomyOperationResult.APPLIED;
@@ -156,6 +203,9 @@ public final class EconomyLedger implements EconomyService {
 
     private static void writeBalance(java.sql.Connection connection, String account, String currency,
             BigDecimal balance) throws SQLException {
+        if (balance.signum() < 0 || balance.precision() - balance.scale() > 24) {
+            throw new SQLException("Economy balance would become negative or exceed supported precision.");
+        }
         try (PreparedStatement statement = connection.prepareStatement(
                 "INSERT INTO sourcecore_economy_accounts(account_id,currency_id,balance,updated_at)"
                         + " VALUES(?,?,?,?) ON CONFLICT(account_id,currency_id) DO UPDATE SET"
