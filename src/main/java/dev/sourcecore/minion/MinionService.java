@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Virtual minion engine. Minions are database records, never ticking entities or chunk tickets.
@@ -42,6 +43,7 @@ public final class MinionService {
     private static final int MAX_BATCH = 100;
     private final SourceCorePlugin plugin;
     private volatile boolean running;
+    private final AtomicBoolean tickInFlight = new AtomicBoolean();
 
     public MinionService(SourceCorePlugin plugin) {
         this.plugin = plugin;
@@ -120,6 +122,15 @@ public final class MinionService {
 
     public CompletableFuture<Boolean> remove(UUID owner, String id) {
         return plugin.database().transaction(connection -> {
+            try (PreparedStatement pending = connection.prepareStatement(
+                    "SELECT COUNT(*) FROM sourcecore_minion_operations WHERE minion_id=? AND state='PREPARED'")) {
+                pending.setString(1, id);
+                try (ResultSet rows = pending.executeQuery()) {
+                    if (rows.next() && rows.getInt(1) > 0) {
+                        throw new SQLException("Este minion tiene una entrega pendiente; inténtalo de nuevo en unos segundos.");
+                    }
+                }
+            }
             try (PreparedStatement delete = connection.prepareStatement(
                     "DELETE FROM sourcecore_minions WHERE id=? AND owner=?")) {
                 delete.setString(1, id);
@@ -132,11 +143,16 @@ public final class MinionService {
     public CompletableFuture<Boolean> setEnabled(UUID owner, String id, boolean enabled) {
         return plugin.database().transaction(connection -> {
             try (PreparedStatement update = connection.prepareStatement(
-                    "UPDATE sourcecore_minions SET enabled=?,updated_at=? WHERE id=? AND owner=?")) {
+                    "UPDATE sourcecore_minions SET enabled=?,updated_at=?,"
+                            + "created_at=CASE WHEN ?=1 THEN ?-(last_processed_cycle*interval_seconds*1000) ELSE created_at END "
+                            + "WHERE id=? AND owner=?")) {
+                long now = System.currentTimeMillis();
                 update.setInt(1, enabled ? 1 : 0);
-                update.setLong(2, System.currentTimeMillis());
-                update.setString(3, id);
-                update.setString(4, owner.toString());
+                update.setLong(2, now);
+                update.setInt(3, enabled ? 1 : 0);
+                update.setLong(4, now);
+                update.setString(5, id);
+                update.setString(6, owner.toString());
                 return update.executeUpdate() == 1;
             }
         });
@@ -144,14 +160,17 @@ public final class MinionService {
 
     /** Processes a bounded page of pending delivery operations and due virtual cycles. */
     public CompletableFuture<Integer> tick() {
-        if (!running || !plugin.api().itemDelivery().isAvailable()) return CompletableFuture.completedFuture(0);
-        return recoverPending().thenCompose(recovered -> dueMinions().thenCompose(minions -> {
+        if (!running || !plugin.api().itemDelivery().isAvailable() || !tickInFlight.compareAndSet(false, true)) {
+            return CompletableFuture.completedFuture(0);
+        }
+        CompletableFuture<Integer> work = recoverPending().thenCompose(recovered -> dueMinions().thenCompose(minions -> {
             CompletableFuture<Integer> chain = CompletableFuture.completedFuture(recovered);
             for (Minion minion : minions) {
                 chain = chain.thenCompose(count -> processDue(minion).thenApply(done -> count + done));
             }
             return chain;
         }));
+        return work.whenComplete((ignored, failure) -> tickInFlight.set(false));
     }
 
     private CompletableFuture<List<Minion>> dueMinions() {
@@ -183,7 +202,9 @@ public final class MinionService {
         long now = System.currentTimeMillis();
         long due = Math.max(0, now - minion.createdAt()) / (minion.intervalSeconds() * 1000L);
         long cap = Math.max(1, plugin.configs().get("minions.yml").getLong("production.max-catchup-cycles", 288));
-        long target = Math.min(due, minion.lastProcessedCycle() + cap);
+        long perPass = Math.max(1, Math.min(24, plugin.configs().get("minions.yml")
+                .getLong("production.max-cycles-per-pass", 4)));
+        long target = Math.min(due, minion.lastProcessedCycle() + Math.min(cap, perPass));
         if (target <= minion.lastProcessedCycle()) return CompletableFuture.completedFuture(0);
         return processCycle(minion, minion.lastProcessedCycle() + 1, target);
     }
