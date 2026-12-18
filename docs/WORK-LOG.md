@@ -415,3 +415,8 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added an Audit Journal tile to the main SourceCore administration dashboard; it is permission-gated and localized in Spanish/English.
 - Dashboard-triggered configuration reloads are now included in the audit journal as well as command-triggered reloads.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Economy administration audit bridge
+
+- Privileged economy balance-set operations now mirror their result, actor label, account, currency, target, reason and idempotency operation ID into the shared administrative audit journal.
+- The existing immutable economy transaction/audit tables remain authoritative for ledger reconciliation; the shared journal adds a unified admin-facing view.
