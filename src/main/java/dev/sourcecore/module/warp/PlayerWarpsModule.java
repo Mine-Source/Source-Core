@@ -66,6 +66,7 @@ public final class PlayerWarpsModule implements Module {
                 case "set" -> create(player, args);
                 case "delete", "del" -> delete(player, args);
                 case "private", "public" -> visibility(player, args, args[0].equalsIgnoreCase("public"));
+                case "price" -> price(player, args);
                 default -> visit(player, args[0]);
             }
         }
@@ -161,6 +162,56 @@ public final class PlayerWarpsModule implements Module {
 
         private record VisitTarget(HomeService.Home home, UUID owner, boolean isPublic,
                                    boolean active, boolean suspended, java.math.BigDecimal price) { }
+
+        private void price(Player player, String[] args) {
+            if (args.length != 3) {
+                player.sendMessage(Component.text("Uso: /pwarp price <nombre> <cantidad>", NamedTextColor.YELLOW));
+                return;
+            }
+            java.math.BigDecimal amount;
+            try { amount = new java.math.BigDecimal(args[2]); }
+            catch (NumberFormatException invalid) {
+                player.sendMessage(Component.text("Cantidad inválida.", NamedTextColor.RED));
+                return;
+            }
+            if (amount.signum() < 0 || amount.compareTo(new java.math.BigDecimal("1000000000000")) > 0) {
+                player.sendMessage(Component.text("El precio debe estar entre 0 y 1000000000000.", NamedTextColor.RED));
+                return;
+            }
+            String currency = plugin.configs().get("warps.yml").getString("economy.currency", "coins");
+            currency = currency == null ? null : currency.trim().toLowerCase(Locale.ROOT);
+            var info = currency == null ? java.util.Optional.<dev.sourcecore.api.SourceCoreApi.CurrencyInfo>empty()
+                    : plugin.api().economy().currency(currency);
+            if (info.isEmpty()) {
+                player.sendMessage(Component.text("La moneda de warps no está disponible.", NamedTextColor.RED));
+                return;
+            }
+            try { amount = amount.setScale(info.get().decimals(), java.math.RoundingMode.UNNECESSARY); }
+            catch (ArithmeticException invalidPrecision) {
+                player.sendMessage(Component.text("El precio supera la precisión de la moneda.", NamedTextColor.RED));
+                return;
+            }
+            String key = normalize(args[1]);
+            String storedPrice = amount.toPlainString();
+            plugin.database().transaction(connection -> {
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE sourcecore_warp_player_warps SET price=?,updated_at=? WHERE name_key=? AND owner_uuid=?")) {
+                    update.setString(1, storedPrice);
+                    update.setLong(2, System.currentTimeMillis());
+                    update.setString(3, key);
+                    update.setString(4, player.getUniqueId().toString());
+                    return update.executeUpdate();
+                }
+            }).whenComplete((updated, failure) -> plugin.runSync(() -> {
+                if (failure != null) player.sendMessage(Component.text("No se pudo actualizar el precio.", NamedTextColor.RED));
+                else if (updated == 0) player.sendMessage(Component.text("Warp inexistente o no eres su propietario.", NamedTextColor.RED));
+                else {
+                    player.sendMessage(Component.text("Precio actualizado: " + storedPrice + " " + currency, NamedTextColor.GREEN));
+                    if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                            "playerwarp.price", key, "SUCCESS", "price=" + storedPrice + " " + currency);
+                }
+            }));
+        }
 
         private void visit(Player player, String rawName) {
             String key = normalize(rawName);
