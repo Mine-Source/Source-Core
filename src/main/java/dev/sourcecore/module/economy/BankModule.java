@@ -160,6 +160,7 @@ public final class BankModule implements Module {
         protected void build() {
             if (accounts == null) {
                 set(4, icon(Material.CLOCK, "gui.bank.loading"), null);
+                closeButton(53);
                 service.mine(viewer.getUniqueId()).whenComplete((loaded, failure) -> plugin.runSync(() -> {
                     if (failure != null) showError(viewer, failure);
                     else new BankMainMenu(viewer, loaded).open();
