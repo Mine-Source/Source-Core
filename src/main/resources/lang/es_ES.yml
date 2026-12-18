@@ -311,6 +311,10 @@ gui:
     disabled-worlds:
       name: "<red>Mundos excluidos"
       lore: "<gray>Mundos excluidos: <white><count>\n<yellow>Selecciona para alternar."
+  audit:
+    entry:
+      name: "<aqua><action> <dark_gray>| <white><outcome>"
+    title: "<dark_aqua>Registro de auditoría"
   alerts:
     clear:
       lore: "<gray>Elimina todas las alertas guardadas."
