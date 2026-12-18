@@ -210,6 +210,65 @@ public final class HomeService {
         teleporting.remove(playerId);
     }
 
+    public CompletableFuture<Boolean> setSpawn(Player player) {
+        if (player == null || !player.isOnline() || !Bukkit.isPrimaryThread()) {
+            return CompletableFuture.failedFuture(new IllegalStateException("Spawn must be set by an online player on the server thread."));
+        }
+        Location location = player.getLocation().clone();
+        String worldId = location.getWorld().getUID().toString();
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement upsert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_warp_spawns(world,x,y,z,yaw,pitch,set_by,updated_at) VALUES(?,?,?,?,?,?,?,?) "
+                            + "ON CONFLICT(world) DO UPDATE SET x=excluded.x,y=excluded.y,z=excluded.z,"
+                            + "yaw=excluded.yaw,pitch=excluded.pitch,set_by=excluded.set_by,updated_at=excluded.updated_at")) {
+                upsert.setString(1, worldId);
+                upsert.setDouble(2, location.getX());
+                upsert.setDouble(3, location.getY());
+                upsert.setDouble(4, location.getZ());
+                upsert.setFloat(5, location.getYaw());
+                upsert.setFloat(6, location.getPitch());
+                upsert.setString(7, player.getUniqueId().toString());
+                upsert.setLong(8, System.currentTimeMillis());
+                upsert.executeUpdate();
+            }
+            return true;
+        });
+    }
+
+    public void spawn(Player player) {
+        if (player == null || !player.isOnline()) return;
+        if (!player.hasPermission("sourcecore.warp.spawn.use")) {
+            plugin.messenger().error(player, "errors.no-permission");
+            return;
+        }
+        String worldId = player.getWorld().getUID().toString();
+        plugin.database().supply(connection -> {
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT x,y,z,yaw,pitch FROM sourcecore_warp_spawns WHERE world=?")) {
+                query.setString(1, worldId);
+                try (ResultSet row = query.executeQuery()) {
+                    if (!row.next()) return null;
+                    return new double[]{row.getDouble(1), row.getDouble(2), row.getDouble(3),
+                            row.getFloat(4), row.getFloat(5)};
+                }
+            }
+        }).whenComplete((values, failure) -> plugin.runSync(() -> {
+            if (!player.isOnline() || !plugin.modules().isActive("homes")) return;
+            if (failure != null) {
+                plugin.messenger().error(player, "homes.operation-failed");
+                return;
+            }
+            if (values == null) {
+                plugin.messenger().error(player, "homes.spawn-not-set");
+                return;
+            }
+            Home spawn = new Home("spawn", player.getUniqueId(), "spawn", worldId,
+                    values[0], values[1], values[2], (float) values[3], (float) values[4],
+                    "", "COMPASS", false, System.currentTimeMillis());
+            teleport(player, spawn);
+        }));
+    }
+
     public void back(Player player) {
         if (player == null || !player.isOnline()) return;
         if (!player.hasPermission("sourcecore.warp.back.use")) {
@@ -282,8 +341,11 @@ public final class HomeService {
 
     public void teleport(Player player, Home home) {
         if (player == null || home == null || !player.isOnline() || !plugin.modules().isActive("homes")) return;
-        String permission = home.id().equals("back")
-                ? "sourcecore.warp.back.use" : "sourcecore.warp.home.use";
+        String permission = switch (home.id()) {
+            case "back" -> "sourcecore.warp.back.use";
+            case "spawn" -> "sourcecore.warp.spawn.use";
+            default -> "sourcecore.warp.home.use";
+        };
         if (!player.hasPermission(permission)) {
             plugin.messenger().error(player, "errors.no-permission");
             return;
