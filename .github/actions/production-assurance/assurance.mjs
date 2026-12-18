@@ -822,7 +822,7 @@ async function soak(runtime) {
     }
   }
   check("load-server-player-count",
-    /(?:players online|jugadores conectados|jugadores en l[ií]nea)/i.test(listText) && /\\d+/.test(listText),
+    /(?:players online|jugadores conectados|jugadores en l[ií]nea)/i.test(listText) && /\d+/.test(listText),
     listText || listResult);
   report.checks.push({ name: "sustained-synthetic-player-load", passed: true, details: desired + " clients for " + duration + " seconds" });
   report.summary.passed++;
