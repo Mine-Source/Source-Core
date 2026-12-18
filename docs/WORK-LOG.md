@@ -234,3 +234,13 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - This is deliberately infrastructure only. Auction bid/buy-now/cancel/expiry/item-delivery mutations remain disabled until the orchestrator coordinates journal + escrow + auction row + mailbox, including startup recovery and legacy bid escrow reconciliation.
 - No tests, builds, simulations or server runs were started, per instruction to defer QA until implementation is complete.
 - PR #21 remains open, Draft and unmerged. Latest implementation commits: `6f4e3572da424da200857d23e5da7178f519ec4d`, `fca9c7397f743d6bd26024850f39f5c08b3b9611`, `f2b70ca789dc82a1211af97231ff0f81371f5fa3`.
+
+
+## 2026-12-18 — Auction bid workflow (implementation; QA deferred)
+
+- Added `AuctionBidCoordinator` and exposed `/ah bid <id> <amount>`.
+- Bid path: durable PREPARED intent -> idempotent economy escrow reserve -> FUNDS_RESERVED -> one SQLite transaction CAS-updating the auction, recording the bid escrow ID, and advancing the journal to APPLIED -> refunding the previous bidder escrow -> COMPLETED.
+- Concurrency is guarded by expected bid count/current escrow pointer and the migration's one-pending-operation-per-auction partial unique index. Failed CAS attempts refund the newly reserved escrow. Startup recovery replays PREPARED/FUNDS_RESERVED/REFUND_PENDING rollbacks and APPLIED previous-bid refunds.
+- Legacy auctions with a current bidder but no per-bid escrow pointer fail closed; old shared `escrow:AH` balances are not guessed or moved. Buy-now, listing creation, cancellation, expiry settlement and item delivery remain disabled pending equivalent journaled item/funds recovery and safe legacy item decoding.
+- Added configurable minimum bid increment and anti-sniping policy in `economy.yml`.
+- No tests/builds/simulations run; QA remains deferred.
