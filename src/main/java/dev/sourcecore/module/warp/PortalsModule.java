@@ -28,6 +28,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -291,6 +292,39 @@ public final class PortalsModule implements Module {
     }
 
     private CompletableFuture<Destination> resolveDestination(Portal portal) {
+        return plugin.database().supply(connection -> {
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT dest_type,dest_ref,dest_world,dest_x,dest_y,dest_z,dest_yaw,dest_pitch,enabled,permission,cost,cost_currency "
+                            + "FROM sourcecore_warp_portals WHERE lower(name)=?")) {
+                query.setString(1, key(portal.name()));
+                try (ResultSet row = query.executeQuery()) {
+                    if (!row.next() || row.getInt(9) != 1) return false;
+                    return Objects.equals(portal.destType(), row.getString(1))
+                            && Objects.equals(portal.destRef(), row.getString(2))
+                            && Objects.equals(portal.destWorld(), row.getString(3))
+                            && same(portal.destX(), nullableDouble(row, 4))
+                            && same(portal.destY(), nullableDouble(row, 5))
+                            && same(portal.destZ(), nullableDouble(row, 6))
+                            && same(portal.destYaw(), nullableFloat(row, 7))
+                            && same(portal.destPitch(), nullableFloat(row, 8))
+                            && Objects.equals(portal.permission(), row.getString(10))
+                            && Objects.equals(portal.cost(), row.getString(11))
+                            && Objects.equals(portal.costCurrency(), row.getString(12));
+                }
+            }
+        }).thenCompose(valid -> valid ? resolveDestinationCurrent(portal)
+                : CompletableFuture.completedFuture(null));
+    }
+
+    private static boolean same(Double left, Double right) {
+        return left == null ? right == null : right != null && Double.compare(left, right) == 0;
+    }
+
+    private static boolean same(Float left, Float right) {
+        return left == null ? right == null : right != null && Float.compare(left, right) == 0;
+    }
+
+    private CompletableFuture<Destination> resolveDestinationCurrent(Portal portal) {
         String type = portal.destType() == null ? "NONE" : portal.destType().toUpperCase(Locale.ROOT);
         if ("LOCATION".equals(type)) {
             if (portal.destWorld() == null || portal.destX() == null || portal.destY() == null || portal.destZ() == null
