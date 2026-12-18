@@ -134,6 +134,7 @@ final class CosmeticLegacyImporter {
         String fingerprint = fingerprint(sources);
         List<LegacyPlayer> players = new ArrayList<>();
         int unresolvedCatalogEntries = 0;
+        boolean importTruncated = false;
         for (LegacyYaml source : sources) {
             ConfigurationSection section = source.yaml().getConfigurationSection("players");
             if (section == null) continue;
@@ -142,6 +143,7 @@ final class CosmeticLegacyImporter {
                 if (++scanned > MAX_PLAYERS) {
                     plugin.getLogger().warning(source.path().getFileName()
                             + " exceeds the safe player import cap; remaining records stay in the legacy file.");
+                    importTruncated = true;
                     break;
                 }
                 UUID owner;
@@ -149,7 +151,14 @@ final class CosmeticLegacyImporter {
                 catch (IllegalArgumentException invalid) { continue; }
                 ConfigurationSection player = section.getConfigurationSection(rawUuid);
                 if (player == null) continue;
-                List<String> owned = player.getStringList("owned").stream().limit(MAX_OWNED_PER_PLAYER).toList();
+                List<String> rawOwned = player.getStringList("owned");
+                if (rawOwned.size() > MAX_OWNED_PER_PLAYER) {
+                    importTruncated = true;
+                    plugin.getLogger().warning("Legacy cosmetics ownership list for " + rawUuid
+                            + " exceeds the safe per-player cap; the complete import was deferred.");
+                    break;
+                }
+                List<String> owned = List.copyOf(rawOwned);
                 ConfigurationSection equipped = player.getConfigurationSection("equipped");
                 List<Owned> ownedItems = new ArrayList<>();
                 for (String rawKey : owned) {
@@ -186,6 +195,10 @@ final class CosmeticLegacyImporter {
             }
         }
 
+        if (importTruncated) {
+            plugin.getLogger().warning("Legacy cosmetics player-data import was deferred because a safe import cap was exceeded. No partial import marker was written; the legacy files remain untouched.");
+            return CompletableFuture.completedFuture(0);
+        }
         if (unresolvedCatalogEntries > 0) {
             plugin.getLogger().warning("Legacy cosmetics ownership import deferred: " + unresolvedCatalogEntries
                     + " owned/equipped entries are missing from the imported catalog. Legacy YAML files remain untouched.");
