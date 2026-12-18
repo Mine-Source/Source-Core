@@ -11,7 +11,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.Set;
@@ -58,7 +57,8 @@ public interface SourceCoreApi {
 
         /**
          * Enqueue an item delivery using a caller-supplied idempotency key. Replaying the same
-         * key and payload is safe; reusing it with different data fails closed.
+         * key and payload is safe; reusing it with different data fails closed. The ItemStack
+         * is cloned and serialized during this call, so invoke enqueue on the server thread.
          */
         CompletableFuture<Void> enqueue(UUID owner, ItemStack item, int amount, String source, String operationId);
 
