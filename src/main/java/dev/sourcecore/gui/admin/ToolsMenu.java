@@ -5,7 +5,6 @@ import dev.sourcecore.gui.Menu;
 import dev.sourcecore.gui.SelectorMenu;
 import dev.sourcecore.performance.limits.BlockLimiterModule;
 import dev.sourcecore.performance.cleanup.CleanupMenu;
-import dev.sourcecore.performance.limits.MobStackingModule;
 import dev.sourcecore.performance.cleanup.CleanupModule;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
