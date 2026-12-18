@@ -545,3 +545,5 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Latest code is on the existing draft PR #21 branch. No builds/tests/simulations run; do not merge.
 
 - Minion command and GUI actions now record create/pause/resume/collect/refuel/upgrade/remove outcomes in the shared audit journal; raw exception messages are not copied into audit details.
+
+- Settings editor saves and failed writes are also captured in the shared audit journal with category/files/setting IDs; raw exception contents are excluded.
