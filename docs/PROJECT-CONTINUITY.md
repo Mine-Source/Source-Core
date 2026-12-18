@@ -225,3 +225,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Source-Cosmetics and Source-Games passed their latest 2c26 runner reports, but both had zero GUI button actions executed because rich item components were not decoded. Runner PR #15 now has recursive component decoding; rerun all plugin QA manifests against the new runner before treating GUI coverage as meaningful.
 - MobStacking PR #20 now has an isolated Paper integration probe for merging two nearby zombies. Confirm the load-test workflow run completes on the latest PR head and inspect its actual stats output.
 - No PR has been merged and no main branch has been modified. Full legacy module migration and production certification remain outstanding.
+
+## Checkpoint 2026-12-18 — MobStacking validation resumed
+- Source-Core PR #20 remains open and draft; latest verified head at this checkpoint: `8e9bbf616080a16956286c921361f291843726c9`.
+- Previous load-test artifact showed the two cow fixtures were not equivalent: the first summon explicitly set `PersistenceRequired:0b`, while the second omitted it. Production eligibility deliberately rejects persistent mobs. The fixture now sets `NoAI:1b,PersistenceRequired:0b` on both summoned cows; this is a test-fixture correction, not yet a proven MobStacking fix.
+- PR #20 Actions for the corrected head were queued/pending at checkpoint time: Build and Release run `50220384355`; Simulated Player Load Test run(s) `50220384360` and `50220378818`. Results must be checked before claiming success.
+- The separate queue cap `MAX_SCAN_QUEUE_CHUNKS=8192` remains in place. It bounds stored scan references, not the allocation/iteration cost of Bukkit's `World#getLoadedChunks()` array.
+- Next: inspect corrected-head CI and load-test artifact/transcript; if the two cows still do not merge, instrument the test fixture/command response and trace eligibility, scan enqueue, and merge counters before changing production logic. Then validate reward conservation, merge cancellation, max-stack remainder, and module disable/re-enable recovery.
+- No PRs merged; `main` unchanged.
