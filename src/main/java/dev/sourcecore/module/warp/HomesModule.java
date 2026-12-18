@@ -82,6 +82,9 @@ public final class HomesModule implements Module, Listener {
         Location to = event.getTo();
         if (from == null || to == null || from.getWorld() == null || to.getWorld() == null) return;
         if (from.getWorld().equals(to.getWorld()) && from.distanceSquared(to) < 0.01) return;
+        if (!current.isInternalTeleport(event.getPlayer().getUniqueId())) {
+            current.cancelPendingTeleport(event.getPlayer().getUniqueId());
+        }
         current.recordBack(event.getPlayer().getUniqueId(), from);
     }
 
