@@ -37,6 +37,7 @@ public final class ChatFilterModule implements Module, Listener {
     private int capsMinLetters;
     private long messageCooldown;
     private long duplicateWindow;
+    private String blockedMessage;
     private BukkitTask bypassRefreshTask;
 
     private record MessageState(String normalized, long lastSentAt) { }
@@ -56,9 +57,11 @@ public final class ChatFilterModule implements Module, Listener {
         capsMinLetters = Math.max(3, Math.min(100, config.getInt("caps-min-letters", 12)));
         messageCooldown = Math.max(0, Math.min(10_000, config.getLong("message-cooldown-ms", 500)));
         duplicateWindow = Math.max(0, Math.min(30_000, config.getLong("duplicate-window-ms", 3000)));
+        blockedMessage = config.getString("blocked-message", "Tu mensaje fue bloqueado por el filtro de chat (<reason>).")
+                .replaceAll("<[^>]+>", "");
         blockedWords = config.getStringList("blocked-words").stream()
                 .map(value -> value.toLowerCase(Locale.ROOT).trim())
-                .filter(value -> !value.isBlank() && value.length() <= 64).distinct().toList();
+                .filter(value -> !value.isBlank() && value.length() <= 64).distinct().limit(500).toList();
         for (Player player : Bukkit.getOnlinePlayers()) refreshBypass(player);
         Bukkit.getPluginManager().registerEvents(this, plugin);
         bypassRefreshTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
@@ -107,7 +110,7 @@ public final class ChatFilterModule implements Module, Listener {
             Player player = event.getPlayer();
             plugin.runSync(() -> {
                 if (player.isOnline()) player.sendMessage(Component.text(
-                        "Tu mensaje fue bloqueado por el filtro de chat (" + finalReason + ").", NamedTextColor.RED));
+                        blockedMessage.replace("<reason>", finalReason), NamedTextColor.RED));
             });
             return;
         }
