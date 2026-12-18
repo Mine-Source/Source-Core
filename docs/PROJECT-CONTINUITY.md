@@ -821,3 +821,9 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - SourceCoreApiImpl resolves the service dynamically; disabled/missing modules return empty/false/empty-string values. Equipped/value calls enforce item permissions.
 - API exposes immutable CosmeticInfo only; no mutation methods bypass the GUI/economy purchase and staff grant/revoke paths.
 - No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — cosmetics purchase diagnostics
+
+- Staff command /cosmetics status <player-or-uuid> <type> <id> reads the newest purchase journal record and reports state, amount/currency, operation ID and last error.
+- The lookup is asynchronous and audit logged. It is diagnostic only; MANUAL_REVIEW rows remain blocked until a deliberate reconciliation procedure is implemented.
+- No builds/tests/simulations run.
