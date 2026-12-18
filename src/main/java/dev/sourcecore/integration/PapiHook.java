@@ -3,6 +3,7 @@ package dev.sourcecore.integration;
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.api.PerformanceSnapshot;
 import dev.sourcecore.module.afk.AfkModule;
+import dev.sourcecore.module.minion.MinionService;
 import dev.sourcecore.module.playerutils.PlayerUtilitiesModule;
 import dev.sourcecore.performance.PerformanceModule;
 import dev.sourcecore.storage.PlayerData;
@@ -29,7 +30,8 @@ import java.util.UUID;
 public final class PapiHook extends PlaceholderExpansion {
 
     private record PlayerSnapshot(String afk, String idleSeconds, String ping, String playtime,
-                                  String god, String language, String sounds) {
+                                  String god, String language, String sounds, String minionsCount,
+                                  String minionsActive, String minionsStored) {
     }
 
     private final SourceCorePlugin plugin;
@@ -86,6 +88,7 @@ public final class PapiHook extends PlaceholderExpansion {
         PlayerUtilitiesModule utilities = plugin.modules().active(PlayerUtilitiesModule.class);
         boolean playerInfo = plugin.modules().isActive("player-info");
         boolean preferences = plugin.modules().isActive("preferences");
+        MinionService minions = plugin.services().find(MinionService.class).orElse(null);
 
         Map<UUID, PlayerSnapshot> next = new HashMap<>();
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -98,7 +101,12 @@ public final class PapiHook extends PlaceholderExpansion {
             String language = preferences ? plugin.messenger().language(player) : null;
             PlayerData data = preferences ? plugin.players().get(id) : null;
             String sounds = preferences ? Boolean.toString(data == null || data.sounds()) : null;
-            next.put(id, new PlayerSnapshot(afkValue, idle, ping, playtime, god, language, sounds));
+            MinionService.MinionSummary minionSummary = minions == null ? null : minions.summary(id);
+            String minionCount = minionSummary == null ? null : Integer.toString(minionSummary.total());
+            String minionActive = minionSummary == null ? null : Integer.toString(minionSummary.active());
+            String minionStored = minionSummary == null ? null : Long.toString(minionSummary.stored());
+            next.put(id, new PlayerSnapshot(afkValue, idle, ping, playtime, god, language, sounds,
+                    minionCount, minionActive, minionStored));
         }
         playerSnapshots = Map.copyOf(next);
 
@@ -136,6 +144,9 @@ public final class PapiHook extends PlaceholderExpansion {
             case "god" -> snapshot.god();
             case "language" -> snapshot.language();
             case "sounds" -> snapshot.sounds();
+            case "minions_count" -> snapshot.minionsCount();
+            case "minions_active" -> snapshot.minionsActive();
+            case "minions_stored" -> snapshot.minionsStored();
             default -> null;
         };
     }
