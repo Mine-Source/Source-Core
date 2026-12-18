@@ -539,3 +539,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Permissions separate player use from staff create/delete. Create/delete are audited.
 - Current slice is public server warp CRUD; player-owned warps, categories/visibility, cost, usage limits, ratings/favorites and portals/RTP remain to be ported.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Bounded random teleport
+
+- Added `rtp` module and configurable world allowlist, min/max radius, attempt cap and cooldown in warps.yml.
+- `/rtp [mundo]` searches a uniformly sampled ring around the world spawn; `/rtp cancel` stops an active search.
+- Each attempt uses the platform async chunk adapter. Unloaded chunks are never synchronously forced on Spigot; Paper can load them asynchronously. Search attempts are hard-capped at 40 and each search has a 15-second timeout.
+- Candidate landing validation reuses HomeService's bounded safe-location rules, and final movement uses the shared teleport lock/pipeline.
+- RTP has independent use/bypass permissions and no economy charge is applied. No builds/tests/simulations run.
