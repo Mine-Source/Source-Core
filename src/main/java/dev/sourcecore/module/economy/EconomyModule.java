@@ -53,6 +53,7 @@ public final class EconomyModule implements Module, Listener {
         commands.add(new PayCommand(plugin));
         commands.add(new BalanceTopCommand(plugin));
         commands.add(new AdminEconomyCommand(plugin));
+        commands.add(new MailboxCommand(plugin));
         plugin.commands().register(id(), commands.toArray(SimpleCommand[]::new));
     }
 
@@ -358,6 +359,43 @@ public final class EconomyModule implements Module, Listener {
             return args.length == 1
                     ? filter(args[0], plugin.api().economy().currencies().stream().map(CurrencyInfo::id).toList())
                     : List.of();
+        }
+    }
+
+
+    private static final class MailboxCommand extends SimpleCommand {
+        private MailboxCommand(SourceCorePlugin plugin) {
+            super(plugin, "mailbox", "sourcecore.economy.mailbox");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            Player player = requirePlayer(sender);
+            if (player == null) return;
+            if (args.length != 0) {
+                usage(sender);
+                return;
+            }
+            MailboxService service = plugin.services().find(MailboxService.class).orElse(null);
+            if (service == null) {
+                plugin.messenger().error(sender, "errors.module-disabled");
+                return;
+            }
+            UUID owner = player.getUniqueId();
+            service.pendingCount(owner).whenComplete((count, failure) -> plugin.runSync(() -> {
+                if (!player.isOnline()) return;
+                if (failure != null) {
+                    plugin.getLogger().warning("Could not read mailbox count for " + owner + ": " + failure.getMessage());
+                    plugin.messenger().error(player, "errors.internal");
+                    return;
+                }
+                if (count == null || count <= 0) {
+                    plugin.messenger().send(player, "mailbox.empty");
+                    return;
+                }
+                plugin.messenger().send(player, "mailbox.pending", Messenger.p("amount", count));
+                service.deliver(player);
+            }));
         }
     }
 
