@@ -279,7 +279,7 @@ public final class ServerUtilitiesModule extends AbstractModule {
                         .startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
             }
             if (args.length == 2 && Bukkit.getWorld(args[0]) != null) {
-                return java.util.Arrays.stream(GameRule.values()).map(GameRule::getName)
+                return java.util.Arrays.stream(GameRule.values()).map(rule -> rule.getName())
                         .filter(value -> value.toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
             }
             return List.of();
