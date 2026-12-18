@@ -409,7 +409,13 @@ public final class PortalsModule implements Module {
         }
         int minX = Math.min(bounds[0], bounds[3]), minY = Math.min(bounds[1], bounds[4]), minZ = Math.min(bounds[2], bounds[5]);
         int maxX = Math.max(bounds[0], bounds[3]), maxY = Math.max(bounds[1], bounds[4]), maxZ = Math.max(bounds[2], bounds[5]);
-        long volume = (long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
+        long volume;
+        try {
+            long dx = (long) maxX - minX + 1L, dy = (long) maxY - minY + 1L, dz = (long) maxZ - minZ + 1L;
+            volume = Math.multiplyExact(Math.multiplyExact(dx, dy), dz);
+        } catch (ArithmeticException overflow) {
+            volume = Long.MAX_VALUE;
+        }
         if (volume <= 0 || volume > 1_000_000L || minY < -4096 || maxY > 4096
                 || Math.abs((long) minX) > 30_000_000L || Math.abs((long) maxX) > 30_000_000L
                 || Math.abs((long) minZ) > 30_000_000L || Math.abs((long) maxZ) > 30_000_000L) {
