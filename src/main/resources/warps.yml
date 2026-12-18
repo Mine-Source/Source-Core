@@ -1,5 +1,8 @@
 # SourceCore - warps.yml
 # Homes are stored in SourceCore's namespaced SQLite tables.
+spawn:
+  # Ordered permission groups: sourcecore.warp.spawn.group.<group>
+  group-priority: []
 homes:
   default-limit: 5
   name-max-length: 32
