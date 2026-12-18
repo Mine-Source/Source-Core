@@ -2,6 +2,7 @@ package dev.sourcecore;
 
 import dev.sourcecore.api.SourceCoreApi;
 import dev.sourcecore.api.SourceCoreApiImpl;
+import dev.sourcecore.audit.AuditService;
 import dev.sourcecore.command.CommandRegistry;
 import dev.sourcecore.command.SourceCoreCommand;
 import dev.sourcecore.config.ConfigManager;
@@ -63,6 +64,7 @@ public final class SourceCorePlugin extends JavaPlugin {
 
     private ConfigManager configs;
     private Database database;
+    private AuditService audit;
     private Localization localization;
     private Messenger messenger;
     private PlayerService players;
@@ -136,6 +138,8 @@ public final class SourceCorePlugin extends JavaPlugin {
         try {
             database.open();
             EconomyLegacyImporter.importIfPresent(this);
+            audit = new AuditService(this);
+            audit.start();
         } catch (Exception ex) {
             getLogger().log(Level.SEVERE, "No se pudo abrir SQLite o importar de forma segura los datos económicos heredados. SourceCore se desactiva para evitar iniciar con saldos incompletos.", ex);
             database.close();
@@ -219,6 +223,9 @@ public final class SourceCorePlugin extends JavaPlugin {
         cleanupOnDisable("servicios", () -> getServer().getServicesManager().unregisterAll(this));
         if (modules != null) {
             cleanupOnDisable("módulos", modules::disableAll);
+        }
+        if (audit != null) {
+            cleanupOnDisable("auditoría", audit::stop);
         }
         if (services != null) {
             cleanupOnDisable("servicios internos", () -> services.unregisterOwner("core"));
@@ -381,6 +388,7 @@ public final class SourceCorePlugin extends JavaPlugin {
 
     public ConfigManager configs() { return configs; }
     public Database database() { return database; }
+    public AuditService audit() { return audit; }
     public Localization localization() { return localization; }
     public Messenger messenger() { return messenger; }
     public PlayerService players() { return players; }
@@ -397,6 +405,7 @@ public final class SourceCorePlugin extends JavaPlugin {
     private void registerCoreServices() {
         services.register(ConfigManager.class, configs, "core");
         services.register(Database.class, database, "core");
+        services.register(AuditService.class, audit, "core");
         services.register(Localization.class, localization, "core");
         services.register(Messenger.class, messenger, "core");
         services.register(PlayerService.class, players, "core");
