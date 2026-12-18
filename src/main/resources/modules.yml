@@ -1,6 +1,7 @@
 # SourceCore - modules.yml
 # Cada módulo es independiente. Al desactivar uno se liberan sus comandos, listeners y tareas.
 modules:
+  reports: true
   homes: true
   tpa: true
   economy: true
