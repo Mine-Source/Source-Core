@@ -37,9 +37,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Limpieza segura: nunca automática. Calcula una vista previa de lo que se eliminaría, protege
- * entidades importantes y exige confirmación explícita antes de ejecutar. La eliminación se reparte
- * en lotes por tick para no bloquear el servidor.
+ * Limpieza segura: el modo manual exige vista previa y confirmación; el modo automático es opt-in,
+ * usa el mismo escaneo acotado y protecciones, y anuncia un countdown antes de ejecutar. La eliminación
+ * se reparte en lotes por tick para no bloquear el servidor.
  */
 public final class CleanupModule extends AbstractModule {
 
