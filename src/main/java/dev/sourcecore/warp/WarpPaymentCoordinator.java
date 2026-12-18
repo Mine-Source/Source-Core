@@ -248,7 +248,7 @@ public final class WarpPaymentCoordinator {
         };
     }
 
-    public record PaymentReview(String operationId, UUID owner, String warp, BigDecimal amount,
+    public record PaymentReview(String operationId, String owner, String warp, String amount,
                                 String currency, String state, long updatedAt, String lastError) { }
 
     public CompletableFuture<List<PaymentReview>> manualReview(int requestedLimit) {
@@ -263,8 +263,8 @@ public final class WarpPaymentCoordinator {
                 try (ResultSet rows = query.executeQuery()) {
                     while (rows.next()) {
                         try {
-                            entries.add(new PaymentReview(rows.getString(1), UUID.fromString(rows.getString(2)),
-                                    rows.getString(3), new BigDecimal(rows.getString(4)), rows.getString(5),
+                            entries.add(new PaymentReview(rows.getString(1), rows.getString(2),
+                                    rows.getString(3), rows.getString(4), rows.getString(5),
                                     rows.getString(6), rows.getLong(7), rows.getString(8)));
                         } catch (RuntimeException corrupt) {
                             plugin.getLogger().log(Level.SEVERE,
