@@ -845,7 +845,7 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 
 ## Resume checkpoint — 2026-12-18 — Warp import fail-closed
 
-- Code head before this checkpoint: ffe db27d31d9452e8b24e7dfa12b085617434c6c (branch ref must be re-fetched; latest documentation commit follows).
+- Code head before this checkpoint: ffedb27d31d9452e8b24e7dfa12b085617434c6c (branch ref must be re-fetched; latest documentation commit follows).
 - SourceWarp importer now propagates failures into SourceCore's startup guard. A failed or incomplete import disables SourceCore instead of allowing a partially migrated runtime.
 - If an earlier homes-only import exists but its source fingerprint changed, the expanded migration refuses to replay and requires manual reconciliation.
 - Current expanded migration includes warp metadata, favorites, ratings, daily visits, portal settings/commands, teleport preferences/ignores, activity, usage counters and back history.
