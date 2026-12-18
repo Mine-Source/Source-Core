@@ -1,3 +1,15 @@
+## 2026-12-17 — Adaptive performance budget and QA runner correction
+
+- Implemented PerformanceBudget in PR #21: NORMAL/DEGRADED/CRITICAL tiers, configurable thresholds, sustained-sample transitions, minimum tier duration and per-signal recovery hysteresis. It scales only SourceCore-owned background work; it does not alter gameplay or delete entities.
+- Wired the budget into the entity tracker scan/population time budgets, item-stacking queue batches and cleanup execution batches; critical mode defers non-critical hotspot ranking. Added the current tier/reason/work percentage to the performance GUI and Spanish/English alert and GUI strings.
+- Hardened cleanup previews with a 100,000-entity scan ceiling as well as the existing 20,000-candidate ceiling. Exceeding either ceiling prevents confirmation/execution; it does not silently clean a partial scan.
+- Fixed a real shared-runner bug in PR #15: /list player-count validation used an over-escaped digit regex. The runtime had connected all 10 configured bots, but the assertion rejected the valid numeric player count. Fix commit: 681be8b96cef5799703a462fa11a7a18a006a699.
+- PR #21 current head: 6891a7f3d8bd7b6e63bab7fd37ba486188488831. Earlier head 8dc1a69d4bdfa94cdaeaf6c39b6d695516eea13 passed Build and Release (build, Spigot smoke, Paper 1.26.3 smoke, ARM64 smoke; release correctly skipped) and simulated-player load. The new hysteresis change is awaiting fresh build/load runs (load run 50207068678 queued at checkpoint).
+- PR #15 current head: 681be8b96cef5799703a462fa11a7a18a006a699. Assurance-kit validation passed; build and security analysis were still running at checkpoint (runs 50206946759 and 50206946787). Do not claim the runner fix passed until the build/runtime assertion completes.
+- PR #52 (Source-Chat) remains open; its latest build and security/assurance-kit validation passed at head 4c421a4e1a1d7e71b275df060b3d4ad355f339d0. This is not full cross-plugin certification.
+- No PR was merged and no main branch was changed.
+- Next: verify the two in-progress workflows; then resume Phase 1 triage for Economy/Warp/Cosmetics/Games GUI replay/config diagnostics and continue the six-project command/permission/storage/integration inventory.
+
 # SourceCore — Work Log
 
 ## 2026-12-17 — Runtime service registry and dependency-aware modules
