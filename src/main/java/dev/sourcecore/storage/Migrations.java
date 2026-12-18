@@ -115,7 +115,9 @@ public final class Migrations {
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_from_history "
                             + "ON sourcecore_economy_transactions(from_account,currency_id,id DESC)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_to_history "
-                            + "ON sourcecore_economy_transactions(to_account,currency_id,id DESC)"))
+                            + "ON sourcecore_economy_transactions(to_account,currency_id,id DESC)")),
+            new Migration(7, List.of(
+                    "ALTER TABLE sourcecore_economy_currencies ADD COLUMN color TEXT NOT NULL DEFAULT '&e'"))
     );
 
     private Migrations() {
