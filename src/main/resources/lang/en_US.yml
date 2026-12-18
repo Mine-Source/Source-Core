@@ -1857,6 +1857,8 @@ minions:
   removed: "<green>Minion removed."
   query-failed: "<red>Could not load minions: <detail>"
   gui:
+    title: "SourceCore - Minions"
+    minion-name: "<white><type> <gray>#<id>"
     count: "<gold>Your minions: <white><count>"
     description: "<gray>Virtual production without entities or loaded chunks."
     active: "<green>Active"
