@@ -7,6 +7,12 @@ author: SourceCore
 softdepend: [PlaceholderAPI, spark]
 
 permissions:
+  sourcecore.report:
+    description: Enviar reportes de jugadores
+    default: true
+  sourcecore.reports.manage:
+    description: Consultar y resolver reportes de jugadores
+    default: op
   sourcecore.use:
     description: Acceso a /sourcecore help e info
     default: true
