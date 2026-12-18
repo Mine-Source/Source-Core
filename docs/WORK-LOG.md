@@ -780,3 +780,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added /warppayments review, /warppayments settle <operation-id>, and /warppayments refund <operation-id> behind sourcecore.warp.payment.admin. Manual decisions are audited and require staff to verify the player's actual destination.
 - Added migration 48 for the durable payment journal and warps.yml economy.currency (default coins).
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Paid player-warps and owner earnings
+
+- Generalized the paid-warp journal to persist an explicit beneficiary account. Server warps settle to treasury; player warps settle to the owning player's canonical economy account.
+- Player-warps now validate active/suspended/public/owner state, charge the configured warp currency through escrow, and refund failed safe teleports. Owners can visit their own warp without paying.
+- Successful paid player-warp settlement credits the owner and applies earnings/visit statistics exactly once in the same SQLite transaction using migration 50's stats_applied marker. Free visits increment visits only after successful teleport.
+- Payment preparation rechecks the target warp and beneficiary ownership inside the same SQLite transaction. Warp deletion is blocked while unresolved payments or unapplied earnings remain, preventing races that could orphan a payment.
+- Manual recovery now settles to the journaled beneficiary, not always the server treasury.
+- No builds/tests/simulations run.
