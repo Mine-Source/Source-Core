@@ -729,3 +729,8 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - ChatFilterModule publishes an owned service via ServiceRegistry; SocialChatModule uses it for `/ch` and player-issued `/staffchat`.
 - Normal chat and explicit public/staff channels share filter rules; PM/offline mail remain private and bypass public-channel filtering.
 - No build/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — output bounds
+
+- Staff note list entries are truncated to 240 chars, HelpOP transcript messages to 300 chars, and suggestion catalog entries to 180 chars.
+- Database records remain complete; bounds apply only to command output.
