@@ -493,6 +493,9 @@ gui:
       name: "<yellow>Search"
     "yes": "yes"
   dashboard:
+    homes:
+      lore: "<gray>Save locations and return\n<gray>without forcing synchronous chunk loads."
+      name: "<red>Homes"
     audit:
       lore: "<gray>Administrative action history\n<gray>and security events."
       name: "<light_purple>Audit journal"
