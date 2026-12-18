@@ -294,3 +294,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added English/Spanish messages for minion actions and GUI labels. Updated configuration documentation.
 - Minions remain virtual resource generators (miner=cobblestone, farmer=wheat); they do not interact with or modify world blocks/crops. This boundary is explicit and no chunk/entity work is introduced.
 - No builds, tests, or simulations run; programming remains in progress and QA is deferred until programming freeze.
+
+## 2026-12-18 — Native-first automatic cleanup option
+
+- Added an opt-in automatic cleanup scheduler to the existing cleanup module. It is disabled by default and can be configured by interval, countdown, loaded-world scope, item cleanup and selected mob categories.
+- Automatic runs use the existing bounded preview (100,000 inspected entities / 20,000 candidates), valuable-item and player-proximity protections, revalidation immediately before removal, and adaptive batch sizing. If the preview hits its safety cap, the run is skipped rather than cleaning a partial set.
+- Added countdown announcements to players (respecting notification preferences) and console, with localized English/Spanish messages. Manual cleanup still requires explicit preview and confirmation.
+- Reload cancels/replaces the scheduler without accumulating task references; disable cancels both scheduler and countdown.
+- Default policy is unchanged for existing servers: automatic cleanup remains off until explicitly enabled.
+- No build/test/simulation run; continue programming before final QA.
