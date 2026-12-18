@@ -218,6 +218,7 @@ public final class WarpPaymentCoordinator {
                         plugin.getLogger().log(Level.SEVERE, "Corrupt warp payment journal row; preserved for manual review.", corrupt);
                     }
                 }
+                }
             }
             try (PreparedStatement quarantine = connection.prepareStatement(
                     "UPDATE sourcecore_warp_payment_operations SET state='MANUAL_REVIEW',updated_at=?,last_error=? "
