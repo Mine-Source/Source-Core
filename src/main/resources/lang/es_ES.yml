@@ -298,6 +298,8 @@ general:
 homes:
   name-prompt: "nombre del hogar"
   back-none: "<red>No tienes una ubicación anterior guardada."
+  spawn-not-set: "<red>Este mundo todavía no tiene un punto de aparición configurado."
+  spawn-set: "<green>El punto de aparición de este mundo fue actualizado."
   created: "<green>Hogar <white><name></white> guardado."
   deleted: "<green>Hogar <white><name></white> eliminado."
   renamed: "<green>Hogar renombrado a <white><name></white>."
