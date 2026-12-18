@@ -665,3 +665,7 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Restore verifies the snapshot belongs to the target UUID, decodes all items before mutating any inventory, and first saves a rollback snapshot. Inventory interactions are temporarily locked during restore with a 15-second timeout; disconnect/module shutdown aborts the operation.
 - Audit records contain snapshot IDs and actions, not inventory contents.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Snapshot restore outcome correctness
+
+- Snapshot restore now reports/audits success only when every payload is decoded and the inventory application completes. Corrupt/incompatible snapshots retain the pre-restore backup and report failure instead of recording a false success.
