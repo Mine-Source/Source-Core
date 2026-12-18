@@ -125,11 +125,22 @@ The integration branch now contains the first runtime primitives needed to migra
 - **Declared module dependencies:** every module can override dependencies(). The default is an empty set so existing modules preserve their current behavior until dependencies are audited and declared.
 - **Dependency-aware startup:** the manager computes a topological order, rejects unknown IDs and cycles, and blocks modules whose required modules are missing, disabled or inactive.
 - **Safe shutdown:** disabling a required module first disables active dependents in reverse dependency order. Module-owned services and commands are released even if the module's own disable routine throws.
-- **Core service publication:** ConfigManager, Database, Localization, Messenger, PlayerService, AlertRepository, AlertService, CommandRegistry, MenuManager, EntityTracker, ModuleManager and SourceCoreApi are published before module startup.
+- **Core service publication:** ConfigManager, Database, AuditService, Localization, Messenger, PlayerService, AlertRepository, AlertService, CommandRegistry, MenuManager, EntityTracker, ModuleManager and SourceCoreApi are published before module startup.
 - **Reload behavior:** active modules reload in dependency order; a module that cannot apply its configuration is disabled fail-closed, and its dependents are also stopped.
 
-This is a foundation, not yet the unified migration itself. Source-Economy, Source-Warp, Source-Admin, Source-Chat, Source-Cosmetics and Source-Games have not yet been moved into SourceCore, and no legacy data store has been migrated or deleted. The next implementation phase must define real service contracts and declare dependencies one domain at a time.
+The unified migration is underway but is not feature-complete. SourceCore now contains substantial shared Economy foundations and first migrated slices from Warp, Admin/community and Chat: homes/TPA/public and player warps/RTP; reports/HelpOP/suggestions/maintenance/player notes; private messaging/ignore/offline mail/staff chat/explicit channels. Performance, protection, virtual minions, cleanup and entity systems also run as SourceCore modules.
 
+Full feature parity is still pending. Cosmetics and Games have not yet been migrated; Warp portals and advanced player-warp features, Admin permission/rank GUI and punishment-provider adapters, Chat filters/Discord/formatting, and the full Economy marketplace lifecycle remain incomplete. Existing legacy repositories and databases are preserved; no legacy source project or user data is deleted as part of this work. Migration continues one service/domain at a time, with explicit data contracts and recovery paths.
+
+
+
+
+## Partial domain slices implemented in PR #21
+
+- **Warp:** shared safe teleport pipeline, homes/back/spawn/TPA, public server warps, player-owned public/private warps and bounded RTP.
+- **Admin/community:** shared audit journal, reports with claim/view/resolve, HelpOP ticket threads, suggestions/voting, private player notes and persistent maintenance countdown/bypass.
+- **Chat:** private messaging/reply, persistent ignore, staff chat, explicit global/trade/help/staff channels and offline mail with retention.
+- These are intentionally documented as partial migrations. They do not establish full feature parity with the original repositories.
 
 ## Optional PlaceholderAPI bridge
 
