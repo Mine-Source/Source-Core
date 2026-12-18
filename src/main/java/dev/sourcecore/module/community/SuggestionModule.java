@@ -73,11 +73,13 @@ public final class SuggestionModule implements Module {
                 return;
             }
             cooldowns.put(player.getUniqueId(), now);
+            UUID authorId = player.getUniqueId();
+            String authorName = player.getName();
             String normalized = idea.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
             plugin.database().transaction(connection -> {
                 try (PreparedStatement count = connection.prepareStatement(
                         "SELECT COUNT(*) FROM sourcecore_suggestions WHERE author_uuid=? AND status IN ('OPEN','PLANNED')")) {
-                    count.setString(1, player.getUniqueId().toString());
+                    count.setString(1, authorId.toString());
                     try (ResultSet rows = count.executeQuery()) {
                         if (rows.next() && rows.getInt(1) >= 5) return -1L;
                     }
@@ -85,7 +87,7 @@ public final class SuggestionModule implements Module {
                 try (PreparedStatement duplicate = connection.prepareStatement(
                         "SELECT id FROM sourcecore_suggestions WHERE author_uuid=? AND text_norm=? "
                                 + "AND status IN ('OPEN','PLANNED','IMPLEMENTED') LIMIT 1")) {
-                    duplicate.setString(1, player.getUniqueId().toString());
+                    duplicate.setString(1, authorId.toString());
                     duplicate.setString(2, normalized);
                     try (ResultSet rows = duplicate.executeQuery()) {
                         if (rows.next()) return -2L;
@@ -94,8 +96,8 @@ public final class SuggestionModule implements Module {
                 try (PreparedStatement insert = connection.prepareStatement(
                         "INSERT INTO sourcecore_suggestions(author_uuid,author_name,category,text,text_norm,status,created_at,updated_at) "
                                 + "VALUES(?,?,?,?,?,'OPEN',?,?)", java.sql.Statement.RETURN_GENERATED_KEYS)) {
-                    insert.setString(1, player.getUniqueId().toString());
-                    insert.setString(2, player.getName());
+                    insert.setString(1, authorId.toString());
+                    insert.setString(2, authorName);
                     insert.setString(3, category);
                     insert.setString(4, idea);
                     insert.setString(5, normalized);
@@ -164,6 +166,7 @@ public final class SuggestionModule implements Module {
             }
             long id = parseId(sender, args[1]);
             if (id <= 0) return;
+            UUID voterId = player.getUniqueId();
             plugin.database().transaction(connection -> {
                 try (PreparedStatement exists = connection.prepareStatement(
                         "SELECT status FROM sourcecore_suggestions WHERE id=?")) {
@@ -176,7 +179,7 @@ public final class SuggestionModule implements Module {
                 try (PreparedStatement insert = connection.prepareStatement(
                         "INSERT OR IGNORE INTO sourcecore_suggestion_votes(suggestion_id,voter_uuid,created_at) VALUES(?,?,?)")) {
                     insert.setLong(1, id);
-                    insert.setString(2, player.getUniqueId().toString());
+                    insert.setString(2, voterId.toString());
                     insert.setLong(3, System.currentTimeMillis());
                     return insert.executeUpdate();
                 }
