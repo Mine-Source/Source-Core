@@ -83,6 +83,15 @@ public final class WarpPaymentCoordinator {
             } else {
                 throw new SQLException("Unsupported paid-warp beneficiary account.");
             }
+            try (PreparedStatement pending = connection.prepareStatement(
+                    "SELECT 1 FROM sourcecore_warp_payment_operations WHERE owner_uuid=? AND warp_name=? "
+                            + "AND state NOT IN ('SETTLED','REFUNDED') LIMIT 1")) {
+                pending.setString(1, owner.toString());
+                pending.setString(2, warp);
+                try (ResultSet row = pending.executeQuery()) {
+                    if (row.next()) throw new SQLException("A previous paid-warp operation requires recovery or staff review.");
+                }
+            }
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT INTO sourcecore_warp_payment_operations(operation_id,owner_uuid,warp_name,escrow_id,amount,currency,state,created_at,updated_at,beneficiary_account) "
                             + "VALUES(?,?,?,?,?,?,'PREPARED',?,?,?)")) {
