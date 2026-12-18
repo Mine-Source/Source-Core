@@ -341,7 +341,16 @@ public final class Migrations {
                     "ALTER TABLE sourcecore_minions ADD COLUMN health_state TEXT NOT NULL DEFAULT 'ACTIVE'",
                     "ALTER TABLE sourcecore_minions ADD COLUMN last_error TEXT",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_minions_due "
-                            + "ON sourcecore_minions(enabled,health_state,next_cycle_at)"))
+                            + "ON sourcecore_minions(enabled,health_state,next_cycle_at)")),
+            new Migration(28, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_homes ("
+                            + "id TEXT PRIMARY KEY,owner TEXT NOT NULL,name TEXT NOT NULL,name_key TEXT NOT NULL,"
+                            + "world TEXT NOT NULL,x REAL NOT NULL,y REAL NOT NULL,z REAL NOT NULL,"
+                            + "yaw REAL NOT NULL,pitch REAL NOT NULL,description TEXT NOT NULL DEFAULT '',"
+                            + "icon TEXT NOT NULL DEFAULT 'RED_BED',favorite INTEGER NOT NULL DEFAULT 0,"
+                            + "created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,UNIQUE(owner,name_key))",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_warp_homes_owner "
+                            + "ON sourcecore_warp_homes(owner,created_at DESC)"))
     );
 
     private Migrations() {
