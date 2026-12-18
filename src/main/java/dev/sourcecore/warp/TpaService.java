@@ -174,6 +174,7 @@ public final class TpaService {
 
     public void onQuit(Player player) {
         UUID id = player.getUniqueId();
+        lastRequestAt.remove(id);
         UUID targetId = targetByRequester.remove(id);
         if (targetId != null) {
             Request outgoing = byTarget.remove(targetId);
