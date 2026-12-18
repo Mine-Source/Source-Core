@@ -927,7 +927,7 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 
 ## Resume checkpoint — 2026-12-18 — currency-safe warp pricing
 
-- Code head before this checkpoint: bb d968992eb29bababe2d8aebb36a8e882cb39fc; docs commit follows.
+- Code head before this checkpoint: bbd968992eb29bababe2d8aebb36a8e882cb39fc; docs commit follows.
 - Migration 51 adds currency identity to server warp cost and player warp price/earnings plus a normalized per-warp/per-currency earnings table.
 - Legacy prices/earnings import with warps.yml economy.currency. Changing that config cannot silently reinterpret existing prices.
 - /setwarp price and /pwarp price update amount and currency together. Payment preparation revalidates both.
