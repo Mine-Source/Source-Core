@@ -230,7 +230,7 @@ public final class ReportModule implements Module {
                     try (ResultSet row = query.executeQuery()) {
                         if (!row.next()) return null;
                         String location = row.getString(7) == null ? "desconocida"
-                                : row.getString(7) + " " + row.getInt(8) + " " + row.getInt(9) + " " + row.getInt(10);
+                                : row.getString(7) + " " + row.getDouble(8) + " " + row.getDouble(9) + " " + row.getDouble(10);
                         return List.of("Reporte #" + id + " — " + row.getString(5),
                                 "Reportante: " + row.getString(1) + " | Objetivo: " + row.getString(2),
                                 "Motivo: " + row.getString(3),
