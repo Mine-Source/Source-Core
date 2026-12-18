@@ -5,6 +5,7 @@ modules:
   helpop: true
   suggestions: true
   maintenance: true
+  chat: true
   homes: true
   tpa: true
   economy: true
