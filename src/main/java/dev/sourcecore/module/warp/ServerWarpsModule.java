@@ -145,6 +145,10 @@ public final class ServerWarpsModule implements Module {
             }
             Location location = player.getLocation().clone();
             String id = UUID.randomUUID().toString();
+            String createdBy = player.getUniqueId().toString();
+            String worldId = location.getWorld().getUID().toString();
+            double x = location.getX(), y = location.getY(), z = location.getZ();
+            float yaw = location.getYaw(), pitch = location.getPitch();
             long now = System.currentTimeMillis();
             plugin.database().transaction(connection -> {
                 try (PreparedStatement exists = connection.prepareStatement(
@@ -158,13 +162,13 @@ public final class ServerWarpsModule implements Module {
                     insert.setString(1, id);
                     insert.setString(2, name);
                     insert.setString(3, key);
-                    insert.setString(4, location.getWorld().getUID().toString());
-                    insert.setDouble(5, location.getX());
-                    insert.setDouble(6, location.getY());
-                    insert.setDouble(7, location.getZ());
-                    insert.setFloat(8, location.getYaw());
-                    insert.setFloat(9, location.getPitch());
-                    insert.setString(10, player.getUniqueId().toString());
+                    insert.setString(4, worldId);
+                    insert.setDouble(5, x);
+                    insert.setDouble(6, y);
+                    insert.setDouble(7, z);
+                    insert.setFloat(8, yaw);
+                    insert.setFloat(9, pitch);
+                    insert.setString(10, createdBy);
                     insert.setLong(11, now);
                     insert.executeUpdate();
                 }
