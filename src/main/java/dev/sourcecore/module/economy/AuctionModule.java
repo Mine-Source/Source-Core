@@ -4,6 +4,7 @@ import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
 import dev.sourcecore.economy.AuctionService;
+import dev.sourcecore.economy.AuctionBidCoordinator;
 import net.kyori.adventure.text.Component;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -20,6 +21,7 @@ import java.util.Set;
 public final class AuctionModule implements Module {
     private final SourceCorePlugin plugin;
     private AuctionService service;
+    private AuctionBidCoordinator bids;
 
     public AuctionModule(SourceCorePlugin plugin) {
         this.plugin = plugin;
@@ -31,12 +33,18 @@ public final class AuctionModule implements Module {
     @Override
     public void enable() {
         service = new AuctionService(plugin);
+        bids = new AuctionBidCoordinator(plugin);
+        bids.recover().whenComplete((count, failure) -> {
+            if (failure != null) plugin.getLogger().severe("No se pudieron recuperar todas las pujas pendientes: " + failure.getMessage());
+            else if (count != null && count > 0) plugin.getLogger().info("Operaciones de puja recuperadas: " + count);
+        });
         plugin.commands().register(id(), new AuctionCommand(plugin, service));
     }
 
     @Override
     public void disable() {
         service = null;
+        bids = null;
     }
 
     private static final class AuctionCommand extends SimpleCommand {
@@ -94,6 +102,33 @@ public final class AuctionModule implements Module {
                 }));
                 return;
             }
+            if (args[0].equalsIgnoreCase("bid") && args.length == 3) {
+                Player player = requirePlayer(sender);
+                if (player == null) return;
+                long id;
+                BigDecimal amount;
+                try {
+                    id = Long.parseLong(args[1]);
+                    amount = new BigDecimal(args[2]);
+                } catch (NumberFormatException invalid) {
+                    sender.sendMessage(Component.text("ID o cantidad inválidos."));
+                    return;
+                }
+                if (id <= 0 || amount.signum() <= 0) {
+                    sender.sendMessage(Component.text("ID o cantidad inválidos."));
+                    return;
+                }
+                bids.bid(player.getUniqueId(), player.getName(), id, amount).whenComplete((applied, failure) ->
+                        plugin.runSync(() -> {
+                            if (failure != null) {
+                                Throwable cause = failure.getCause() == null ? failure : failure.getCause();
+                                sender.sendMessage(Component.text("No se pudo realizar la puja: " + cause.getMessage()));
+                            } else if (Boolean.TRUE.equals(applied)) {
+                                sender.sendMessage(Component.text("Puja registrada correctamente."));
+                            }
+                        }));
+                return;
+            }
             if (args[0].equalsIgnoreCase("favorite") && args.length == 2) {
                 Player player = requirePlayer(sender);
                 if (player == null) return;
@@ -138,7 +173,7 @@ public final class AuctionModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("list", "view", "favorite", "favorites"));
+            if (args.length == 1) return filter(args[0], List.of("list", "view", "bid", "favorite", "favorites"));
             if (args.length == 2 && args[0].equalsIgnoreCase("list"))
                 return filter(args[1], List.of("all", "blocks", "weapons", "armor", "tools", "food", "misc"));
             return List.of();
