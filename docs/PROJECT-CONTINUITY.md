@@ -368,3 +368,13 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Still disabled: listing creation, buy-now, cancellation, expiry settlement, item delivery and legacy item deserialization. These need a single durable operation workflow coordinating item removal/delivery and escrow, plus bounded safe conversion of the legacy BukkitObjectOutputStream payloads.
 - Latest code commits in this slice: `6dffe5124a32742795da24b562d28486b8ba2c40`, `a8e14587b33e323c8bc81f503e145814e85fbfd5`, `4ede54d5707d89f8788d4ee17b563204a2852ade`, `99dff423733316eff9f7f4c720082cf2199138be`, `54adbd67781e17589583f50fac4bb8613e39fa1e`, `477148352a60e64891ad795cc923b565abe8c20e`, `2f0763fc1a6e2e46b75b2710aa65032ef6c76701`, `12c235ea6796ce2a7f5fcff50b7c4ee2257543e1`.
 - No build or tests have been run; final QA phase remains deferred.
+
+
+## Resume checkpoint — 2026-12-18 — auction bid runtime slice
+
+- Auction House now exposes `/ah bid <id> <amount>` using `AuctionBidCoordinator`. The journaled bid flow reserves a dedicated escrow, CAS-updates auction + bid history + APPLIED journal state atomically, refunds the previous bidder only after verifying escrow ownership against bid history, and completes the operation.
+- Startup recovery processes unfinished BID operations in bounded batches (250). Policy settings in `economy.yml` control minimum increment and anti-sniping and are refreshed on module reload.
+- Safety behavior: legacy active auctions with a bidder but no individual escrow reference are blocked; inconsistent bidder/currentBid/escrow state is blocked; offers at/above buy-now are rejected because buy-now is not yet implemented.
+- Still disabled: listing creation, buy-now, cancellation, expiry settlement and item delivery. Legacy `BukkitObjectInputStream` item payloads must be converted through a bounded safe migration strategy; old shared `escrow:AH` balance must be reconciled explicitly before enabling imported bids.
+- No build/tests/simulations run; defer all QA until programming freeze.
+- Latest implementation/doc commits in this slice: `6644da3c7fa74fa0654d389f5c6e7b0fc395e6a9`, `1e43ca0d44f4f920959aedbe0b95ace38db6778b`, `45ab204b573325dbbe9e8304ff2f5a4fb63c2734`, `510f0a7ff97a3c1fb56b554477b5ca290d47dd95`, `c6685da2e3746aea9f64357698dacddb9f24f735`, `3dc64c6881aa2a7a62004855d377b200f8c241d5`.
