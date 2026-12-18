@@ -459,7 +459,7 @@ public final class VaultModule implements Module, Listener {
                         if (failure != null) {
                             if (plugin.audit() != null) plugin.audit().record(payer.getUniqueId(), payer.getName(),
                                     "vault.page.unlock", owner.toString(), "FAILURE", "page=" + page
-                                            + ", free=" + free + ", failure=" + failure.getMessage());
+                                            + ", free=" + free + ", failureType=" + failure.getClass().getSimpleName());
                             if (hasCause(failure, "insufficient-funds")) {
                                 plugin.messenger().error(payer, "vault.insufficient");
                             } else {
