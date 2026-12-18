@@ -207,6 +207,15 @@ commands:
   world:
     description: "Muestra información de un mundo."
     usage: "/world [mundo]"
+  balance:
+    description: "Consulta tus saldos o los de otro jugador."
+    usage: "/balance [jugador] [moneda]"
+  pay:
+    description: "Envía dinero a otro jugador."
+    usage: "/pay <jugador> <cantidad> [moneda]"
+  eco:
+    description: "Administra saldos económicos."
+    usage: "/eco <give|take> <jugador> <cantidad> [moneda]"
 diag:
   all-good: "<green>No se detectan problemas de rendimiento."
   chunks-per-player: "<gray>Hay <yellow><chunks></yellow> chunks cargados para <yellow><players></yellow> jugadores (<ratio> por jugador). Reducir la distancia de visión puede ayudar."
@@ -1706,13 +1715,3 @@ economy:
   pay-self: "<red>No puedes enviarte dinero a ti mismo."
   pay-sent: "<green>Enviaste <white><amount></white> a <white><player></white>."
   unknown-currency: "<red>Moneda desconocida: <white><currency></white>."
-commands:
-  balance:
-    description: "Consulta tus saldos o los de otro jugador."
-    usage: "/balance [jugador] [moneda]"
-  pay:
-    description: "Envía dinero a otro jugador."
-    usage: "/pay <jugador> <cantidad> [moneda]"
-  eco:
-    description: "Administra saldos económicos."
-    usage: "/eco <give|take> <jugador> <cantidad> [moneda]"
