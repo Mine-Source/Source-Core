@@ -272,6 +272,7 @@ public final class HomeService {
             int y = baseY + offset[1];
             int z = baseZ + offset[2];
             if (y < world.getMinHeight() || y + 1 >= world.getMaxHeight()) continue;
+            if (world.hasCeiling() && y >= world.getLogicalHeight() - 1) continue;
             if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
             Block feet = world.getBlockAt(x, y, z);
             Block head = world.getBlockAt(x, y + 1, z);
