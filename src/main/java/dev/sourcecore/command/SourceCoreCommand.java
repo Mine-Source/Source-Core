@@ -238,27 +238,58 @@ public final class SourceCoreCommand extends SimpleCommand {
             return;
         }
         int limit = 20;
-        java.util.UUID actor = null;
-        if (args.length > 0) {
-            if (args[0].equalsIgnoreCase("recent")) {
-                if (args.length > 1) {
-                    try { limit = Integer.parseInt(args[1]); }
-                    catch (NumberFormatException invalid) { msg().send(sender, "commands.sourcecore.audit-usage"); return; }
-                }
-            } else if (args[0].equalsIgnoreCase("player") && args.length > 1) {
-                Player target = Bukkit.getPlayerExact(args[1]);
-                if (target == null) { msg().send(sender, "commands.sourcecore.audit-player-online-only"); return; }
-                actor = target.getUniqueId();
-                if (args.length > 2) {
-                    try { limit = Integer.parseInt(args[2]); }
-                    catch (NumberFormatException invalid) { msg().send(sender, "commands.sourcecore.audit-usage"); return; }
-                }
-            } else { msg().send(sender, "commands.sourcecore.audit-usage"); return; }
+        if (args.length == 0) {
+            showAudit(sender, null, limit);
+            return;
+        }
+        if (args[0].equalsIgnoreCase("recent")) {
+            if (args.length > 1) {
+                try { limit = Integer.parseInt(args[1]); }
+                catch (NumberFormatException invalid) { msg().send(sender, "commands.sourcecore.audit-usage"); return; }
+            }
+            showAudit(sender, null, limit);
+            return;
+        }
+        if (!args[0].equalsIgnoreCase("player") || args.length < 2 || args.length > 3) {
+            msg().send(sender, "commands.sourcecore.audit-usage");
+            return;
+        }
+        if (args.length > 2) {
+            try { limit = Integer.parseInt(args[2]); }
+            catch (NumberFormatException invalid) { msg().send(sender, "commands.sourcecore.audit-usage"); return; }
         }
         final int requested = Math.max(1, Math.min(100, limit));
-        final java.util.UUID selectedActor = actor;
-        var query = selectedActor == null ? plugin.audit().recent(requested) : plugin.audit().byActor(selectedActor, requested);
+        String playerName = args[1];
+        Player online = Bukkit.getPlayerExact(playerName);
+        if (online != null) {
+            showAudit(sender, online.getUniqueId(), requested);
+            return;
+        }
+        java.util.UUID parsed;
+        try {
+            parsed = java.util.UUID.fromString(playerName);
+            showAudit(sender, parsed, requested);
+            return;
+        } catch (IllegalArgumentException ignored) {
+            // Fall through to the persistent player directory for offline names.
+        }
+        plugin.players().repository().findByName(playerName).whenComplete((found, failure) ->
+                plugin.runSync(() -> {
+                    if (failure != null) {
+                        msg().error(sender, "errors.database");
+                    } else if (found == null || found.isEmpty()) {
+                        msg().error(sender, "errors.player-not-found", Messenger.p("player", playerName));
+                    } else {
+                        showAudit(sender, found.get().uuid(), requested);
+                    }
+                }));
+    }
+
+    private void showAudit(CommandSender sender, java.util.UUID actor, int requestedLimit) {
+        int limit = Math.max(1, Math.min(100, requestedLimit));
+        var query = actor == null ? plugin.audit().recent(limit) : plugin.audit().byActor(actor, limit);
         query.whenComplete((entries, failure) -> plugin.runSync(() -> {
+            if (sender instanceof Player player && !player.isOnline()) return;
             if (failure != null || entries == null) { msg().error(sender, "errors.database"); return; }
             msg().send(sender, "commands.sourcecore.audit-header", Messenger.p("count", entries.size()));
             if (entries.isEmpty()) { msg().send(sender, "commands.sourcecore.audit-empty"); return; }
