@@ -45,6 +45,30 @@ public final class WarpPaymentCoordinator {
         String escrowId = "warp-payment-" + UUID.randomUUID();
         long now = System.currentTimeMillis();
         return plugin.database().transaction(connection -> {
+            if (EconomyAccounts.treasury().equals(beneficiaryAccount)) {
+                try (PreparedStatement target = connection.prepareStatement(
+                        "SELECT 1 FROM sourcecore_warp_server_warps WHERE name_key=?")) {
+                    target.setString(1, warp);
+                    try (ResultSet row = target.executeQuery()) {
+                        if (!row.next()) throw new SQLException("Server warp no longer exists.");
+                    }
+                }
+            } else if (beneficiaryAccount.startsWith("player:")) {
+                final String beneficiaryUuid = beneficiaryAccount.substring("player:".length());
+                UUID ownerId;
+                try { ownerId = UUID.fromString(beneficiaryUuid); }
+                catch (IllegalArgumentException invalid) { throw new SQLException("Invalid player-warp beneficiary.", invalid); }
+                try (PreparedStatement target = connection.prepareStatement(
+                        "SELECT 1 FROM sourcecore_warp_player_warps WHERE name_key=? AND owner_uuid=? AND active=1 AND suspended=0")) {
+                    target.setString(1, warp);
+                    target.setString(2, ownerId.toString());
+                    try (ResultSet row = target.executeQuery()) {
+                        if (!row.next()) throw new SQLException("Player warp no longer exists or is unavailable.");
+                    }
+                }
+            } else {
+                throw new SQLException("Unsupported paid-warp beneficiary account.");
+            }
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT INTO sourcecore_warp_payment_operations(operation_id,owner_uuid,warp_name,escrow_id,amount,currency,state,created_at,updated_at,beneficiary_account) "
                             + "VALUES(?,?,?,?,?,?,'PREPARED',?,?,?)")) {
