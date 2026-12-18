@@ -3,6 +3,10 @@ package dev.sourcecore.module.minion;
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.AbstractModule;
+import dev.sourcecore.gui.ItemBuilder;
+import dev.sourcecore.gui.Menu;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Material;
 import dev.sourcecore.minion.MinionService;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -49,7 +53,8 @@ public final class MinionModule extends AbstractModule {
         protected void run(CommandSender sender, String label, String[] args) {
             Player player = requirePlayer(sender);
             if (player == null) return;
-            if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
+            if (args.length == 0) { openMenu(player); return; }
+            if (args[0].equalsIgnoreCase("help")) {
                 sender.sendMessage("§e/minion place <miner|farmer> §7- colocar un minion virtual");
                 sender.sendMessage("§e/minion list §7- ver tus minions");
                 sender.sendMessage("§e/minion pause <id> §7- pausar producción");
@@ -73,18 +78,7 @@ public final class MinionModule extends AbstractModule {
                 }
                 case "list" -> {
                     if (args.length != 1) { usage(sender); return; }
-                    service.list(player.getUniqueId()).whenComplete((minions, failure) -> plugin.runSync(() -> {
-                        if (failure != null) {
-                            sender.sendMessage("§cNo se pudo consultar: " + message(failure));
-                            return;
-                        }
-                        sender.sendMessage("§6Tus minions: §f" + minions.size());
-                        for (MinionService.Minion minion : minions) {
-                            sender.sendMessage("§e" + minion.id() + " §7" + minion.type()
-                                    + " §f" + (minion.enabled() ? "Activo" : "Pausado")
-                                    + " §7(" + minion.world() + " " + minion.x() + " " + minion.y() + " " + minion.z() + ")");
-                        }
-                    }));
+                    openMenu(player);
                 }
                 case "pause", "resume" -> {
                     if (args.length != 2) { usage(sender); return; }
@@ -108,6 +102,73 @@ public final class MinionModule extends AbstractModule {
                 }
                 default -> usage(sender);
             }
+        }
+
+        private void openMenu(Player player) {
+            service.list(player.getUniqueId()).whenComplete((minions, failure) -> plugin.runSync(() -> {
+                if (failure != null) {
+                    player.sendMessage("§cNo se pudo consultar: " + message(failure));
+                    return;
+                }
+                new MinionMenu(player, minions).open();
+            }));
+        }
+
+        private final class MinionMenu extends Menu {
+            private final List<MinionService.Minion> minions;
+
+            MinionMenu(Player viewer, List<MinionService.Minion> minions) {
+                super(plugin, viewer, 6);
+                this.minions = minions;
+            }
+
+            @Override
+            protected Component title() {
+                return Component.text("SourceCore - Minions");
+            }
+
+            @Override
+            protected void build() {
+                set(4, ItemBuilder.of(Material.BEACON).name(Component.text("§6Tus minions: §f" + minions.size()))
+                        .lore(List.of(Component.text("§7Producción virtual sin entidades ni chunks cargados."))).build(), null);
+                int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34};
+                for (int i = 0; i < Math.min(slots.length, minions.size()); i++) {
+                    MinionService.Minion minion = minions.get(i);
+                    Material material = minion.type() == MinionService.Type.MINER ? Material.IRON_PICKAXE : Material.WHEAT;
+                    set(slots[i], ItemBuilder.of(material)
+                            .name(Component.text((minion.enabled() ? "§a" : "§c") + minion.type().name()
+                                    + " §7#" + minion.id().substring(0, 8)))
+                            .lore(List.of(
+                                    Component.text("§7Estado: " + (minion.enabled() ? "§aActivo" : "§cPausado")),
+                                    Component.text("§7Producción: §f" + minion.amountPerCycle() + " "
+                                            + minion.type().output().name()),
+                                    Component.text("§7Cada: §f" + minion.intervalSeconds() + "s"),
+                                    Component.text("§eClic izquierdo: pausar/reanudar"),
+                                    Component.text("§cClic derecho: retirar"))).build(), click -> {
+                        if (click.isRight()) {
+                            service.remove(viewer.getUniqueId(), minion.id())
+                                    .whenComplete((removed, error) -> plugin.runSync(() -> refreshMenu(viewer)));
+                        } else {
+                            service.setEnabled(viewer.getUniqueId(), minion.id(), !minion.enabled())
+                                    .whenComplete((changed, error) -> plugin.runSync(() -> refreshMenu(viewer)));
+                        }
+                    });
+                }
+                set(47, ItemBuilder.of(Material.IRON_PICKAXE).name(Component.text("§aCrear minero"))
+                        .lore(List.of(Component.text("§7Produce adoquín automáticamente."))).build(),
+                        click -> service.create(viewer, MinionService.Type.MINER)
+                                .whenComplete((created, error) -> plugin.runSync(() -> refreshMenu(viewer))));
+                set(51, ItemBuilder.of(Material.WHEAT).name(Component.text("§aCrear granjero"))
+                        .lore(List.of(Component.text("§7Produce trigo automáticamente."))).build(),
+                        click -> service.create(viewer, MinionService.Type.FARMER)
+                                .whenComplete((created, error) -> plugin.runSync(() -> refreshMenu(viewer))));
+                closeButton(53);
+                fillEmpty();
+            }
+        }
+
+        private void refreshMenu(Player player) {
+            if (player.isOnline()) openMenu(player);
         }
 
         @Override
