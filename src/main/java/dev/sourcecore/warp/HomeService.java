@@ -219,6 +219,8 @@ public final class HomeService {
                 return;
             }
             if (player.teleport(safe)) {
+                if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                        "home.teleport", home.id(), "SUCCESS", "name=" + home.name() + ", world=" + home.world());
                 plugin.messenger().ok(player, "homes.teleported", dev.sourcecore.lang.Messenger.p("name", home.name()));
             } else {
                 plugin.messenger().error(player, "homes.teleport-failed");
