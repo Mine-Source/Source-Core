@@ -534,6 +534,15 @@ public final class ServerWarpsModule implements Module {
             }
             String key = normalize(args[0]);
             plugin.database().transaction(connection -> {
+                try (PreparedStatement pending = connection.prepareStatement(
+                        "SELECT 1 FROM sourcecore_warp_payment_operations WHERE warp_name=? "
+                                + "AND beneficiary_account=? AND state NOT IN ('SETTLED','REFUNDED') LIMIT 1")) {
+                    pending.setString(1, key);
+                    pending.setString(2, dev.sourcecore.api.EconomyAccounts.treasury());
+                    try (ResultSet row = pending.executeQuery()) {
+                        if (row.next()) return -1;
+                    }
+                }
                 try (PreparedStatement delete = connection.prepareStatement(
                         "DELETE FROM sourcecore_warp_server_warps WHERE name_key=?")) {
                     delete.setString(1, key);
@@ -541,6 +550,8 @@ public final class ServerWarpsModule implements Module {
                 }
             }).whenComplete((deleted, failure) -> plugin.runSync(() -> {
                 if (failure != null) sender.sendMessage(Component.text("No se pudo eliminar el warp.", NamedTextColor.RED));
+                else if (deleted == -1) sender.sendMessage(Component.text(
+                        "No se puede eliminar este warp mientras existan pagos pendientes o en revisión.", NamedTextColor.RED));
                 else if (deleted == 0) sender.sendMessage(Component.text("Ese warp no existe.", NamedTextColor.RED));
                 else {
                     refreshNames();
