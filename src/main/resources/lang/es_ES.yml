@@ -44,6 +44,9 @@ cleanup:
   too-many: "<red>La vista previa supera el máximo seguro de <white><limit></white> entidades. Reduce el alcance o divide la limpieza."
   preview-limit: "<yellow>Vista previa detenida por el límite seguro: <white><limit></white> candidatos o <white><scanned></white> entidades inspeccionadas. Reduce el área o las categorías y vuelve a previsualizar."
 commands:
+  back:
+    description: "Vuelve a tu ubicación anterior."
+    usage: "/back"
   home:
     description: "Teletranspórtate a uno de tus hogares guardados."
     usage: "/home [nombre|list|favorite <nombre>]"
