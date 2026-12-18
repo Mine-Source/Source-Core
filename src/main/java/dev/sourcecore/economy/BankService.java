@@ -60,14 +60,11 @@ public final class BankService {
         return plugin.database().supply(connection -> {
             List<Account> result = new ArrayList<>();
             try (PreparedStatement statement = connection.prepareStatement(
-                    "SELECT a.id,a.name,a.type,a.owner,a.currency,a.created,a.interest_enabled,m.role,"
-                            + "COALESCE(b.balance,'0') AS balance "
+                    "SELECT a.id,a.name,a.type,a.owner,a.currency,a.created,a.interest_enabled,m.role "
                             + "FROM sourcecore_economy_bank_accounts a "
                             + "JOIN sourcecore_economy_bank_members m ON m.account=a.id "
-                            + "LEFT JOIN sourcecore_economy_accounts b ON b.account_id=? AND b.currency_id=a.currency "
                             + "WHERE m.uuid=? ORDER BY a.created")) {
-                statement.setString(1, EconomyAccounts.bank("placeholder"));
-                statement.setString(2, playerId.toString());
+                statement.setString(1, playerId.toString());
                 try (ResultSet rows = statement.executeQuery()) {
                     while (rows.next()) result.add(map(rows));
                 }
@@ -364,30 +361,31 @@ public final class BankService {
         boolean treasurySource = "TREASURY".equalsIgnoreCase(
                 plugin.configs().get("economy.yml").getString("bank.interest.source", "SYSTEM"));
         return plugin.database().transaction(connection -> {
-            int paid = 0;
+            List<BankInterestTarget> targets = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT id,name,type,currency FROM sourcecore_economy_bank_accounts WHERE interest_enabled=1");
                  ResultSet rows = query.executeQuery()) {
                 while (rows.next()) {
-                    String id = rows.getString(1);
-                    String name = rows.getString(2);
-                    String type = rows.getString(3);
-                    String currency = rows.getString(4);
-                    BigDecimal balance = readBalance(connection, EconomyAccounts.bank(id), currency);
-                    if (balance.signum() <= 0) continue;
-                    BigDecimal base = maxBalance == null ? balance : balance.min(maxBalance);
-                    BigDecimal rate = "SHARED".equals(type) ? sharedRate : personalRate;
-                    BigDecimal interest = base.multiply(rate).divide(BigDecimal.valueOf(100),
-                            currencies.require(currency).decimals(), RoundingMode.HALF_UP);
-                    if (interest.signum() <= 0) continue;
-                    String source = treasurySource ? EconomyAccounts.treasury() : "system:mint-burn";
-                    String operationId = "bank-interest:" + id + ":" + period;
-                    EconomyOperationResult result = ledger.transferWithin(connection, source,
-                            EconomyAccounts.bank(id), currency, interest, operationId,
-                            "scheduled-bank-interest:" + name, "BANK_INTEREST");
-                    if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) continue;
-                    paid++;
+                    targets.add(new BankInterestTarget(rows.getString(1), rows.getString(2),
+                            rows.getString(3), rows.getString(4)));
                 }
+            }
+            int paid = 0;
+            for (BankInterestTarget target : targets) {
+                BigDecimal balance = readBalance(connection, EconomyAccounts.bank(target.id()), target.currency());
+                if (balance.signum() <= 0) continue;
+                BigDecimal base = maxBalance == null ? balance : balance.min(maxBalance);
+                BigDecimal rate = "SHARED".equals(target.type()) ? sharedRate : personalRate;
+                BigDecimal interest = base.multiply(rate).divide(BigDecimal.valueOf(100),
+                        currencies.require(target.currency()).decimals(), RoundingMode.HALF_UP);
+                if (interest.signum() <= 0) continue;
+                String source = treasurySource ? EconomyAccounts.treasury() : "system:mint-burn";
+                String operationId = "bank-interest:" + target.id() + ":" + period;
+                EconomyOperationResult result = ledger.transferWithin(connection, source,
+                        EconomyAccounts.bank(target.id()), target.currency(), interest, operationId,
+                        "scheduled-bank-interest:" + target.name(), "BANK_INTEREST");
+                if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) continue;
+                paid++;
             }
             return paid;
         });
@@ -473,6 +471,9 @@ public final class BankService {
 
     private static String operation(String prefix) {
         return prefix + ":" + UUID.randomUUID();
+    }
+
+    private record BankInterestTarget(String id, String name, String type, String currency) {
     }
 
     private record PlayerRef(UUID uuid, String name) {
