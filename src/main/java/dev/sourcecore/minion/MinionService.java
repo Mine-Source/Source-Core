@@ -303,6 +303,17 @@ public final class MinionService {
     public CompletableFuture<Integer> collect(UUID owner, String id) {
         String collectionId = UUID.randomUUID().toString();
         return plugin.database().transaction(connection -> {
+            try (PreparedStatement health = connection.prepareStatement(
+                    "SELECT health_state FROM sourcecore_minions WHERE id=? AND owner=?")) {
+                health.setString(1, id);
+                health.setString(2, owner.toString());
+                try (ResultSet row = health.executeQuery()) {
+                    if (!row.next()) return null;
+                    if (!"ACTIVE".equals(row.getString(1))) {
+                        throw new SQLException("Este minion está en revisión manual y no puede recogerse automáticamente.");
+                    }
+                }
+            }
             try (PreparedStatement review = connection.prepareStatement(
                     "SELECT collection_id FROM sourcecore_minion_collections "
                             + "WHERE minion_id=? AND owner=? AND state='MANUAL_REVIEW' LIMIT 1")) {
