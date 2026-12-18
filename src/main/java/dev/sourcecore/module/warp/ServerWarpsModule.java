@@ -76,7 +76,7 @@ public final class ServerWarpsModule implements Module {
                     query.setString(1, key);
                     try (ResultSet row = query.executeQuery()) {
                         if (!row.next()) return null;
-                        return new HomeService.Home(row.getString(1), null, row.getString(2), row.getString(3),
+                        return new HomeService.Home("server-warp:" + row.getString(1), null, row.getString(2), row.getString(3),
                                 row.getDouble(4), row.getDouble(5), row.getDouble(6),
                                 row.getFloat(7), row.getFloat(8), "", "ENDER_PEARL", false, row.getLong(9));
                     }
