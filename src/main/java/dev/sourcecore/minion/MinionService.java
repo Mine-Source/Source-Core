@@ -791,12 +791,12 @@ public final class MinionService {
             boolean fuelEnabled = plugin.configs().get("minions.yml").getBoolean("fuel.enabled", false);
             long firstDueAt = minion.nextCycleAt() + skippedCycles * intervalMillis;
             long firstCycle = minion.lastProcessedCycle() + 1;
-            return processCycles(minion, firstCycle, (int) cycles, firstDueAt, intervalMillis, fuelEnabled);
+            return processCycles(minion, firstCycle, (int) cycles, firstDueAt, fuelEnabled);
         });
     }
 
     private CompletableFuture<Integer> processCycles(Minion minion, long firstCycle, int cycles,
-                                                       long firstDueAt, long intervalMillis, boolean fuelEnabled) {
+                                                       long firstDueAt, boolean fuelEnabled) {
         return plugin.database().transaction(connection -> {
             long now = System.currentTimeMillis();
             int amountPerCycle;
