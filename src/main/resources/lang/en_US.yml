@@ -2068,7 +2068,7 @@ minions:
 
 cosmetics:
   usage: "<yellow>Usage: /cosmetics"
-admin-usage: "<yellow>Usage: /cosmetics reload | grant <player> <type> <id> | revoke <player> <type> <id>"
+  admin-usage: "<yellow>Usage: /cosmetics reload | grant <player> <type> <id> | revoke <player> <type> <id>"
   item-not-found: "<red>That cosmetic type or item does not exist in the catalog."
   admin-no-change: "<yellow>No changes were made; check the player, ownership and cosmetic."
   admin-granted: "<green>Granted <item> to <player>."
