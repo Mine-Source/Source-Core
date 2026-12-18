@@ -797,7 +797,15 @@ public final class WarpLegacyImporter {
                     float soundVolume = rows.getFloat(29), soundPitch = rows.getFloat(30);
                     String commands = rows.getString(31);
                     int insecure = rows.getInt(32);
-                    if (name == null || !name.matches("[\\p{L}\\p{N}_-]{1,48}")
+                    long volume;
+                    try {
+                        volume = Math.multiplyExact(Math.multiplyExact((long) maxX - minX + 1L,
+                                (long) maxY - minY + 1L), (long) maxZ - minZ + 1L);
+                    } catch (ArithmeticException overflow) {
+                        volume = Long.MAX_VALUE;
+                    }
+                    if (volume <= 0 || volume > 100_000_000L
+                            || name == null || !name.matches("[\\p{L}\\p{N}_-]{1,48}")
                             || world == null || world.isBlank() || world.length() > 64
                             || minX > maxX || minY > maxY || minZ > maxZ
                             || minY < -4096 || maxY > 4096
