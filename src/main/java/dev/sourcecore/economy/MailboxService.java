@@ -106,7 +106,7 @@ public final class MailboxService implements Listener, ItemDeliveryService {
         }
         String hash = sha256(itemData);
         try (PreparedStatement prior = connection.prepareStatement(
-                "SELECT owner,payload_hash,amount,source FROM sourcecore_economy_mailbox_receipts WHERE operation_id=?")) {
+                "SELECT owner,payload_hash,amount FROM sourcecore_economy_mailbox_receipts WHERE operation_id=?")) {
             prior.setString(1, operationId);
             try (ResultSet rows = prior.executeQuery()) {
                 if (rows.next()) {
