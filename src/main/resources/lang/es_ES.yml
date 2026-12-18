@@ -1879,3 +1879,6 @@ minions:
     miner-description: "<gray>Produce adoquín automáticamente."
     create-farmer: "<green>Crear granjero"
     farmer-description: "<gray>Produce trigo automáticamente."
+    previous-page: "<yellow>Página anterior"
+    next-page: "<yellow>Página siguiente"
+    page: "<gray>Página <page>/<pages>"
