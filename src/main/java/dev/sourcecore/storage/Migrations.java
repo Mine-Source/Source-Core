@@ -476,7 +476,11 @@ public final class Migrations {
                             + "owner_uuid TEXT NOT NULL,cosmetic_type TEXT NOT NULL,cosmetic_id TEXT NOT NULL,updated_at INTEGER NOT NULL,"
                             + "PRIMARY KEY(owner_uuid,cosmetic_type))",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_cosmetics_equipped_id "
-                            + "ON sourcecore_cosmetics_equipped(cosmetic_type,cosmetic_id)"))
+                            + "ON sourcecore_cosmetics_equipped(cosmetic_type,cosmetic_id)")),
+            new Migration(43, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_cosmetics_imports ("
+                            + "source_key TEXT PRIMARY KEY,fingerprint TEXT NOT NULL,imported_at INTEGER NOT NULL,"
+                            + "players INTEGER NOT NULL,owned INTEGER NOT NULL)"))
     );
 
     private Migrations() {
