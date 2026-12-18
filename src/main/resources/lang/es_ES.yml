@@ -490,9 +490,6 @@ gui:
     title: "<dark_aqua>SourceCore - Panel"
     tools:
       lore: "<gray>Limpieza segura, editores de límites,\n<gray>copias de seguridad y presets."
-      mob-stacking:
-        name: "<gold>Apilamiento de mobs"
-        lore: "<gray>Configura fusiones, recompensas y filtros de mobs."
       name: "<gold>Herramientas"
   diagnose:
     action-hint: "<yellow>Clic para ejecutar la acción sugerida"
@@ -1370,6 +1367,9 @@ gui:
     cleanup:
       lore: "<gray>Vista previa y confirmación\n<gray>antes de eliminar nada."
       name: "<green>Limpieza segura"
+    mob-stacking:
+      name: "<gold>Apilamiento de mobs"
+      lore: "<gray>Configura fusiones, recompensas y filtros de mobs."
     entity-limits:
       lore: "<gray>Entidades máximas por chunk\n<gray>según su categoría."
       name: "<gold>Límites por categoría"
