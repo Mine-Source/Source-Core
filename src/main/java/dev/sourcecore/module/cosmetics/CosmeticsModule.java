@@ -106,7 +106,7 @@ public final class CosmeticsModule implements Module {
                             .thenApply(found -> found.map(data -> data.uuid()).orElse(null));
                 }
             }
-            lookup.thenCompose(owner -> owner == null ? CompletableFuture.completedFuture(java.util.Optional.empty())
+            lookup.thenCompose(owner -> owner == null ? CompletableFuture.completedFuture(java.util.Optional.<CosmeticService.PurchaseStatus>empty())
                     : service.purchaseStatus(owner, type, args[3]))
                     .whenComplete((status, failure) -> plugin.runSync(() -> {
                         if (failure != null) {
@@ -184,7 +184,7 @@ public final class CosmeticsModule implements Module {
                 return filter(args[0], List.of("reload", "grant", "revoke", "status"));
             }
             if (args.length == 3 && sender.hasPermission("sourcecore.cosmetics.admin")
-                    && (args[0].equalsIgnoreCase("grant") || args[0].equalsIgnoreCase("revoke"))) {
+                    && (args[0].equalsIgnoreCase("grant") || args[0].equalsIgnoreCase("revoke") || args[0].equalsIgnoreCase("status"))) {
                 return filter(args[2], java.util.Arrays.stream(CosmeticService.Type.values()).map(type -> type.name().toLowerCase(Locale.ROOT)).toList());
             }
             if (args.length == 4 && sender.hasPermission("sourcecore.cosmetics.admin")
