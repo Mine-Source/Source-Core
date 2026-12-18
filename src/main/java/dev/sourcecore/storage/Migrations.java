@@ -544,7 +544,9 @@ public final class Migrations {
                     "ALTER TABLE sourcecore_warp_server_warps ADD COLUMN cost_currency TEXT NOT NULL DEFAULT 'coins'",
                     "ALTER TABLE sourcecore_warp_player_warps ADD COLUMN price_currency TEXT NOT NULL DEFAULT 'coins'",
                     "ALTER TABLE sourcecore_warp_player_warps ADD COLUMN earnings_currency TEXT NOT NULL DEFAULT 'coins'",
-                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_player_earnings (warp_id TEXT NOT NULL,currency TEXT NOT NULL,amount TEXT NOT NULL DEFAULT '0',PRIMARY KEY(warp_id,currency))"))
+                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_player_earnings (warp_id TEXT NOT NULL,currency TEXT NOT NULL,amount TEXT NOT NULL DEFAULT '0',PRIMARY KEY(warp_id,currency))",
+                    "INSERT OR IGNORE INTO sourcecore_warp_player_earnings(warp_id,currency,amount) "
+                            + "SELECT id,earnings_currency,earnings FROM sourcecore_warp_player_warps"))
     );
 
     private Migrations() {
