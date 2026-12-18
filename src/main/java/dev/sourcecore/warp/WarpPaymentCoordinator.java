@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 
 /**
@@ -24,6 +25,7 @@ public final class WarpPaymentCoordinator {
                              String currency, String beneficiary, String state) { }
 
     private final SourceCorePlugin plugin;
+    private final AtomicBoolean recoveryInFlight = new AtomicBoolean();
 
     public WarpPaymentCoordinator(SourceCorePlugin plugin) {
         this.plugin = plugin;
@@ -170,7 +172,8 @@ public final class WarpPaymentCoordinator {
     }
 
     public CompletableFuture<Integer> recover() {
-        return plugin.database().supply(connection -> {
+        if (!recoveryInFlight.compareAndSet(false, true)) return CompletableFuture.completedFuture(0);
+        CompletableFuture<Integer> recovery = plugin.database().supply(connection -> {
             List<Operation> operations = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT operation_id,owner_uuid,warp_name,escrow_id,amount,currency,beneficiary_account,state "
@@ -204,6 +207,7 @@ public final class WarpPaymentCoordinator {
             }
             return recovered;
         });
+        return recovery.whenComplete((ignored, failure) -> recoveryInFlight.set(false));
     }
 
     private CompletableFuture<Boolean> recoverOne(Operation operation) {
