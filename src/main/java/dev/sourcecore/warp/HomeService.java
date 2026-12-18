@@ -199,7 +199,7 @@ public final class HomeService {
     }
 
     public void teleport(Player player, Home home) {
-        if (player == null || home == null || !player.isOnline()) return;
+        if (player == null || home == null || !player.isOnline() || !plugin.modules().isActive("homes")) return;
         if (!player.hasPermission("sourcecore.warp.home.use")) {
             plugin.messenger().error(player, "errors.no-permission");
             return;
