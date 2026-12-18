@@ -384,3 +384,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Source labels no longer participate in mailbox idempotency identity. The original source remains stored in the receipt, while retries validate operation ID, owner, payload hash and amount.
 - Pending collection retry reuses the journaled collection ID. Corrupt collection/fuel entries are quarantined once as MANUAL_REVIEW, and removal remains blocked while unresolved journals reference a minion.
 - No tests/builds/simulations run.
+
+## 2026-12-18 — PlaceholderAPI minion metrics
+
+- Extended the optional PlaceholderAPI bridge with minion count, enabled-minion count and stored-resource total placeholders.
+- MinionService publishes a grouped owner summary through an immutable UUID-keyed cache refreshed asynchronously at most every 30 seconds. PAPI requests never query SQLite or block on the main thread.
+- The cache is exposed only while the Minions module is active; disabled modules return no placeholder value. Failed refreshes are throttled rather than retried/logged every tick.
+- Documented all available PAPI placeholders and thread-safety behavior.
+- No build/tests/simulations run.
