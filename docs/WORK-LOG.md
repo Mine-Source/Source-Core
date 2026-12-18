@@ -440,3 +440,5 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Upgrade recovery now validates owner/currency/cost/target level and bounded output/storage parameters; corrupt entries are quarantined independently while valid rows continue.
 
 - Production-cycle recovery now validates operation/minion UUIDs, stable operation identity, cycle number, type, output amount and interval. Corrupt or orphaned journal rows are quarantined as MANUAL_REVIEW, and affected minions cannot be deleted while those rows remain unresolved.
+
+- Added minion health-state quarantine (migration 27). Invalid persisted UUIDs, types, timing, production amounts or storage bounds are isolated as MANUAL_REVIEW, disabled without deleting their rows, excluded from normal summaries/scheduling, and protected from player-side modification/removal.
