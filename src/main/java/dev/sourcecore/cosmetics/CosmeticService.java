@@ -57,8 +57,8 @@ public final class CosmeticService implements Listener {
         public String equippedId(Type type) { return equipped.get(type); }
     }
 
-    private static final int MAX_ITEMS_PER_TYPE = 500;
-    private static final int MAX_TOTAL_ITEMS = 2500;
+    private static final int MAX_ITEMS_PER_TYPE = 2000;
+    private static final int MAX_TOTAL_ITEMS = 10000;
     private static final BigDecimal MAX_PRICE = new BigDecimal("1000000000000");
     private final SourceCorePlugin plugin;
     private volatile Map<Type, Map<String, Item>> catalog = Map.of();
