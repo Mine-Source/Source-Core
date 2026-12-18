@@ -61,6 +61,9 @@ public final class WarpLegacyImporter {
                                 String particle, String particleMode, int particleCount, String soundEnter,
                                 String soundArrive, float soundVolume, float soundPitch, String commands,
                                 boolean insecure) { }
+    private record LegacyWarpUse(String warpName, UUID player, int uses) { }
+    private record LegacyBack(UUID player, int index, String world, double x, double y, double z,
+                              float yaw, float pitch, String reason, long timestamp) { }
     private record LegacyHome(UUID owner, String name, String nameKey, String description, String icon,
                               String world, double x, double y, double z, float yaw, float pitch,
                               boolean favorite, long createdAt) { }
@@ -165,6 +168,8 @@ public final class WarpLegacyImporter {
         List<LegacyIgnore> ignores;
         List<LegacyActivity> activities;
         List<LegacyPortal> portals;
+        List<LegacyWarpUse> warpUses;
+        List<LegacyBack> backHistory;
         try (Connection legacy = openReadOnly(realSource)) {
             legacy.setAutoCommit(false);
             if (!tableExists(legacy, "sw_homes")) {
@@ -237,6 +242,8 @@ public final class WarpLegacyImporter {
             ignores = readIgnores(plugin, legacy);
             activities = readActivities(plugin, legacy);
             portals = readPortals(plugin, legacy);
+            warpUses = readWarpUses(plugin, legacy);
+            backHistory = readBackHistory(plugin, legacy);
             spawns = new ArrayList<>();
             if (tableExists(legacy, "sw_spawns")) {
                 try (Statement countStatement = legacy.createStatement();
@@ -370,8 +377,10 @@ public final class WarpLegacyImporter {
             int insertedAuxiliary = insertAuxiliary(connection, serverFavorites, playerFavorites, ratings,
                     dailyVisits, playerPreferences, ignores, activities);
             int insertedPortals = insertPortals(connection, portals);
+            int insertedUses = insertWarpUses(connection, warpUses);
+            int insertedBack = insertBackHistory(connection, backHistory);
             int importedRows = insertedHomes + insertedSpawns + insertedServerWarps + insertedPlayerWarps
-                    + insertedAuxiliary + insertedPortals;
+                    + insertedAuxiliary + insertedPortals + insertedUses + insertedBack;
             try (PreparedStatement marker = connection.prepareStatement(
                     "INSERT INTO sourcecore_legacy_imports(source_key,imported_at,imported_rows,source_path,source_fingerprint) "
                             + "VALUES(?,?,?,?,?)")) {
@@ -660,6 +669,83 @@ public final class WarpLegacyImporter {
             }
         }
         return values;
+    }
+
+    private static List<LegacyWarpUse> readWarpUses(SourceCorePlugin plugin, Connection legacy) throws SQLException {
+        List<LegacyWarpUse> values = new ArrayList<>();
+        if (!tableExists(legacy, "sw_warp_uses")) return values;
+        ensureRowCap(legacy, "sw_warp_uses", MAX_AUX_ROWS);
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery("SELECT warp,player,uses FROM sw_warp_uses")) {
+            while (rows.next()) {
+                try {
+                    String warp = rows.getString(1);
+                    UUID player = UUID.fromString(rows.getString(2));
+                    int uses = rows.getInt(3);
+                    if (warp == null || !warp.matches("[\\p{L}\\p{N}_-]{1,48}") || uses < 0)
+                        throw new IllegalArgumentException("Invalid warp use counter.");
+                    values.add(new LegacyWarpUse(warp.toLowerCase(Locale.ROOT), player, uses));
+                } catch (RuntimeException invalid) {
+                    plugin.getLogger().log(Level.WARNING, "Skipping corrupt SourceWarp usage row " + rows.getRow(), invalid);
+                }
+            }
+        }
+        return values;
+    }
+
+    private static List<LegacyBack> readBackHistory(SourceCorePlugin plugin, Connection legacy) throws SQLException {
+        List<LegacyBack> values = new ArrayList<>();
+        if (!tableExists(legacy, "sw_back")) return values;
+        ensureRowCap(legacy, "sw_back", MAX_AUX_ROWS);
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery("SELECT player,idx,world,x,y,z,yaw,pitch,reason,ts FROM sw_back ORDER BY player,idx")) {
+            while (rows.next()) {
+                try {
+                    UUID player = UUID.fromString(rows.getString(1));
+                    int index = rows.getInt(2);
+                    String world = rows.getString(3);
+                    double x = rows.getDouble(4), y = rows.getDouble(5), z = rows.getDouble(6);
+                    float yaw = rows.getFloat(7), pitch = rows.getFloat(8);
+                    String reason = rows.getString(9);
+                    long timestamp = rows.getLong(10);
+                    if (index < 0 || index > 1000 || world == null || world.isBlank() || world.length() > 64
+                            || !validLocation(x, y, z, yaw, pitch) || reason == null || reason.length() > 16
+                            || timestamp <= 0) throw new IllegalArgumentException("Invalid back-history row.");
+                    values.add(new LegacyBack(player, index, world, x, y, z, yaw, pitch, reason, timestamp));
+                } catch (RuntimeException invalid) {
+                    plugin.getLogger().log(Level.WARNING, "Skipping corrupt SourceWarp back-history row " + rows.getRow(), invalid);
+                }
+            }
+        }
+        return values;
+    }
+
+    private static int insertWarpUses(Connection connection, List<LegacyWarpUse> uses) throws SQLException {
+        int inserted = 0;
+        try (PreparedStatement ps = connection.prepareStatement(
+                "INSERT OR IGNORE INTO sourcecore_warp_server_uses(warp_name,player_uuid,uses) VALUES(?,?,?)")) {
+            for (LegacyWarpUse value : uses) {
+                ps.setString(1, value.warpName()); ps.setString(2, value.player().toString());
+                ps.setInt(3, value.uses()); inserted += ps.executeUpdate();
+            }
+        }
+        return inserted;
+    }
+
+    private static int insertBackHistory(Connection connection, List<LegacyBack> history) throws SQLException {
+        int inserted = 0;
+        try (PreparedStatement ps = connection.prepareStatement(
+                "INSERT OR IGNORE INTO sourcecore_warp_back_history(owner,idx,world,x,y,z,yaw,pitch,reason,created_at) "
+                        + "VALUES(?,?,?,?,?,?,?,?,?,?)")) {
+            for (LegacyBack value : history) {
+                ps.setString(1, value.player().toString()); ps.setInt(2, value.index());
+                ps.setString(3, value.world()); ps.setDouble(4, value.x()); ps.setDouble(5, value.y());
+                ps.setDouble(6, value.z()); ps.setFloat(7, value.yaw()); ps.setFloat(8, value.pitch());
+                ps.setString(9, value.reason()); ps.setLong(10, value.timestamp());
+                inserted += ps.executeUpdate();
+            }
+        }
+        return inserted;
     }
 
     private static List<LegacyPortal> readPortals(SourceCorePlugin plugin, Connection legacy) throws SQLException {
