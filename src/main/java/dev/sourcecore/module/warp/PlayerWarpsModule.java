@@ -161,7 +161,8 @@ public final class PlayerWarpsModule implements Module {
         }
 
         private record VisitTarget(HomeService.Home home, UUID owner, boolean isPublic,
-                                   boolean active, boolean suspended, java.math.BigDecimal price) { }
+                                   boolean active, boolean suspended, java.math.BigDecimal price,
+                                   String priceCurrency) { }
 
         private void price(Player player, String[] args) {
             if (args.length != 3) {
@@ -200,11 +201,12 @@ public final class PlayerWarpsModule implements Module {
             String storedPrice = amount.toPlainString();
             plugin.database().transaction(connection -> {
                 try (PreparedStatement update = connection.prepareStatement(
-                        "UPDATE sourcecore_warp_player_warps SET price=?,updated_at=? WHERE name_key=? AND owner_uuid=?")) {
+                        "UPDATE sourcecore_warp_player_warps SET price=?,price_currency=?,updated_at=? WHERE name_key=? AND owner_uuid=?")) {
                     update.setString(1, storedPrice);
-                    update.setLong(2, System.currentTimeMillis());
-                    update.setString(3, key);
-                    update.setString(4, player.getUniqueId().toString());
+                    update.setString(2, currencyId);
+                    update.setLong(3, System.currentTimeMillis());
+                    update.setString(4, key);
+                    update.setString(5, player.getUniqueId().toString());
                     return update.executeUpdate();
                 }
             }).whenComplete((updated, failure) -> plugin.runSync(() -> {
@@ -228,7 +230,7 @@ public final class PlayerWarpsModule implements Module {
             }
             plugin.database().supply(connection -> {
                 try (PreparedStatement query = connection.prepareStatement(
-                        "SELECT id,owner_uuid,name,world,x,y,z,yaw,pitch,created_at,is_public,active,suspended,price "
+                        "SELECT id,owner_uuid,name,world,x,y,z,yaw,pitch,created_at,is_public,active,suspended,price,price_currency "
                                 + "FROM sourcecore_warp_player_warps WHERE name_key=?")) {
                     query.setString(1, key);
                     try (ResultSet row = query.executeQuery()) {
@@ -242,7 +244,7 @@ public final class PlayerWarpsModule implements Module {
                                 row.getDouble(7), row.getFloat(8), row.getFloat(9), "", "ENDER_PEARL",
                                 false, row.getLong(10));
                         return new VisitTarget(home, owner, row.getInt(11) == 1, row.getInt(12) == 1,
-                                row.getInt(13) == 1, price);
+                                row.getInt(13) == 1, price, row.getString(15));
                     }
                 }
             }).whenComplete((target, failure) -> plugin.runSync(() -> {
@@ -286,6 +288,11 @@ public final class PlayerWarpsModule implements Module {
                 if (currencyInfo.isEmpty()) {
                     pendingVisits.remove(pendingKey);
                     player.sendMessage(Component.text("La moneda de warps no existe.", NamedTextColor.RED));
+                    return;
+                }
+                if (!currency.equals(target.priceCurrency())) {
+                    pendingVisits.remove(pendingKey);
+                    player.sendMessage(Component.text("La moneda configurada no coincide con la moneda de este player warp; el acceso está bloqueado.", NamedTextColor.RED));
                     return;
                 }
                 try {
