@@ -748,3 +748,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added a new importer marker version so installations that already imported homes can receive the newly supported warp records. If the source DB fingerprint differs from the previous import, the expanded pass is skipped to avoid restoring changed/deleted legacy state.
 - Invalid rows are isolated and left untouched in the legacy database; names support Unicode letters and digits.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — SourceWarp auxiliary data migration
+
+- Extended the one-time read-only SourceWarp import to preserve server-warp favorites, player-warp favorites, player ratings, daily visit counts, player teleport preferences, ignored-player relationships, activity history, per-player server-warp usage counters and back/teleport history.
+- Added validated portal migration preserving destination mode/location, region bounds, access settings, cost, fill blocks, particles, sounds, commands and insecure-destination setting.
+- Added a durable table for server-warp usage counters and normalized destination tables for all imported auxiliary records.
+- All auxiliary table scans are capped; malformed records are skipped with a warning and remain untouched in the source database.
+- No builds/tests/simulations run.
