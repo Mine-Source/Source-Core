@@ -16,6 +16,9 @@ permissions:
   sourcecore.economy.pay:
     description: Enviar dinero a otros jugadores
     default: true
+  sourcecore.economy.mailbox:
+    description: Consultar y reclamar objetos pendientes del buzón
+    default: true
   sourcecore.economy.others:
     description: Consultar el saldo de otros jugadores
     default: op
