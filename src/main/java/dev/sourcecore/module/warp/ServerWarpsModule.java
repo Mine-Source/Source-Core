@@ -8,6 +8,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -16,12 +17,19 @@ import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Set;
 import java.util.UUID;
 
 /** Staff-managed public warps using the same safe, non-blocking teleport pipeline as homes. */
 public final class ServerWarpsModule implements Module {
+    private record WarpAccess(HomeService.Home home, String key, String permission, String visibility,
+                               int cooldownSeconds, int maxUses, String cost) { }
+
     private final SourceCorePlugin plugin;
+    private final Map<String, Long> cooldowns = new ConcurrentHashMap<>();
+    private final Set<String> pendingUses = ConcurrentHashMap.newKeySet();
     private volatile List<String> cachedNames = List.of();
     private volatile boolean active;
 
@@ -57,6 +65,8 @@ public final class ServerWarpsModule implements Module {
     public void disable() {
         active = false;
         cachedNames = List.of();
+        cooldowns.clear();
+        pendingUses.clear();
         plugin.commands().unregisterAll(id());
     }
 
@@ -74,25 +84,99 @@ public final class ServerWarpsModule implements Module {
                 return;
             }
             String key = normalize(args[0]);
+            String useKey = player.getUniqueId() + ":" + key;
+            long now = System.currentTimeMillis();
+            Long cooldownUntil = cooldowns.get(useKey);
+            if (cooldownUntil != null && cooldownUntil > now) {
+                player.sendMessage(Component.text("Debes esperar " + Math.max(1, (cooldownUntil - now + 999) / 1000)
+                        + "s antes de volver a usar este warp.", NamedTextColor.RED));
+                return;
+            }
+            if (!pendingUses.add(useKey)) {
+                player.sendMessage(Component.text("Ya tienes un uso de este warp en proceso.", NamedTextColor.RED));
+                return;
+            }
             plugin.database().supply(connection -> {
                 try (PreparedStatement query = connection.prepareStatement(
-                        "SELECT id,name,world,x,y,z,yaw,pitch,created_at FROM sourcecore_warp_server_warps WHERE name_key=?")) {
+                        "SELECT id,name,display_name,world,x,y,z,yaw,pitch,created_at,permission,visibility,cooldown,max_uses,cost "
+                                + "FROM sourcecore_warp_server_warps WHERE name_key=?")) {
                     query.setString(1, key);
                     try (ResultSet row = query.executeQuery()) {
                         if (!row.next()) return null;
-                        return new HomeService.Home("server-warp:" + row.getString(1), null, row.getString(2), row.getString(3),
-                                row.getDouble(4), row.getDouble(5), row.getDouble(6),
-                                row.getFloat(7), row.getFloat(8), "", "ENDER_PEARL", false, row.getLong(9));
+                        String display = row.getString(3);
+                        HomeService.Home home = new HomeService.Home("server-warp:" + row.getString(1), null,
+                                display == null || display.isBlank() ? row.getString(2) : display, row.getString(4),
+                                row.getDouble(5), row.getDouble(6), row.getDouble(7), row.getFloat(8), row.getFloat(9),
+                                "", "ENDER_PEARL", false, row.getLong(10));
+                        return new WarpAccess(home, key, row.getString(11), row.getString(12),
+                                row.getInt(13), row.getInt(14), row.getString(15));
                     }
                 }
             }).whenComplete((warp, failure) -> plugin.runSync(() -> {
-                if (failure != null) player.sendMessage(Component.text("No se pudo consultar el destino.", NamedTextColor.RED));
-                else if (warp == null) player.sendMessage(Component.text("Ese warp no existe.", NamedTextColor.RED));
-                else {
-                    HomeService homes = plugin.services().find(HomeService.class).orElse(null);
-                    if (homes == null) player.sendMessage(Component.text("El servicio de teletransporte no está disponible.", NamedTextColor.RED));
-                    else homes.teleportServerWarp(player, warp);
+                if (!player.isOnline()) { pendingUses.remove(useKey); return; }
+                if (failure != null) {
+                    pendingUses.remove(useKey);
+                    player.sendMessage(Component.text("No se pudo consultar el destino.", NamedTextColor.RED));
+                    return;
                 }
+                if (warp == null) {
+                    pendingUses.remove(useKey);
+                    player.sendMessage(Component.text("Ese warp no existe.", NamedTextColor.RED));
+                    return;
+                }
+                boolean admin = player.hasPermission("sourcecore.warp.warp.admin");
+                String visibility = warp.visibility() == null ? "PUBLIC" : warp.visibility().toUpperCase(Locale.ROOT);
+                String customPermission = warp.permission() == null ? "" : warp.permission().trim();
+                boolean visible = switch (visibility) {
+                    case "PUBLIC" -> customPermission.isBlank() || player.hasPermission(customPermission);
+                    case "RESTRICTED" -> !customPermission.isBlank() && player.hasPermission(customPermission);
+                    case "PRIVATE" -> player.hasPermission("sourcecore.warp.warp." + key);
+                    default -> false;
+                };
+                if (!admin && !visible) {
+                    pendingUses.remove(useKey);
+                    player.sendMessage(Component.text("No tienes permiso para usar este warp.", NamedTextColor.RED));
+                    return;
+                }
+                java.math.BigDecimal cost;
+                try { cost = new java.math.BigDecimal(warp.cost() == null ? "0" : warp.cost()); }
+                catch (NumberFormatException invalid) { cost = java.math.BigDecimal.ONE; }
+                if (cost.signum() > 0) {
+                    pendingUses.remove(useKey);
+                    player.sendMessage(Component.text("Este warp tiene un coste. El pago seguro todavía no está habilitado; no se realizará un acceso gratuito.", NamedTextColor.RED));
+                    return;
+                }
+                HomeService homes = plugin.services().find(HomeService.class).orElse(null);
+                if (homes == null) {
+                    pendingUses.remove(useKey);
+                    player.sendMessage(Component.text("El servicio de teletransporte no está disponible.", NamedTextColor.RED));
+                    return;
+                }
+                reserveUse(warp, player).whenComplete((reserved, reserveFailure) -> plugin.runSync(() -> {
+                    if (reserveFailure != null || !Boolean.TRUE.equals(reserved)) {
+                        pendingUses.remove(useKey);
+                        player.sendMessage(Component.text(reserveFailure == null
+                                ? "Ya alcanzaste el límite de usos de este warp."
+                                : "No se pudo reservar el uso del warp.", NamedTextColor.RED));
+                        return;
+                    }
+                    World world = null;
+                    try { world = Bukkit.getWorld(UUID.fromString(warp.home().world())); }
+                    catch (IllegalArgumentException ignored) { }
+                    if (world == null) world = Bukkit.getWorld(warp.home().world());
+                    boolean accepted = world != null && homes.teleportLocation(player,
+                            new Location(world, warp.home().x(), warp.home().y(), warp.home().z(),
+                                    warp.home().yaw(), warp.home().pitch()),
+                            "sourcecore.warp.warp.use", "warp.teleport", warp.home().name());
+                    pendingUses.remove(useKey);
+                    if (accepted) {
+                        if (warp.cooldownSeconds() > 0) cooldowns.put(useKey,
+                                System.currentTimeMillis() + warp.cooldownSeconds() * 1000L);
+                    } else {
+                        releaseUse(warp, player.getUniqueId());
+                        player.sendMessage(Component.text("No se pudo iniciar el teletransporte.", NamedTextColor.RED));
+                    }
+                }));
             }));
         }
 
@@ -102,6 +186,56 @@ public final class ServerWarpsModule implements Module {
             return cachedNames.stream().filter(name -> name.toLowerCase(Locale.ROOT)
                     .startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         }
+    }
+
+    private java.util.concurrent.CompletableFuture<Boolean> reserveUse(WarpAccess warp, Player player) {
+        return plugin.database().transaction(connection -> {
+            if (warp.maxUses() > 0 && !player.hasPermission("sourcecore.warp.bypass.limit")) {
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT uses FROM sourcecore_warp_server_uses WHERE warp_name=? AND player_uuid=?")) {
+                    query.setString(1, warp.key());
+                    query.setString(2, player.getUniqueId().toString());
+                    try (ResultSet row = query.executeQuery()) {
+                        if (row.next() && row.getInt(1) >= warp.maxUses()) return false;
+                    }
+                }
+                try (PreparedStatement update = connection.prepareStatement(
+                        "INSERT INTO sourcecore_warp_server_uses(warp_name,player_uuid,uses) VALUES(?,?,1) "
+                                + "ON CONFLICT(warp_name,player_uuid) DO UPDATE SET uses=uses+1")) {
+                    update.setString(1, warp.key());
+                    update.setString(2, player.getUniqueId().toString());
+                    update.executeUpdate();
+                }
+            }
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_warp_server_warps SET visits=visits+1 WHERE name_key=?")) {
+                update.setString(1, warp.key());
+                if (update.executeUpdate() != 1) return false;
+            }
+            return true;
+        });
+    }
+
+    private void releaseUse(WarpAccess warp, UUID player) {
+        plugin.database().transaction(connection -> {
+            if (warp.maxUses() > 0) {
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE sourcecore_warp_server_uses SET uses=MAX(0,uses-1) WHERE warp_name=? AND player_uuid=?")) {
+                    update.setString(1, warp.key());
+                    update.setString(2, player.toString());
+                    update.executeUpdate();
+                }
+            }
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_warp_server_warps SET visits=MAX(0,visits-1) WHERE name_key=?")) {
+                update.setString(1, warp.key());
+                update.executeUpdate();
+            }
+            return null;
+        }).exceptionally(failure -> {
+            plugin.getLogger().warning("Could not roll back a rejected server-warp use reservation: " + failure.getMessage());
+            return null;
+        });
     }
 
     private final class WarpsCommand extends SimpleCommand {
