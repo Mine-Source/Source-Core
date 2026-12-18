@@ -460,3 +460,5 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added migration 29 and persistent /back history. The HomesModule observes successful player teleport events, stores the previous location, and cancels a pending home destination if another plugin teleports the player before it completes.
 
 - Back history also captures player death locations, so /back can return to the death point as well as locations before plugin/server teleports.
+
+- Added migration 30 and per-world spawn storage with /setspawn (admin) and /spawn (player), reusing the safe async chunk-load and safe-location teleport pipeline. Stored spawn coordinates are validated before use.
