@@ -4,6 +4,7 @@ import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.core.Module;
 import dev.sourcecore.core.ServiceRegistry;
 import dev.sourcecore.command.SimpleCommand;
+import dev.sourcecore.gui.ConfirmMenu;
 import dev.sourcecore.gui.admin.HomesMenu;
 import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.warp.HomeService;
@@ -183,14 +184,28 @@ public final class HomesModule implements Module {
                 usage(sender);
                 return;
             }
-            service.delete(player.getUniqueId(), args[0]).whenComplete((deleted, failure) -> plugin.runSync(() -> {
+            service.find(player.getUniqueId(), args[0]).whenComplete((home, failure) -> plugin.runSync(() -> {
                 if (!player.isOnline()) return;
-                if (failure != null) plugin.messenger().error(player, "homes.operation-failed");
-                else if (Boolean.TRUE.equals(deleted)) {
-                    if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
-                            "home.delete", args[0], "SUCCESS", "Personal home deleted.");
-                    plugin.messenger().ok(player, "homes.deleted", Messenger.p("name", args[0]));
-                } else plugin.messenger().error(player, "homes.not-found", Messenger.p("name", args[0]));
+                if (failure != null) {
+                    plugin.messenger().error(player, "homes.operation-failed");
+                    return;
+                }
+                if (home == null) {
+                    plugin.messenger().error(player, "homes.not-found", Messenger.p("name", args[0]));
+                    return;
+                }
+                new ConfirmMenu(plugin, player, "gui.homes.confirm-delete", () ->
+                        service.delete(player.getUniqueId(), home.name()).whenComplete((deleted, deleteFailure) ->
+                                plugin.runSync(() -> {
+                                    if (!player.isOnline()) return;
+                                    if (deleteFailure != null) plugin.messenger().error(player, "homes.operation-failed");
+                                    else if (Boolean.TRUE.equals(deleted)) {
+                                        if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                                                "home.delete", home.id(), "SUCCESS", "name=" + home.name());
+                                        plugin.messenger().ok(player, "homes.deleted", Messenger.p("name", home.name()));
+                                    } else plugin.messenger().error(player, "homes.not-found", Messenger.p("name", home.name()));
+                                })), () -> HomesMenu.openFor(plugin, player, service),
+                        Messenger.p("name", home.name())).open();
             }));
         }
 
