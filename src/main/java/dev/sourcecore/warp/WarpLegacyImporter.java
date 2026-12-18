@@ -45,6 +45,13 @@ public final class WarpLegacyImporter {
                                     boolean isPublic, boolean active, boolean suspended, long visits,
                                     String earnings, long createdAt, int ratingSum, int ratingCount,
                                     int favorites) { }
+    private record LegacyServerFavorite(UUID player, String warpName) { }
+    private record LegacyPlayerFavorite(UUID player, String warpId, long createdAt) { }
+    private record LegacyRating(String warpId, UUID player, int stars, long createdAt) { }
+    private record LegacyDailyVisit(String warpId, int day, int visits) { }
+    private record LegacyPlayerPreference(UUID player, String name, String language, boolean tpEnabled, long lastSeen) { }
+    private record LegacyIgnore(UUID player, UUID ignored) { }
+    private record LegacyActivity(long id, long timestamp, UUID actor, String actorName, String action, String detail) { }
     private record LegacyHome(UUID owner, String name, String nameKey, String description, String icon,
                               String world, double x, double y, double z, float yaw, float pitch,
                               boolean favorite, long createdAt) { }
@@ -141,6 +148,13 @@ public final class WarpLegacyImporter {
         List<LegacySpawn> spawns;
         List<LegacyServerWarp> serverWarps;
         List<LegacyPlayerWarp> playerWarps;
+        List<LegacyServerFavorite> serverFavorites;
+        List<LegacyPlayerFavorite> playerFavorites;
+        List<LegacyRating> ratings;
+        List<LegacyDailyVisit> dailyVisits;
+        List<LegacyPlayerPreference> playerPreferences;
+        List<LegacyIgnore> ignores;
+        List<LegacyActivity> activities;
         try (Connection legacy = openReadOnly(realSource)) {
             legacy.setAutoCommit(false);
             if (!tableExists(legacy, "sw_homes")) {
@@ -205,6 +219,13 @@ public final class WarpLegacyImporter {
             }
             serverWarps = readServerWarps(plugin, legacy);
             playerWarps = readPlayerWarps(plugin, legacy);
+            serverFavorites = readServerFavorites(plugin, legacy);
+            playerFavorites = readPlayerFavorites(plugin, legacy);
+            ratings = readRatings(plugin, legacy);
+            dailyVisits = readDailyVisits(plugin, legacy);
+            playerPreferences = readPlayerPreferences(plugin, legacy);
+            ignores = readIgnores(plugin, legacy);
+            activities = readActivities(plugin, legacy);
             spawns = new ArrayList<>();
             if (tableExists(legacy, "sw_spawns")) {
                 try (Statement countStatement = legacy.createStatement();
@@ -335,7 +356,9 @@ public final class WarpLegacyImporter {
                     insertedSpawns += insert.executeUpdate();
                 }
             }
-            int importedRows = insertedHomes + insertedSpawns + insertedServerWarps + insertedPlayerWarps;
+            int insertedAuxiliary = insertAuxiliary(connection, serverFavorites, playerFavorites, ratings,
+                    dailyVisits, playerPreferences, ignores, activities);
+            int importedRows = insertedHomes + insertedSpawns + insertedServerWarps + insertedPlayerWarps + insertedAuxiliary;
             try (PreparedStatement marker = connection.prepareStatement(
                     "INSERT INTO sourcecore_legacy_imports(source_key,imported_at,imported_rows,source_path,source_fingerprint) "
                             + "VALUES(?,?,?,?,?)")) {
@@ -466,6 +489,204 @@ public final class WarpLegacyImporter {
             }
         }
         return result;
+    }
+
+    private static List<LegacyServerFavorite> readServerFavorites(SourceCorePlugin plugin, Connection legacy) throws SQLException {
+        List<LegacyServerFavorite> values = new ArrayList<>();
+        if (!tableExists(legacy, "sw_server_favorites")) return values;
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery("SELECT player,warp_name FROM sw_server_favorites")) {
+            while (rows.next()) {
+                try {
+                    UUID player = UUID.fromString(rows.getString(1));
+                    String warp = rows.getString(2);
+                    if (warp == null || !warp.matches("[\\p{L}\\p{N}_-]{1,48}")) throw new IllegalArgumentException("Invalid warp name.");
+                    values.add(new LegacyServerFavorite(player, warp));
+                } catch (RuntimeException invalid) {
+                    plugin.getLogger().log(Level.WARNING, "Skipping corrupt SourceWarp server favorite row " + rows.getRow(), invalid);
+                }
+            }
+        }
+        return values;
+    }
+
+    private static List<LegacyPlayerFavorite> readPlayerFavorites(SourceCorePlugin plugin, Connection legacy) throws SQLException {
+        List<LegacyPlayerFavorite> values = new ArrayList<>();
+        if (!tableExists(legacy, "sw_favorites")) return values;
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery("SELECT player,warp_id,created_at FROM sw_favorites")) {
+            while (rows.next()) {
+                try {
+                    UUID player = UUID.fromString(rows.getString(1));
+                    String warpId = rows.getString(2);
+                    long created = rows.getLong(3);
+                    if (warpId == null || warpId.isBlank() || warpId.length() > 32 || created <= 0)
+                        throw new IllegalArgumentException("Invalid player favorite.");
+                    values.add(new LegacyPlayerFavorite(player, "legacy-player-warp:" + warpId, created));
+                } catch (RuntimeException invalid) {
+                    plugin.getLogger().log(Level.WARNING, "Skipping corrupt SourceWarp player favorite row " + rows.getRow(), invalid);
+                }
+            }
+        }
+        return values;
+    }
+
+    private static List<LegacyRating> readRatings(SourceCorePlugin plugin, Connection legacy) throws SQLException {
+        List<LegacyRating> values = new ArrayList<>();
+        if (!tableExists(legacy, "sw_ratings")) return values;
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery("SELECT warp_id,player,stars,created_at FROM sw_ratings")) {
+            while (rows.next()) {
+                try {
+                    String warpId = rows.getString(1);
+                    UUID player = UUID.fromString(rows.getString(2));
+                    int stars = rows.getInt(3);
+                    long created = rows.getLong(4);
+                    if (warpId == null || warpId.isBlank() || warpId.length() > 32
+                            || stars < 1 || stars > 5 || created <= 0) throw new IllegalArgumentException("Invalid rating.");
+                    values.add(new LegacyRating("legacy-player-warp:" + warpId, player, stars, created));
+                } catch (RuntimeException invalid) {
+                    plugin.getLogger().log(Level.WARNING, "Skipping corrupt SourceWarp rating row " + rows.getRow(), invalid);
+                }
+            }
+        }
+        return values;
+    }
+
+    private static List<LegacyDailyVisit> readDailyVisits(SourceCorePlugin plugin, Connection legacy) throws SQLException {
+        List<LegacyDailyVisit> values = new ArrayList<>();
+        if (!tableExists(legacy, "sw_visit_daily")) return values;
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery("SELECT warp_id,day,visits FROM sw_visit_daily")) {
+            while (rows.next()) {
+                String id = rows.getString(1);
+                int day = rows.getInt(2), visits = rows.getInt(3);
+                if (id != null && !id.isBlank() && id.length() <= 32 && day >= 0 && visits >= 0)
+                    values.add(new LegacyDailyVisit("legacy-player-warp:" + id, day, visits));
+                else plugin.getLogger().warning("Skipping invalid SourceWarp daily-visit row " + rows.getRow() + ".");
+            }
+        }
+        return values;
+    }
+
+    private static List<LegacyPlayerPreference> readPlayerPreferences(SourceCorePlugin plugin, Connection legacy) throws SQLException {
+        List<LegacyPlayerPreference> values = new ArrayList<>();
+        if (!tableExists(legacy, "sw_players")) return values;
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery("SELECT uuid,name,language,tp_enabled,last_seen FROM sw_players")) {
+            while (rows.next()) {
+                try {
+                    UUID player = UUID.fromString(rows.getString(1));
+                    String name = rows.getString(2), language = rows.getString(3);
+                    int enabled = rows.getInt(4); long seen = rows.getLong(5);
+                    if (name == null || name.isBlank() || name.length() > 32 || (enabled != 0 && enabled != 1) || seen < 0
+                            || (language != null && language.length() > 8)) throw new IllegalArgumentException("Invalid player preferences.");
+                    values.add(new LegacyPlayerPreference(player, name, language, enabled == 1, seen));
+                } catch (RuntimeException invalid) {
+                    plugin.getLogger().log(Level.WARNING, "Skipping corrupt SourceWarp player preference row " + rows.getRow(), invalid);
+                }
+            }
+        }
+        return values;
+    }
+
+    private static List<LegacyIgnore> readIgnores(SourceCorePlugin plugin, Connection legacy) throws SQLException {
+        List<LegacyIgnore> values = new ArrayList<>();
+        if (!tableExists(legacy, "sw_tp_ignore")) return values;
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery("SELECT player,ignored FROM sw_tp_ignore")) {
+            while (rows.next()) {
+                try {
+                    UUID player = UUID.fromString(rows.getString(1)), ignored = UUID.fromString(rows.getString(2));
+                    if (player.equals(ignored)) throw new IllegalArgumentException("Self-ignore is invalid.");
+                    values.add(new LegacyIgnore(player, ignored));
+                } catch (RuntimeException invalid) {
+                    plugin.getLogger().log(Level.WARNING, "Skipping corrupt SourceWarp ignore row " + rows.getRow(), invalid);
+                }
+            }
+        }
+        return values;
+    }
+
+    private static List<LegacyActivity> readActivities(SourceCorePlugin plugin, Connection legacy) throws SQLException {
+        List<LegacyActivity> values = new ArrayList<>();
+        if (!tableExists(legacy, "sw_activity")) return values;
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery("SELECT id,ts,actor,actor_name,action,detail FROM sw_activity ORDER BY id")) {
+            while (rows.next()) {
+                try {
+                    String actorText = rows.getString(3);
+                    UUID actor = actorText == null || actorText.isBlank() ? null : UUID.fromString(actorText);
+                    String actorName = rows.getString(4), action = rows.getString(5), detail = rows.getString(6);
+                    long id = rows.getLong(1), ts = rows.getLong(2);
+                    if (id <= 0 || ts <= 0 || actorName == null || actorName.length() > 32
+                            || action == null || action.isBlank() || action.length() > 32
+                            || detail == null || detail.length() > 256) throw new IllegalArgumentException("Invalid activity row.");
+                    values.add(new LegacyActivity(id, ts, actor, actorName, action, detail));
+                } catch (RuntimeException invalid) {
+                    plugin.getLogger().log(Level.WARNING, "Skipping corrupt SourceWarp activity row " + rows.getRow(), invalid);
+                }
+            }
+        }
+        return values;
+    }
+
+    private static int insertAuxiliary(Connection connection, List<LegacyServerFavorite> serverFavorites,
+                                        List<LegacyPlayerFavorite> playerFavorites, List<LegacyRating> ratings,
+                                        List<LegacyDailyVisit> dailyVisits, List<LegacyPlayerPreference> preferences,
+                                        List<LegacyIgnore> ignores, List<LegacyActivity> activities) throws SQLException {
+        int count = 0;
+        try (PreparedStatement ps = connection.prepareStatement(
+                "INSERT OR IGNORE INTO sourcecore_warp_server_favorites(player_uuid,warp_name) VALUES(?,?)")) {
+            for (LegacyServerFavorite value : serverFavorites) {
+                ps.setString(1, value.player().toString()); ps.setString(2, value.warpName().toLowerCase(Locale.ROOT));
+                count += ps.executeUpdate();
+            }
+        }
+        try (PreparedStatement ps = connection.prepareStatement(
+                "INSERT OR IGNORE INTO sourcecore_warp_player_favorites(player_uuid,warp_id,created_at) VALUES(?,?,?)")) {
+            for (LegacyPlayerFavorite value : playerFavorites) {
+                ps.setString(1, value.player().toString()); ps.setString(2, value.warpId()); ps.setLong(3, value.createdAt());
+                count += ps.executeUpdate();
+            }
+        }
+        try (PreparedStatement ps = connection.prepareStatement(
+                "INSERT OR IGNORE INTO sourcecore_warp_player_ratings(warp_id,player_uuid,stars,created_at) VALUES(?,?,?,?)")) {
+            for (LegacyRating value : ratings) {
+                ps.setString(1, value.warpId()); ps.setString(2, value.player().toString());
+                ps.setInt(3, value.stars()); ps.setLong(4, value.createdAt()); count += ps.executeUpdate();
+            }
+        }
+        try (PreparedStatement ps = connection.prepareStatement(
+                "INSERT OR IGNORE INTO sourcecore_warp_visit_daily(warp_id,day,visits) VALUES(?,?,?)")) {
+            for (LegacyDailyVisit value : dailyVisits) {
+                ps.setString(1, value.warpId()); ps.setInt(2, value.day()); ps.setInt(3, value.visits());
+                count += ps.executeUpdate();
+            }
+        }
+        try (PreparedStatement ps = connection.prepareStatement(
+                "INSERT OR IGNORE INTO sourcecore_warp_player_preferences(player_uuid,language,tp_enabled,last_seen) VALUES(?,?,?,?)")) {
+            for (LegacyPlayerPreference value : preferences) {
+                ps.setString(1, value.player().toString()); ps.setString(2, value.language());
+                ps.setInt(3, value.tpEnabled() ? 1 : 0); ps.setLong(4, value.lastSeen()); count += ps.executeUpdate();
+            }
+        }
+        try (PreparedStatement ps = connection.prepareStatement(
+                "INSERT OR IGNORE INTO sourcecore_warp_tp_ignores(player_uuid,ignored_uuid) VALUES(?,?)")) {
+            for (LegacyIgnore value : ignores) {
+                ps.setString(1, value.player().toString()); ps.setString(2, value.ignored().toString()); count += ps.executeUpdate();
+            }
+        }
+        try (PreparedStatement ps = connection.prepareStatement(
+                "INSERT OR IGNORE INTO sourcecore_warp_activity(id,created_at,actor_uuid,actor_name,action,detail) VALUES(?,?,?,?,?,?)")) {
+            for (LegacyActivity value : activities) {
+                ps.setLong(1, value.id()); ps.setLong(2, value.timestamp());
+                if (value.actor() == null) ps.setNull(3, java.sql.Types.VARCHAR); else ps.setString(3, value.actor().toString());
+                ps.setString(4, value.actorName()); ps.setString(5, value.action()); ps.setString(6, value.detail());
+                count += ps.executeUpdate();
+            }
+        }
+        return count;
     }
 
     private static boolean validLocation(double x, double y, double z, float yaw, float pitch) {
