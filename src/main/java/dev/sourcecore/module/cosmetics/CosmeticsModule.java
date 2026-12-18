@@ -188,7 +188,8 @@ public final class CosmeticsModule implements Module {
                 return filter(args[2], java.util.Arrays.stream(CosmeticService.Type.values()).map(type -> type.name().toLowerCase(Locale.ROOT)).toList());
             }
             if (args.length == 4 && sender.hasPermission("sourcecore.cosmetics.admin")
-                    && (args[0].equalsIgnoreCase("grant") || args[0].equalsIgnoreCase("revoke"))) {
+                    && (args[0].equalsIgnoreCase("grant") || args[0].equalsIgnoreCase("revoke")
+                    || args[0].equalsIgnoreCase("status"))) {
                 try {
                     CosmeticService.Type type = CosmeticService.Type.valueOf(args[2].toUpperCase(Locale.ROOT));
                     return filter(args[3], service.items(type).stream().map(CosmeticService.Item::id).toList());
