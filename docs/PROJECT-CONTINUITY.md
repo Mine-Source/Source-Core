@@ -876,3 +876,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Payment preparation revalidates that the warp still exists, is active, unsuspended, and belongs to the beneficiary. Deletion is blocked while payment operations or unapplied earnings are pending.
 - Server warp beneficiary remains treasury; manual review settles to the operation's stored beneficiary.
 - No tests/builds/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-18 — player-warp pricing controls
+
+- Code head before this checkpoint: 3cc2f651655aba263643f0cbc2d897e36e2f78a0; subsequent player-warp pricing, deletion guard and docs commits follow.
+- /pwarp price <name> <amount> lets owners set zero or paid prices using the configured warp currency and exact supported precision.
+- Public catalog hides inactive/suspended player warps. Player-warp deletion is blocked until all related escrow operations are terminal and paid earnings statistics are applied.
+- Payment journal preparation validates the player warp and beneficiary owner in the same transaction, preventing delete-vs-payment races.
+- Migrations 48-50 are now the paid warp payment journal, beneficiary account, and exactly-once stats marker.
+- No tests/builds/simulations/merge performed.
