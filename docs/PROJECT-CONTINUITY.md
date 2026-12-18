@@ -266,3 +266,14 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Programming is not considered complete merely because interfaces or menu placeholders exist: each feature must have real command/event/service/GUI behavior, persistence, permissions, configuration, localization and safe module lifecycle as applicable.
 - Keep all work on PR branches. Do not merge or modify `main` without explicit approval. Keep a single canonical resume pointer in this file and append work-log checkpoints.
 - Current PR #21 head before this checkpoint: `4a0eafbd59a64b185917703fc56f5ef5ef0fc5eb`. Current PR #20 diagnostic commits are on `feature/sourcecore-mob-stacking`; its latest CI is still in progress. Comprehensive tests are deferred by the new sequencing policy; no production certification is claimed.
+
+
+## Checkpoint 2026-12-18 — shared permission contract implemented
+
+- User's implementation-first instruction remains active: finish programming before the comprehensive QA campaign. Do not spend coding sessions on repeated load-test triage unless safety/data-loss/security or a compile blocker requires it. Do not disable or weaken workflows.
+- Added public `SourceCoreApi.PermissionService` and its implementation. It delegates to Bukkit `CommandSender#hasPermission` / `isOp`, which keeps the core provider-neutral and works with permission plugins integrated through Bukkit. Supports single, any-of and all-of permission checks; null/blank/empty inputs fail closed.
+- Explicitly documented that this is a permission-check bridge, not a group/rank creation API. Source-Admin provider adapters and GUI group management still need to be implemented during the Admin migration.
+- PR #21 latest head: `dbad8c108cc0811df9cc106b304d7f313d75f22e`; Build and Release run `50226572306` and Simulated Player Load Test run `50226572291` were pending at last check. PR #21 remains open Draft.
+- PR #20 latest head: `e763e7da71614b5cb754d53f4016a60f8d9bfb31`; its Build and Release run `50225893276` and Simulated Player Load Test run `50225893223` were still running. MobStacking is not marked complete.
+- Next coding action: define the shared financial transaction/economy contract against the audited Source-Economy behavior, then migrate the actual economy module and persistence without replacing legacy data. Do not add guessed methods or dependencies.
+- No PRs merged; `main` unchanged.
