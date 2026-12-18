@@ -37,6 +37,9 @@ permissions:
   sourcecore.chat.ignore:
     description: Administrar la lista de jugadores ignorados
     default: true
+  sourcecore.chat.mail:
+    description: Enviar y gestionar correo entre jugadores
+    default: true
   sourcecore.chat.staff:
     description: Leer y enviar mensajes al chat privado del equipo
     default: op
