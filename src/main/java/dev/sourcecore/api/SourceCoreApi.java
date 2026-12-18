@@ -183,6 +183,10 @@ public interface SourceCoreApi {
     record EconomyPlayer(UUID uuid, String name) {
     }
 
+    /** Durable funds held for a marketplace, auction, trade, or other escrow workflow. */
+    record EconomyEscrow(String id, String ownerAccount, String beneficiaryAccount, String currencyId,
+                         BigDecimal amount, String state, long createdAt, long updatedAt) { }
+
     interface EconomyService {
         Collection<CurrencyInfo> currencies();
 
@@ -213,6 +217,22 @@ public interface SourceCoreApi {
         /** Atomic account-to-account transfer. The internal mint/burn account is not a valid endpoint. */
         CompletableFuture<EconomyOperationResult> transfer(String fromAccount, String toAccount,
                 String currencyId, BigDecimal amount, String operationId, String reason);
+
+        /**
+         * Atomically moves funds into a namespaced escrow account. Repeating the same escrow ID
+         * with identical owner/currency/amount is safe; conflicting reuse fails closed.
+         */
+        CompletableFuture<EconomyOperationResult> reserve(String escrowId, String ownerAccount,
+                String currencyId, BigDecimal amount, String reason);
+
+        /** Releases reserved funds to a beneficiary exactly once. */
+        CompletableFuture<EconomyOperationResult> settle(String escrowId, String beneficiaryAccount, String reason);
+
+        /** Returns unsettled funds to their original owner exactly once. */
+        CompletableFuture<EconomyOperationResult> refund(String escrowId, String reason);
+
+        /** Reads a durable escrow record, if it exists. */
+        CompletableFuture<Optional<EconomyEscrow>> escrow(String escrowId);
 
         /** Player-to-player payment with configured transfer fees and progressive transfer tax. */
         CompletableFuture<EconomyPayment> pay(String fromPlayerAccount, String toPlayerAccount,
