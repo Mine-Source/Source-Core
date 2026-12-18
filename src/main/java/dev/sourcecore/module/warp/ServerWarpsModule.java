@@ -30,6 +30,7 @@ public final class ServerWarpsModule implements Module {
     private final SourceCorePlugin plugin;
     private final Map<String, Long> cooldowns = new ConcurrentHashMap<>();
     private final Set<String> pendingUses = ConcurrentHashMap.newKeySet();
+    private dev.sourcecore.warp.WarpPaymentCoordinator payments;
     private volatile List<String> cachedNames = List.of();
     private volatile boolean active;
 
@@ -56,6 +57,11 @@ public final class ServerWarpsModule implements Module {
     @Override
     public void enable() {
         active = true;
+        payments = new dev.sourcecore.warp.WarpPaymentCoordinator(plugin);
+        payments.recover().whenComplete((count, failure) -> {
+            if (failure != null) plugin.getLogger().severe("Paid warp recovery failed: " + failure.getMessage());
+            else if (count != null && count > 0) plugin.getLogger().info("Paid warp operations recovered: " + count);
+        });
         refreshNames();
         plugin.commands().register(id(), new WarpCommand(), new WarpsCommand(),
                 new SetWarpCommand(), new DeleteWarpCommand());
@@ -67,6 +73,7 @@ public final class ServerWarpsModule implements Module {
         cachedNames = List.of();
         cooldowns.clear();
         pendingUses.clear();
+        payments = null;
         plugin.commands().unregisterAll(id());
     }
 
