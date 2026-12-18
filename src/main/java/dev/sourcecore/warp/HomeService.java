@@ -356,14 +356,14 @@ public final class HomeService {
             plugin.messenger().error(player, "errors.no-permission");
             return;
         }
-        World world;
+        World world = null;
         try {
             try {
                 world = Bukkit.getWorld(UUID.fromString(home.world()));
             } catch (IllegalArgumentException legacyWorldName) {
                 // Source-Warp stored Bukkit world names; newly created SourceCore homes store UUIDs.
-                world = Bukkit.getWorld(home.world());
             }
+            if (world == null) world = Bukkit.getWorld(home.world());
         } catch (RuntimeException invalidWorld) {
             world = null;
         }
