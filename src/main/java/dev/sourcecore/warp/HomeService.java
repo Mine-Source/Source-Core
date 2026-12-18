@@ -421,6 +421,10 @@ public final class HomeService {
         teleportWithPermission(player, warp, "sourcecore.warp.warp.use");
     }
 
+    public void teleportPlayerWarp(Player player, Home warp) {
+        teleportWithPermission(player, warp, "sourcecore.warp.playerwarp.use");
+    }
+
     private void teleportWithPermission(Player player, Home home, String permission) {
         if (player == null || home == null || !player.isOnline() || !plugin.modules().isActive("homes")) return;
         if (!player.hasPermission(permission)) {
