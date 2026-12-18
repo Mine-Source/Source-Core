@@ -193,13 +193,13 @@ public final class MinionModule extends AbstractModule {
                             service.remove(viewer.getUniqueId(), minion.id())
                                     .whenComplete((removed, error) -> plugin.runSync(() -> {
                                         if (error != null) plugin.messenger().sendRaw(viewer, "minions.remove-failed", dev.sourcecore.lang.Messenger.p("detail", message(error)));
-                                        refreshMenu(viewer);
+                                        refreshMenu(viewer, page);
                                     }));
                         } else {
                             service.setEnabled(viewer.getUniqueId(), minion.id(), !minion.enabled())
                                     .whenComplete((changed, error) -> plugin.runSync(() -> {
                                         if (error != null) plugin.messenger().sendRaw(viewer, "minions.status-failed", dev.sourcecore.lang.Messenger.p("detail", message(error)));
-                                        refreshMenu(viewer);
+                                        refreshMenu(viewer, page);
                                     }));
                         }
                     });
@@ -211,7 +211,7 @@ public final class MinionModule extends AbstractModule {
                                 .whenComplete((created, error) -> plugin.runSync(() -> {
                                     if (error != null) plugin.messenger().sendRaw(viewer, "minions.purchase-failed", dev.sourcecore.lang.Messenger.p("detail", message(error)));
                                     else plugin.messenger().sendRaw(viewer, "minions.miner-created", dev.sourcecore.lang.Messenger.p("id", created.id()));
-                                    refreshMenu(viewer);
+                                    refreshMenu(viewer, page);
                                 })); });
                 set(51, ItemBuilder.of(Material.WHEAT)
                         .name(plugin.messenger().item(viewer, "minions.gui.create-farmer"))
@@ -220,7 +220,7 @@ public final class MinionModule extends AbstractModule {
                                 .whenComplete((created, error) -> plugin.runSync(() -> {
                                     if (error != null) plugin.messenger().sendRaw(viewer, "minions.purchase-failed", dev.sourcecore.lang.Messenger.p("detail", message(error)));
                                     else plugin.messenger().sendRaw(viewer, "minions.farmer-created", dev.sourcecore.lang.Messenger.p("id", created.id()));
-                                    refreshMenu(viewer);
+                                    refreshMenu(viewer, page);
                                 })); });
                 int pages = Math.max(1, (minions.size() + slots.length - 1) / slots.length);
                 if (page > 0) {
