@@ -391,7 +391,21 @@ public final class Migrations {
                             + "author_uuid TEXT,author_name TEXT NOT NULL,staff INTEGER NOT NULL,"
                             + "message TEXT NOT NULL,created_at INTEGER NOT NULL)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_helpop_messages_timeline "
-                            + "ON sourcecore_helpop_messages(ticket_id,id ASC)"))
+                            + "ON sourcecore_helpop_messages(ticket_id,id ASC)")),
+            new Migration(34, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_suggestions ("
+                            + "id INTEGER PRIMARY KEY AUTOINCREMENT,author_uuid TEXT NOT NULL,author_name TEXT NOT NULL,"
+                            + "category TEXT NOT NULL,text TEXT NOT NULL,text_norm TEXT NOT NULL,"
+                            + "status TEXT NOT NULL DEFAULT 'OPEN',response TEXT,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_suggestions_status "
+                            + "ON sourcecore_suggestions(status,created_at DESC,id DESC)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_suggestions_author "
+                            + "ON sourcecore_suggestions(author_uuid,status,created_at DESC)",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_suggestion_votes ("
+                            + "suggestion_id INTEGER NOT NULL REFERENCES sourcecore_suggestions(id) ON DELETE CASCADE,"
+                            + "voter_uuid TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(suggestion_id,voter_uuid))",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_suggestion_votes_count "
+                            + "ON sourcecore_suggestion_votes(suggestion_id)"))
     );
 
     private Migrations() {
