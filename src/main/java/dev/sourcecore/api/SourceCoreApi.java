@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.Set;
 
 /**
@@ -155,6 +156,9 @@ public interface SourceCoreApi {
                               String operationType, BigDecimal fee, BigDecimal tax) {
     }
 
+    record EconomyPayment(BigDecimal amount, BigDecimal fee, BigDecimal tax, BigDecimal totalDebited) {
+    }
+
     interface EconomyService {
         Collection<CurrencyInfo> currencies();
 
@@ -172,6 +176,10 @@ public interface SourceCoreApi {
 
         /** Atomic account-to-account transfer. The internal mint/burn account is not a valid endpoint. */
         CompletableFuture<EconomyOperationResult> transfer(String fromAccount, String toAccount,
+                String currencyId, BigDecimal amount, String operationId, String reason);
+
+        /** Player-to-player payment with configured transfer fees and progressive transfer tax. */
+        CompletableFuture<EconomyPayment> pay(String fromPlayerAccount, String toPlayerAccount,
                 String currencyId, BigDecimal amount, String operationId, String reason);
 
         /** Explicit system mint operation for a trusted integration. */
