@@ -2087,6 +2087,7 @@ cosmetics:
     joinmsg: "Join message"
     quitmsg: "Quit message"
     jointitle: "Join title"
+    glow: "Glow"
   gui:
     title: "<gold>Cosmetics"
     category-title: "<gold>Cosmetics · <category>"
