@@ -71,6 +71,11 @@ public final class DashboardMenu extends Menu {
                 () -> new SetupWizard(plugin, viewer).open());
         button(25, "sourcecore.reload", Material.SUGAR, "gui.dashboard.reload", () -> {
             List<String> errors = plugin.reloadAll();
+            if (plugin.audit() != null) {
+                plugin.audit().record(viewer.getUniqueId(), viewer.getName(), "config.reload", "all",
+                        errors.isEmpty() ? "SUCCESS" : "FAILURE",
+                        errors.isEmpty() ? "Reloaded from dashboard." : String.join("; ", errors));
+            }
             if (errors.isEmpty()) {
                 msg().ok(viewer, "system.reloaded");
             } else {
@@ -78,6 +83,8 @@ public final class DashboardMenu extends Menu {
             }
             refresh();
         });
+        button(26, "sourcecore.audit", Material.WRITABLE_BOOK, "gui.dashboard.audit",
+                () -> AuditMenu.openFor(plugin, viewer));
         closeButton(40);
     }
 
