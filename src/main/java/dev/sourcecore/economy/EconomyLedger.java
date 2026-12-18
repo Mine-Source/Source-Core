@@ -5,6 +5,7 @@ import dev.sourcecore.api.SourceCoreApi.EconomyService;
 import dev.sourcecore.api.SourceCoreApi.CurrencyInfo;
 import dev.sourcecore.api.SourceCoreApi.EconomyTransaction;
 import dev.sourcecore.api.SourceCoreApi.EconomyPayment;
+import dev.sourcecore.api.SourceCoreApi.EconomyTopBalance;
 import dev.sourcecore.api.EconomyAccounts;
 import dev.sourcecore.SourceCorePlugin;
 import org.bukkit.Bukkit;
@@ -316,6 +317,113 @@ public final class EconomyLedger implements EconomyService {
             insert.executeUpdate();
         }
         return EconomyOperationResult.APPLIED;
+    }
+
+    @Override
+    public CompletableFuture<List<EconomyTopBalance>> topBalances(String currencyId, int requestedLimit) {
+        String currency = currencies.require(currencyId).id();
+        int limit = Math.max(1, Math.min(100, requestedLimit));
+        return database.supply(connection -> {
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "SELECT a.account_id,COALESCE(p.name,SUBSTR(a.account_id,8)),a.balance "
+                            + "FROM sourcecore_economy_accounts a "
+                            + "LEFT JOIN player_data p ON p.uuid=SUBSTR(a.account_id,8) "
+                            + "WHERE a.currency_id=? AND a.account_id LIKE 'player:%' "
+                            + "ORDER BY a.balance_sort DESC,a.account_id ASC LIMIT ?")) {
+                statement.setString(1, currency);
+                statement.setInt(2, limit);
+                try (ResultSet rows = statement.executeQuery()) {
+                    List<EconomyTopBalance> result = new ArrayList<>();
+                    while (rows.next()) {
+                        result.add(new EconomyTopBalance(rows.getString(1), rows.getString(2),
+                                new BigDecimal(rows.getString(3))));
+                    }
+                    return List.copyOf(result);
+                }
+            }
+        });
+    }
+
+    @Override
+    public CompletableFuture<EconomyOperationResult> setBalance(String accountId, String currencyId,
+            BigDecimal rawTarget, String operationId, String actor, String rawReason) {
+        String account = account(accountId);
+        CurrencyInfo currency = currencies.require(currencyId);
+        if (rawTarget == null || rawTarget.signum() < 0) {
+            throw new IllegalArgumentException("Target balance must be non-negative.");
+        }
+        BigDecimal target;
+        try {
+            target = rawTarget.setScale(currency.decimals(), RoundingMode.UNNECESSARY).stripTrailingZeros();
+        } catch (ArithmeticException ex) {
+            throw new IllegalArgumentException("Target balance exceeds the currency decimal precision.", ex);
+        }
+        if (target.precision() - target.scale() > 24) {
+            throw new IllegalArgumentException("Target balance exceeds supported precision.");
+        }
+        String opId = operation(operationId);
+        String transactionReason = reason(rawReason);
+        if (actor == null || actor.isBlank() || actor.length() > 128) {
+            throw new IllegalArgumentException("Economy audit actor must contain 1-128 characters.");
+        }
+        String auditActor = actor.trim();
+
+        return database.transaction(connection -> {
+            try (PreparedStatement existing = connection.prepareStatement(
+                    "SELECT to_account,currency_id,reason,operation_type,target_balance "
+                            + "FROM sourcecore_economy_transactions WHERE operation_id=?")) {
+                existing.setString(1, opId);
+                try (ResultSet result = existing.executeQuery()) {
+                    if (result.next()) {
+                        String priorTarget = result.getString(5);
+                        boolean same = account.equals(result.getString(1))
+                                && currency.id().equals(result.getString(2))
+                                && transactionReason.equals(result.getString(3))
+                                && "SET".equals(result.getString(4))
+                                && priorTarget != null
+                                && target.compareTo(new BigDecimal(priorTarget)) == 0;
+                        if (!same) throw new SQLException("Idempotency key reused for a different balance set operation.");
+                        return EconomyOperationResult.ALREADY_APPLIED;
+                    }
+                }
+            }
+
+            BigDecimal previous = readBalance(connection, account, currency.id());
+            BigDecimal delta = target.subtract(previous);
+            String from = delta.signum() < 0 ? account : SYSTEM_ACCOUNT;
+            String to = delta.signum() < 0 ? SYSTEM_ACCOUNT : account;
+            BigDecimal movement = delta.abs();
+            writeBalance(connection, account, currency.id(), target);
+
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_economy_transactions"
+                            + "(operation_id,from_account,to_account,currency_id,amount,reason,created_at,"
+                            + "operation_type,fee,tax,target_balance) VALUES(?,?,?,?,?,?,?,?,?,?,?)")) {
+                insert.setString(1, opId);
+                insert.setString(2, from);
+                insert.setString(3, to);
+                insert.setString(4, currency.id());
+                insert.setString(5, movement.toPlainString());
+                insert.setString(6, transactionReason);
+                insert.setLong(7, System.currentTimeMillis());
+                insert.setString(8, "SET");
+                insert.setString(9, "0");
+                insert.setString(10, "0");
+                insert.setString(11, target.toPlainString());
+                insert.executeUpdate();
+            }
+            try (PreparedStatement audit = connection.prepareStatement(
+                    "INSERT INTO sourcecore_economy_audit(created_at,actor,action,target,detail) VALUES(?,?,?,?,?)")) {
+                audit.setLong(1, System.currentTimeMillis());
+                audit.setString(2, auditActor);
+                audit.setString(3, "balance.set");
+                audit.setString(4, account);
+                audit.setString(5, "currency=" + currency.id() + " previous=" + previous.toPlainString()
+                        + " target=" + target.toPlainString());
+                audit.executeUpdate();
+            }
+            return EconomyOperationResult.APPLIED;
+        });
     }
 
     private static BigDecimal readBalance(java.sql.Connection connection, String account, String currency)
