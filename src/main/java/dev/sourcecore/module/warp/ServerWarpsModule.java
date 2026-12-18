@@ -170,7 +170,7 @@ public final class ServerWarpsModule implements Module {
                     if (reserveFailure != null || !Boolean.TRUE.equals(reserved)) {
                         pendingUses.remove(useKey);
                         player.sendMessage(Component.text(reserveFailure == null
-                                ? "Ya alcanzaste el límite de usos de este warp."
+                                ? "El warp cambió o alcanzaste su límite de usos; vuelve a intentarlo."
                                 : "No se pudo reservar el uso del warp.", NamedTextColor.RED));
                         return;
                     }
@@ -316,6 +316,18 @@ public final class ServerWarpsModule implements Module {
 
     private java.util.concurrent.CompletableFuture<Boolean> reserveUse(WarpAccess warp, UUID playerId, boolean bypassLimit) {
         return plugin.database().transaction(connection -> {
+            try (PreparedStatement priceQuery = connection.prepareStatement(
+                    "SELECT cost FROM sourcecore_warp_server_warps WHERE name_key=?")) {
+                priceQuery.setString(1, warp.key());
+                try (ResultSet row = priceQuery.executeQuery()) {
+                    if (!row.next()) return false;
+                    String currentRaw = row.getString(1);
+                    java.math.BigDecimal currentCost = currentRaw == null || currentRaw.isBlank()
+                            ? java.math.BigDecimal.ZERO : new java.math.BigDecimal(currentRaw);
+                    java.math.BigDecimal quotedCost = new java.math.BigDecimal(warp.cost() == null ? "0" : warp.cost());
+                    if (currentCost.compareTo(quotedCost) != 0) return false;
+                }
+            }
             if (warp.maxUses() > 0 && !bypassLimit) {
                 try (PreparedStatement query = connection.prepareStatement(
                         "SELECT uses FROM sourcecore_warp_server_uses WHERE warp_name=? AND player_uuid=?")) {
