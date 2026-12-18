@@ -1856,6 +1856,9 @@ minions:
   remove-failed: "<red>No se pudo retirar: <detail>"
   removed: "<green>Minion retirado."
   query-failed: "<red>No se pudo consultar: <detail>"
+  collect-failed: "<red>No se pudo recoger el almacenamiento: <detail>"
+  collected: "<green>Recogiste <white><amount></white> unidades de tu minion."
+  storage: "<gray>Almacenado: <white><stored>/<capacity>"
   gui:
     title: "SourceCore - Minions"
     minion-name: "<white><type> <gray>#<id>"
