@@ -683,3 +683,9 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Registered `player-notes` module, enabled by default. Commands: `/note add <player> <note>`, `/note list <player>`, `/note delete <id>`.
 - Requires `sourcecore.admin.notes`. Resolves offline players through PlayerRepository, caps note text at 1,000 chars and notes at 500 per target. Lists newest 50.
 - Create/delete metadata is audit logged without storing note content in the audit log. No build/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — HelpOP transcript
+
+- Added `/helpop view <id>`, returns up to 200 chronological messages.
+- Access check is done in the database query: only the ticket owner or a staff sender with `sourcecore.helpop.manage` can view the transcript.
+- No builds/tests/simulations run.
