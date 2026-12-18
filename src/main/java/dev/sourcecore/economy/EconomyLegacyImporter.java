@@ -28,8 +28,9 @@ import java.util.logging.Level;
 /**
  * One-time, read-only importer for the legacy Source-Economy SQLite database.
  *
- * It imports the currency registry, account balances, transaction journal and audit log.
- * Domain tables not yet migrated are inventoried and deliberately left in the untouched legacy file.
+ * Imports the currency registry, player directory, account balances, transaction journal, tax rules,
+ * pending item delivery state, analytics and every known economy-domain table into isolated SourceCore tables.
+ * The legacy database is opened read-only and is never altered or deleted.
  */
 public final class EconomyLegacyImporter {
     private static final Set<String> CORE_TABLES = Set.of("currencies", "balances", "transactions", "audit", "players", "tax_brackets", "tax_exemptions", "pending_items", "mailbox_receipts", "item_operations", "analytics", "alerts", "notifications", "meta", "treasury_budgets", "treasury_projects", "treasury_votes", "subsidies", "rewards", "reward_cooldowns", "markets", "market_categories", "market_products", "market_limits", "auctions", "auction_bids", "auction_favorites", "bazaar_products", "bazaar_orders", "bazaar_trades", "traders", "trader_bindings", "trader_offers", "trader_uses", "trade_log", "pshops", "pshop_items", "pshop_managers", "bank_accounts", "bank_members", "companies", "company_members", "company_products", "company_ledger", "holdings", "stock_orders", "stock_trades", "stock_history", "stock_index", "dividends", "payroll_log", "vault_items", "vault_pages", "showcases");
@@ -126,8 +127,8 @@ public final class EconomyLegacyImporter {
                     + counts.players() + " perfiles, " + counts.taxBrackets() + " tramos fiscales, "
                     + counts.pendingItems() + " entregas pendientes, " + counts.itemOperations()
                     + " operaciones de objetos y " + counts.domainRows() + " filas de módulos heredados.");
-            plugin.getLogger().warning("Los datos de mercados, subastas, bancos, empresas, bolsa, tesorería, tiendas, "
-                    + "buzón y demás módulos siguen intactos en la base antigua y quedan inventariados para su migración por dominio.");
+            plugin.getLogger().info("Todos los datos de los dominios heredados se copiaron a tablas SourceCore namespaced. "
+                    + "La base antigua permanece intacta como respaldo de recuperación.");
         } catch (java.util.concurrent.CompletionException ex) {
             Throwable cause = ex.getCause() == null ? ex : ex.getCause();
             if (cause instanceof Exception exception) throw exception;
@@ -566,13 +567,11 @@ public final class EconomyLegacyImporter {
              ResultSet rows = query.executeQuery("SELECT * FROM \"" + table + "\" ORDER BY rowid")) {
             java.sql.ResultSetMetaData metadata = rows.getMetaData();
             int columns = metadata.getColumnCount();
-            List<String> names = new java.util.ArrayList<>(columns);
             StringBuilder insertSql = new StringBuilder("INSERT INTO \"sourcecore_economy_")
                     .append(table).append("\" (");
             for (int i = 1; i <= columns; i++) {
                 String name = metadata.getColumnLabel(i);
                 if (!name.matches("[A-Za-z0-9_]+")) throw new SQLException("Invalid column in legacy table " + table);
-                names.add(name);
                 if (i > 1) insertSql.append(',');
                 insertSql.append('"').append(name).append('"');
             }
@@ -602,7 +601,9 @@ public final class EconomyLegacyImporter {
                 long rows = countQuoted(legacy, table);
                 insert.setString(1, table);
                 insert.setLong(2, rows);
-                insert.setString(3, CORE_TABLES.contains(table) ? "IMPORTED_CORE" : "PENDING_DOMAIN_MIGRATION");
+                String status = table.equals("meta") ? "REFERENCE_ONLY"
+                        : CORE_TABLES.contains(table) ? "IMPORTED_TO_SOURCECORE" : "PENDING_DOMAIN_MIGRATION";
+                insert.setString(3, status);
                 insert.setLong(4, System.currentTimeMillis());
                 insert.executeUpdate();
             }
@@ -677,7 +678,10 @@ public final class EconomyLegacyImporter {
     private static String logicalFingerprint(Connection legacy) throws SQLException {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            digestQuery(digest, legacy, "SELECT id,name,symbol,decimals,start_balance,transferable,is_default FROM currencies ORDER BY id");
+            digestQuery(digest, legacy, "SELECT id,name,symbol,decimals,start_balance,transferable,is_default,color FROM currencies ORDER BY id");
+            digestQuery(digest, legacy, "SELECT uuid,name,first_seen,last_seen FROM players ORDER BY uuid");
+            digestQuery(digest, legacy, "SELECT id,kind,currency,min_amount,rate FROM tax_brackets ORDER BY id");
+            digestQuery(digest, legacy, "SELECT id,subject,kind,note FROM tax_exemptions ORDER BY id");
             digestQuery(digest, legacy, "SELECT owner_type,owner_id,currency,amount FROM balances ORDER BY owner_type,owner_id,currency");
             digestQuery(digest, legacy, "SELECT id,ts,type,from_type,from_id,to_type,to_id,currency,amount,fee,tax,note FROM transactions ORDER BY id");
             digestQuery(digest, legacy, "SELECT id,ts,actor,action,target,detail FROM audit ORDER BY id");
