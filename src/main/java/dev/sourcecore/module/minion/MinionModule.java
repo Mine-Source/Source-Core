@@ -60,6 +60,7 @@ public final class MinionModule extends AbstractModule {
                 sender.sendMessage("§e/minion pause <id> §7- pausar producción");
                 sender.sendMessage("§e/minion resume <id> §7- reanudar producción");
                 sender.sendMessage("§e/minion remove <id> §7- retirar un minion");
+                sender.sendMessage("§e/minion upgrade <id> §7- mejorar un minion");
                 return;
             }
             switch (args[0].toLowerCase(Locale.ROOT)) {
@@ -90,6 +91,13 @@ public final class MinionModule extends AbstractModule {
                                         ? (enabled ? "§aMinion reanudado." : "§eMinion pausado.")
                                         : "§cNo se encontró ese minion.");
                             }));
+                }
+                case "upgrade" -> {
+                    if (args.length != 2) { usage(sender); return; }
+                    service.upgrade(player.getUniqueId(), args[1]).whenComplete((level, failure) -> plugin.runSync(() -> {
+                        if (failure != null) sender.sendMessage("§cNo se pudo mejorar: " + message(failure));
+                        else sender.sendMessage("§aMinion mejorado al nivel §f" + level + "§a.");
+                    }));
                 }
                 case "remove" -> {
                     if (args.length != 2) { usage(sender); return; }
@@ -144,8 +152,12 @@ public final class MinionModule extends AbstractModule {
                                             + minion.type().output().name()),
                                     Component.text("§7Cada: §f" + minion.intervalSeconds() + "s"),
                                     Component.text("§eClic izquierdo: pausar/reanudar"),
+                                    Component.text("§bClic central: mejorar"),
                                     Component.text("§cClic derecho: retirar"))).build(), click -> {
-                        if (click.isRight()) {
+                        if (click.isMiddle()) {
+                            service.upgrade(viewer.getUniqueId(), minion.id())
+                                    .whenComplete((level, error) -> plugin.runSync(() -> refreshMenu(viewer)));
+                        } else if (click.isRight()) {
                             service.remove(viewer.getUniqueId(), minion.id())
                                     .whenComplete((removed, error) -> plugin.runSync(() -> refreshMenu(viewer)));
                         } else {
@@ -173,7 +185,7 @@ public final class MinionModule extends AbstractModule {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("place", "list", "pause", "resume", "remove", "help"));
+            if (args.length == 1) return filter(args[0], List.of("place", "list", "pause", "resume", "upgrade", "remove", "help"));
             if (args.length == 2 && args[0].equalsIgnoreCase("place")) {
                 return filter(args[1], List.of("miner", "farmer"));
             }
