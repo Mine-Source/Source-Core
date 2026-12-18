@@ -58,6 +58,7 @@ public final class ServerWarpsModule implements Module {
     public void enable() {
         active = true;
         payments = new dev.sourcecore.warp.WarpPaymentCoordinator(plugin);
+        plugin.services().register(dev.sourcecore.warp.WarpPaymentCoordinator.class, payments, id());
         plugin.runSync(() -> {
             if (!active) return;
             if (!plugin.modules().isActive("economy")) {
@@ -81,6 +82,7 @@ public final class ServerWarpsModule implements Module {
         cooldowns.clear();
         pendingUses.clear();
         payments = null;
+        plugin.services().unregisterOwner(id());
         plugin.commands().unregisterAll(id());
     }
 
