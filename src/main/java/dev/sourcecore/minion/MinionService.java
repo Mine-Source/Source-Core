@@ -1069,7 +1069,7 @@ public final class MinionService {
             List<UpgradeRecovery> pending = new ArrayList<>();
             List<String> invalid = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT operation_id,owner,currency,cost,target_level FROM sourcecore_minion_upgrades "
+                    "SELECT operation_id,owner,currency,cost,target_level,amount_per_cycle,interval_seconds,storage_capacity FROM sourcecore_minion_upgrades "
                             + "WHERE state='PREPARED' AND created_at<? ORDER BY created_at ASC LIMIT ?")) {
                 query.setLong(1, staleBefore);
                 query.setInt(2, MAX_BATCH);
@@ -1081,7 +1081,12 @@ public final class MinionService {
                             String currency = rows.getString(3);
                             java.math.BigDecimal cost = new java.math.BigDecimal(rows.getString(4));
                             int targetLevel = rows.getInt(5);
-                            if (currency == null || currency.isBlank() || cost.signum() <= 0 || targetLevel < 2) {
+                            int amount = rows.getInt(6);
+                            int interval = rows.getInt(7);
+                            int capacity = rows.getInt(8);
+                            if (currency == null || currency.isBlank() || cost.signum() <= 0 || targetLevel < 2
+                                    || amount < 1 || amount > 64 || interval < 30 || interval > 86_400
+                                    || capacity < 64 || capacity > 100_000) {
                                 throw new IllegalArgumentException("Invalid upgrade journal fields.");
                             }
                             pending.add(new UpgradeRecovery(operationId, owner, currency, cost, targetLevel));
