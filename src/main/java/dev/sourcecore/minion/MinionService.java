@@ -273,6 +273,22 @@ public final class MinionService {
     public CompletableFuture<Integer> collect(UUID owner, String id) {
         String collectionId = UUID.randomUUID().toString();
         return plugin.database().transaction(connection -> {
+            try (PreparedStatement pending = connection.prepareStatement(
+                    "SELECT collection_id,resource,amount FROM sourcecore_minion_collections "
+                            + "WHERE minion_id=? AND owner=? AND state='PREPARED' ORDER BY created_at ASC LIMIT 1")) {
+                pending.setString(1, id);
+                pending.setString(2, owner.toString());
+                try (ResultSet row = pending.executeQuery()) {
+                    if (row.next()) {
+                        Material material = Material.matchMaterial(row.getString(2));
+                        int pendingAmount = row.getInt(3);
+                        if (material == null || !material.isItem() || material.isAir() || pendingAmount <= 0) {
+                            throw new SQLException("Pending minion collection is corrupt; preserved for manual review.");
+                        }
+                        return new Collection(row.getString(1), owner, material, pendingAmount);
+                    }
+                }
+            }
             String resource;
             int amount;
             try (PreparedStatement query = connection.prepareStatement(
