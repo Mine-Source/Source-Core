@@ -462,3 +462,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Back history also captures player death locations, so /back can return to the death point as well as locations before plugin/server teleports.
 
 - Added migration 30 and per-world spawn storage with /setspawn (admin) and /spawn (player), reusing the safe async chunk-load and safe-location teleport pipeline. Stored spawn coordinates are validated before use.
+
+## 2026-12-18 — Read-only SourceWarp home migration
+
+- Added migration 31 for one-time legacy import receipts and SHA-256 fingerprints.
+- Added WarpLegacyImporter to locate plugins/SourceWarp/database/<database.sqlite-file> from the legacy SourceWarp config, validate the path (no traversal/symlinks), open SQLite read-only, and import sw_homes with validated UUIDs/coordinates/names/icons/favorites.
+- Imports are transactional and idempotent. Existing SourceCore homes are preserved via INSERT OR IGNORE. The legacy database is never modified; corrupt rows remain in the source and are logged. Changed legacy files after import are not silently re-imported.
+- SourceWarp stores world names, not UUIDs; HomeService now resolves UUIDs first and falls back to Bukkit world-name lookup so imported homes remain usable.
+- Import failure is isolated and does not disable SourceCore.
