@@ -117,9 +117,11 @@ public final class WarpPaymentCoordinator {
                                 .thenCompose(changed -> CompletableFuture.failedFuture(
                                         new IllegalStateException("Saldo insuficiente para usar este warp.")));
                     }
-                    return transition(operationId, "PREPARED", "RESERVED", null).thenApply(changed -> {
-                        if (!changed) throw new IllegalStateException("No se pudo confirmar la reserva del pago.");
-                        return operationId;
+                    return transition(operationId, "PREPARED", "RESERVED", null).thenCompose(changed -> {
+                        if (changed) return CompletableFuture.completedFuture(operationId);
+                        return refund(operationId, "reservation completed after operation was recovered")
+                                .thenCompose(ignored -> CompletableFuture.failedFuture(
+                                        new IllegalStateException("La reserva terminó después de que la operación expirara; se reembolsó de forma segura.")));
                     });
                 });
     }
@@ -202,8 +204,9 @@ public final class WarpPaymentCoordinator {
                     "SELECT operation_id,owner_uuid,warp_name,escrow_id,amount,currency,beneficiary_account,state "
                             + "FROM sourcecore_warp_payment_operations WHERE state IN "
                             + "('PREPARED','RESERVED','TELEPORTING','TELEPORTED','REFUND_PENDING') "
-                            + "ORDER BY created_at ASC LIMIT 500");
-                 ResultSet rows = query.executeQuery()) {
+                            + "AND updated_at<=? ORDER BY created_at ASC LIMIT 500")) {
+                query.setLong(1, System.currentTimeMillis() - 300_000L);
+                try (ResultSet rows = query.executeQuery()) {
                 while (rows.next()) {
                     try {
                         operations.add(new Operation(rows.getString(1), UUID.fromString(rows.getString(2)),
