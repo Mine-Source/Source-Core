@@ -282,12 +282,11 @@ final class CosmeticLegacyImporter {
 
     private static boolean legacyUsesNameIdentity(SourceCorePlugin plugin, Path legacyDirectory) {
         Path config = legacyDirectory.resolve("config.yml").normalize();
-        if (!config.startsWith(legacyDirectory) || Files.isSymbolicLink(config)
-                || !Files.isRegularFile(config, LinkOption.NOFOLLOW_LINKS)) {
-            return !Bukkit.getOnlineMode(); // Legacy "auto" default.
-        }
+        if (!config.startsWith(legacyDirectory)) return true;
+        if (!Files.exists(config, LinkOption.NOFOLLOW_LINKS)) return !Bukkit.getOnlineMode(); // Legacy "auto" default.
+        if (Files.isSymbolicLink(config) || !Files.isRegularFile(config, LinkOption.NOFOLLOW_LINKS)) return true;
         LegacyYaml yaml = readLegacyYaml(plugin, config);
-        if (yaml == null) return !Bukkit.getOnlineMode();
+        if (yaml == null) return true;
         String mode = yaml.yaml().getString("identity.mode", "auto");
         if (mode == null) mode = "auto";
         mode = mode.trim().toLowerCase(Locale.ROOT);
