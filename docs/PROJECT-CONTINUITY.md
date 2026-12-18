@@ -433,3 +433,13 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Countdown warnings are localized in English/Spanish and sent to online players (respecting notification preferences) and console. Manual cleanup remains preview-and-confirm.
 - Scheduler is replaced safely on reload and canceled on module shutdown; no test/build/simulation has been run.
 - Continue coding the remaining SourceCore systems and six legacy-domain migrations. Do not merge main or start final QA until programming freeze.
+
+## Resume checkpoint — 2026-12-18 — MobStacking integrated
+
+- Branch: integration/unified-platform-foundation; PR #21 remains open, Draft and unmerged. Code/documentation head before this entry: 5eb26dae58e4e6d1822f116b4f8587750b5ad8f2. Re-fetch branch ref before the next edit.
+- MobStackingModule, MobStackingRecoveryListener and public EntityStackMergeEvent have been added to SourceCore. Module registered but disabled by default because it changes gameplay.
+- /sourcecore stacker stats and /sourcecore stacker scan are available behind sourcecore.performance. The Tools GUI and Modules GUI open the mob stacking settings editor.
+- Spawn checks are bounded/queued; existing loaded mobs are only scanned after an explicit admin command. Scan queue cap is 8,192 chunks, up to 8 chunks/tick and a bounded entity batch. No force-loads.
+- Permanent recovery listener preserves multiplied drops/XP for already-stacked mobs even if MobStackingModule is disabled. It caps XP per death and only spawns extra drops if the original chunk is still loaded.
+- Config and GUI are localized English/Spanish; mob stacking is opt-in. No build/tests/simulations run.
+- Continue programming remaining SourceCore systems and legacy migrations. Do not merge main or run final QA until programming freeze.
