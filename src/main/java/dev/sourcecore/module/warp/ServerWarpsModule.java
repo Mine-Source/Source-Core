@@ -58,9 +58,16 @@ public final class ServerWarpsModule implements Module {
     public void enable() {
         active = true;
         payments = new dev.sourcecore.warp.WarpPaymentCoordinator(plugin);
-        payments.recover().whenComplete((count, failure) -> {
-            if (failure != null) plugin.getLogger().severe("Paid warp recovery failed: " + failure.getMessage());
-            else if (count != null && count > 0) plugin.getLogger().info("Paid warp operations recovered: " + count);
+        plugin.runSync(() -> {
+            if (!active) return;
+            if (!plugin.modules().isActive("economy")) {
+                plugin.getLogger().warning("Paid warp recovery is deferred because the Economy module is disabled.");
+                return;
+            }
+            payments.recover().whenComplete((count, failure) -> {
+                if (failure != null) plugin.getLogger().severe("Paid warp recovery failed: " + failure.getMessage());
+                else if (count != null && count > 0) plugin.getLogger().info("Paid warp operations recovered: " + count);
+            });
         });
         refreshNames();
         plugin.commands().register(id(), new WarpCommand(), new WarpsCommand(),
