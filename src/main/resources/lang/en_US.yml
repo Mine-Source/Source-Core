@@ -1464,6 +1464,75 @@ gui:
         lore: "<gray>Action limits: <white><rate>\n<gray>Oversized stacks: <white><oversized>\n<gray>Pearls: <white><pearl> s"
         name: "<aqua>Protections"
     title: "<dark_aqua>Setup <step>/<steps>"
+  bank:
+    title: "<gold>Bank"
+    account-title: "<gold>Account: <name>"
+    members-title: "<gold>Members: <name>"
+    statement-title: "<gold>Activity: <name>"
+    statement-line: "<white><type> · <amount>"
+    statement-note: "<gray><note>"
+    prompt-name: "bank account name"
+    prompt-amount: "amount"
+    prompt-target: "player name or bank ID"
+    prompt-confirm: "type confirm to close the account"
+    header:
+      name: "<gold>Bank"
+      lore:
+        - "<gray>Available accounts: <count>"
+    account:
+      name: "<yellow><name> <gray>(<id>)"
+      lore:
+        - "<gray>Balance: <balance>"
+        - "<gray>Currency: <currency> · Role: <role>"
+    create-personal:
+      name: "<green>Create personal account"
+      lore:
+        - "<gray>A private account owned by you."
+    create-shared:
+      name: "<aqua>Create shared account"
+      lore:
+        - "<gray>Invite members and manage access."
+    admin:
+      name: "<light_purple>Manage banks"
+      lore:
+        - "<gray>View all bank accounts."
+    deposit:
+      name: "<green>Deposit"
+      lore:
+        - "<gray>Add funds from your wallet."
+    withdraw:
+      name: "<yellow>Withdraw"
+      lore:
+        - "<gray>Move funds to your wallet."
+    transfer:
+      name: "<aqua>Transfer"
+      lore:
+        - "<gray>Send to another account or player."
+    members:
+      name: "<light_purple>Members"
+      lore:
+        - "<gray>Manage account members and roles."
+    statement:
+      name: "<blue>Activity"
+      lore:
+        - "<gray>View account transaction history."
+    interest:
+      name: "<gold>Interest"
+      lore:
+        - "<gray>Status: <enabled>"
+    close:
+      name: "<red>Close account"
+      lore:
+        - "<gray>Return the balance to its owner."
+    member:
+      name: "<yellow><name>"
+      lore:
+        - "<gray>Role: <role>"
+        - "<gray>Click: change role · right-click: remove"
+    add-member:
+      name: "<green>Add member"
+      lore:
+        - "<gray>Enter a player name."
 guide:
   open-hint: "<yellow>Click to open"
   page:
@@ -1722,3 +1791,18 @@ economy:
   pay-self: "<red>You cannot send money to yourself."
   pay-sent: "<green>You sent <white><amount></white> to <white><player></white>."
   unknown-currency: "<red>Unknown currency: <white><currency></white>."
+
+bank:
+  created: "<green>Created account <white><name></white>: <white><id></white>."
+  deposited: "<green>Deposited <white><amount></white> into the account."
+  withdrawn: "<green>Withdrew <white><amount></white> from the account."
+  transferred: "<green>Transferred <white><amount></white> to <white><target></white>."
+  closed: "<green>Bank account closed."
+  close-cancelled: "<yellow>Account closure cancelled."
+  not-found: "<red>Bank account not found."
+  invalid: "<red>Invalid bank account details."
+  limit: "<red>You reached the account or member limit."
+  no-withdraw: "<red>You cannot withdraw or transfer from this account."
+  currency-mismatch: "<red>Bank accounts use different currencies."
+  not-shared: "<red>Only shared accounts support members."
+  owner-fixed: "<red>The account owner cannot be changed."
