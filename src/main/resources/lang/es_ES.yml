@@ -210,12 +210,15 @@ commands:
   balance:
     description: "Consulta tus saldos o los de otro jugador."
     usage: "/balance [jugador] [moneda]"
+  baltop:
+    description: "Consulta el ranking de saldos."
+    usage: "/baltop [moneda]"
   pay:
     description: "Envía dinero a otro jugador."
     usage: "/pay <jugador> <cantidad> [moneda]"
   eco:
     description: "Administra saldos económicos."
-    usage: "/eco <give|take> <jugador> <cantidad> [moneda]"
+    usage: "/eco <give|take|set> <jugador> <cantidad> [moneda]"
 diag:
   all-good: "<green>No se detectan problemas de rendimiento."
   chunks-per-player: "<gray>Hay <yellow><chunks></yellow> chunks cargados para <yellow><players></yellow> jugadores (<ratio> por jugador). Reducir la distancia de visión puede ayudar."
@@ -1711,6 +1714,10 @@ economy:
   currency-not-transferable: "<red>La moneda <white><currency></white> no permite transferencias."
   minimum-transfer: "<red>La transferencia mínima es <white><amount></white>."
   no-currencies: "<yellow>No hay monedas configuradas."
+  pay-fees: "<gray>Comisión: <white><fee></white> <dark_gray>| <gray>Impuesto: <white><tax>"
+  baltop-header: "<gold>Mayores saldos · <currency>"
+  baltop-line: "<gray>#<rank> <white><player> <dark_gray>— <green><amount>"
+  baltop-empty: "<yellow>Aún no hay saldos para clasificar."
   pay-received: "<green>Recibiste <white><amount></white> de <white><player></white>."
   pay-self: "<red>No puedes enviarte dinero a ti mismo."
   pay-sent: "<green>Enviaste <white><amount></white> a <white><player></white>."
