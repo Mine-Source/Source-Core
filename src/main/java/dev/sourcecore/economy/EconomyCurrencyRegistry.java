@@ -2,7 +2,6 @@ package dev.sourcecore.economy;
 
 import dev.sourcecore.api.SourceCoreApi.CurrencyInfo;
 import dev.sourcecore.storage.Database;
-import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.math.BigDecimal;
@@ -28,9 +27,13 @@ public final class EconomyCurrencyRegistry {
     private final Map<String, CurrencyInfo> currencies = new LinkedHashMap<>();
     private String defaultCurrency;
 
-    public EconomyCurrencyRegistry(Database database, YamlConfiguration configuration) throws SQLException {
+    public EconomyCurrencyRegistry(Database database, YamlConfiguration configuration) {
         this.database = java.util.Objects.requireNonNull(database, "database");
-        load(configuration);
+        try {
+            load(configuration);
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Could not initialize the SourceCore currency registry.", ex);
+        }
     }
 
     private void load(YamlConfiguration configuration) throws SQLException {
