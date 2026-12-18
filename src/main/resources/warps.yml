@@ -1,5 +1,8 @@
 # SourceCore - warps.yml
 # Homes are stored in SourceCore's namespaced SQLite tables.
+economy:
+  # Currency charged for server warps with a non-zero legacy price.
+  currency: coins
 spawn:
   # Ordered permission groups: sourcecore.warp.spawn.group.<group>
   group-priority: []
