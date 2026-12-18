@@ -28,7 +28,7 @@ public final class HomesMenu extends PagedMenu<HomeService.Home> {
 
     public static void openFor(SourceCorePlugin plugin, Player viewer, HomeService service) {
         service.list(viewer.getUniqueId()).whenComplete((homes, failure) -> plugin.runSync(() -> {
-            if (!viewer.isOnline()) return;
+            if (!viewer.isOnline() || !plugin.modules().isActive("homes")) return;
             if (failure != null || homes == null) {
                 plugin.messenger().error(viewer, "homes.operation-failed");
                 return;
@@ -76,6 +76,10 @@ public final class HomesMenu extends PagedMenu<HomeService.Home> {
 
     @Override
     protected void onSelect(HomeService.Home home, MenuItem.MenuClick click) {
+        if (!plugin.modules().isActive("homes")) {
+            viewer.closeInventory();
+            return;
+        }
         if (click.isRight()) {
             service.toggleFavorite(viewer.getUniqueId(), home.name()).whenComplete((changed, failure) ->
                     plugin.runSync(() -> {
