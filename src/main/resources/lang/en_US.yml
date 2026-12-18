@@ -194,7 +194,7 @@ commands:
     audit-header: "<aqua>Audit log: <white><count> entries"
     audit-empty: "<gray>No audit entries found."
     audit-usage: "<yellow>Usage: /sourcecore audit [recent [amount]|player <player> [amount]]"
-    audit-player-online-only: "<red>The player must be online to inspect their audit history."
+    audit-player-not-found: "<red>Player <player> was not found in the player directory."
     chunk-info: "<aqua>Chunk <white><world> [<x>, <z>]</white>: <white><total></white> tracked entities"
     chunks-line: "<dark_gray> - <white><world> <gray>[<x>, <z>] <white><total> <gray>entities (<category>)"
     chunks-none: "<green>No chunks with entity build-up."
