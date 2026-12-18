@@ -789,3 +789,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Payment preparation rechecks the target warp and beneficiary ownership inside the same SQLite transaction. Warp deletion is blocked while unresolved payments or unapplied earnings remain, preventing races that could orphan a payment.
 - Manual recovery now settles to the journaled beneficiary, not always the server treasury.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Player-warp price administration and deletion safety
+
+- Added owner command /pwarp price <nombre> <cantidad>, with currency existence/precision validation, zero-price support and audit records.
+- Public player-warp listings now exclude inactive or suspended entries.
+- Player-warp deletion checks the durable payment journal and is blocked while any payment is unresolved or earnings accounting remains unapplied.
+- Payment preparation rechecks warp existence, active/suspended state and owner identity inside its own transaction, closing the race between lookup and deletion.
+- No builds/tests/simulations run.
