@@ -166,6 +166,8 @@ public final class PortalsModule implements Module {
     private void trigger(Player player, Portal portal) {
         if (!active || !player.isOnline()) return;
         long now = System.currentTimeMillis();
+        if (playerThrottle.size() > 1024) playerThrottle.entrySet().removeIf(entry -> now - entry.getValue() > 60_000L);
+        if (cooldowns.size() > 4096) cooldowns.entrySet().removeIf(entry -> entry.getValue() <= now);
         String cooldownKey = player.getUniqueId() + ":" + key(portal.name());
         if (now - playerThrottle.getOrDefault(player.getUniqueId(), 0L) < 500L) return;
         if (now < cooldowns.getOrDefault(cooldownKey, 0L)) return;
@@ -419,6 +421,17 @@ public final class PortalsModule implements Module {
         if (portalCurrency == null || !portalCurrency.matches("[a-z0-9_-]{1,32}")) {
             sender.sendMessage(Component.text("La moneda de warps no está configurada correctamente.", NamedTextColor.RED));
             return;
+        }
+        for (Portal existing : portals.values()) {
+            boolean overlaps = existing.world().equalsIgnoreCase(world)
+                    && existing.minX() <= maxX && existing.maxX() >= minX
+                    && existing.minY() <= maxY && existing.maxY() >= minY
+                    && existing.minZ() <= maxZ && existing.maxZ() >= minZ;
+            if (overlaps) {
+                sender.sendMessage(Component.text("La región se solapa con el portal '" + existing.name()
+                        + "'. Ajusta las coordenadas para evitar activaciones ambiguas.", NamedTextColor.RED));
+                return;
+            }
         }
         Portal portal = new Portal(name, world, minX, minY, minZ, maxX, maxY, maxZ, "SPAWN", "",
                 null, null, null, null, null, null, true, 3, "", "0", portalCurrency,
