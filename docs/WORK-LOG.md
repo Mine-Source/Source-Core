@@ -575,3 +575,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - On join, players with unread mail receive a notification. Online recipients are notified after the insert completes on the server thread.
 - Mail content is private and is not copied into the audit journal.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Private player investigation notes
+
+- Added migration 39 for UUID-bound staff notes with target and author indexes.
+- Added `/note add <jugador> <nota>`, `/note list <jugador>` and `/note delete <id>`.
+- Offline player lookup uses the shared PlayerRepository. Notes are private behind `sourcecore.admin.notes`, capped at 1,000 characters and 500 per target; lists return the 50 newest entries.
+- Note create/delete metadata is audit logged without copying private note contents into the audit trail.
+- No builds/tests/simulations run.
