@@ -250,7 +250,7 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
     public SourceCoreApiImpl(SourceCorePlugin plugin) {
         this.plugin = plugin;
         this.currencies = new EconomyCurrencyRegistry(plugin.database(), plugin.configs().get("economy.yml"));
-        this.economy = new EconomyLedger(plugin.database(), currencies);
+        this.economy = new EconomyLedger(plugin, plugin.database(), currencies);
     }
 
     @Override
