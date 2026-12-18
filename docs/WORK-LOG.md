@@ -848,3 +848,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Migration 51 now seeds the normalized per-currency earnings table from all existing player-warp rows before new payments are applied. Existing historical totals are not lost when upgrading.
 - Imported legacy records receive the configured warp currency identity; existing Core records without explicit currency metadata receive the safe default and remain blocked from paid use if the active configured currency differs.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Warp currency identity and usage counter corrections
+
+- Added currency identity to server warp costs and player warp prices; paid use is denied if the configured currency differs from the stored price currency until an administrator/owner explicitly reprices it.
+- Added /setwarp price and /pwarp price to set amount and currency atomically.
+- Existing player-warp earnings are backfilled into the normalized per-currency ledger by migration 51; new paid earnings are credited by canonical warp ID.
+- Server warp lifetime usage counters now continue accumulating even when max_uses=0 or the user has bypass permission. The limit check is bypassed, but usage history is retained and failed teleports roll back the reservation.
+- No builds/tests/simulations run.
