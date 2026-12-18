@@ -635,3 +635,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Private messages check the recipient's ignore list for both initial and reply messages, are length-bounded and rate-limited. Reply/cooldown memory is cleared on quit.
 - Staff chat metadata is audited without logging private message contents.
 - Remaining Source-Chat work includes channels, filters, formatting, mail and Discord transport. No tests/builds/simulations run.
+
+## Resume checkpoint — 2026-12-18 — public server warps
+
+- Added migration 36 for `sourcecore_warp_server_warps`.
+- Registered `warps` module (depends on `homes`), enabled by default. Commands: `/warp <name>`, `/warps`, `/setwarp <name>`, `/delwarp <name>`.
+- Uses world UUID and HomeService's safe asynchronous chunk-loading/landing checks via a dedicated public-warp permission path.
+- Name tab completion reads a bounded async cache, not SQLite on the command thread.
+- Remaining Source-Warp feature parity: player-owned warps, advanced visibility/categories/cost/ranking/favorites, portals and RTP.
+- No builds/tests/simulations run.
