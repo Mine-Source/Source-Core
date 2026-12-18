@@ -710,6 +710,9 @@ public final class SourceCoreCommand extends SimpleCommand {
         if (args.length == 3 && sub.equals("chunks") && args[1].equalsIgnoreCase("info")) {
             return filter(args[2], worldNames());
         }
+        if (args.length == 3 && sub.equals("audit") && args[1].equalsIgnoreCase("player")) {
+            return filter(args[2], Bukkit.getOnlinePlayers().stream().map(Player::getName).toList());
+        }
         return List.of();
     }
 
