@@ -191,6 +191,7 @@ public final class PlayerWarpsModule implements Module {
                 player.sendMessage(Component.text("El precio supera la precisión de la moneda.", NamedTextColor.RED));
                 return;
             }
+            final String currencyId = currency;
             String key = normalize(args[1]);
             String storedPrice = amount.toPlainString();
             plugin.database().transaction(connection -> {
@@ -206,9 +207,9 @@ public final class PlayerWarpsModule implements Module {
                 if (failure != null) player.sendMessage(Component.text("No se pudo actualizar el precio.", NamedTextColor.RED));
                 else if (updated == 0) player.sendMessage(Component.text("Warp inexistente o no eres su propietario.", NamedTextColor.RED));
                 else {
-                    player.sendMessage(Component.text("Precio actualizado: " + storedPrice + " " + currency, NamedTextColor.GREEN));
+                    player.sendMessage(Component.text("Precio actualizado: " + storedPrice + " " + currencyId, NamedTextColor.GREEN));
                     if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
-                            "playerwarp.price", key, "SUCCESS", "price=" + storedPrice + " " + currency);
+                            "playerwarp.price", key, "SUCCESS", "price=" + storedPrice + " " + currencyId);
                 }
             }));
         }
