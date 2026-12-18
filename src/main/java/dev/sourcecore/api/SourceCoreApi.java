@@ -174,6 +174,9 @@ public interface SourceCoreApi {
 
         CompletableFuture<BigDecimal> balance(String accountId, String currencyId);
 
+        /** Creates missing player currency accounts exactly once, applying configured start balances. */
+        CompletableFuture<Void> initializePlayer(UUID playerId);
+
         /** Newest-first journal entries touching the account. Limit is clamped to 1-100. */
         CompletableFuture<List<EconomyTransaction>> history(String accountId, String currencyId,
                 int limit, long beforeId);
