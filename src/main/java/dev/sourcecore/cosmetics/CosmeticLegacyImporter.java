@@ -118,6 +118,7 @@ final class CosmeticLegacyImporter {
             if (!root.startsWith(plugins) || Files.isSymbolicLink(root)
                     || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) continue;
             Path file = root.resolve("data.yml").normalize();
+            if (Files.isSymbolicLink(file) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) continue;
             if (legacyUsesNameIdentity(plugin, root)) {
                 plugin.getLogger().warning("Legacy cosmetics data in " + directory
                         + " uses name-derived identities. Automatic UUID import is deferred to avoid assigning cosmetics to the wrong account; the legacy file remains untouched.");
