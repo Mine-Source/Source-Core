@@ -568,3 +568,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Completed manual/scheduled cleanup runs are now recorded in the shared audit journal with actor/console and removal totals.
 - Minion persistence uses migration 27 health-state quarantine; malformed production, purchase, upgrade, fuel and collection records are preserved for MANUAL_REVIEW. Player actions cannot mutate or delete quarantined minions.
 - Programming remains in progress; QA is intentionally deferred until programming freeze.
+
+## Resume checkpoint — 2026-12-18 — Warp homes foundation
+
+- Migration 28 creates sourcecore_warp_homes; warps.yml is registered in ConfigManager.
+- HomesModule is enabled by default and owns /home (alias /homes), /sethome, /delhome, /renamehome; /home favorite <name> toggles the default favorite. HomesMenu is searchable/paginated and available from the admin dashboard.
+- Home teleport resolves the saved world UUID without force-loading worlds, loads the destination chunk asynchronously on Paper, refuses unloaded chunks on Spigot, then finds a safe feet/head/floor location only in already-loaded chunks. Only one home teleport may be pending per player.
+- Home deletion requires confirmation. Home creation, deletion, rename, favorite changes and successful teleports are written to AuditService.
+- No legacy Source-Warp database import has been implemented yet; do not claim full Warp parity. Remaining Warp features include costs/discounts, warmups/cooldowns, /back, TPA, RTP, spawn, server/player warps and portals.
+- No tests/builds/simulations run; continue programming before final QA.
