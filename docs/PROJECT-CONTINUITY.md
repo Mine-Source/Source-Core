@@ -403,3 +403,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Creating a minion now requires an economy purchase: defaults in `minions.yml` are miner=1000 coins, farmer=1500 coins. Flow: PREPARED journal -> escrow reserve -> minion insert + CREATED journal in one DB transaction -> escrow settle to treasury -> COMPLETED. Creation failure refunds the held escrow.
 - Recovery handles stale PREPARED/RESERVED/CREATED purchases after five minutes: refund interrupted pre-creation reservations; settle created minions; detect already-settled escrows; unexpected states become MANUAL_REVIEW. Recovery is run during the normal bounded service tick.
 - Continue hardening this service and implement GUI/upgrade recipes; do not run QA until programming freeze.
+
+
+## Resume checkpoint — 2026-12-18 — minion GUI and tiers
+
+- Minion module now has a six-row management GUI: create miner/farmer, left-click pause/resume, middle-click upgrade, right-click remove. `/minion upgrade <id>` is also available.
+- Upgrade uses a stable economy transfer ID `minion-upgrade:<minionId>:<targetLevel>`; retrying after a DB failure does not charge twice. Upgrades increase output amount up to 64 and reduce interval by 15 seconds per level down to 30 seconds. Defaults: max level 5, base cost 500 coins, multiplier 2.
+- Creation is escrow-funded with durable purchase recovery; defaults: miner 1000 coins, farmer 1500 coins. Config `minions.yml` controls costs, max per player, production interval/output, catch-up bounds and upgrade prices.
+- Remaining minion limitations: virtual production only (no block/crop interaction), fixed miner/farmer outputs, no fuel/storage tiers, and no dedicated upgrade operation journal yet (stable ledger operation IDs make retries idempotent).
+- Continue with static review and remaining SourceCore/legacy module migrations; do not start tests until final QA.
