@@ -22,6 +22,7 @@ permissions:
       sourcecore.optimize: true
       sourcecore.diagnose: true
       sourcecore.cleanup: true
+      sourcecore.stacker: true
       sourcecore.alerts: true
       sourcecore.language: true
       sourcecore.protection.bypass: true
@@ -80,6 +81,9 @@ permissions:
     default: op
   sourcecore.cleanup:
     description: Limpieza segura
+    default: op
+  sourcecore.stacker:
+    description: Administrar el apilamiento de criaturas
     default: op
   sourcecore.alerts:
     description: Recibir y consultar alertas

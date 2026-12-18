@@ -102,6 +102,32 @@ try {
     admin.chat(command);
     await sleep(1_500);
   }
+
+  // Real Paper integration probe for the opt-in MobStacking module.
+  // The workflow enables the module in its isolated data directory only.
+  admin.chat('/gamerule doMobLoot false');
+  await sleep(300);
+  admin.chat('/gamerule doMobSpawning false');
+  await sleep(300);
+  admin.chat('/difficulty normal');
+  await sleep(300);
+  admin.chat('/summon minecraft:cow ~ ~ ~ {NoAI:1b,PersistenceRequired:0b}');
+  await sleep(500);
+  admin.chat('/summon minecraft:cow ~ ~ ~ {NoAI:1b,PersistenceRequired:0b}');
+  await sleep(3_000);
+  const stackStatsStart = commandMessages.length;
+  admin.chat('/sourcecore stacker stats');
+  await sleep(1_500);
+  const stackStats = commandMessages.slice(stackStatsStart).join(' ').replace(/§[0-9a-fk-or]/gi, '');
+  const stackMatch = stackStats.match(/(?:Merges|Fusiones):\s*(\d+).*?(?:absorbed creatures|criaturas absorbidas):\s*(\d+)/i);
+  if (!stackMatch || Number(stackMatch[1]) < 1 || Number(stackMatch[2]) < 1) {
+    failures.push('MobStacking failed to merge two nearby command-spawned cows with COMMAND enabled in isolated CI config; stats=' + stackStats.slice(-1200));
+  } else {
+    console.log(JSON.stringify({event:'mob-stacking-pass', merges:Number(stackMatch[1]), absorbed:Number(stackMatch[2])}));
+  }
+  admin.chat('/kill @e[type=minecraft:cow,distance=..8]');
+  await sleep(500);
+
   let guiWindows = 0;
   for (const command of ['/guide', '/preferences', '/craft', '/anvil']) {
     const opened = new Promise(resolve => {

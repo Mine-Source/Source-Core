@@ -146,6 +146,9 @@ commands:
     chunks-none: "<green>No hay chunks con acumulación de entidades."
     chunks-usage: "<red>Uso: /sourcecore chunks info [mundo] [x] [z]"
     cleanup-usage: "<red>Uso: /sourcecore cleanup [items|mobs|preview|confirm]"
+    stacker-stats: "<gray>Fusiones: <white><merges></white> <dark_gray>| <gray>criaturas absorbidas: <white><members></white> <dark_gray>| <gray>cola: <white><pending></white> <dark_gray>| <gray>chunks por escanear: <white><scan></white><newline><dark_gray>Diagnóstico de aparición: <white><diagnostics>"
+    stacker-scan: "<green>Escaneo incremental iniciado: <white><chunks></white> chunks cargados en cola."
+    stacker-usage: "<yellow>Uso: /sourcecore stacker [stats|scan]"
     description: "Panel de administración de SourceCore."
     diagnose-header: "<aqua>Diagnóstico del servidor:"
     entities-line: "<dark_gray> - <gray><category>: <white><count>"
@@ -186,6 +189,7 @@ commands:
       performance: "Panel de rendimiento (TPS, MSPT, memoria...)."
       reload: "Recarga configuración e idiomas."
       settings: "Editor de configuración en la GUI."
+      stacker: "Apilamiento virtual de mobs y recompensas."
       setup: "Abre el asistente de configuración."
     tracker-initializing: "<yellow>El seguimiento de entidades se está inicializando (<percent>%). Los recuentos pueden estar incompletos."
     unknown: "<red>Subcomando desconocido: <white><sub></white>. Usa <white>/sourcecore help</white>."
@@ -397,6 +401,9 @@ gui:
     modules:
       lore: "<gray>Activa o desactiva funciones.\n<gray>Al desactivar un módulo se liberan\n<gray>sus comandos, listeners y tareas."
       name: "<aqua>Módulos"
+    mob-stacking:
+      lore: "<gray>Configura fusiones, recompensas y filtros\n<gray>de mobs apilados."
+      name: "<gold>Apilamiento de mobs"
     optimize:
       lore: "<gray>Compara tu servidor con valores\n<gray>recomendados. Pide confirmación y\n<gray>hace copia de seguridad."
       name: "<green>Optimización"
@@ -463,6 +470,42 @@ gui:
     world:
       lore: "<gray>Clic para cambiar de mundo (* = todos)."
       name: "<aqua>Mundo: <white><world>"
+  mob-stacking:
+    title: "<dark_aqua>Apilamiento de mobs"
+    number-prompt: "el nuevo valor"
+    pick-spawn-reason: "<dark_aqua>Motivos de aparición permitidos"
+    pick-entity: "<dark_aqua>Elige un tipo de entidad"
+    saved: "<green>Configuración de MobStacking guardada."
+    radius:
+      lore: "<gray>Radio de fusión: <white><value> bloques"
+      name: "<aqua>Radio de fusión"
+    max-stack-size:
+      lore: "<gray>Máximo de mobs por grupo: <white><value>"
+      name: "<aqua>Tamaño máximo"
+    batch-size:
+      lore: "<gray>Comprobaciones por lote: <white><value>"
+      name: "<aqua>Tamaño del lote"
+    drops-on:
+      lore: "<gray>Multiplica los objetos según el tamaño del grupo.\n<green>Activado"
+      name: "<green>Multiplicar drops"
+    drops-off:
+      lore: "<gray>Multiplica los objetos según el tamaño del grupo.\n<red>Desactivado"
+      name: "<red>Multiplicar drops"
+    experience-on:
+      lore: "<gray>Multiplica la experiencia según el tamaño del grupo.\n<green>Activado"
+      name: "<green>Multiplicar experiencia"
+    experience-off:
+      lore: "<gray>Multiplica la experiencia según el tamaño del grupo.\n<red>Desactivado"
+      name: "<red>Multiplicar experiencia"
+    spawn-reasons:
+      lore: "<gray>Motivos permitidos: <white><count>\n<yellow>Selecciona para alternar."
+      name: "<aqua>Motivos de aparición"
+    disabled-entities:
+      lore: "<gray>Tipos excluidos: <white><count>\n<yellow>Selecciona para alternar."
+      name: "<red>Entidades excluidas"
+    disabled-worlds:
+      lore: "<gray>Mundos excluidos: <white><count>\n<yellow>Selecciona para alternar."
+      name: "<red>Mundos excluidos"
   item-stacking:
     title: "<dark_aqua>Apilamiento de objetos"
     number-prompt: "el nuevo valor"
@@ -703,6 +746,9 @@ gui:
     interactions:
       desc: "<gray>Sentarse en escaleras (y losas) con clic derecho."
       name: "<aqua>Interacciones"
+    mob-stacking:
+      desc: "<gray>Apila mobs naturales y de spawner compatibles en una sola entidad lógica; las recompensas respetan su cantidad."
+      name: "<aqua>Apilado de mobs"
     item-stacking:
       desc: "<gray>Une objetos iguales del suelo hasta el máximo de la pila."
       name: "<aqua>Apilado de objetos"
@@ -1069,6 +1115,30 @@ gui:
     entity-worlds:
       desc: "<gray>Qué hace: En estos mundos no se limitan las entidades.\n<gray>Consecuencias: Lista vacía: se aplica en todos."
       name: "<aqua>Mundos sin límites"
+    mob-stack-batch:
+      desc: "<gray>Qué hace: Máximo de comprobaciones de mobs por lote.\n<gray>Consecuencias: Valores altos terminan antes el trabajo, pero consumen más tiempo de tick."
+      name: "<aqua>Comprobaciones de mobs por lote"
+    mob-stack-disabled-types:
+      desc: "<gray>Qué hace: Tipos de criaturas que nunca se apilan.\n<gray>Consecuencias: Útil para NPC, jefes y mobs especiales."
+      name: "<aqua>Tipos de criaturas excluidos"
+    mob-stack-drops:
+      desc: "<gray>Qué hace: Multiplica los drops según el tamaño del stack al morir.\n<gray>Consecuencias: Desactivado: solo se conservan los drops de una criatura."
+      name: "<aqua>Multiplicar drops de mobs apilados"
+    mob-stack-experience:
+      desc: "<gray>Qué hace: Multiplica la experiencia según el tamaño del stack al morir.\n<gray>Consecuencias: Desactivado: solo se conserva la experiencia de una criatura."
+      name: "<aqua>Multiplicar experiencia de mobs"
+    mob-stack-max:
+      desc: "<gray>Qué hace: Máximo de criaturas representadas por una entidad.\n<gray>Consecuencias: Los stacks grandes concentran más recompensas en una muerte."
+      name: "<aqua>Tamaño máximo del stack de mobs"
+    mob-stack-radius:
+      desc: "<gray>Qué hace: Distancia máxima para fusionar criaturas compatibles.\n<gray>Consecuencias: Radios grandes pueden alterar más el comportamiento de las granjas."
+      name: "<aqua>Radio de apilado de mobs"
+    mob-stack-reasons:
+      desc: "<gray>Qué hace: Motivos de aparición que pueden iniciar un stack.\n<gray>Consecuencias: Añadir motivos puede afectar a más mecánicas del servidor."
+      name: "<aqua>Motivos de aparición permitidos"
+    mob-stack-worlds:
+      desc: "<gray>Qué hace: Mundos donde no se apilan criaturas.\n<gray>Consecuencias: Lista vacía: se aplica en todos."
+      name: "<aqua>Mundos sin apilado de mobs"
     feed-saturation:
       desc: "<gray>Qué hace: Saturación que se concede con /feed (0-20).\n<gray>Consecuencias: Valores altos mantienen la barra llena más tiempo."
       name: "<aqua>Saturación de /feed"

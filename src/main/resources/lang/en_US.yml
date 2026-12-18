@@ -146,6 +146,9 @@ commands:
     chunks-none: "<green>No chunks with entity build-up."
     chunks-usage: "<red>Usage: /sourcecore chunks info [world] [x] [z]"
     cleanup-usage: "<red>Usage: /sourcecore cleanup [items|mobs|preview|confirm]"
+    stacker-stats: "<gray>Merges: <white><merges></white> <dark_gray>| <gray>absorbed creatures: <white><members></white> <dark_gray>| <gray>queue: <white><pending></white> <dark_gray>| <gray>chunks to scan: <white><scan></white><newline><dark_gray>Spawn diagnostics: <white><diagnostics>"
+    stacker-scan: "<green>Incremental scan started: <white><chunks></white> loaded chunks queued."
+    stacker-usage: "<yellow>Usage: /sourcecore stacker [stats|scan]"
     description: "SourceCore administration panel."
     diagnose-header: "<aqua>Server diagnosis:"
     entities-line: "<dark_gray> - <gray><category>: <white><count>"
@@ -186,6 +189,7 @@ commands:
       performance: "Performance panel (TPS, MSPT, memory...)."
       reload: "Reloads configuration and languages."
       settings: "In-game configuration editor."
+      stacker: "Virtual mob stacking and rewards."
       setup: "Opens the setup wizard."
     tracker-initializing: "<yellow>Entity tracking is initializing (<percent>%). Counts may be incomplete."
     unknown: "<red>Unknown subcommand: <white><sub></white>. Use <white>/sourcecore help</white>."
@@ -397,6 +401,9 @@ gui:
     modules:
       lore: "<gray>Enable or disable features.\n<gray>Disabling a module releases its\n<gray>commands, listeners and tasks."
       name: "<aqua>Modules"
+    mob-stacking:
+      lore: "<gray>Configure mob merging, rewards,\n<gray>and safety filters."
+      name: "<gold>Mob stacking"
     optimize:
       lore: "<gray>Compares your server with\n<gray>recommended values. Asks for\n<gray>confirmation and makes a backup."
       name: "<green>Optimization"
@@ -463,6 +470,42 @@ gui:
     world:
       lore: "<gray>Click to switch world (* = all)."
       name: "<aqua>World: <white><world>"
+  mob-stacking:
+    title: "<dark_aqua>Mob stacking"
+    number-prompt: "the new value"
+    pick-spawn-reason: "<dark_aqua>Allowed spawn reasons"
+    pick-entity: "<dark_aqua>Choose an entity type"
+    saved: "<green>Mob stacking settings saved."
+    radius:
+      lore: "<gray>Merge radius: <white><value> blocks"
+      name: "<aqua>Merge radius"
+    max-stack-size:
+      lore: "<gray>Maximum mobs per group: <white><value>"
+      name: "<aqua>Maximum stack size"
+    batch-size:
+      lore: "<gray>Checks per batch: <white><value>"
+      name: "<aqua>Batch size"
+    drops-on:
+      lore: "<gray>Multiply drops by group size.\n<green>Enabled"
+      name: "<green>Multiply drops"
+    drops-off:
+      lore: "<gray>Multiply drops by group size.\n<red>Disabled"
+      name: "<red>Multiply drops"
+    experience-on:
+      lore: "<gray>Multiply experience by group size.\n<green>Enabled"
+      name: "<green>Multiply experience"
+    experience-off:
+      lore: "<gray>Multiply experience by group size.\n<red>Disabled"
+      name: "<red>Multiply experience"
+    spawn-reasons:
+      lore: "<gray>Allowed reasons: <white><count>\n<yellow>Select to toggle."
+      name: "<aqua>Spawn reasons"
+    disabled-entities:
+      lore: "<gray>Excluded types: <white><count>\n<yellow>Select to toggle."
+      name: "<red>Excluded entities"
+    disabled-worlds:
+      lore: "<gray>Excluded worlds: <white><count>\n<yellow>Select to toggle."
+      name: "<red>Excluded worlds"
   item-stacking:
     title: "<dark_aqua>Item stacking"
     number-prompt: "the new value"
@@ -703,6 +746,9 @@ gui:
     interactions:
       desc: "<gray>Sit on stairs (and slabs) with right click."
       name: "<aqua>Interactions"
+    mob-stacking:
+      desc: "<gray>Stacks compatible natural and spawner mobs into one logical entity; rewards scale with its count."
+      name: "<aqua>Mob stacking"
     item-stacking:
       desc: "<gray>Merges identical dropped items up to the stack maximum."
       name: "<aqua>Item stacking"
@@ -1069,6 +1115,30 @@ gui:
     entity-worlds:
       desc: "<gray>What it does: Entities are not limited in these worlds.\n<gray>Consequences: Empty list: applies everywhere."
       name: "<aqua>Worlds without limits"
+    mob-stack-batch:
+      desc: "<gray>What it does: Maximum mob checks processed per batch.\n<gray>Consequences: Higher values finish work sooner but use more tick time."
+      name: "<aqua>Mob checks per batch"
+    mob-stack-disabled-types:
+      desc: "<gray>What it does: Entity types that are never stacked.\n<gray>Consequences: Useful for NPCs, bosses and special mobs."
+      name: "<aqua>Excluded mob types"
+    mob-stack-drops:
+      desc: "<gray>What it does: Multiplies drops by the stack size on death.\n<gray>Consequences: Disabled: only one creature's drops are kept."
+      name: "<aqua>Multiply stacked mob drops"
+    mob-stack-experience:
+      desc: "<gray>What it does: Multiplies experience by the stack size on death.\n<gray>Consequences: Disabled: only one creature's experience is kept."
+      name: "<aqua>Multiply mob experience"
+    mob-stack-max:
+      desc: "<gray>What it does: Maximum number of creatures represented by one entity.\n<gray>Consequences: Large stacks concentrate more rewards in one death."
+      name: "<aqua>Maximum mob stack size"
+    mob-stack-radius:
+      desc: "<gray>What it does: Maximum distance for merging compatible creatures.\n<gray>Consequences: Large radii can change farm behavior more."
+      name: "<aqua>Mob stacking radius"
+    mob-stack-reasons:
+      desc: "<gray>What it does: Spawn reasons allowed to start a stack.\n<gray>Consequences: Adding reasons can affect more server mechanics."
+      name: "<aqua>Allowed spawn reasons"
+    mob-stack-worlds:
+      desc: "<gray>What it does: Worlds where mobs are not stacked.\n<gray>Consequences: Empty list: applies everywhere."
+      name: "<aqua>Worlds without mob stacking"
     feed-saturation:
       desc: "<gray>What it does: Saturation granted by /feed (0-20).\n<gray>Consequences: High values keep the food bar full longer."
       name: "<aqua>/feed saturation"

@@ -94,9 +94,14 @@ jobs:
       - name: Prepare isolated Paper server
         run: |
           set -euo pipefail
-          mkdir -p staging/plugins
+          mkdir -p staging/plugins/SourceCore
           cp paper.jar staging/paper.jar
           cp target/SourceCore-*.jar staging/plugins/SourceCore.jar
+          cp src/main/resources/modules.yml staging/plugins/SourceCore/modules.yml
+          sed -i 's/^  mob-stacking: false$/  mob-stacking: true/' staging/plugins/SourceCore/modules.yml
+          cp src/main/resources/limits.yml staging/plugins/SourceCore/limits.yml
+          sed -i '/^  allowed-spawn-reasons:$/a\    - COMMAND' staging/plugins/SourceCore/limits.yml
+          grep -q "mob-stacking: true" staging/plugins/SourceCore/modules.yml
           printf 'eula=true\n' > staging/eula.txt
           cat > staging/server.properties <<'PROPERTIES'
           online-mode=false
@@ -108,7 +113,7 @@ jobs:
           view-distance=4
           simulation-distance=4
           spawn-protection=0
-          difficulty=peaceful
+          difficulty=normal
           gamemode=survival
           generate-structures=false
           PROPERTIES
