@@ -217,13 +217,29 @@ public final class VaultModule implements Module, Listener {
             plugin.messenger().error(session.viewer, "vault.save-error");
             return;
         }
-        service.save(session.owner, session.page, snapshot).whenComplete((ignored, failure) -> {
-            if (failure != null) {
-                session.dirty = true;
-                plugin.getLogger().log(java.util.logging.Level.SEVERE,
-                        "Could not persist vault page " + session.page + " for " + session.owner, failure);
+        VaultService currentService = service;
+        if (currentService != null) persistSnapshot(currentService, session, snapshot, 0);
+    }
+
+    private void persistSnapshot(VaultService currentService, VaultSession session, String[] snapshot, int attempt) {
+        currentService.save(session.owner, session.page, snapshot).whenComplete((ignored, failure) -> {
+            if (failure == null) return;
+            plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                    "Could not persist vault page " + session.page + " for " + session.owner
+                            + " (attempt " + (attempt + 1) + ")", failure);
+            if (plugin.isEnabled() && attempt < 10) {
+                scheduleLater(() -> persistSnapshot(currentService, session, snapshot, attempt + 1), 20L);
             }
         });
+    }
+
+    private void scheduleLater(Runnable action, long ticks) {
+        if (!plugin.isEnabled()) return;
+        try {
+            Bukkit.getScheduler().runTaskLater(plugin, action, Math.max(1L, ticks));
+        } catch (IllegalPluginAccessException ignored) {
+            // The database queue retains any already submitted snapshot during shutdown.
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -390,6 +406,10 @@ public final class VaultModule implements Module, Listener {
                     return;
                 }
                 page = parseInt(args[2]);
+                if (page < 2 || page > service.maxPages()) {
+                    plugin.messenger().error(player, "vault.invalid-page", Messenger.p("max", service.maxPages()));
+                    return;
+                }
                 free = true;
                 String targetName = args[1];
                 plugin.api().economy().player(targetName).whenComplete((target, failure) -> plugin.runSync(() -> {
