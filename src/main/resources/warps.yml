@@ -3,6 +3,10 @@
 spawn:
   # Ordered permission groups: sourcecore.warp.spawn.group.<group>
   group-priority: []
+tpa:
+  expiry-seconds: 60
+  cooldown-seconds: 30
+  max-pending: 500
 homes:
   default-limit: 5
   name-max-length: 32
