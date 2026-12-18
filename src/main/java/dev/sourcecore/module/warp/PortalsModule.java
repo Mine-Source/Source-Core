@@ -542,8 +542,8 @@ public final class PortalsModule implements Module {
                 return;
             }
         }
-        Portal portal = new Portal(name, world, minX, minY, minZ, maxX, maxY, maxZ, "SPAWN", "",
-                null, null, null, null, null, null, true, 3, "", "0", portalCurrency,
+        Portal portal = new Portal(name, world, minX, minY, minZ, maxX, maxY, maxZ, "WORLD_SPAWN", "",
+                world, null, null, null, null, null, true, 3, "", "0", portalCurrency,
                 false, false, "NONE", "", "", "EDGES", 1, "", "", 1f, 1f, "");
         save(sender, portal, false);
     }
