@@ -16,6 +16,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -25,9 +27,14 @@ public final class HomeService {
                        float yaw, float pitch, String description, String icon, boolean favorite, long createdAt) { }
 
     private final SourceCorePlugin plugin;
+    private final Map<UUID, List<Home>> cache = new ConcurrentHashMap<>();
 
     public HomeService(SourceCorePlugin plugin) {
         this.plugin = plugin;
+    }
+
+    public List<String> cachedNames(UUID owner) {
+        return cache.getOrDefault(owner, List.of()).stream().map(Home::name).toList();
     }
 
     public CompletableFuture<List<Home>> list(UUID owner) {
@@ -42,6 +49,9 @@ public final class HomeService {
                 }
             }
             return List.copyOf(homes);
+        }).thenApply(homes -> {
+            cache.put(owner, homes);
+            return homes;
         });
     }
 
@@ -107,6 +117,9 @@ public final class HomeService {
             return new Home(id, owner, name, location.getWorld().getUID().toString(),
                     location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch(),
                     "", "RED_BED", false, now);
+        }).thenApply(home -> {
+            cache.remove(owner);
+            return home;
         });
     }
 
@@ -119,6 +132,9 @@ public final class HomeService {
                 delete.setString(2, key);
                 return delete.executeUpdate() == 1;
             }
+        }).thenApply(changed -> {
+            if (changed) cache.remove(owner);
+            return changed;
         });
     }
 
@@ -136,6 +152,9 @@ public final class HomeService {
                 update.setString(5, oldKey);
                 return update.executeUpdate() == 1;
             }
+        }).thenApply(changed -> {
+            if (changed) cache.remove(owner);
+            return changed;
         });
     }
 
@@ -150,6 +169,9 @@ public final class HomeService {
                 update.setString(3, key);
                 return update.executeUpdate() == 1;
             }
+        }).thenApply(changed -> {
+            if (changed) cache.remove(owner);
+            return changed;
         });
     }
 
