@@ -276,7 +276,7 @@ public final class Migrations {
                             + "last_processed_cycle INTEGER NOT NULL DEFAULT 0,enabled INTEGER NOT NULL DEFAULT 1,"
                             + "created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_minions_owner ON sourcecore_minions(owner,enabled)",
-                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_minions_world ON sourcecore_minions(world,x,y,z)",
+                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_sourcecore_minions_world ON sourcecore_minions(world,x,y,z)",
                     "CREATE TABLE IF NOT EXISTS sourcecore_minion_operations ("
                             + "operation_id TEXT PRIMARY KEY,minion_id TEXT NOT NULL,cycle INTEGER NOT NULL,"
                             + "state TEXT NOT NULL,created_at INTEGER NOT NULL,UNIQUE(minion_id,cycle))",
