@@ -9,6 +9,7 @@ import dev.sourcecore.config.Settings;
 import dev.sourcecore.core.CoreListener;
 import dev.sourcecore.core.ModuleManager;
 import dev.sourcecore.core.ServiceRegistry;
+import dev.sourcecore.economy.EconomyLegacyImporter;
 import dev.sourcecore.performance.PerformanceBudget;
 import dev.sourcecore.gui.MenuManager;
 import dev.sourcecore.integration.PapiHook;
@@ -124,8 +125,9 @@ public final class SourceCorePlugin extends JavaPlugin {
                 getLogger());
         try {
             database.open();
-        } catch (SQLException ex) {
-            getLogger().log(Level.SEVERE, "No se pudo abrir la base de datos SQLite. SourceCore se desactiva.", ex);
+            EconomyLegacyImporter.importIfPresent(this);
+        } catch (Exception ex) {
+            getLogger().log(Level.SEVERE, "No se pudo abrir SQLite o importar de forma segura los datos económicos heredados. SourceCore se desactiva para evitar iniciar con saldos incompletos.", ex);
             database.close();
             Bukkit.getPluginManager().disablePlugin(this);
             return;
