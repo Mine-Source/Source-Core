@@ -481,14 +481,12 @@ public final class MinionService {
     }
 
     private CompletableFuture<Integer> recoverFuelPurchases() {
-        long staleBefore = System.currentTimeMillis() - 300_000L;
         return plugin.database().supply(connection -> {
             List<FuelRecovery> pending = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT operation_id,owner,currency,cost FROM sourcecore_minion_fuel_operations "
-                            + "WHERE state='PREPARED' AND created_at<? ORDER BY created_at ASC LIMIT ?")) {
-                query.setLong(1, staleBefore);
-                query.setInt(2, MAX_BATCH);
+                            + "WHERE state='PREPARED' ORDER BY created_at ASC LIMIT ?")) {
+                query.setInt(1, MAX_BATCH);
                 try (ResultSet rows = query.executeQuery()) {
                     while (rows.next()) pending.add(new FuelRecovery(rows.getString(1), UUID.fromString(rows.getString(2)),
                             rows.getString(3), new java.math.BigDecimal(rows.getString(4))));
