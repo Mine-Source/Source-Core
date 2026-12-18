@@ -15,6 +15,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.HandlerList;
 
 import java.math.BigDecimal;
@@ -165,7 +166,7 @@ public final class PortalsModule implements Module {
     private final class PortalListener implements Listener {
         @EventHandler(ignoreCancelled = true)
         public void onMove(PlayerMoveEvent event) {
-            if (!active || event.getTo() == null || portals.isEmpty()) return;
+            if (!active || event instanceof PlayerTeleportEvent || event.getTo() == null || portals.isEmpty()) return;
             Location from = event.getFrom(), to = event.getTo();
             if (from.getWorld() == null || to.getWorld() == null) return;
             if (from.getBlockX() == to.getBlockX() && from.getBlockY() == to.getBlockY()
