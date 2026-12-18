@@ -278,7 +278,7 @@ public final class SourceCoreCommand extends SimpleCommand {
                     if (failure != null) {
                         msg().error(sender, "errors.database");
                     } else if (found == null || found.isEmpty()) {
-                        msg().error(sender, "errors.player-not-found", Messenger.p("player", playerName));
+                        msg().error(sender, "commands.sourcecore.audit-player-not-found", Messenger.p("player", playerName));
                     } else {
                         showAudit(sender, found.get().uuid(), requested);
                     }
