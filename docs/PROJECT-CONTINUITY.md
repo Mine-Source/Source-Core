@@ -289,3 +289,14 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Comprehensive tests remain deferred by user instruction. Existing CI is not disabled or weakened; only investigate a compile or safety/data-integrity blocker before final QA.
 - Next programming action: implement currency registry and account initialization/import mapping against the complete Source-Economy schema, then migrate the actual economy module feature-by-feature without replacing its database.
 - No PRs merged; `main` unchanged.
+
+## Checkpoint 2026-12-18 — economy migration and bank module
+
+- PR #21 remains open Draft and unmerged. The economy and bank work is on `integration/unified-platform-foundation`; verify the live PR head before resuming. No changes to `main`.
+- Extended the shared economy API and ledger: currency registry, offline player lookup, multi-currency balances, one-time player start balances, audited set-balance, exact `/baltop`, player payments with fee/tax settlement and permission-based tax exemptions.
+- Added SQLite migrations 4-15 for currency metadata, tax rules, import accounting, exact leaderboard sort keys, pending-item/mailbox/item-operation state, analytics/alerts/notifications and namespaced schemas for all known legacy Economy domain tables.
+- Expanded the read-only legacy importer to copy the player directory, currencies, balances, journal, audit, taxes, pending delivery state, analytics and all known bank/market/auction/bazaar/trader/treasury/company/stock/pshop/vault/showcase tables. It fingerprints the source and does not alter or delete the old database. Imported domain data is preserved; corresponding runtime features are still pending unless explicitly listed below.
+- Added an internal Bank module and typed service registration: personal/shared accounts, owner/admin/member permissions, deposits, withdrawals, transfers to players or banks, statements, audited member changes, close-and-settle, and scheduled idempotent interest. Added localized bank GUI workflows and configurable menu layouts.
+- Economy commands currently implemented: balance (including offline targets), pay, baltop, and administrative give/take/set. Remaining Economy runtime domains include auctions, markets/shops, bazaar, traders, treasury, companies, stock exchange, player shops, showcases, vault, and full pending-mailbox workflows.
+- Comprehensive tests/simulations/load/soak certification remain deferred until all programming is complete, as requested. Existing CI is not disabled or weakened; investigate only a compile or critical data-safety blocker before final QA.
+- Next coding action: continue migrating the remaining Economy domains on the shared ledger and imported tables, then proceed through Warp, Admin, Chat, Cosmetics and Games. Do not merge PRs or modify `main`.
