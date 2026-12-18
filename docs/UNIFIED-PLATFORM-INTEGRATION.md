@@ -130,6 +130,19 @@ The integration branch now contains the first runtime primitives needed to migra
 
 This is a foundation, not yet the unified migration itself. Source-Economy, Source-Warp, Source-Admin, Source-Chat, Source-Cosmetics and Source-Games have not yet been moved into SourceCore, and no legacy data store has been migrated or deleted. The next implementation phase must define real service contracts and declare dependencies one domain at a time.
 
+
+## Optional PlaceholderAPI bridge
+
+The PAPI expansion is registered only when PlaceholderAPI is present. Placeholder requests read immutable snapshots; they do not query SQLite or touch mutable Bukkit state on the requesting thread.
+
+Available placeholders include:
+- `%sourcecore_tps%`, `%sourcecore_mspt%`, `%sourcecore_memory_percent%`
+- `%sourcecore_afk%`, `%sourcecore_idle_seconds%`, `%sourcecore_ping%`, `%sourcecore_playtime%`
+- `%sourcecore_god%`, `%sourcecore_language%`, `%sourcecore_sounds%`
+- `%sourcecore_minions_count%`, `%sourcecore_minions_active%`, `%sourcecore_minions_stored%`
+
+Minion placeholders are backed by a grouped SQLite summary refreshed asynchronously at a bounded interval and published as an immutable UUID-keyed cache. When the Minions module is disabled, those placeholders return no value rather than performing fallback database work.
+
 ## Rules for every migration PR
 
 - One domain or one shared foundation per PR.
