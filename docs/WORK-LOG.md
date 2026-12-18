@@ -833,3 +833,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - If a player-warp payment reaches the ledger but its owner earnings/visit update cannot be applied, the journal transitions to MANUAL_REVIEW rather than retrying invisibly forever.
 - Staff can inspect the journal and retry the explicit settle/refund decision after correcting the underlying player-warp record. The exactly-once stats marker prevents duplicate earnings if the accounting transaction committed before an interrupted response.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Currency-safe warp pricing and earnings
+
+- Added migration 51: server warp cost_currency, player warp price_currency/earnings_currency, and a normalized per-warp/per-currency owner earnings table.
+- Legacy warp prices and earnings are imported with the configured warps.yml currency identity. Changing the configured currency no longer silently reinterprets old prices or mixes different currencies in owner earnings.
+- /setwarp price and /pwarp price set both amount and currency after validating the economy registry's supported precision.
+- Paid server/player warp preparation revalidates both price and currency in the transaction before reserving funds.
+- Player-warp owner earnings are accumulated in sourcecore_warp_player_earnings by canonical warp ID and currency; the legacy aggregate is updated only when its recorded currency matches.
+- No builds/tests/simulations run.
