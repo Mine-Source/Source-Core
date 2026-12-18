@@ -298,6 +298,8 @@ general:
 homes:
   name-prompt: "home name"
   back-none: "<red>You do not have a previous location saved."
+  spawn-not-set: "<red>This world does not have a configured spawn point yet."
+  spawn-set: "<green>This world spawn point has been updated."
   created: "<green>Home <white><name></white> saved."
   deleted: "<green>Home <white><name></white> deleted."
   renamed: "<green>Home renamed to <white><name></white>."
