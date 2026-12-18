@@ -796,3 +796,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - PlaceholderAPI exposes sourcecore_cosmetics_* values from cached profiles. Chat color is applied using bounded legacy codes; chat filter normalizes formatting before policy checks.
 - Legacy importer reads SourceCosmetics and SourceChat catalogs/data within size/player/entry bounds, backs up cosmetics.yml, fingerprints catalog and player data, defers if supported owned IDs are missing, and never edits source files.
 - Still pending for cosmetics: particles/animations, arrow trails, glow, loadouts, serial/circulation limits, full catalog editor, and final validation. No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — cosmetics effects and importer safety
+
+- Cosmetics types now include glow, particle and arrowtrail in addition to prefix/tag/namecolor/chatcolor/joinmsg/quitmsg/jointitle.
+- Glow uses vanilla Player#setGlowing; cleanup only reverts glow SourceCore applied. Ambient particles and arrow/trident trails run through one bounded synchronous scheduler (max 24 particles/player update; max 4096 tracked projectiles, default 512) and never force-load chunks.
+- PlaceholderAPI adds cosmetics_glow, cosmetics_particle and cosmetics_arrowtrail. Catalog defaults and bilingual GUI categories are present.
+- Particle catalog values are restricted to Bukkit particle constants with no extra data; animation patterns are not implemented.
+- Legacy cosmetics player-data import now defers when the old config indicates name-derived identity (including auto on offline-mode), when a supported owned item is missing from catalog, or when player/ownership caps would truncate records. No marker is written for deferred imports; original YAML remains untouched.
+- No tests/builds/simulations run.
