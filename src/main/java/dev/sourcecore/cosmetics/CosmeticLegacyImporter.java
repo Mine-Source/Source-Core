@@ -126,6 +126,7 @@ final class CosmeticLegacyImporter {
                 .map(source -> source.path().toString()).sorted().collect(java.util.stream.Collectors.joining("|"));
         String fingerprint = fingerprint(sources);
         List<LegacyPlayer> players = new ArrayList<>();
+        int unresolvedCatalogEntries = 0;
         for (LegacyYaml source : sources) {
             ConfigurationSection section = source.yaml().getConfigurationSection("players");
             if (section == null) continue;
@@ -149,14 +150,21 @@ final class CosmeticLegacyImporter {
                     if (separator <= 0 || separator == rawKey.length() - 1) continue;
                     CosmeticService.Type type = parseType(rawKey.substring(0, separator));
                     String id = rawKey.substring(separator + 1).toLowerCase(Locale.ROOT);
-                    if (type != null && service.item(type, id) != null) ownedItems.add(new Owned(type, id));
+                    if (type != null) {
+                        if (service.item(type, id) != null) ownedItems.add(new Owned(type, id));
+                        else unresolvedCatalogEntries++;
+                    }
                 }
                 List<Owned> equippedItems = new ArrayList<>();
                 if (equipped != null) {
                     for (String rawType : equipped.getKeys(false)) {
                         CosmeticService.Type type = parseType(rawType);
                         String id = equipped.getString(rawType);
-                        if (type != null && id != null && service.item(type, id) != null) {
+                        if (type != null && id != null) {
+                            if (service.item(type, id) == null) {
+                                unresolvedCatalogEntries++;
+                                continue;
+                            }
                             Owned equippedItem = new Owned(type, id.toLowerCase(Locale.ROOT));
                             equippedItems.add(equippedItem);
                             // In the legacy plugin, zero-price items could be equipped without an explicit owned row.
@@ -171,6 +179,11 @@ final class CosmeticLegacyImporter {
             }
         }
 
+        if (unresolvedCatalogEntries > 0) {
+            plugin.getLogger().warning("Legacy cosmetics ownership import deferred: " + unresolvedCatalogEntries
+                    + " owned/equipped entries are missing from the imported catalog. Legacy YAML files remain untouched.");
+            return CompletableFuture.completedFuture(0);
+        }
         return plugin.database().supply(connection -> {
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT fingerprint FROM sourcecore_cosmetics_imports WHERE source_key=?")) {
