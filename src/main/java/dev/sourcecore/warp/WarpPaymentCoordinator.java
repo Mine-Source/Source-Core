@@ -233,7 +233,7 @@ public final class WarpPaymentCoordinator {
             List<Operation> operations = new ArrayList<>();
             List<String> corruptIds = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT operation_id,owner_uuid,warp_name,escrow_id,amount,currency,beneficiary_account,state "
+                    "SELECT operation_id,owner_uuid,warp_name,escrow_id,amount,currency,beneficiary_account,target_type,state "
                             + "FROM sourcecore_warp_payment_operations WHERE state IN "
                             + "('PREPARED','RESERVED','TELEPORTING','TELEPORTED','REFUND_PENDING') "
                             + "AND updated_at<=? ORDER BY created_at ASC LIMIT 500")) {
@@ -243,7 +243,7 @@ public final class WarpPaymentCoordinator {
                     try {
                         operations.add(new Operation(rows.getString(1), UUID.fromString(rows.getString(2)),
                                 rows.getString(3), rows.getString(4), new BigDecimal(rows.getString(5)),
-                                rows.getString(6), rows.getString(7), rows.getString(8)));
+                                rows.getString(6), rows.getString(7), rows.getString(8), rows.getString(9)));
                     } catch (RuntimeException corrupt) {
                         String corruptId = rows.getString(1);
                         if (corruptId != null && !corruptId.isBlank()) corruptIds.add(corruptId);
@@ -295,14 +295,14 @@ public final class WarpPaymentCoordinator {
     }
 
     public record PaymentReview(String operationId, String owner, String warp, String amount,
-                                String currency, String state, long updatedAt, String lastError) { }
+                                String currency, String targetType, String state, long updatedAt, String lastError) { }
 
     public CompletableFuture<List<PaymentReview>> manualReview(int requestedLimit) {
         int limit = Math.max(1, Math.min(50, requestedLimit));
         return plugin.database().supply(connection -> {
             List<PaymentReview> entries = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT operation_id,owner_uuid,warp_name,amount,currency,state,updated_at,last_error "
+                    "SELECT operation_id,owner_uuid,warp_name,amount,currency,target_type,state,updated_at,last_error "
                             + "FROM sourcecore_warp_payment_operations WHERE state='MANUAL_REVIEW' "
                             + "ORDER BY updated_at ASC LIMIT ?")) {
                 query.setInt(1, limit);
@@ -310,8 +310,8 @@ public final class WarpPaymentCoordinator {
                     while (rows.next()) {
                         try {
                             entries.add(new PaymentReview(rows.getString(1), rows.getString(2),
-                                    rows.getString(3), rows.getString(4), rows.getString(5),
-                                    rows.getString(6), rows.getLong(7), rows.getString(8)));
+                                    rows.getString(3), rows.getString(4), rows.getString(5), rows.getString(6),
+                                    rows.getString(7), rows.getLong(8), rows.getString(9)));
                         } catch (RuntimeException corrupt) {
                             plugin.getLogger().log(Level.SEVERE,
                                     "Corrupt paid-warp manual-review row; it remains preserved.", corrupt);
@@ -383,6 +383,7 @@ public final class WarpPaymentCoordinator {
     }
 
     private CompletableFuture<Void> applyPlayerWarpStats(Operation operation) {
+        if (!"PLAYER_WARP".equals(operation.targetType())) return CompletableFuture.completedFuture(null);
         String beneficiary = operation.beneficiary();
         if (beneficiary == null || !beneficiary.startsWith("player:")) {
             return CompletableFuture.completedFuture(null);
@@ -475,14 +476,14 @@ public final class WarpPaymentCoordinator {
     private CompletableFuture<Operation> find(String operationId) {
         return plugin.database().supply(connection -> {
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT operation_id,owner_uuid,warp_name,escrow_id,amount,currency,beneficiary_account,state "
+                    "SELECT operation_id,owner_uuid,warp_name,escrow_id,amount,currency,beneficiary_account,target_type,state "
                             + "FROM sourcecore_warp_payment_operations WHERE operation_id=?")) {
                 query.setString(1, operationId);
                 try (ResultSet row = query.executeQuery()) {
                     if (!row.next()) return null;
                     return new Operation(row.getString(1), UUID.fromString(row.getString(2)),
                             row.getString(3), row.getString(4), new BigDecimal(row.getString(5)),
-                            row.getString(6), row.getString(7), row.getString(8));
+                            row.getString(6), row.getString(7), row.getString(8), row.getString(9));
                 }
             }
         });
