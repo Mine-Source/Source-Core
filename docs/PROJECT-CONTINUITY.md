@@ -338,3 +338,13 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - The six legacy projects are not yet fully unified in SourceCore. Continue Economy first, then Warp, Admin, Chat, Cosmetics and Games; implement the SourceCore-native performance/entity/cleanup/exploit/limiter/minion systems as specified. Do not claim feature parity until each domain is genuinely implemented.
 - Latest vault work remains unbuilt and untested. No tests/builds were run for the escrow change; final QA remains deferred by user instruction.
 - Next coding step: migrate auction lifecycle against the audited legacy Source-Economy implementation, using the new escrow and mailbox contracts for bid reservation, outbid refunds, settlement and item delivery; then continue remaining Economy domains.
+
+
+## Checkpoint 2026-12-18 — auction-house read-side migration
+
+- Implemented the first safe runtime slice of the legacy Auction House on `integration/unified-platform-foundation`.
+- Existing namespaced tables are reused: `sourcecore_economy_auctions`, `sourcecore_economy_auction_bids`, and `sourcecore_economy_auction_favorites`. The legacy importer already copies the corresponding legacy tables into these namespaced tables; no schema duplication was added.
+- Added `AuctionService` for bounded active-listing queries, category filtering, lookup and transactional favorites. Added `AuctionModule` depending on `economy`, command `/ah` (list/view/favorite/favorites), module registration, default enablement and permission declaration.
+- This is deliberately read-only for money/items. Do **not** implement bid, buy-now, cancel, expiry settlement or item withdrawal as a direct sequence of independent calls. Next implementation must first add a durable auction-operation/saga journal and reconciliation that coordinates escrow state, auction row state and idempotent mailbox delivery across crashes/restarts. Legacy bid balances may exist in the old shared auction escrow account and need an explicit import/reconciliation policy before activating new bidding.
+- No build/tests/simulations were run per the implementation-first instruction. Keep all validation for the final QA phase; do not weaken workflows.
+- Current branch and PR head must be re-fetched from GitHub before further edits. PR #21 remains the working review target; do not merge or modify `main`.
