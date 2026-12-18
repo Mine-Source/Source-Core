@@ -148,6 +148,8 @@ public final class EconomyLedger implements EconomyService {
             String currencyId, BigDecimal amount, String operationId, String reason) {
         String from = account(fromAccount);
         String to = account(toAccount);
+        if (managedEscrowAccount(from) || managedEscrowAccount(to))
+            throw new IllegalArgumentException("Escrow accounts can only be moved through settle/refund.");
         if (from.equals(to)) throw new IllegalArgumentException("Source and destination accounts must differ.");
         if (SYSTEM_ACCOUNT.equals(from) || SYSTEM_ACCOUNT.equals(to))
             throw new IllegalArgumentException("The system mint/burn account is not available to direct transfers.");
@@ -159,7 +161,8 @@ public final class EconomyLedger implements EconomyService {
     public CompletableFuture<EconomyOperationResult> deposit(String accountId, String currencyId,
             BigDecimal amount, String operationId, String reason) {
         String target = account(accountId);
-        if (SYSTEM_ACCOUNT.equals(target)) throw new IllegalArgumentException("Invalid deposit account.");
+        if (SYSTEM_ACCOUNT.equals(target) || managedEscrowAccount(target))
+            throw new IllegalArgumentException("Invalid deposit account.");
         return apply(SYSTEM_ACCOUNT, target, currencies.require(currencyId), amount,
                 operation(operationId), reason(reason), "DEPOSIT");
     }
@@ -168,7 +171,8 @@ public final class EconomyLedger implements EconomyService {
     public CompletableFuture<EconomyOperationResult> withdraw(String accountId, String currencyId,
             BigDecimal amount, String operationId, String reason) {
         String source = account(accountId);
-        if (SYSTEM_ACCOUNT.equals(source)) throw new IllegalArgumentException("Invalid withdrawal account.");
+        if (SYSTEM_ACCOUNT.equals(source) || managedEscrowAccount(source))
+            throw new IllegalArgumentException("Invalid withdrawal account.");
         return apply(source, SYSTEM_ACCOUNT, currencies.require(currencyId), amount,
                 operation(operationId), reason(reason), "WITHDRAW");
     }
@@ -441,6 +445,8 @@ public final class EconomyLedger implements EconomyService {
     public CompletableFuture<EconomyOperationResult> setBalance(String accountId, String currencyId,
             BigDecimal rawTarget, String operationId, String actor, String rawReason) {
         String account = account(accountId);
+        if (managedEscrowAccount(account))
+            throw new IllegalArgumentException("Escrow balances cannot be changed directly.");
         CurrencyInfo currency = currencies.require(currencyId);
         if (rawTarget == null || rawTarget.signum() < 0) {
             throw new IllegalArgumentException("Target balance must be non-negative.");
@@ -705,6 +711,10 @@ public final class EconomyLedger implements EconomyService {
             statement.setLong(5, System.currentTimeMillis());
             statement.executeUpdate();
         }
+    }
+
+    private static boolean managedEscrowAccount(String account) {
+        return account.startsWith("escrow:");
     }
 
     private static String account(String value) {
