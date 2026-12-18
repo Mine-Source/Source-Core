@@ -1,3 +1,10 @@
+## 2026-12-17 Panama / 2026-12-18 UTC — MobStacking behavioral coverage review
+
+- Reviewed the full MobStacking merge path, recovery listener, and current Mineflayer load fixture on PR #20 head d404d401e8de530d095ac36b443ebf354bb1b417.
+- Confirmed the current fixture proves two nearby cows can merge and reports merge/member counters. It does not yet prove max-stack splitting, merge-event cancellation, reward conservation (drops and XP), third-party drop mutation, module disable/re-enable recovery, or chunk-unload behavior.
+- The recovery listener snapshots the death event's drop list after listener dispatch by scheduling reward creation for the next tick, and caps generated XP at 1,000,000 per stack death. These are code-path observations, not behavioral proof.
+- No speculative patch was applied. Next required work is to add isolated behavioral assertions for those edge cases and rerun the exact PR #20 head; its currently observed build is green but does not close these coverage gaps.
+
 ## 2026-12-17 — Adaptive performance budget and QA runner correction
 
 - Implemented PerformanceBudget in PR #21: NORMAL/DEGRADED/CRITICAL tiers, configurable thresholds, sustained-sample transitions, minimum tier duration and per-signal recovery hysteresis. It scales only SourceCore-owned background work; it does not alter gameplay or delete entities.
