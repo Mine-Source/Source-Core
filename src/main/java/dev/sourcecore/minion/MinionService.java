@@ -41,7 +41,7 @@ public final class MinionService {
 
     public record Minion(String id, UUID owner, String world, int x, int y, int z, Type type,
                          int level, int intervalSeconds, int amountPerCycle, long lastProcessedCycle,
-                         boolean enabled, long createdAt) { }
+                         boolean enabled, long createdAt, long nextCycleAt) { }
 
     private static final int MAX_BATCH = 100;
     private final SourceCorePlugin plugin;
@@ -124,8 +124,8 @@ public final class MinionService {
                         }
                         try (PreparedStatement insert = connection.prepareStatement(
                                 "INSERT INTO sourcecore_minions(id,owner,world,x,y,z,type,level,interval_seconds,resource,"
-                                        + "amount_per_cycle,last_processed_cycle,enabled,created_at,updated_at)"
-                                        + " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)")) {
+                                        + "amount_per_cycle,last_processed_cycle,enabled,created_at,updated_at,next_cycle_at)"
+                                        + " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)")) {
                             insert.setString(1, id);
                             insert.setString(2, ownerId.toString());
                             insert.setString(3, worldId);
@@ -140,6 +140,7 @@ public final class MinionService {
                             insert.setLong(12, 0);
                             insert.setLong(13, now);
                             insert.setLong(14, now);
+                            insert.setLong(15, now + interval * 1000L);
                             insert.executeUpdate();
                         }
                         try (PreparedStatement update = connection.prepareStatement(
@@ -149,7 +150,7 @@ public final class MinionService {
                             update.setString(2, purchaseId);
                             if (update.executeUpdate() != 1) throw new SQLException("Minion purchase journal changed unexpectedly.");
                         }
-                        return new Minion(id, ownerId, worldId, x, y, z, type, 1, interval, amount, 0, true, now);
+                        return new Minion(id, ownerId, worldId, x, y, z, type, 1, interval, amount, 0, true, now, now + interval * 1000L);
                     }).handle((minion, failure) -> {
                         if (failure != null) {
                             return refundPurchase(purchaseId, escrowId, failure).thenCompose(ignoredRefund ->
@@ -212,7 +213,7 @@ public final class MinionService {
             List<Minion> result = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT id,owner,world,x,y,z,type,level,interval_seconds,amount_per_cycle,"
-                            + "last_processed_cycle,enabled,created_at FROM sourcecore_minions "
+                            + "last_processed_cycle,enabled,created_at,next_cycle_at FROM sourcecore_minions "
                             + "WHERE owner=? ORDER BY created_at DESC LIMIT 100")) {
                 query.setString(1, owner.toString());
                 try (ResultSet rows = query.executeQuery()) {
@@ -311,7 +312,7 @@ public final class MinionService {
         return plugin.database().transaction(connection -> {
             try (PreparedStatement update = connection.prepareStatement(
                     "UPDATE sourcecore_minions SET enabled=?,updated_at=?,"
-                            + "created_at=CASE WHEN ?=1 THEN ?-(last_processed_cycle*interval_seconds*1000) ELSE created_at END "
+                            + "next_cycle_at=CASE WHEN ?=1 THEN ?+(interval_seconds*1000) ELSE next_cycle_at END "
                             + "WHERE id=? AND owner=?")) {
                 long now = System.currentTimeMillis();
                 update.setInt(1, enabled ? 1 : 0);
@@ -358,12 +359,10 @@ public final class MinionService {
                 try (ResultSet rows = query.executeQuery()) {
                     while (rows.next()) {
                         Minion minion = map(rows);
-                        long elapsed = Math.max(0, now - minion.createdAt());
-                        long dueCycle = elapsed / (minion.intervalSeconds() * 1000L);
-                        long offlineCap = Math.max(1, plugin.configs().get("minions.yml")
-                                .getLong("production.max-catchup-cycles", 288));
-                        long capped = Math.min(dueCycle, minion.lastProcessedCycle() + offlineCap);
-                        if (capped > minion.lastProcessedCycle()) result.add(minion);
+                        long offlineCap = Math.max(1, Math.min(10_000, plugin.configs().get("minions.yml")
+                                .getLong("production.max-catchup-cycles", 288)));
+                        if (minion.nextCycleAt() > 0 && minion.nextCycleAt() <= now
+                                && offlineCap > 0) result.add(minion);
                     }
                 }
             }
@@ -373,13 +372,16 @@ public final class MinionService {
 
     private CompletableFuture<Integer> processDue(Minion minion) {
         long now = System.currentTimeMillis();
-        long due = Math.max(0, now - minion.createdAt()) / (minion.intervalSeconds() * 1000L);
-        long cap = Math.max(1, plugin.configs().get("minions.yml").getLong("production.max-catchup-cycles", 288));
+        long intervalMillis = minion.intervalSeconds() * 1000L;
+        long dueCycles = 1L + Math.max(0L, now - minion.nextCycleAt()) / intervalMillis;
+        long cap = Math.max(1, Math.min(10_000, plugin.configs().get("minions.yml")
+                .getLong("production.max-catchup-cycles", 288)));
         long perPass = Math.max(1, Math.min(24, plugin.configs().get("minions.yml")
                 .getLong("production.max-cycles-per-pass", 4)));
-        long target = Math.min(due, minion.lastProcessedCycle() + Math.min(cap, perPass));
-        if (target <= minion.lastProcessedCycle()) return CompletableFuture.completedFuture(0);
-        return processCycle(minion, minion.lastProcessedCycle() + 1, target);
+        long cycles = Math.min(dueCycles, Math.min(cap, perPass));
+        if (cycles <= 0) return CompletableFuture.completedFuture(0);
+        return processCycle(minion, minion.lastProcessedCycle() + 1,
+                minion.lastProcessedCycle() + cycles);
     }
 
     private CompletableFuture<Integer> processCycle(Minion minion, long cycle, long target) {
@@ -409,12 +411,13 @@ public final class MinionService {
                 mark.executeUpdate();
             }
             try (PreparedStatement update = connection.prepareStatement(
-                    "UPDATE sourcecore_minions SET last_processed_cycle=?,updated_at=? "
+                    "UPDATE sourcecore_minions SET last_processed_cycle=?,next_cycle_at=next_cycle_at+?,updated_at=? "
                             + "WHERE id=? AND last_processed_cycle=? AND enabled=1")) {
                 update.setLong(1, cycle);
-                update.setLong(2, System.currentTimeMillis());
-                update.setString(3, minion.id());
-                update.setLong(4, cycle - 1);
+                update.setLong(2, minion.intervalSeconds() * 1000L);
+                update.setLong(3, System.currentTimeMillis());
+                update.setString(4, minion.id());
+                update.setLong(5, cycle - 1);
                 update.executeUpdate();
             }
             return null;
@@ -487,13 +490,13 @@ public final class MinionService {
         return plugin.database().supply(connection -> {
             List<MinionCycle> pending = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT o.operation_id,o.minion_id,o.cycle,m.owner,m.type,m.amount_per_cycle "
+                    "SELECT o.operation_id,o.minion_id,o.cycle,m.owner,m.type,m.amount_per_cycle,m.interval_seconds "
                             + "FROM sourcecore_minion_operations o JOIN sourcecore_minions m ON m.id=o.minion_id "
                             + "WHERE o.state='PREPARED' ORDER BY o.created_at ASC LIMIT ?")) {
                 query.setInt(1, MAX_BATCH);
                 try (ResultSet rows = query.executeQuery()) {
                     while (rows.next()) pending.add(new MinionCycle(rows.getString(1), rows.getString(2), rows.getLong(3),
-                            UUID.fromString(rows.getString(4)), Type.parse(rows.getString(5)), rows.getInt(6)));
+                            UUID.fromString(rows.getString(4)), Type.parse(rows.getString(5)), rows.getInt(6), rows.getInt(7)));
                 }
             }
             return pending;
@@ -516,10 +519,11 @@ public final class MinionService {
                                 }
                                 try (PreparedStatement advance = connection.prepareStatement(
                                         "UPDATE sourcecore_minions SET last_processed_cycle=MAX(last_processed_cycle,?),"
-                                                + "updated_at=? WHERE id=?")) {
+                                                + "next_cycle_at=next_cycle_at+?,updated_at=? WHERE id=?")) {
                                     advance.setLong(1, cycle.cycle());
-                                    advance.setLong(2, System.currentTimeMillis());
-                                    advance.setString(3, cycle.minionId());
+                                    advance.setLong(2, cycle.intervalSeconds() * 1000L);
+                                    advance.setLong(3, System.currentTimeMillis());
+                                    advance.setString(4, cycle.minionId());
                                     advance.executeUpdate();
                                 }
                                 return null;
@@ -558,9 +562,9 @@ public final class MinionService {
         return new Minion(row.getString(1), UUID.fromString(row.getString(2)), row.getString(3),
                 row.getInt(4), row.getInt(5), row.getInt(6), Type.valueOf(row.getString(7)),
                 row.getInt(8), row.getInt(9), row.getInt(10), row.getLong(11),
-                row.getInt(12) == 1, row.getLong(13));
+                row.getInt(12) == 1, row.getLong(13), row.getLong(14));
     }
 
-    private record MinionCycle(String operationId, String minionId, long cycle, UUID owner, Type type, int amount) { }
+    private record MinionCycle(String operationId, String minionId, long cycle, UUID owner, Type type, int amount, int intervalSeconds) { }
     private record Purchase(String purchaseId, String escrowId, String state) { }
 }
