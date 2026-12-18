@@ -269,7 +269,7 @@ public final class WarpLegacyImporter {
             }
             return importedRows;
         }).join();
-        plugin.getLogger().info("Imported " + imported + " SourceWarp home(s) into SourceCore. "
+        plugin.getLogger().info("Imported " + imported + " SourceWarp home/spawn record(s) into SourceCore. "
                 + "The legacy database was opened read-only and left unchanged.");
     }
 
