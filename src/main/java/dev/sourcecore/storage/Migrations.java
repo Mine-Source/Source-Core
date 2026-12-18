@@ -291,7 +291,12 @@ public final class Migrations {
                             + "type TEXT NOT NULL,currency TEXT NOT NULL,amount TEXT NOT NULL,escrow_id TEXT NOT NULL UNIQUE,"
                             + "state TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,last_error TEXT)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_minion_purchases_recovery "
-                            + "ON sourcecore_minion_purchases(state,created_at)"))
+                            + "ON sourcecore_minion_purchases(state,created_at)")),
+            new Migration(21, List.of(
+                    "DROP INDEX IF EXISTS idx_sourcecore_economy_auction_one_pending_op",
+                    "CREATE UNIQUE INDEX idx_sourcecore_economy_auction_one_pending_op "
+                            + "ON sourcecore_economy_auction_operations(auction_id) "
+                            + "WHERE state IN ('PREPARED','FUNDS_RESERVED','APPLIED','DELIVERY_PENDING','REFUND_PENDING','MANUAL_REVIEW')"))
     );
 
     private Migrations() {
