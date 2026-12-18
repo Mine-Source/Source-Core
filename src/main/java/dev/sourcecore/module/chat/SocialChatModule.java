@@ -360,6 +360,14 @@ public final class SocialChatModule implements Module, Listener {
                             if (rows.next()) return -3L;
                         }
                     }
+                    try (PreparedStatement senderCount = connection.prepareStatement(
+                            "SELECT COUNT(*) FROM sourcecore_chat_mail WHERE sender_uuid=? AND created_at>=?")) {
+                        senderCount.setString(1, senderId.toString());
+                        senderCount.setLong(2, now - 86_400_000L);
+                        try (ResultSet rows = senderCount.executeQuery()) {
+                            if (rows.next() && rows.getInt(1) >= 100) return -4L;
+                        }
+                    }
                     try (PreparedStatement count = connection.prepareStatement(
                             "SELECT COUNT(*) FROM sourcecore_chat_mail WHERE recipient_uuid=? "
                                     + "AND deleted_by_recipient=0 AND read_at IS NULL")) {
@@ -389,6 +397,7 @@ public final class SocialChatModule implements Module, Listener {
                 else if (result == null || result.id() == -1L) sender.sendMessage(Component.text("No se encontró ese jugador en el historial del servidor.", NamedTextColor.RED));
                 else if (result.id() == -2L) sender.sendMessage(Component.text("El destinatario tiene 100 mensajes sin leer.", NamedTextColor.RED));
                 else if (result.id() == -3L) sender.sendMessage(Component.text("Ese jugador no acepta tu correo.", NamedTextColor.RED));
+                else if (result.id() == -4L) sender.sendMessage(Component.text("Has alcanzado el límite de 100 correos enviados en 24 horas.", NamedTextColor.RED));
                 else {
                     sender.sendMessage(Component.text("Correo #" + result.id() + " enviado.", NamedTextColor.GREEN));
                     Player recipient = result.recipientId() == null ? null : Bukkit.getPlayer(result.recipientId());
