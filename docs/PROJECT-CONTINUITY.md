@@ -779,3 +779,9 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Code head before this checkpoint: 30fc3e41e9b110db213374fca895d6be679beaba.
 - PlayerFreezeModule now blocks positional movement down to sub-block precision (view rotation remains allowed), inventory opening and hotbar switching. Existing event-driven restrictions remain.
 - No build/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — offline audit lookup
+
+- Code head before this checkpoint: b10239e4c26fa373db8283da660df702b06685e9.
+- /sourcecore audit player <name-or-uuid> [amount] supports online/offline actors via the persistent player directory or direct UUID. Lookup and history query are asynchronous; display remains bounded to 100 rows.
+- Added bilingual not-found text. No tests/builds/simulations run.
