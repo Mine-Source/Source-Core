@@ -84,16 +84,16 @@ public final class ReportModule implements Module {
             cooldowns.put(reporter.getUniqueId(), now);
             Location location = target.getLocation();
             UUID reporterId = reporter.getUniqueId();
-            String reporterName = reporter.getName();
+            String reporterName = reporterName;
             UUID targetId = target.getUniqueId();
-            String targetName = target.getName();
-            String worldName = location.getWorld().getName();
+            String targetName = targetName;
+            String worldName = worldName;
             String description = "Ubicación al reportar: " + worldName + " "
                     + location.getBlockX() + " " + location.getBlockY() + " " + location.getBlockZ();
             plugin.database().transaction(connection -> {
                 try (PreparedStatement count = connection.prepareStatement(
                         "SELECT COUNT(*) FROM sourcecore_reports WHERE reporter_uuid=? AND status IN ('OPEN','IN_REVIEW')")) {
-                    count.setString(1, reporter.getUniqueId().toString());
+                    count.setString(1, reporterId.toString());
                     try (ResultSet rows = count.executeQuery()) {
                         if (rows.next() && rows.getInt(1) >= 3) return -1L;
                     }
@@ -101,8 +101,8 @@ public final class ReportModule implements Module {
                 try (PreparedStatement duplicate = connection.prepareStatement(
                         "SELECT id FROM sourcecore_reports WHERE reporter_uuid=? AND target_uuid=? "
                                 + "AND status IN ('OPEN','IN_REVIEW') LIMIT 1")) {
-                    duplicate.setString(1, reporter.getUniqueId().toString());
-                    duplicate.setString(2, target.getUniqueId().toString());
+                    duplicate.setString(1, reporterId.toString());
+                    duplicate.setString(2, targetId.toString());
                     try (ResultSet rows = duplicate.executeQuery()) {
                         if (rows.next()) return -2L;
                     }
@@ -111,10 +111,10 @@ public final class ReportModule implements Module {
                         "INSERT INTO sourcecore_reports(reporter_uuid,reporter_name,target_uuid,target_name,reason,description,"
                                 + "status,world,x,y,z,created_at,updated_at) VALUES(?,?,?,?,?,?,'OPEN',?,?,?,?,?,?)",
                         java.sql.Statement.RETURN_GENERATED_KEYS)) {
-                    insert.setString(1, reporter.getUniqueId().toString());
-                    insert.setString(2, reporter.getName());
-                    insert.setString(3, target.getUniqueId().toString());
-                    insert.setString(4, target.getName());
+                    insert.setString(1, reporterId.toString());
+                    insert.setString(2, reporterName);
+                    insert.setString(3, targetId.toString());
+                    insert.setString(4, targetName);
                     insert.setString(5, reason);
                     insert.setString(6, description);
                     insert.setString(7, worldName);
@@ -146,12 +146,12 @@ public final class ReportModule implements Module {
                 if (reporter.isOnline()) reporter.sendMessage(Component.text("Reporte #" + id + " enviado. El equipo lo revisará.", NamedTextColor.GREEN));
                 for (Player staff : Bukkit.getOnlinePlayers()) {
                     if (staff.hasPermission("sourcecore.reports.manage")) {
-                        staff.sendMessage(Component.text("[Reporte #" + id + "] " + reporter.getName()
-                                + " reportó a " + target.getName() + ": " + reason, NamedTextColor.GOLD));
+                        staff.sendMessage(Component.text("[Reporte #" + id + "] " + reporterName
+                                + " reportó a " + targetName + ": " + reason, NamedTextColor.GOLD));
                     }
                 }
-                if (plugin.audit() != null) plugin.audit().record(reporter.getUniqueId(), reporter.getName(),
-                        "report.create", target.getUniqueId().toString(), "SUCCESS", "#" + id + " " + reason);
+                if (plugin.audit() != null) plugin.audit().record(reporter.getUniqueId(), reporterName,
+                        "report.create", targetId.toString(), "SUCCESS", "#" + id + " " + reason);
             }));
         }
 
