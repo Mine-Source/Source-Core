@@ -31,7 +31,7 @@ import java.util.logging.Level;
  * Domain tables not yet migrated are inventoried and deliberately left in the untouched legacy file.
  */
 public final class EconomyLegacyImporter {
-    private static final Set<String> CORE_TABLES = Set.of("currencies", "balances", "transactions", "audit", "players", "tax_brackets", "tax_exemptions", "meta");
+    private static final Set<String> CORE_TABLES = Set.of("currencies", "balances", "transactions", "audit", "players", "tax_brackets", "tax_exemptions", "pending_items", "mailbox_receipts", "item_operations", "analytics", "alerts", "notifications", "meta");
     private static final String SOURCE_KEY_PREFIX = "legacy-economy:";
 
     private EconomyLegacyImporter() {
@@ -82,11 +82,18 @@ public final class EconomyLegacyImporter {
                 int auditCount = importAudit(legacy, destination);
                 int taxBracketCount = importTaxBrackets(legacy, destination);
                 int taxExemptionCount = importTaxExemptions(legacy, destination);
+                int pendingCount = importPendingItems(legacy, destination);
+                int receiptCount = importMailboxReceipts(legacy, destination);
+                int itemOperationCount = importItemOperations(legacy, destination);
+                int analyticsCount = importAnalytics(legacy, destination);
+                int alertCount = importAlerts(legacy, destination);
+                int notificationCount = importNotifications(legacy, destination);
                 inventoryRemainingTables(legacy, destination);
                 try (PreparedStatement marker = destination.prepareStatement(
                         "INSERT INTO sourcecore_economy_imports"
-                                + "(source_key,fingerprint,imported_at,currencies,balances,transactions,audit_rows,players,tax_brackets,tax_exemptions)"
-                                + " VALUES(?,?,?,?,?,?,?,?,?,?)")) {
+                                + "(source_key,fingerprint,imported_at,currencies,balances,transactions,audit_rows,players,tax_brackets,tax_exemptions,"
+                                + "pending_items,mailbox_receipts,item_operations,analytics,alerts,notifications)"
+                                + " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
                     marker.setString(1, sourceKey);
                     marker.setString(2, fingerprint);
                     marker.setLong(3, System.currentTimeMillis());
@@ -97,16 +104,24 @@ public final class EconomyLegacyImporter {
                     marker.setInt(8, playerCount);
                     marker.setInt(9, taxBracketCount);
                     marker.setInt(10, taxExemptionCount);
+                    marker.setInt(11, pendingCount);
+                    marker.setInt(12, receiptCount);
+                    marker.setInt(13, itemOperationCount);
+                    marker.setInt(14, analyticsCount);
+                    marker.setInt(15, alertCount);
+                    marker.setInt(16, notificationCount);
                     marker.executeUpdate();
                 }
                 return new Counts(currencyCount, playerCount, balanceCount, transactionCount,
-                        auditCount, taxBracketCount, taxExemptionCount);
+                        auditCount, taxBracketCount, taxExemptionCount, pendingCount, receiptCount,
+                        itemOperationCount, analyticsCount, alertCount, notificationCount);
             }).join();
             legacy.rollback();
             plugin.getLogger().info("Importación inicial de Source-Economy completada: "
                     + counts.currencies() + " monedas, " + counts.balances() + " saldos, "
                     + counts.transactions() + " transacciones, " + counts.auditRows() + " registros de auditoría, "
-                    + counts.players() + " perfiles y " + counts.taxBrackets() + " tramos fiscales.");
+                    + counts.players() + " perfiles, " + counts.taxBrackets() + " tramos fiscales, "
+                    + counts.pendingItems() + " entregas pendientes y " + counts.itemOperations() + " operaciones de objetos.");
             plugin.getLogger().warning("Los datos de mercados, subastas, bancos, empresas, bolsa, tesorería, tiendas, "
                     + "buzón y demás módulos siguen intactos en la base antigua y quedan inventariados para su migración por dominio.");
         } catch (java.util.concurrent.CompletionException ex) {
@@ -162,7 +177,8 @@ public final class EconomyLegacyImporter {
                 throw new SQLException("Legacy Source-Economy database failed PRAGMA integrity_check.");
             }
         }
-        for (String table : Set.of("currencies", "balances", "transactions", "audit", "players", "tax_brackets", "tax_exemptions")) {
+        for (String table : Set.of("currencies", "balances", "transactions", "audit", "players", "tax_brackets", "tax_exemptions",
+                "pending_items", "mailbox_receipts", "item_operations", "analytics", "alerts", "notifications")) {
             if (!tableExists(legacy, table)) {
                 throw new SQLException("Legacy Source-Economy database is missing required table: " + table);
             }
@@ -392,6 +408,144 @@ public final class EconomyLegacyImporter {
         return count;
     }
 
+    private static int importPendingItems(Connection legacy, Connection destination) throws SQLException {
+        int count = 0;
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery(
+                     "SELECT id,owner,item_data,amount,source,ts,delivery_key,claim_token,claim_amount,claim_baseline,claimed_at "
+                             + "FROM pending_items ORDER BY id");
+             PreparedStatement insert = destination.prepareStatement(
+                     "INSERT INTO sourcecore_economy_pending_items"
+                             + "(id,owner,item_data,amount,source,ts,delivery_key,claim_token,claim_amount,claim_baseline,claimed_at)"
+                             + " VALUES(?,?,?,?,?,?,?,?,?,?,?)")) {
+            while (rows.next()) {
+                insert.setLong(1, rows.getLong("id"));
+                insert.setString(2, rows.getString("owner"));
+                insert.setString(3, rows.getString("item_data"));
+                insert.setInt(4, rows.getInt("amount"));
+                insert.setString(5, rows.getString("source"));
+                insert.setLong(6, rows.getLong("ts"));
+                insert.setString(7, rows.getString("delivery_key"));
+                insert.setString(8, rows.getString("claim_token"));
+                insert.setInt(9, rows.getInt("claim_amount"));
+                insert.setInt(10, rows.getInt("claim_baseline"));
+                insert.setLong(11, rows.getLong("claimed_at"));
+                insert.executeUpdate();
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static int importMailboxReceipts(Connection legacy, Connection destination) throws SQLException {
+        int count = 0;
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery(
+                     "SELECT operation_id,owner,payload_hash,amount,source,created FROM mailbox_receipts ORDER BY operation_id");
+             PreparedStatement insert = destination.prepareStatement(
+                     "INSERT INTO sourcecore_economy_mailbox_receipts(operation_id,owner,payload_hash,amount,source,created)"
+                             + " VALUES(?,?,?,?,?,?)")) {
+            while (rows.next()) {
+                insert.setString(1, rows.getString("operation_id"));
+                insert.setString(2, rows.getString("owner"));
+                insert.setString(3, rows.getString("payload_hash"));
+                insert.setInt(4, rows.getInt("amount"));
+                insert.setString(5, rows.getString("source"));
+                insert.setLong(6, rows.getLong("created"));
+                insert.executeUpdate();
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static int importItemOperations(Connection legacy, Connection destination) throws SQLException {
+        int count = 0;
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery(
+                     "SELECT operation_id,owner,payload_hash,amount,baseline,source,state,created "
+                             + "FROM item_operations ORDER BY operation_id");
+             PreparedStatement insert = destination.prepareStatement(
+                     "INSERT INTO sourcecore_economy_item_operations"
+                             + "(operation_id,owner,payload_hash,amount,baseline,source,state,created) VALUES(?,?,?,?,?,?,?,?)")) {
+            while (rows.next()) {
+                insert.setString(1, rows.getString("operation_id"));
+                insert.setString(2, rows.getString("owner"));
+                insert.setString(3, rows.getString("payload_hash"));
+                insert.setInt(4, rows.getInt("amount"));
+                insert.setInt(5, rows.getInt("baseline"));
+                insert.setString(6, rows.getString("source"));
+                insert.setString(7, rows.getString("state"));
+                insert.setLong(8, rows.getLong("created"));
+                insert.executeUpdate();
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static int importAnalytics(Connection legacy, Connection destination) throws SQLException {
+        int count = 0;
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery(
+                     "SELECT ts,currency,supply,players,banks,companies,treasury,escrow,tx_count,tx_volume,accounts "
+                             + "FROM analytics ORDER BY ts,currency");
+             PreparedStatement insert = destination.prepareStatement(
+                     "INSERT INTO sourcecore_economy_analytics"
+                             + "(ts,currency,supply,players,banks,companies,treasury,escrow,tx_count,tx_volume,accounts)"
+                             + " VALUES(?,?,?,?,?,?,?,?,?,?,?)")) {
+            while (rows.next()) {
+                for (int i = 1; i <= 11; i++) {
+                    Object value = rows.getObject(i);
+                    if (value == null) insert.setObject(i, null);
+                    else insert.setObject(i, value);
+                }
+                insert.executeUpdate();
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static int importAlerts(Connection legacy, Connection destination) throws SQLException {
+        int count = 0;
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery("SELECT id,ts,level,kind,message,ack FROM alerts ORDER BY id");
+             PreparedStatement insert = destination.prepareStatement(
+                     "INSERT INTO sourcecore_economy_alerts(id,ts,level,kind,message,ack) VALUES(?,?,?,?,?,?)")) {
+            while (rows.next()) {
+                insert.setLong(1, rows.getLong("id"));
+                insert.setLong(2, rows.getLong("ts"));
+                insert.setString(3, rows.getString("level"));
+                insert.setString(4, rows.getString("kind"));
+                insert.setString(5, rows.getString("message"));
+                insert.setInt(6, rows.getInt("ack"));
+                insert.executeUpdate();
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static int importNotifications(Connection legacy, Connection destination) throws SQLException {
+        int count = 0;
+        try (Statement query = legacy.createStatement();
+             ResultSet rows = query.executeQuery("SELECT id,uuid,ts,key,args FROM notifications ORDER BY id");
+             PreparedStatement insert = destination.prepareStatement(
+                     "INSERT INTO sourcecore_economy_notifications(id,uuid,ts,key,args) VALUES(?,?,?,?,?)")) {
+            while (rows.next()) {
+                insert.setLong(1, rows.getLong("id"));
+                insert.setString(2, rows.getString("uuid"));
+                insert.setLong(3, rows.getLong("ts"));
+                insert.setString(4, rows.getString("key"));
+                insert.setString(5, rows.getString("args"));
+                insert.executeUpdate();
+                count++;
+            }
+        }
+        return count;
+    }
+
     private static void inventoryRemainingTables(Connection legacy, Connection destination) throws SQLException {
         try (Statement query = legacy.createStatement();
              ResultSet tables = query.executeQuery(
@@ -484,6 +638,12 @@ public final class EconomyLegacyImporter {
             digestQuery(digest, legacy, "SELECT owner_type,owner_id,currency,amount FROM balances ORDER BY owner_type,owner_id,currency");
             digestQuery(digest, legacy, "SELECT id,ts,type,from_type,from_id,to_type,to_id,currency,amount,fee,tax,note FROM transactions ORDER BY id");
             digestQuery(digest, legacy, "SELECT id,ts,actor,action,target,detail FROM audit ORDER BY id");
+            digestQuery(digest, legacy, "SELECT id,owner,item_data,amount,source,ts,delivery_key,claim_token,claim_amount,claim_baseline,claimed_at FROM pending_items ORDER BY id");
+            digestQuery(digest, legacy, "SELECT operation_id,owner,payload_hash,amount,source,created FROM mailbox_receipts ORDER BY operation_id");
+            digestQuery(digest, legacy, "SELECT operation_id,owner,payload_hash,amount,baseline,source,state,created FROM item_operations ORDER BY operation_id");
+            digestQuery(digest, legacy, "SELECT ts,currency,supply,players,banks,companies,treasury,escrow,tx_count,tx_volume,accounts FROM analytics ORDER BY ts,currency");
+            digestQuery(digest, legacy, "SELECT id,ts,level,kind,message,ack FROM alerts ORDER BY id");
+            digestQuery(digest, legacy, "SELECT id,uuid,ts,key,args FROM notifications ORDER BY id");
             return HexFormat.of().formatHex(digest.digest());
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException("SHA-256 is not available.", impossible);
@@ -530,6 +690,7 @@ public final class EconomyLegacyImporter {
     }
 
     private record Counts(int currencies, int players, int balances, int transactions, int auditRows,
-                          int taxBrackets, int taxExemptions) {
+                          int taxBrackets, int taxExemptions, int pendingItems, int mailboxReceipts,
+                          int itemOperations, int analytics, int alerts, int notifications) {
     }
 }
