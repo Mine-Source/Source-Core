@@ -131,8 +131,12 @@ public final class PlayerNotesModule implements Module {
                                     + "WHERE target_uuid=? ORDER BY created_at DESC,id DESC LIMIT 50")) {
                         query.setString(1, targetId.toString());
                         try (ResultSet rows = query.executeQuery()) {
-                            while (rows.next()) notes.add("#" + rows.getLong(1) + " " + rows.getString(2)
-                                    + " (" + java.time.Instant.ofEpochMilli(rows.getLong(4)) + "): " + rows.getString(3));
+                            while (rows.next()) {
+                                String body = rows.getString(3);
+                                if (body.length() > 240) body = body.substring(0, 240) + "…";
+                                notes.add("#" + rows.getLong(1) + " " + rows.getString(2)
+                                        + " (" + java.time.Instant.ofEpochMilli(rows.getLong(4)) + "): " + body);
+                            }
                         }
                     }
                     return List.copyOf(notes);
