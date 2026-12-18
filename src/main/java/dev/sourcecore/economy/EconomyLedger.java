@@ -62,6 +62,34 @@ public final class EconomyLedger implements EconomyService {
     }
 
     @Override
+    public CompletableFuture<Void> initializePlayer(UUID playerId) {
+        if (playerId == null) throw new IllegalArgumentException("Player UUID cannot be null.");
+        String account = EconomyAccounts.player(playerId);
+        return database.transaction(connection -> {
+            for (CurrencyInfo currency : currencies.all()) {
+                try (PreparedStatement exists = connection.prepareStatement(
+                        "SELECT 1 FROM sourcecore_economy_accounts WHERE account_id=? AND currency_id=?")) {
+                    exists.setString(1, account);
+                    exists.setString(2, currency.id());
+                    try (ResultSet result = exists.executeQuery()) {
+                        if (result.next()) continue;
+                    }
+                }
+                BigDecimal start = currency.startBalance().setScale(currency.decimals(), RoundingMode.HALF_UP)
+                        .stripTrailingZeros();
+                if (start.signum() > 0) {
+                    String operationId = "start:" + playerId + ":" + currency.id();
+                    applyInTransaction(connection, SYSTEM_ACCOUNT, account, currency, start,
+                            operationId, "player-start-balance", "START", BigDecimal.ZERO, BigDecimal.ZERO);
+                } else {
+                    writeBalance(connection, account, currency.id(), BigDecimal.ZERO);
+                }
+            }
+            return null;
+        });
+    }
+
+    @Override
     public CompletableFuture<BigDecimal> balance(String accountId, String currencyId) {
         String account = account(accountId);
         String currency = currencies.require(currencyId).id();
@@ -370,16 +398,16 @@ public final class EconomyLedger implements EconomyService {
 
         return database.transaction(connection -> {
             try (PreparedStatement existing = connection.prepareStatement(
-                    "SELECT to_account,currency_id,reason,operation_type,target_balance "
+                    "SELECT from_account,to_account,currency_id,reason,operation_type,target_balance "
                             + "FROM sourcecore_economy_transactions WHERE operation_id=?")) {
                 existing.setString(1, opId);
                 try (ResultSet result = existing.executeQuery()) {
                     if (result.next()) {
-                        String priorTarget = result.getString(5);
-                        boolean same = account.equals(result.getString(1))
-                                && currency.id().equals(result.getString(2))
-                                && transactionReason.equals(result.getString(3))
-                                && "SET".equals(result.getString(4))
+                        String priorTarget = result.getString(6);
+                        boolean same = (account.equals(result.getString(1)) || account.equals(result.getString(2)))
+                                && currency.id().equals(result.getString(3))
+                                && transactionReason.equals(result.getString(4))
+                                && "SET".equals(result.getString(5))
                                 && priorTarget != null
                                 && target.compareTo(new BigDecimal(priorTarget)) == 0;
                         if (!same) throw new SQLException("Idempotency key reused for a different balance set operation.");
