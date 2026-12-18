@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 
 /**
@@ -60,6 +61,7 @@ public final class PortalsModule implements Module {
     private final java.util.Set<String> inFlight = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Long> playerThrottle = new ConcurrentHashMap<>();
     private Listener listener;
+    private final AtomicLong cacheGeneration = new AtomicLong();
     private volatile boolean active;
 
     public PortalsModule(SourceCorePlugin plugin) {
@@ -81,6 +83,7 @@ public final class PortalsModule implements Module {
     @Override
     public void disable() {
         active = false;
+        cacheGeneration.incrementAndGet();
         if (listener != null) HandlerList.unregisterAll(listener);
         listener = null;
         plugin.commands().unregisterAll(id());
@@ -92,6 +95,7 @@ public final class PortalsModule implements Module {
     }
 
     private void refresh() {
+        long generation = cacheGeneration.incrementAndGet();
         plugin.database().supply(connection -> {
             List<Portal> loaded = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
@@ -121,7 +125,7 @@ public final class PortalsModule implements Module {
             }
             return loaded;
         }).whenComplete((loaded, failure) -> {
-            if (!active) return;
+            if (!active || generation != cacheGeneration.get()) return;
             if (failure != null) plugin.getLogger().log(Level.SEVERE, "Could not load region portals.", failure);
             else {
                 portals.clear();
@@ -632,9 +636,8 @@ public final class PortalsModule implements Module {
             else if (!Boolean.TRUE.equals(deleted)) sender.sendMessage(Component.text(
                     "Portal inexistente o con pagos pendientes; resuelve los pagos antes de eliminarlo.", NamedTextColor.RED));
             else {
-                portals.remove(portalKey);
-                rebuildIndex();
                 cooldowns.keySet().removeIf(value -> value.endsWith(":" + portalKey));
+                refresh();
                 sender.sendMessage(Component.text("Portal eliminado.", NamedTextColor.GREEN));
             }
         }));
@@ -702,8 +705,7 @@ public final class PortalsModule implements Module {
         }).whenComplete((ignored, failure) -> plugin.runSync(() -> {
             if (failure != null) sender.sendMessage(Component.text("No se pudo guardar el portal: " + safeFailure(failure), NamedTextColor.RED));
             else {
-                portals.put(key(portal.name()), portal);
-                rebuildIndex();
+                refresh();
                 sender.sendMessage(Component.text("Portal guardado: " + portal.name(), NamedTextColor.GREEN));
             }
         }));
