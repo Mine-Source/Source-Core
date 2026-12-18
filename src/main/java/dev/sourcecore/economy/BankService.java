@@ -304,10 +304,15 @@ public final class BankService {
             }
             try (PreparedStatement members = connection.prepareStatement(
                     "DELETE FROM sourcecore_economy_bank_members WHERE account=?");
+                 PreparedStatement balance = connection.prepareStatement(
+                    "DELETE FROM sourcecore_economy_accounts WHERE account_id=? AND currency_id=?");
                  PreparedStatement bank = connection.prepareStatement(
                     "DELETE FROM sourcecore_economy_bank_accounts WHERE id=?")) {
                 members.setString(1, account.id());
                 members.executeUpdate();
+                balance.setString(1, EconomyAccounts.bank(account.id()));
+                balance.setString(2, account.currency());
+                balance.executeUpdate();
                 bank.setString(1, account.id());
                 bank.executeUpdate();
             }
