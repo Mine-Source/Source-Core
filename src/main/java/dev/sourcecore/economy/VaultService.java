@@ -10,7 +10,6 @@ import org.bukkit.Tag;
 import org.bukkit.inventory.ItemStack;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashSet;
 import java.util.List;
@@ -28,7 +27,13 @@ public final class VaultService {
     public record PageData(String[] items, Set<Integer> unlockedPages) {
         public PageData {
             items = items.clone();
+            items = items.clone();
             unlockedPages = Set.copyOf(unlockedPages);
+        }
+
+        @Override
+        public String[] items() {
+            return items.clone();
         }
     }
 
@@ -93,6 +98,7 @@ public final class VaultService {
         if (owner == null || page < 1 || page > maxPages()) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid vault owner or page."));
         }
+        int freePageCount = freePages();
         return plugin.database().supply(connection -> {
             String[] items = new String[PAGE_SLOTS];
             try (var statement = connection.prepareStatement(
@@ -114,7 +120,7 @@ public final class VaultService {
                     while (rows.next()) unlocked.add(rows.getInt(1));
                 }
             }
-            for (int free = 1; free <= freePages(); free++) unlocked.add(free);
+            for (int free = 1; free <= freePageCount; free++) unlocked.add(free);
             return new PageData(items, unlocked);
         });
     }
@@ -157,6 +163,7 @@ public final class VaultService {
                 || page < 2 || page > maxPages()) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid vault unlock request."));
         }
+        boolean configuredFree = free || page <= freePages();
         return plugin.database().supply(connection -> {
             try (var statement = connection.prepareStatement(
                     "SELECT 1 FROM sourcecore_economy_vault_pages WHERE owner=? AND page=?")) {
@@ -169,7 +176,7 @@ public final class VaultService {
         }).thenCompose(alreadyUnlocked -> {
             if (alreadyUnlocked) return CompletableFuture.completedFuture(false);
             CompletableFuture<EconomyOperationResult> debit;
-            if (free) {
+            if (configuredFree) {
                 debit = CompletableFuture.completedFuture(EconomyOperationResult.APPLIED);
             } else {
                 String currencyId = currency();
@@ -177,9 +184,11 @@ public final class VaultService {
                         () -> new IllegalStateException("Vault currency is not registered."));
                 BigDecimal amount = price(page).setScale(currencyInfo.decimals(), java.math.RoundingMode.UNNECESSARY);
                 String operationId = "vault-page:" + owner + ":" + page;
-                debit = plugin.api().economy().transfer(EconomyAccounts.player(payer),
-                        EconomyAccounts.treasury(), currencyId, amount, operationId,
-                        "vault-page-unlock:" + owner + ":" + actor);
+                debit = amount.signum() == 0
+                        ? CompletableFuture.completedFuture(EconomyOperationResult.APPLIED)
+                        : plugin.api().economy().transfer(EconomyAccounts.player(payer),
+                                EconomyAccounts.treasury(), currencyId, amount, operationId,
+                                "vault-page-unlock:" + owner + ":" + actor);
             }
             return debit.thenCompose(result -> {
                 if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) {
@@ -199,7 +208,7 @@ public final class VaultService {
                         audit.setString(2, actor.trim());
                         audit.setString(3, "personal-vault.unlock");
                         audit.setString(4, owner.toString());
-                        audit.setString(5, "page=" + page + (free ? " free" : ""));
+                        audit.setString(5, "page=" + page + (configuredFree ? " free" : ""));
                         audit.executeUpdate();
                     }
                     return true;
