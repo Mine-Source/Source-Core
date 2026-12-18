@@ -408,3 +408,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added `sourcecore.audit` permission and granted it to `sourcecore.admin`; English/Spanish messages and help text added.
 - Module enable/disable, configuration reload and manual cleanup confirmation now write audit entries.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Audit GUI integration
+
+- Added a searchable, paginated read-only audit journal GUI backed by the bounded async query API.
+- Added an Audit Journal tile to the main SourceCore administration dashboard; it is permission-gated and localized in Spanish/English.
+- Dashboard-triggered configuration reloads are now included in the audit journal as well as command-triggered reloads.
+- No builds/tests/simulations run.
