@@ -715,3 +715,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Audit records for reports, HelpOP and suggestions no longer contain user-submitted text; only record IDs, actions, outcomes and minimal category metadata are retained.
 - Private PMs, offline mail and staff note bodies are never written to audit details.
 - No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — chat filters
+
+- Added `chat.yml` and registered `chat-filters` module (depends on chat), enabled by default.
+- Filters existing AsyncPlayerChatEvent for max length, configured blocked words, optional links, excessive caps, message cooldown and duplicate spam. It cancels rejected messages without replacing the normal chat event pipeline.
+- Permission bypass is maintained in a main-thread cache refreshed every 60 seconds; no permission API call is made from the async event.
+- Hard bounds: 500 blocked words, 512 chars max message setting, 10-second cooldown max, 30-second duplicate window max.
+- No build/tests/simulations run.
