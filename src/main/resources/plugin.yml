@@ -49,6 +49,12 @@ permissions:
   sourcecore.warp.back.use:
     description: Volver a tu ubicación anterior
     default: true
+  sourcecore.warp.spawn.use:
+    description: Teletransportarse al spawn del mundo actual
+    default: true
+  sourcecore.warp.spawn.set:
+    description: Establecer el spawn del mundo actual
+    default: op
   sourcecore.warp.home.use:
     description: Crear, listar y usar hogares personales
     default: true
@@ -77,6 +83,7 @@ permissions:
       sourcecore.audit: true
       sourcecore.warp.home.unlimited: true
       sourcecore.warp.back.use: true
+      sourcecore.warp.spawn.set: true
       sourcecore.language: true
       sourcecore.protection.bypass: true
       sourcecore.afk.exempt: true
