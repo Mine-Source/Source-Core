@@ -37,6 +37,7 @@ public final class EconomyModule implements Module {
         commands.clear();
         commands.add(new BalanceCommand(plugin));
         commands.add(new PayCommand(plugin));
+        commands.add(new BalanceTopCommand(plugin));
         commands.add(new AdminEconomyCommand(plugin));
         plugin.commands().register(id(), commands.toArray(SimpleCommand[]::new));
     }
@@ -63,9 +64,14 @@ public final class EconomyModule implements Module {
     }
 
     private static BigDecimal parseAmount(String input) {
+        BigDecimal value = parseNonNegative(input);
+        return value != null && value.signum() > 0 ? value : null;
+    }
+
+    private static BigDecimal parseNonNegative(String input) {
         try {
             BigDecimal value = new BigDecimal(input);
-            return value.signum() > 0 ? value : null;
+            return value.signum() >= 0 ? value : null;
         } catch (NumberFormatException ex) {
             return null;
         }
@@ -257,6 +263,53 @@ public final class EconomyModule implements Module {
         }
     }
 
+    private static final class BalanceTopCommand extends SimpleCommand {
+        private BalanceTopCommand(SourceCorePlugin plugin) {
+            super(plugin, "baltop", "sourcecore.economy.use", "balancetop");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            if (args.length > 1) {
+                usage(sender);
+                return;
+            }
+            EconomyService economy = plugin.api().economy();
+            CurrencyInfo currency = resolveCurrency(economy, args.length == 1 ? args[0] : null);
+            if (currency == null) {
+                plugin.messenger().error(sender, "economy.unknown-currency",
+                        Messenger.p("currency", args.length == 1 ? args[0] : ""));
+                return;
+            }
+            economy.topBalances(currency.id(), 10).whenComplete((top, failure) -> plugin.runSync(() -> {
+                if (failure != null) {
+                    plugin.getLogger().warning("Could not load economy leaderboard: " + failure.getMessage());
+                    plugin.messenger().error(sender, "errors.internal");
+                    return;
+                }
+                if (top.isEmpty()) {
+                    plugin.messenger().send(sender, "economy.baltop-empty");
+                    return;
+                }
+                plugin.messenger().sendRaw(sender, "economy.baltop-header",
+                        Messenger.p("currency", currency.name()));
+                for (int i = 0; i < top.size(); i++) {
+                    var entry = top.get(i);
+                    plugin.messenger().sendRaw(sender, "economy.baltop-line",
+                            Messenger.p("rank", i + 1), Messenger.p("player", entry.playerName()),
+                            Messenger.p("amount", economy.format(currency.id(), entry.balance())));
+                }
+            }));
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            return args.length == 1
+                    ? filter(args[0], plugin.api().economy().currencies().stream().map(CurrencyInfo::id).toList())
+                    : List.of();
+        }
+    }
+
     private static final class AdminEconomyCommand extends SimpleCommand {
         private AdminEconomyCommand(SourceCorePlugin plugin) {
             super(plugin, "eco", "sourcecore.economy.admin", "economy", "ecocore");
@@ -269,7 +322,7 @@ public final class EconomyModule implements Module {
                 return;
             }
             String action = args[0].toLowerCase(java.util.Locale.ROOT);
-            if (!action.equals("give") && !action.equals("take")) {
+            if (!action.equals("give") && !action.equals("take") && !action.equals("set")) {
                 usage(sender);
                 return;
             }
@@ -278,7 +331,7 @@ public final class EconomyModule implements Module {
                 plugin.messenger().error(sender, "errors.player-not-found", Messenger.p("player", args[1]));
                 return;
             }
-            BigDecimal amount = parseAmount(args[2]);
+            BigDecimal amount = action.equals("set") ? parseNonNegative(args[2]) : parseAmount(args[2]);
             if (amount == null) {
                 plugin.messenger().error(sender, "errors.invalid-amount");
                 return;
@@ -293,9 +346,13 @@ public final class EconomyModule implements Module {
             String account = EconomyAccounts.player(target.getUniqueId());
             String operationId = "admin:" + UUID.randomUUID();
             String reason = "admin-" + action + ":" + sender.getName();
-            CompletableFuture<EconomyOperationResult> operation = action.equals("give")
-                    ? economy.deposit(account, currency.id(), amount, operationId, reason)
-                    : economy.withdraw(account, currency.id(), amount, operationId, reason);
+            CompletableFuture<EconomyOperationResult> operation = switch (action) {
+                case "give" -> economy.deposit(account, currency.id(), amount, operationId, reason);
+                case "take" -> economy.withdraw(account, currency.id(), amount, operationId, reason);
+                case "set" -> economy.setBalance(account, currency.id(), amount, operationId,
+                        sender.getName(), reason);
+                default -> throw new IllegalStateException("Unsupported economy admin action.");
+            };
             operation.whenComplete((result, failure) -> plugin.runSync(() -> {
                 if (failure != null) {
                     plugin.getLogger().warning("Admin economy adjustment failed: " + failure.getMessage());
@@ -317,7 +374,7 @@ public final class EconomyModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("give", "take"));
+            if (args.length == 1) return filter(args[0], List.of("give", "take", "set"));
             if (args.length == 2) return onlineNames(sender, args[1]);
             if (args.length == 4) return filter(args[3], plugin.api().economy().currencies().stream().map(CurrencyInfo::id).toList());
             return List.of();
