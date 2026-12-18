@@ -207,7 +207,7 @@ public final class ServerWarpsModule implements Module {
                                     java.math.BigDecimal cost, String useKey, boolean bypassLimit) {
         if (!active || !player.isOnline()) {
             pendingUses.remove(useKey);
-            releaseUse(warp, player.getUniqueId(), !bypassLimit);
+            releaseUse(warp, player.getUniqueId(), true);
             return;
         }
         World world = null;
@@ -216,7 +216,7 @@ public final class ServerWarpsModule implements Module {
         if (world == null) world = Bukkit.getWorld(warp.home().world());
         if (world == null) {
             pendingUses.remove(useKey);
-            releaseUse(warp, player.getUniqueId(), !bypassLimit);
+            releaseUse(warp, player.getUniqueId(), true);
             player.sendMessage(Component.text("El mundo de destino no está disponible.", NamedTextColor.RED));
             return;
         }
@@ -225,7 +225,7 @@ public final class ServerWarpsModule implements Module {
         if (currency != null) currency = currency.trim().toLowerCase(Locale.ROOT);
         if (currency == null || !currency.matches("[a-z0-9_-]{1,32}")) {
             pendingUses.remove(useKey);
-            releaseUse(warp, player.getUniqueId(), !bypassLimit);
+            releaseUse(warp, player.getUniqueId(), true);
             player.sendMessage(Component.text("La moneda de warps no está configurada correctamente.", NamedTextColor.RED));
             return;
         }
@@ -233,13 +233,13 @@ public final class ServerWarpsModule implements Module {
                 plugin.api().economy().currency(currency);
         if (currencyInfo.isEmpty()) {
             pendingUses.remove(useKey);
-            releaseUse(warp, player.getUniqueId(), !bypassLimit);
+            releaseUse(warp, player.getUniqueId(), true);
             player.sendMessage(Component.text("La moneda de warps no existe.", NamedTextColor.RED));
             return;
         }
         if (cost.signum() > 0 && !currency.equals(warp.costCurrency())) {
             pendingUses.remove(useKey);
-            releaseUse(warp, player.getUniqueId(), !bypassLimit);
+            releaseUse(warp, player.getUniqueId(), true);
             player.sendMessage(Component.text("La moneda configurada no coincide con la moneda de este warp; el acceso está bloqueado.", NamedTextColor.RED));
             return;
         }
@@ -247,7 +247,7 @@ public final class ServerWarpsModule implements Module {
             cost = cost.setScale(currencyInfo.get().decimals(), java.math.RoundingMode.UNNECESSARY);
         } catch (ArithmeticException invalidPrecision) {
             pendingUses.remove(useKey);
-            releaseUse(warp, player.getUniqueId(), !bypassLimit);
+            releaseUse(warp, player.getUniqueId(), true);
             player.sendMessage(Component.text("El precio del warp supera la precisión de la moneda.", NamedTextColor.RED));
             return;
         }
@@ -258,7 +258,7 @@ public final class ServerWarpsModule implements Module {
         prepared.whenComplete((operationId, prepareFailure) -> plugin.runSync(() -> {
             if (prepareFailure != null) {
                 pendingUses.remove(useKey);
-                releaseUse(warp, player.getUniqueId(), !bypassLimit);
+                releaseUse(warp, player.getUniqueId(), true);
                 player.sendMessage(Component.text("No se pudo reservar el pago del warp: "
                         + safeFailure(prepareFailure), NamedTextColor.RED));
                 return;
@@ -266,7 +266,7 @@ public final class ServerWarpsModule implements Module {
             if (!active || !player.isOnline()) {
                 pendingUses.remove(useKey);
                 if (operationId != null) coordinator.refund(operationId, "player/module unavailable before teleport");
-                releaseUse(warp, player.getUniqueId(), !bypassLimit);
+                releaseUse(warp, player.getUniqueId(), true);
                 return;
             }
             java.util.concurrent.CompletableFuture<Void> mark = operationId == null
@@ -276,13 +276,13 @@ public final class ServerWarpsModule implements Module {
                 if (!active || !player.isOnline()) {
                     pendingUses.remove(useKey);
                     if (operationId != null) coordinator.refund(operationId, "module/player unavailable before teleport");
-                    releaseUse(warp, player.getUniqueId(), !bypassLimit);
+                    releaseUse(warp, player.getUniqueId(), true);
                     return;
                 }
                 if (markFailure != null) {
                     pendingUses.remove(useKey);
                     if (operationId != null) coordinator.refund(operationId, "could not begin teleport");
-                    releaseUse(warp, player.getUniqueId(), !bypassLimit);
+                    releaseUse(warp, player.getUniqueId(), true);
                     player.sendMessage(Component.text("No se pudo iniciar el pago seguro del warp.", NamedTextColor.RED));
                     return;
                 }
@@ -318,7 +318,7 @@ public final class ServerWarpsModule implements Module {
                                                     "Could not refund failed paid warp " + operationId, refundFailure);
                                             return null;
                                         });
-                                releaseUse(warp, player.getUniqueId(), !bypassLimit);
+                                releaseUse(warp, player.getUniqueId(), true);
                                 plugin.runSync(() -> pendingUses.remove(useKey));
                             }
                         });
