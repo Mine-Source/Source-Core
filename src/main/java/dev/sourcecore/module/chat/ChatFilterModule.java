@@ -5,6 +5,7 @@ import dev.sourcecore.core.Module;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -107,12 +108,15 @@ public final class ChatFilterModule implements Module, Listener {
 
     private String rejectionReason(UUID id, String message) {
         if (!enabled || bypass.contains(id)) return null;
-        String lower = message.toLowerCase(Locale.ROOT);
+        // Cosmetic/legacy formatting must not alter length, link, word, caps or duplicate checks.
+        String plain = ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', message));
+        if (plain == null) plain = "";
+        String lower = plain.toLowerCase(Locale.ROOT);
         String reason = null;
-        if (message.length() > maxLength) reason = "length";
-        else if (blockLinks && LINKS.matcher(message).find()) reason = "link";
+        if (plain.length() > maxLength) reason = "length";
+        else if (blockLinks && LINKS.matcher(plain).find()) reason = "link";
         else if (blockedWords.stream().anyMatch(lower::contains)) reason = "blocked-word";
-        else if (tooManyCaps(message)) reason = "caps";
+        else if (tooManyCaps(plain)) reason = "caps";
         long now = System.currentTimeMillis();
         MessageState previous = messageStates.get(id);
         if (reason == null && previous != null) {
