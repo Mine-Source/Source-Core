@@ -167,3 +167,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added `BankService` and `BankModule`: personal/shared accounts, membership roles, deposit/withdraw/transfer, transaction statements, close settlement, configurable creation fee, and scheduled idempotent interest. Added GUI menus, localized prompts/messages, configurable menu slots and a typed lifecycle-managed service registration.
 - Added `/baltop`, offline balance lookup, offline `/pay` targets and offline administrative give/take/set flows. The initial Economy migration is still incomplete: auctions, markets, bazaar, traders, treasury, companies, stock exchange, player shops, showcases, vault and remaining mailbox workflows still need runtime behavior.
 - No comprehensive tests or simulations were run, per the implementation-first instruction. Existing workflows remain enabled. No PRs merged; `main` unchanged.
+
+## 2026-12-18 — durable mailbox delivery
+
+- Implemented `MailboxService` with bounded item serialization, idempotent delivery receipts, pending-item persistence, claim tokens, inventory PDC markers, playerdata save-before-acknowledgement and join-time recovery reconciliation.
+- Added exact handling for partial inventory capacity, retry on storage/playerdata errors, orphan marker cleanup and quarantine when marker counts cannot be reconciled safely. No ambiguous delivery is automatically reissued.
+- Registered the mailbox service with the Economy module lifecycle so internal domains can deliver refunds/items through one shared service.
+- Durable item-removal reservations and escrow workflows remain pending for auction, bazaar, market and trader migrations.
+- No tests or simulations were run per the implementation-first instruction; existing CI remains enabled.
