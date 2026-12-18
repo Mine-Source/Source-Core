@@ -223,8 +223,12 @@ public final class PerformanceModule extends AbstractModule {
                 case DEGRADED -> Severity.WARNING;
                 case CRITICAL -> Severity.CRITICAL;
             };
-            alerts.raise("performance-budget", "performance", severity, cmd, "alerts.adaptive-tier",
-                    Messenger.p("tier", transition.current().name().toLowerCase(Locale.ROOT)),
+            String messageKey = switch (transition.current()) {
+                case NORMAL -> "alerts.adaptive-normal";
+                case DEGRADED -> "alerts.adaptive-degraded";
+                case CRITICAL -> "alerts.adaptive-critical";
+            };
+            alerts.raise("performance-budget", "performance", severity, cmd, messageKey,
                     Messenger.p("reason", transition.reason()));
         });
 
