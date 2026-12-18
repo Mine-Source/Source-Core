@@ -789,58 +789,56 @@ public final class MinionService {
             if (cycles <= 0) return CompletableFuture.completedFuture(0);
             boolean fuelEnabled = plugin.configs().get("minions.yml").getBoolean("fuel.enabled", false);
             long firstDueAt = minion.nextCycleAt() + skippedCycles * intervalMillis;
-            CompletableFuture<Integer> chain = CompletableFuture.completedFuture(0);
-            for (long offset = 0; offset < cycles; offset++) {
-                long cycle = minion.lastProcessedCycle() + offset + 1;
-                long dueAt = firstDueAt + offset * intervalMillis;
-                boolean produce = !fuelEnabled || dueAt <= minion.fuelUntil();
-                chain = chain.thenCompose(count -> processCycle(minion, cycle, produce)
-                        .thenApply(done -> count + done));
-            }
-            return chain;
+            long firstCycle = minion.lastProcessedCycle() + 1;
+            return processCycles(minion, firstCycle, (int) cycles, firstDueAt, intervalMillis, fuelEnabled);
         });
     }
 
-    private CompletableFuture<Integer> processCycle(Minion minion, long cycle, boolean produce) {
+    private CompletableFuture<Integer> processCycles(Minion minion, long firstCycle, int cycles,
+                                                       long firstDueAt, long intervalMillis, boolean fuelEnabled) {
         return plugin.database().transaction(connection -> {
-            String operationId = "minion:" + minion.id() + ":" + cycle;
-            String state = produce ? "STORED" : "NO_FUEL";
+            long now = System.currentTimeMillis();
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT OR IGNORE INTO sourcecore_minion_operations(operation_id,minion_id,cycle,state,created_at)"
-                            + " VALUES(?,?,?,?,?)")) {
-                insert.setString(1, operationId);
-                insert.setString(2, minion.id());
-                insert.setLong(3, cycle);
-                insert.setString(4, state);
-                insert.setLong(5, System.currentTimeMillis());
-                if (insert.executeUpdate() == 1) {
-                    try (PreparedStatement update = connection.prepareStatement(
-                            "UPDATE sourcecore_minions SET stored_amount=MIN(storage_capacity,stored_amount+?),"
-                                    + "last_processed_cycle=?,next_cycle_at=next_cycle_at+?,updated_at=? "
-                                    + "WHERE id=? AND last_processed_cycle=? AND enabled=1")) {
+                            + " VALUES(?,?,?,?,?)");
+                 PreparedStatement update = connection.prepareStatement(
+                         "UPDATE sourcecore_minions SET stored_amount=MIN(storage_capacity,stored_amount+?),"
+                                 + "last_processed_cycle=?,next_cycle_at=next_cycle_at+?,updated_at=? "
+                                 + "WHERE id=? AND last_processed_cycle=? AND enabled=1");
+                 PreparedStatement verify = connection.prepareStatement(
+                         "SELECT state FROM sourcecore_minion_operations WHERE operation_id=?")) {
+                for (int offset = 0; offset < cycles; offset++) {
+                    long cycle = firstCycle + offset;
+                    long dueAt = firstDueAt + offset * intervalMillis;
+                    boolean produce = !fuelEnabled || dueAt <= minion.fuelUntil();
+                    String operationId = "minion:" + minion.id() + ":" + cycle;
+                    String state = produce ? "STORED" : "NO_FUEL";
+                    insert.setString(1, operationId);
+                    insert.setString(2, minion.id());
+                    insert.setLong(3, cycle);
+                    insert.setString(4, state);
+                    insert.setLong(5, now);
+                    if (insert.executeUpdate() == 1) {
                         update.setInt(1, produce ? minion.amountPerCycle() : 0);
                         update.setLong(2, cycle);
-                        update.setLong(3, minion.intervalSeconds() * 1000L);
-                        update.setLong(4, System.currentTimeMillis());
+                        update.setLong(3, intervalMillis);
+                        update.setLong(4, now);
                         update.setString(5, minion.id());
                         update.setLong(6, cycle - 1);
                         if (update.executeUpdate() != 1) {
-                            throw new SQLException("Minion cycle changed concurrently; operation remains recoverable.");
+                            throw new SQLException("Minion cycle changed concurrently; transaction rolled back.");
                         }
-                    }
-                } else {
-                    try (PreparedStatement verify = connection.prepareStatement(
-                            "SELECT state FROM sourcecore_minion_operations WHERE operation_id=?")) {
+                    } else {
                         verify.setString(1, operationId);
                         try (ResultSet row = verify.executeQuery()) {
-                            if (!row.next() || !(state.equals(row.getString(1)))) {
+                            if (!row.next() || !state.equals(row.getString(1))) {
                                 throw new SQLException("Minion cycle journal is inconsistent.");
                             }
                         }
                     }
                 }
             }
-            return 1;
+            return cycles;
         });
     }
 
