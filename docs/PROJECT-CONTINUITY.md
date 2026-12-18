@@ -443,3 +443,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Permanent recovery listener preserves multiplied drops/XP for already-stacked mobs even if MobStackingModule is disabled. It caps XP per death and only spawns extra drops if the original chunk is still loaded.
 - Config and GUI are localized English/Spanish; mob stacking is opt-in. No build/tests/simulations run.
 - Continue programming remaining SourceCore systems and legacy migrations. Do not merge main or run final QA until programming freeze.
+
+## Resume checkpoint — 2026-12-18 — cleanup automation and mob stack GUI
+
+- Latest verified branch ref before this entry: f49cfa977836425012333d616df8c6eb078ee070. PR #21 remains open, Draft and unmerged; no changes to main.
+- Cleanup automatic mode is opt-in, has a bounded preview and a countdown, can be enabled from CleanupMenu, and reloads its scheduler safely. Errors during preview/countdown cancel the run; no partial candidate list is executed.
+- MobStacking editor is reachable from Tools and Modules manager. GUI translations are now in the correct gui.tools, gui.mob-stacking and gui.modules.mob-stacking namespaces.
+- MobStacking stays disabled by default. /sourcecore stacker stats|scan and permanent reward recovery are integrated. No tests/builds/simulations have run.
+- Continue remaining SourceCore development and legacy domain migrations; keep QA deferred until programming freeze and do not merge main.
