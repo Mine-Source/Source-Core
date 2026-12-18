@@ -363,7 +363,6 @@ public final class WarpLegacyImporter {
                     earnings.setString(3, warp.earnings());
                     earnings.executeUpdate();
                 }
-                }
             }
             int insertedSpawns = 0;
             try (PreparedStatement insert = connection.prepareStatement(
