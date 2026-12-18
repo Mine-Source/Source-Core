@@ -9,6 +9,9 @@ afk:
   self-now-afk: "<yellow>Ahora estás AFK."
   tab-prefix: "<gray>[AFK] </gray>"
 alerts:
+  adaptive-normal: "<gray>La carga volvió a un nivel normal. <white><reason></white>"
+  adaptive-degraded: "<yellow>Protección adaptativa degradada: SourceCore reduce sus tareas internas. <white><reason></white>"
+  adaptive-critical: "<red>Protección adaptativa crítica: se reduce trabajo interno y se aplazan diagnósticos secundarios. <white><reason></white>"
   block-limit: "<gray>Límite de <white><block></white> (<limit>) alcanzado en <white><world> [<x>, <z>]</white>."
   entity-limit: "<gray>Límite de entidades (<category>, <scope>) alcanzado en <white><world> [<x>, <z>]</white>."
   gc-heavy: "<gray>GC elevado: <yellow><gc>%</yellow> del tiempo (heap <heap>%)."
