@@ -519,6 +519,164 @@ public final class EconomyLedger implements EconomyService {
         });
     }
 
+
+    /**
+     * Reserves funds in a dedicated account and records the escrow in the same SQLite transaction.
+     * The escrow account is inaccessible through ordinary direct transfers by callers that follow
+     * the EconomyService contract; only settle/refund can release it.
+     */
+    @Override
+    public CompletableFuture<EconomyOperationResult> reserve(String rawEscrowId, String rawOwner,
+            String currencyId, BigDecimal rawAmount, String rawReason) {
+        String id = escrowId(rawEscrowId);
+        String owner = account(rawOwner);
+        CurrencyInfo currency = currencies.require(currencyId);
+        BigDecimal amount = EconomyCurrencyRegistry.normalizeAmount(currency, rawAmount);
+        String transactionReason = reason(rawReason);
+        String escrowAccount = "escrow:" + id;
+        return database.transaction(connection -> {
+            try (PreparedStatement existing = connection.prepareStatement(
+                    "SELECT owner_account,currency_id,amount,state FROM sourcecore_economy_escrows WHERE escrow_id=?")) {
+                existing.setString(1, id);
+                try (ResultSet row = existing.executeQuery()) {
+                    if (row.next()) {
+                        boolean same = owner.equals(row.getString(1))
+                                && currency.id().equals(row.getString(2))
+                                && amount.compareTo(new BigDecimal(row.getString(3))) == 0;
+                        if (!same) throw new SQLException("Escrow ID reused with different reservation details.");
+                        return EconomyOperationResult.ALREADY_APPLIED;
+                    }
+                }
+            }
+            EconomyOperationResult transfer = transferWithin(connection, owner, escrowAccount, currency.id(),
+                    amount, "escrow-reserve:" + id, transactionReason, "ESCROW_RESERVE");
+            if (transfer == EconomyOperationResult.INSUFFICIENT_FUNDS) return transfer;
+            long now = System.currentTimeMillis();
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_economy_escrows(escrow_id,owner_account,beneficiary_account,"
+                            + "currency_id,amount,state,reason,created_at,updated_at) VALUES(?,?,NULL,?,?, 'HELD',?,?,?)")) {
+                insert.setString(1, id);
+                insert.setString(2, owner);
+                insert.setString(3, currency.id());
+                insert.setString(4, amount.toPlainString());
+                insert.setString(5, transactionReason);
+                insert.setLong(6, now);
+                insert.setLong(7, now);
+                insert.executeUpdate();
+            }
+            return transfer;
+        });
+    }
+
+    @Override
+    public CompletableFuture<EconomyOperationResult> settle(String rawEscrowId, String rawBeneficiary,
+            String rawReason) {
+        String id = escrowId(rawEscrowId);
+        String beneficiary = account(rawBeneficiary);
+        String transactionReason = reason(rawReason);
+        return database.transaction(connection -> {
+            String owner;
+            String currency;
+            BigDecimal amount;
+            String state;
+            String priorBeneficiary;
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT owner_account,currency_id,amount,state,beneficiary_account "
+                            + "FROM sourcecore_economy_escrows WHERE escrow_id=?")) {
+                query.setString(1, id);
+                try (ResultSet row = query.executeQuery()) {
+                    if (!row.next()) throw new SQLException("Cannot settle an unknown escrow.");
+                    owner = row.getString(1);
+                    currency = row.getString(2);
+                    amount = new BigDecimal(row.getString(3));
+                    state = row.getString(4);
+                    priorBeneficiary = row.getString(5);
+                }
+            }
+            if ("SETTLED".equals(state)) {
+                if (!beneficiary.equals(priorBeneficiary))
+                    throw new SQLException("Settled escrow cannot be redirected to another beneficiary.");
+                return EconomyOperationResult.ALREADY_APPLIED;
+            }
+            if (!"HELD".equals(state)) throw new SQLException("Only held escrows can be settled.");
+            EconomyOperationResult transfer = transferWithin(connection, "escrow:" + id, beneficiary,
+                    currency, amount, "escrow-settle:" + id, transactionReason, "ESCROW_SETTLE");
+            if (transfer == EconomyOperationResult.INSUFFICIENT_FUNDS)
+                throw new SQLException("Escrow account is underfunded; settlement was cancelled.");
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_economy_escrows SET beneficiary_account=?,state='SETTLED',updated_at=? "
+                            + "WHERE escrow_id=? AND state='HELD'")) {
+                update.setString(1, beneficiary);
+                update.setLong(2, System.currentTimeMillis());
+                update.setString(3, id);
+                if (update.executeUpdate() != 1) throw new SQLException("Escrow state changed during settlement.");
+            }
+            return transfer;
+        });
+    }
+
+    @Override
+    public CompletableFuture<EconomyOperationResult> refund(String rawEscrowId, String rawReason) {
+        String id = escrowId(rawEscrowId);
+        String transactionReason = reason(rawReason);
+        return database.transaction(connection -> {
+            String owner;
+            String currency;
+            BigDecimal amount;
+            String state;
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT owner_account,currency_id,amount,state FROM sourcecore_economy_escrows WHERE escrow_id=?")) {
+                query.setString(1, id);
+                try (ResultSet row = query.executeQuery()) {
+                    if (!row.next()) throw new SQLException("Cannot refund an unknown escrow.");
+                    owner = row.getString(1);
+                    currency = row.getString(2);
+                    amount = new BigDecimal(row.getString(3));
+                    state = row.getString(4);
+                }
+            }
+            if ("REFUNDED".equals(state)) return EconomyOperationResult.ALREADY_APPLIED;
+            if (!"HELD".equals(state)) throw new SQLException("Only held escrows can be refunded.");
+            EconomyOperationResult transfer = transferWithin(connection, "escrow:" + id, owner,
+                    currency, amount, "escrow-refund:" + id, transactionReason, "ESCROW_REFUND");
+            if (transfer == EconomyOperationResult.INSUFFICIENT_FUNDS)
+                throw new SQLException("Escrow account is underfunded; refund was cancelled.");
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_economy_escrows SET state='REFUNDED',updated_at=? "
+                            + "WHERE escrow_id=? AND state='HELD'")) {
+                update.setLong(1, System.currentTimeMillis());
+                update.setString(2, id);
+                if (update.executeUpdate() != 1) throw new SQLException("Escrow state changed during refund.");
+            }
+            return transfer;
+        });
+    }
+
+    @Override
+    public CompletableFuture<Optional<dev.sourcecore.api.SourceCoreApi.EconomyEscrow>> escrow(String rawEscrowId) {
+        String id = escrowId(rawEscrowId);
+        return database.supply(connection -> {
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT owner_account,beneficiary_account,currency_id,amount,state,created_at,updated_at "
+                            + "FROM sourcecore_economy_escrows WHERE escrow_id=?")) {
+                query.setString(1, id);
+                try (ResultSet row = query.executeQuery()) {
+                    return row.next()
+                            ? Optional.of(new dev.sourcecore.api.SourceCoreApi.EconomyEscrow(id,row.getString(1),
+                                    row.getString(2),row.getString(3),new BigDecimal(row.getString(4)),
+                                    row.getString(5),row.getLong(6),row.getLong(7)))
+                            : Optional.empty();
+                }
+            }
+        });
+    }
+
+    private static String escrowId(String value) {
+        if (value == null || !value.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,95}"))
+            throw new IllegalArgumentException("Invalid escrow identifier.");
+        return value;
+    }
+
     private static BigDecimal readBalance(java.sql.Connection connection, String account, String currency)
             throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
