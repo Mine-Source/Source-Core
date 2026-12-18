@@ -46,6 +46,9 @@ permissions:
   sourcecore.economy.auction.use:
     description: Consultar publicaciones y administrar favoritos de la casa de subastas
     default: true
+  sourcecore.minions.use:
+    description: Crear y administrar minions virtuales propios
+    default: true
   sourcecore.admin:
     description: Todos los permisos administrativos de SourceCore
     default: op
