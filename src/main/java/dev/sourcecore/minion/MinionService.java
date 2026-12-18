@@ -247,7 +247,7 @@ public final class MinionService {
         });
     }
 
-    public CompletableFuture<Boolean> collect(UUID owner, String id) {
+    public CompletableFuture<Integer> collect(UUID owner, String id) {
         String collectionId = UUID.randomUUID().toString();
         return plugin.database().transaction(connection -> {
             String resource;
@@ -290,11 +290,11 @@ public final class MinionService {
             }
             return new Collection(collectionId, owner, material, amount);
         }).thenCompose(collection -> {
-            if (collection == null) return CompletableFuture.completedFuture(false);
+            if (collection == null) return CompletableFuture.completedFuture(0);
             return enqueueOnMain(collection.owner(), collection.material(), collection.amount(),
                     "minion-collection", collection.collectionId())
                     .thenCompose(ignored -> markCollectionCompleted(collection.collectionId()))
-                    .thenApply(ignored -> true);
+                    .thenApply(ignored -> collection.amount());
         });
     }
 
