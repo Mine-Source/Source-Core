@@ -521,9 +521,13 @@ public final class PortalsModule implements Module {
         try {
             switch (type) {
                 case "NONE" -> updated = withDestination(old, "NONE", "", null, null, null, null, null, null);
-                case "SPAWN" -> updated = withDestination(old, "SPAWN", "", args.length >= 4 ? args[3] : old.world(), null, null, null, null, null);
+                case "SPAWN" -> {
+                    String spawnWorld = args.length >= 4 ? args[3] : old.world();
+                    if (Bukkit.getWorld(spawnWorld) == null) throw new IllegalArgumentException();
+                    updated = withDestination(old, "SPAWN", "", spawnWorld, null, null, null, null, null);
+                }
                 case "WORLDSPAWN" -> {
-                    if (args.length != 4) throw new IllegalArgumentException();
+                    if (args.length != 4 || Bukkit.getWorld(args[3]) == null) throw new IllegalArgumentException();
                     updated = withDestination(old, "WORLD_SPAWN", "", args[3], null, null, null, null, null);
                 }
                 case "WARP", "PLAYERWARP" -> {
