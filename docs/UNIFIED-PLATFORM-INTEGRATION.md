@@ -177,6 +177,16 @@ The one-time importer merges supported catalog entries and UUID-keyed ownership/
 
 Named animation patterns, loadouts, limited-circulation serials, admin testing, and the full legacy catalog editor are not part of this initial unified module yet. Ambient particles and basic arrow trails are supported.
 
+
+### Public cosmetics API
+
+Third-party plugins can obtain `SourceCoreApi` through Bukkit's ServicesManager and use `api.cosmetics()`:
+- `equipped(Player, type)` returns the permitted equipped cosmetic's type/id/display/value metadata.
+- `owns(UUID, type, id)` checks durable ownership (including zero-price items).
+- `value(Player, type)` returns the permitted equipped value or an empty string.
+
+The bridge is module-aware and returns neutral values while Cosmetics is disabled. It does not expose mutable internal catalog/config objects or allow callers to bypass purchases and staff permissions.
+
 ## Rules for every migration PR
 
 - One domain or one shared foundation per PR.
