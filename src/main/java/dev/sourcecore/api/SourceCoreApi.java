@@ -147,7 +147,7 @@ public interface SourceCoreApi {
      * Each mutation requires a stable operation ID; replaying the same operation is idempotent.
      */
     record CurrencyInfo(String id, String name, String symbol, int decimals, BigDecimal startBalance,
-                        boolean transferable, boolean isDefault) {
+                        boolean transferable, boolean isDefault, String color) {
     }
 
     record EconomyTransaction(long id, String operationId, String fromAccount, String toAccount,
