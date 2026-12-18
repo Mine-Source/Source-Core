@@ -771,3 +771,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Paid legacy warps fail closed instead of becoming free while the escrow-backed warp-payment workflow is unfinished. The player is told that no free access will be granted.
 - Added the explicit sourcecore.warp.bypass.limit permission for staff bypass of per-player usage caps.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Escrow-backed paid server warps
+
+- Implemented a durable paid-warp coordinator: PREPARED → RESERVED → TELEPORTING → TELEPORTED → SETTLED, with refund transitions for failed pre-arrival teleports.
+- Payments reserve funds before teleport, settle to the shared treasury only after the completion-aware safe teleport confirms success, and refund when landing fails. Currency and precision are validated against the shared economy registry.
+- Recovery refunds PREPARED/RESERVED operations, settles TELEPORTED operations, and moves ambiguous TELEPORTING crash windows to MANUAL_REVIEW rather than guessing whether the player arrived.
+- Added /warppayments review, /warppayments settle <operation-id>, and /warppayments refund <operation-id> behind sourcecore.warp.payment.admin. Manual decisions are audited and require staff to verify the player's actual destination.
+- Added migration 48 for the durable payment journal and warps.yml economy.currency (default coins).
+- No builds/tests/simulations run.
