@@ -168,7 +168,9 @@ public final class HelpopModule implements Module {
                 else if (result == -2) sender.sendMessage(Component.text("El ticket está cerrado.", NamedTextColor.RED));
                 else {
                     sender.sendMessage(Component.text("Respuesta enviada al ticket #" + id + ".", NamedTextColor.GREEN));
-                    notifyOwner(id, staff, sender.getName(), message);
+                    if (staff) notifyOwner(id, true, sender.getName(), message);
+                    else notifyStaff(Component.text("[HelpOP #" + id + "] " + sender.getName()
+                            + " respondió: " + message, NamedTextColor.AQUA));
                     if (plugin.audit() != null) plugin.audit().record(actor, sender.getName(),
                             "helpop.reply", Long.toString(id), "SUCCESS", staff ? "staff reply" : "player reply");
                 }
