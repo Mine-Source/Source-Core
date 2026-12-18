@@ -27,7 +27,6 @@ public final class VaultService {
     public record PageData(String[] items, Set<Integer> unlockedPages) {
         public PageData {
             items = items.clone();
-            items = items.clone();
             unlockedPages = Set.copyOf(unlockedPages);
         }
 
