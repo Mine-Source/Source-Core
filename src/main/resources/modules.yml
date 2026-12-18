@@ -5,6 +5,7 @@ modules:
   helpop: true
   suggestions: true
   maintenance: true
+  player-notes: true
   chat: true
   homes: true
   warps: true
