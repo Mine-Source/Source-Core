@@ -435,3 +435,6 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 
 - Hardened minion upgrade/refuel retries so MANUAL_REVIEW journals cannot be replayed as new paid operations; new refuels are blocked while any prior manual-review fuel operation exists.
 - Minion collection now reports a quarantined MANUAL_REVIEW record explicitly instead of presenting an empty store as if nothing were pending.
+
+- Purchase recovery now validates the journal UUID, escrow namespace/identity and lifecycle state before touching escrow; corrupt rows are quarantined as MANUAL_REVIEW instead of being retried indefinitely.
+- Upgrade recovery now validates owner/currency/cost/target level and bounded output/storage parameters; corrupt entries are quarantined independently while valid rows continue.
