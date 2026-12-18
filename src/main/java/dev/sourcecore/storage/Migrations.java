@@ -326,7 +326,15 @@ public final class Migrations {
                             + "state TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,last_error TEXT,"
                             + "UNIQUE(minion_id,fuel_until))",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_minion_fuel_recovery "
-                            + "ON sourcecore_minion_fuel_operations(state,updated_at)"))
+                            + "ON sourcecore_minion_fuel_operations(state,updated_at)")),
+            new Migration(26, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_audit_log ("
+                            + "id TEXT PRIMARY KEY,actor_uuid TEXT,actor_name TEXT NOT NULL,action TEXT NOT NULL,"
+                            + "target TEXT NOT NULL,outcome TEXT NOT NULL,details TEXT NOT NULL,created_at INTEGER NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_audit_actor_time "
+                            + "ON sourcecore_audit_log(actor_uuid,created_at DESC)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_audit_action_time "
+                            + "ON sourcecore_audit_log(action,created_at DESC)"))
     );
 
     private Migrations() {
