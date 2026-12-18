@@ -20,6 +20,7 @@ import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.module.afk.AfkModule;
 import dev.sourcecore.module.community.ReportModule;
 import dev.sourcecore.module.community.HelpopModule;
+import dev.sourcecore.module.community.SuggestionModule;
 import dev.sourcecore.module.economy.EconomyModule;
 import dev.sourcecore.module.economy.BankModule;
 import dev.sourcecore.module.economy.AuctionModule;
@@ -177,6 +178,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules.register(new TpaModule(this));
         modules.register(new ReportModule(this));
         modules.register(new HelpopModule(this));
+        modules.register(new SuggestionModule(this));
         modules.register(new EconomyModule(this));
         modules.register(new MinionModule(this));
         modules.register(new BankModule(this));
