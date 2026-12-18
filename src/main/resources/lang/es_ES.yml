@@ -194,7 +194,7 @@ commands:
     audit-header: "<aqua>Registro de auditoría: <white><count> entradas"
     audit-empty: "<gray>No hay entradas de auditoría."
     audit-usage: "<yellow>Uso: /sourcecore audit [recent [cantidad]|player <jugador> [cantidad]]"
-    audit-player-online-only: "<red>El jugador debe estar conectado para consultar su historial."
+    audit-player-not-found: "<red>No se encontró al jugador <player> en el historial de jugadores."
     chunk-info: "<aqua>Chunk <white><world> [<x>, <z>]</white>: <white><total></white> entidades seguidas"
     chunks-line: "<dark_gray> - <white><world> <gray>[<x>, <z>] <white><total> <gray>entidades (<category>)"
     chunks-none: "<green>No hay chunks con acumulación de entidades."
