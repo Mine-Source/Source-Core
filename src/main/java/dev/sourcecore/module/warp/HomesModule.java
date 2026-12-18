@@ -9,8 +9,14 @@ import dev.sourcecore.gui.admin.HomesMenu;
 import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.warp.HomeService;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerTeleportEvent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,7 +25,7 @@ import java.util.Set;
 import java.util.concurrent.CompletionException;
 
 /** Personal homes migrated into the shared SourceCore runtime and namespaced database. */
-public final class HomesModule implements Module {
+public final class HomesModule implements Module, Listener {
     private final SourceCorePlugin plugin;
     private HomeService service;
     private ServiceRegistry.RegistrationHandle registration;
@@ -42,6 +48,7 @@ public final class HomesModule implements Module {
     public void enable() {
         service = new HomeService(plugin);
         registration = plugin.services().register(HomeService.class, service, id());
+        Bukkit.getPluginManager().registerEvents(this, plugin);
         plugin.commands().register(id(), new HomeCommand(), new SetHomeCommand(),
                 new DeleteHomeCommand(), new RenameHomeCommand(), new BackCommand());
     }
@@ -58,12 +65,24 @@ public final class HomesModule implements Module {
                 player.closeInventory();
             }
         }
+        HandlerList.unregisterAll(this);
         plugin.commands().unregisterAll(id());
         if (registration != null) {
             registration.close();
             registration = null;
         }
         service = null;
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlayerTeleport(PlayerTeleportEvent event) {
+        HomeService current = service;
+        if (current == null || !plugin.modules().isActive("homes")) return;
+        Location from = event.getFrom();
+        Location to = event.getTo();
+        if (from == null || to == null || from.getWorld() == null || to.getWorld() == null) return;
+        if (from.getWorld().equals(to.getWorld()) && from.distanceSquared(to) < 0.01) return;
+        current.recordBack(event.getPlayer().getUniqueId(), from);
     }
 
     private final class HomeCommand extends SimpleCommand {
