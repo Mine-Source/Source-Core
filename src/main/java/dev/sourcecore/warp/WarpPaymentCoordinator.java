@@ -90,7 +90,12 @@ public final class WarpPaymentCoordinator {
                 if (found.isEmpty()) return CompletableFuture.failedFuture(
                         new IllegalStateException("Warp payment escrow is missing: " + operation.escrow()));
                 EconomyEscrow escrow = found.get();
+                validateEscrow(operation, escrow);
                 if ("SETTLED".equals(escrow.state())) {
+                    if (!EconomyAccounts.treasury().equals(escrow.beneficiaryAccount())) {
+                        return CompletableFuture.failedFuture(new IllegalStateException(
+                                "Settled warp escrow has an unexpected beneficiary: " + operation.escrow()));
+                    }
                     return transition(operationId, "TELEPORTED", "SETTLED", null).thenApply(changed -> (Void) null);
                 }
                 if (!"HELD".equals(escrow.state())) return CompletableFuture.failedFuture(
@@ -112,9 +117,18 @@ public final class WarpPaymentCoordinator {
                     return plugin.api().economy().escrow(operation.escrow()).thenCompose(found -> {
                         if (found.isEmpty()) return CompletableFuture.completedFuture(null);
                         EconomyEscrow escrow = found.get();
+                        validateEscrow(operation, escrow);
                         if ("REFUNDED".equals(escrow.state())) return CompletableFuture.completedFuture(null);
-                        if (!"HELD".equals(escrow.state())) return CompletableFuture.failedFuture(
-                                new IllegalStateException("Warp payment cannot be refunded from escrow state " + escrow.state()));
+                        if (!"HELD".equals(escrow.state())) {
+                            if ("SETTLED".equals(escrow.state())) {
+                                return transition(operationId, "REFUND_PENDING", "MANUAL_REVIEW",
+                                        "Escrow was already settled; verify the teleport and ledger before any correction.")
+                                        .thenCompose(changed -> CompletableFuture.failedFuture(
+                                                new IllegalStateException("Warp payment was already settled and requires manual review.")));
+                            }
+                            return CompletableFuture.failedFuture(
+                                    new IllegalStateException("Warp payment cannot be refunded from escrow state " + escrow.state()));
+                        }
                         return plugin.api().economy().refund(operation.escrow(), reason)
                                 .thenApply(result -> (Void) null);
                     });
@@ -169,6 +183,17 @@ public final class WarpPaymentCoordinator {
                     .thenApply(ignored -> false);
             default -> CompletableFuture.completedFuture(false);
         };
+    }
+
+    private static void validateEscrow(Operation operation, EconomyEscrow escrow) {
+        String expectedOwner = EconomyAccounts.player(operation.owner());
+        if (!operation.escrow().equals(escrow.id())
+                || !expectedOwner.equals(escrow.ownerAccount())
+                || !operation.currency().equals(escrow.currency())
+                || operation.amount().compareTo(escrow.amount()) != 0) {
+            throw new IllegalStateException("Warp payment escrow identity does not match its durable operation: "
+                    + operation.id());
+        }
     }
 
     private CompletableFuture<Operation> find(String operationId) {
