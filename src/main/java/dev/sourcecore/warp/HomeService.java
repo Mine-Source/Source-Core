@@ -46,7 +46,7 @@ public final class HomeService {
             List<Home> homes = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT id,owner,name,world,x,y,z,yaw,pitch,description,icon,favorite,created_at "
-                            + "FROM sourcecore_warp_homes WHERE owner=? ORDER BY favorite DESC,created_at ASC LIMIT 100")) {
+                            + "FROM sourcecore_warp_homes WHERE owner=? ORDER BY favorite DESC,created_at ASC LIMIT 1000")) {
                 query.setString(1, owner.toString());
                 try (ResultSet rows = query.executeQuery()) {
                     while (rows.next()) {
