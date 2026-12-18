@@ -1889,6 +1889,12 @@ vault:
   unlocked: "<green>Desbloqueaste la página <white><page></white> de la bóveda."
   already-unlocked: "<yellow>La página <white><page></white> ya estaba desbloqueada."
   save-error: "<red>No se pudo guardar esta página. Tus datos anteriores se conservaron."
+  refuel-failed: "<red>No se pudo recargar: <detail>"
+  refueled: "<green>Combustible añadido: <white><hours></white> horas."
+  gui:
+    fuel-unlimited: "<gray>Combustible: <green>ilimitado"
+    fuel-empty: "<gray>Combustible: <red>agotado"
+    fuel-hours: "<gray>Combustible restante: <white><hours> h"
   gui:
     unavailable: "<dark_gray>—"
     page-current: "<green>▶ Página <page>"
