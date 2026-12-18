@@ -799,6 +799,28 @@ public final class MinionService {
                                                        long firstDueAt, long intervalMillis, boolean fuelEnabled) {
         return plugin.database().transaction(connection -> {
             long now = System.currentTimeMillis();
+            int amountPerCycle;
+            int intervalSeconds;
+            long fuelUntil;
+            try (PreparedStatement current = connection.prepareStatement(
+                    "SELECT amount_per_cycle,interval_seconds,fuel_until,last_processed_cycle,next_cycle_at,enabled "
+                            + "FROM sourcecore_minions WHERE id=?")) {
+                current.setString(1, minion.id());
+                try (ResultSet row = current.executeQuery()) {
+                    if (!row.next() || row.getInt(6) != 1
+                            || row.getLong(4) != firstCycle - 1
+                            || row.getLong(5) != firstDueAt
+                            || row.getInt(1) != minion.amountPerCycle()
+                            || row.getInt(2) != minion.intervalSeconds()
+                            || row.getLong(3) != minion.fuelUntil()) {
+                        return 0;
+                    }
+                    amountPerCycle = row.getInt(1);
+                    intervalSeconds = row.getInt(2);
+                    fuelUntil = row.getLong(3);
+                }
+            }
+            long currentIntervalMillis = intervalSeconds * 1000L;
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT OR IGNORE INTO sourcecore_minion_operations(operation_id,minion_id,cycle,state,created_at)"
                             + " VALUES(?,?,?,?,?)");
@@ -810,8 +832,8 @@ public final class MinionService {
                          "SELECT state FROM sourcecore_minion_operations WHERE operation_id=?")) {
                 for (int offset = 0; offset < cycles; offset++) {
                     long cycle = firstCycle + offset;
-                    long dueAt = firstDueAt + offset * intervalMillis;
-                    boolean produce = !fuelEnabled || dueAt <= minion.fuelUntil();
+                    long dueAt = firstDueAt + offset * currentIntervalMillis;
+                    boolean produce = !fuelEnabled || dueAt <= fuelUntil;
                     String operationId = "minion:" + minion.id() + ":" + cycle;
                     String state = produce ? "STORED" : "NO_FUEL";
                     insert.setString(1, operationId);
@@ -820,9 +842,9 @@ public final class MinionService {
                     insert.setString(4, state);
                     insert.setLong(5, now);
                     if (insert.executeUpdate() == 1) {
-                        update.setInt(1, produce ? minion.amountPerCycle() : 0);
+                        update.setInt(1, produce ? amountPerCycle : 0);
                         update.setLong(2, cycle);
-                        update.setLong(3, intervalMillis);
+                        update.setLong(3, currentIntervalMillis);
                         update.setLong(4, now);
                         update.setString(5, minion.id());
                         update.setLong(6, cycle - 1);
