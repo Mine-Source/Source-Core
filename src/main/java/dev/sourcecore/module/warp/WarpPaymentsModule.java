@@ -6,7 +6,9 @@ import dev.sourcecore.core.Module;
 import dev.sourcecore.warp.WarpPaymentCoordinator;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.entity.Player;
 
 import java.util.List;
@@ -15,6 +17,7 @@ import java.util.Set;
 /** Staff-only controls for resolving interrupted paid-warp operations. */
 public final class WarpPaymentsModule implements Module {
     private final SourceCorePlugin plugin;
+    private BukkitTask recoveryTask;
 
     public WarpPaymentsModule(SourceCorePlugin plugin) {
         this.plugin = plugin;
@@ -26,10 +29,26 @@ public final class WarpPaymentsModule implements Module {
     @Override
     public void enable() {
         plugin.commands().register(id(), new WarpPaymentsCommand());
+        recoveryTask = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, this::recover,
+                20L * 60L, 20L * 60L);
+    }
+
+    private void recover() {
+        plugin.services().find(WarpPaymentCoordinator.class).ifPresent(payments ->
+                payments.recover().whenComplete((count, failure) -> {
+                    if (failure != null) plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                            "Scheduled paid-warp recovery failed.", failure);
+                    else if (count != null && count > 0) plugin.getLogger().info(
+                            "Scheduled paid-warp operations recovered: " + count);
+                }));
     }
 
     @Override
     public void disable() {
+        if (recoveryTask != null) {
+            recoveryTask.cancel();
+            recoveryTask = null;
+        }
         plugin.commands().unregisterAll(id());
     }
 
