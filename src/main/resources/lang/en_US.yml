@@ -203,6 +203,7 @@ commands:
       performance: "Performance panel (TPS, MSPT, memory...)."
       reload: "Reloads configuration and languages."
       settings: "In-game configuration editor."
+      stacker: "Virtual mob stacking controls and merge diagnostics."
       setup: "Opens the setup wizard."
     tracker-initializing: "<yellow>Entity tracking is initializing (<percent>%). Counts may be incomplete."
     unknown: "<red>Unknown subcommand: <white><sub></white>. Use <white>/sourcecore help</white>."
