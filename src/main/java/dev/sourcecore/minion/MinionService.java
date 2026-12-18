@@ -157,7 +157,9 @@ public final class MinionService {
                         }
                         return plugin.api().economy().settle(escrowId, EconomyAccounts.treasury(),
                                 "minion purchase " + type.name()).handle((settled, settlementFailure) -> {
-                            if (settlementFailure != null || settled == null) {
+                            if (settlementFailure != null || settled == null
+                                    || (settled != EconomyOperationResult.APPLIED
+                                    && settled != EconomyOperationResult.ALREADY_APPLIED)) {
                                 plugin.getLogger().warning("Minion purchase " + purchaseId
                                         + " is awaiting escrow settlement recovery.");
                             } else {
