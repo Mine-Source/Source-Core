@@ -549,6 +549,7 @@ public final class Migrations {
                             + "SELECT id,earnings_currency,earnings FROM sourcecore_warp_player_warps")),
             new Migration(52, List.of(
                     "ALTER TABLE sourcecore_warp_payment_operations ADD COLUMN target_type TEXT NOT NULL DEFAULT 'SERVER_WARP'",
+                    "UPDATE sourcecore_warp_payment_operations SET target_type='PLAYER_WARP' WHERE beneficiary_account LIKE 'player:%'",
                     "ALTER TABLE sourcecore_warp_portals ADD COLUMN cost_currency TEXT NOT NULL DEFAULT 'coins'",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_warp_payment_target "
                             + "ON sourcecore_warp_payment_operations(target_type,warp_name,state)"))
