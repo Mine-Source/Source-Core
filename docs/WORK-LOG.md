@@ -438,3 +438,5 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 
 - Purchase recovery now validates the journal UUID, escrow namespace/identity and lifecycle state before touching escrow; corrupt rows are quarantined as MANUAL_REVIEW instead of being retried indefinitely.
 - Upgrade recovery now validates owner/currency/cost/target level and bounded output/storage parameters; corrupt entries are quarantined independently while valid rows continue.
+
+- Production-cycle recovery now validates operation/minion UUIDs, stable operation identity, cycle number, type, output amount and interval. Corrupt or orphaned journal rows are quarantined as MANUAL_REVIEW, and affected minions cannot be deleted while those rows remain unresolved.
