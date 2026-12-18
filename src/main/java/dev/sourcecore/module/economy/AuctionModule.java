@@ -14,9 +14,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Initial safe migration slice of the legacy Auction House: browse imported listings,
- * inspect a listing and manage favorites. Financial/item mutations remain disabled
- * until the escrow and mailbox saga recovery implementation is complete.
+ * Legacy Auction House runtime with read-side browsing and crash-aware escrow-backed bidding.
+ * Listing creation, buy-now, cancellation and expiry settlement remain disabled until their
+ * item-removal and mailbox-delivery workflows have equivalent durable recovery guarantees.
  */
 public final class AuctionModule implements Module {
     private final SourceCorePlugin plugin;
@@ -38,7 +38,7 @@ public final class AuctionModule implements Module {
             if (failure != null) plugin.getLogger().severe("No se pudieron recuperar todas las pujas pendientes: " + failure.getMessage());
             else if (count != null && count > 0) plugin.getLogger().info("Operaciones de puja recuperadas: " + count);
         });
-        plugin.commands().register(id(), new AuctionCommand(plugin, service));
+        plugin.commands().register(id(), new AuctionCommand(plugin, service, bids));
     }
 
     @Override
@@ -49,10 +49,12 @@ public final class AuctionModule implements Module {
 
     private static final class AuctionCommand extends SimpleCommand {
         private final AuctionService auctions;
+        private final AuctionBidCoordinator bids;
 
-        AuctionCommand(SourceCorePlugin plugin, AuctionService auctions) {
+        AuctionCommand(SourceCorePlugin plugin, AuctionService auctions, AuctionBidCoordinator bids) {
             super(plugin, "ah", "sourcecore.economy.auction.use", "auctionhouse");
             this.auctions = auctions;
+            this.bids = bids;
         }
 
         @Override
