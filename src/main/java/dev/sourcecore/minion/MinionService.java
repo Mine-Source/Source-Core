@@ -259,7 +259,7 @@ public final class MinionService {
                             + "WHERE o.state='PREPARED' ORDER BY o.created_at ASC LIMIT ?")) {
                 query.setInt(1, MAX_BATCH);
                 try (ResultSet rows = query.executeQuery()) {
-                    while (rows.next()) pending.add(new MinionCycle(rows.getString(1), rows.getString(2),
+                    while (rows.next()) pending.add(new MinionCycle(rows.getString(1), rows.getString(2), rows.getLong(3),
                             UUID.fromString(rows.getString(4)), Type.parse(rows.getString(5)), rows.getInt(6)));
                 }
             }
@@ -281,8 +281,7 @@ public final class MinionService {
                                 try (PreparedStatement advance = connection.prepareStatement(
                                         "UPDATE sourcecore_minions SET last_processed_cycle=MAX(last_processed_cycle,?),"
                                                 + "updated_at=? WHERE id=?")) {
-                                    String[] parts = cycle.operationId().split(":");
-                                    advance.setLong(1, Long.parseLong(parts[parts.length - 1]));
+                                    advance.setLong(1, cycle.cycle());
                                     advance.setLong(2, System.currentTimeMillis());
                                     advance.setString(3, cycle.minionId());
                                     advance.executeUpdate();
@@ -326,5 +325,5 @@ public final class MinionService {
                 row.getInt(12) == 1, row.getLong(13));
     }
 
-    private record MinionCycle(String operationId, String minionId, UUID owner, Type type, int amount) { }
+    private record MinionCycle(String operationId, String minionId, long cycle, UUID owner, Type type, int amount) { }
 }
