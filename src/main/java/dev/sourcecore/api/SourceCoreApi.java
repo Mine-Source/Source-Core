@@ -156,7 +156,8 @@ public interface SourceCoreApi {
                               String operationType, BigDecimal fee, BigDecimal tax) {
     }
 
-    record EconomyPayment(BigDecimal amount, BigDecimal fee, BigDecimal tax, BigDecimal totalDebited) {
+    record EconomyPayment(EconomyOperationResult result, BigDecimal amount, BigDecimal fee,
+                          BigDecimal tax, BigDecimal totalDebited) {
     }
 
     interface EconomyService {
