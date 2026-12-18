@@ -4,6 +4,7 @@ modules:
   reports: true
   helpop: true
   suggestions: true
+  maintenance: true
   homes: true
   tpa: true
   economy: true
