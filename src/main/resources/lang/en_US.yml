@@ -1465,6 +1465,10 @@ gui:
         name: "<aqua>Protections"
     title: "<dark_aqua>Setup <step>/<steps>"
   bank:
+    loading:
+      name: "<yellow>Loading accounts"
+      lore:
+        - "<gray>Please wait."
     title: "<gold>Bank"
     account-title: "<gold>Account: <name>"
     members-title: "<gold>Members: <name>"
