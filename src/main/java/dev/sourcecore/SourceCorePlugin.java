@@ -158,7 +158,7 @@ public final class SourceCorePlugin extends JavaPlugin {
             audit = new AuditService(this);
             audit.start();
         } catch (Exception ex) {
-            getLogger().log(Level.SEVERE, "No se pudo abrir SQLite o importar de forma segura los datos económicos heredados. SourceCore se desactiva para evitar iniciar con saldos incompletos.", ex);
+            getLogger().log(Level.SEVERE, "No se pudo abrir SQLite o completar las importaciones heredadas de forma segura. SourceCore se desactiva para evitar iniciar con datos incompletos.", ex);
             database.close();
             Bukkit.getPluginManager().disablePlugin(this);
             return;
