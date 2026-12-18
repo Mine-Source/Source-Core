@@ -360,3 +360,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Published the active MinionService instance through SourceCore's owner-scoped typed ServiceRegistry under the minions module ID.
 - Other internal SourceCore modules can now discover the service through the shared registry; ModuleManager removes the provider when minions stop or fail.
 - No tests/builds/simulations run.
+
+## 2026-12-18 — Minion stale-snapshot protection and bounded journals
+
+- Production batches now re-read and compare the minion's amount, interval, fuel expiry, last cycle and next due timestamp inside the write transaction. If an upgrade, refuel, pause or resume changed the snapshot, the batch aborts cleanly and is retried from fresh state.
+- Each minion retains at most its latest 1,000 terminal cycle journal entries; older STORED/NO_FUEL/DELIVERED rows are pruned in the same transaction. PREPARED legacy deliveries are never pruned.
+- Removing a minion deletes its terminal cycle journal rows after verifying no pending operation remains.
+- Fixed the displayed initial storage capacity to use the same hard clamp as the persisted capacity.
+- No build/tests/simulations run.
