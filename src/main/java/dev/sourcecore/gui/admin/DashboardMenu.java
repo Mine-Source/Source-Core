@@ -85,6 +85,14 @@ public final class DashboardMenu extends Menu {
         });
         button(26, "sourcecore.audit", Material.WRITABLE_BOOK, "gui.dashboard.audit",
                 () -> AuditMenu.openFor(plugin, viewer));
+        button(27, "sourcecore.warp.home.use", Material.RED_BED, "gui.dashboard.homes", () -> {
+            dev.sourcecore.warp.HomeService homes = plugin.services().find(dev.sourcecore.warp.HomeService.class).orElse(null);
+            if (homes == null) {
+                msg().error(viewer, "errors.module-disabled", Messenger.p("module", "homes"));
+            } else {
+                HomesMenu.openFor(plugin, viewer, homes);
+            }
+        });
         closeButton(40);
     }
 
