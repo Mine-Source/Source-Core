@@ -8,6 +8,7 @@ modules:
   chat: true
   homes: true
   warps: true
+  player-warps: true
   rtp: true
   tpa: true
   economy: true
