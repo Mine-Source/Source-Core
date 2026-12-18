@@ -28,6 +28,8 @@ import org.bukkit.inventory.ItemStack;
 import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Locale;
 import java.util.List;
 import java.util.Set;
@@ -63,6 +65,12 @@ public final class MobStackingModule extends AbstractModule implements Listener 
     private final Set<CreatureSpawnEvent.SpawnReason> allowedReasons = new HashSet<>();
     private final LongAdder mergedMembers = new LongAdder();
     private final LongAdder mergeOperations = new LongAdder();
+    private final LongAdder spawnEvents = new LongAdder();
+    private final LongAdder allowedSpawnEvents = new LongAdder();
+    private final LongAdder rejectedSpawnReasons = new LongAdder();
+    private final LongAdder acceptedSpawnEvents = new LongAdder();
+    private final LongAdder rejectedEligibility = new LongAdder();
+    private final Map<String, LongAdder> eligibilityRejections = new HashMap<>();
 
     private double radius = 4.0;
     private int maxStackSize = 64;
@@ -125,6 +133,28 @@ public final class MobStackingModule extends AbstractModule implements Listener 
         return scanQueue.size();
     }
 
+    /** Snapshot bounded to counters; safe to expose through the admin diagnostics command. */
+    public String diagnostics() {
+        StringBuilder details = new StringBuilder();
+        eligibilityRejections.forEach((reason, count) -> {
+            if (details.length() > 0) {
+                details.append(',');
+            }
+            details.append(reason).append('=').append(count.sum());
+        });
+        return "spawnEvents=" + spawnEvents.sum()
+                + ",allowedReason=" + allowedSpawnEvents.sum()
+                + ",reasonRejected=" + rejectedSpawnReasons.sum()
+                + ",accepted=" + acceptedSpawnEvents.sum()
+                + ",eligibilityRejected=" + rejectedEligibility.sum()
+                + ",rejections={" + details + "}";
+    }
+
+    private void recordEligibilityRejection(String reason) {
+        rejectedEligibility.increment();
+        eligibilityRejections.computeIfAbsent(reason, ignored -> new LongAdder()).increment();
+    }
+
     private void loadConfig() {
         ConfigurationSection section = plugin.configs().get("limits.yml").getConfigurationSection("mob-stacking");
         disabledWorlds.clear();
@@ -170,14 +200,20 @@ public final class MobStackingModule extends AbstractModule implements Listener 
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCreatureSpawn(CreatureSpawnEvent event) {
+        spawnEvents.increment();
         if (!allowedReasons.contains(event.getSpawnReason())) {
+            rejectedSpawnReasons.increment();
             return;
         }
+        allowedSpawnEvents.increment();
         LivingEntity entity = event.getEntity();
-        if (!(entity instanceof Mob) || !worldEnabled(entity) || !eligible(entity)) {
+        String rejection = eligibilityFailure(entity);
+        if (rejection != null) {
+            recordEligibilityRejection(rejection);
             return;
         }
         entity.getPersistentDataContainer().set(reasonKey, PersistentDataType.STRING, event.getSpawnReason().name());
+        acceptedSpawnEvents.increment();
         enqueue(entity.getUniqueId());
     }
 
@@ -313,8 +349,13 @@ public final class MobStackingModule extends AbstractModule implements Listener 
                 processed++;
                 try {
                     Entity entity = Bukkit.getEntity(id);
-                    if (entity instanceof LivingEntity living && entity.isValid() && eligible(living)) {
-                        tryMerge(living);
+                    if (entity instanceof LivingEntity living && entity.isValid()) {
+                        String rejection = eligibilityFailure(living);
+                        if (rejection == null) {
+                            tryMerge(living);
+                        } else {
+                            recordEligibilityRejection("queue-" + rejection);
+                        }
                     }
                 } catch (RuntimeException ex) {
                     logFailure("Falló una comprobación de MobStacking; la cola continuará.", ex);
@@ -326,26 +367,31 @@ public final class MobStackingModule extends AbstractModule implements Listener 
     }
 
     private boolean eligible(LivingEntity entity) {
-        if (entity.isDead() || !worldEnabled(entity)
-                || disabledEntities.contains(entity.getType()) || !(entity instanceof Mob mob)
-                || entity instanceof Boss || entity.isPersistent() || entity.isInvulnerable()
-                || mob.isLeashed() || mob.getTarget() != null
-                || entity.getVehicle() != null || !entity.getPassengers().isEmpty()
-                || !entity.getScoreboardTags().isEmpty()
-                || !entity.getActivePotionEffects().isEmpty()) {
-            return false;
-        }
-        if (entity instanceof Tameable tameable && tameable.isTamed()) {
-            return false;
-        }
-        if (entity instanceof Ageable ageable && !ageable.isAdult()) {
-            return false;
-        }
+        return eligibilityFailure(entity) == null;
+    }
+
+    /** Returns a stable rejection code so failed integration probes explain why an entity was skipped. */
+    private String eligibilityFailure(LivingEntity entity) {
+        if (entity.isDead()) return "dead";
+        if (!worldEnabled(entity)) return "world-disabled";
+        if (disabledEntities.contains(entity.getType())) return "entity-disabled";
+        if (!(entity instanceof Mob mob)) return "not-mob";
+        if (entity instanceof Boss) return "boss";
+        if (entity.isPersistent()) return "persistent";
+        if (entity.isInvulnerable()) return "invulnerable";
+        if (mob.isLeashed()) return "leashed";
+        if (mob.getTarget() != null) return "has-target";
+        if (entity.getVehicle() != null) return "has-vehicle";
+        if (!entity.getPassengers().isEmpty()) return "has-passengers";
+        if (!entity.getScoreboardTags().isEmpty()) return "scoreboard-tags";
+        if (!entity.getActivePotionEffects().isEmpty()) return "potion-effects";
+        if (entity instanceof Tameable tameable && tameable.isTamed()) return "tamed";
+        if (entity instanceof Ageable ageable && !ageable.isAdult()) return "baby";
 
         PersistentDataContainer data = entity.getPersistentDataContainer();
         for (NamespacedKey key : data.getKeys()) {
             if (!key.equals(countKey) && !key.equals(reasonKey)) {
-                return false;
+                return "foreign-pdc";
             }
         }
 
@@ -353,10 +399,10 @@ public final class MobStackingModule extends AbstractModule implements Listener 
         String name = entity.getCustomName();
         if (count > 1) {
             if (!formatName(entity.getType(), count).equals(name) || !entity.isCustomNameVisible()) {
-                return false;
+                return "custom-name";
             }
         } else if (name != null || entity.isCustomNameVisible()) {
-            return false;
+            return "custom-name";
         }
 
         EntityEquipment equipment = entity.getEquipment();
@@ -368,13 +414,14 @@ public final class MobStackingModule extends AbstractModule implements Listener 
             };
             for (ItemStack item : worn) {
                 if (item != null && !item.getType().isAir()) {
-                    return false;
+                    return "equipment";
                 }
             }
         }
 
         var maxHealth = entity.getAttribute(Attribute.MAX_HEALTH);
-        return maxHealth == null || entity.getHealth() >= maxHealth.getValue() - 0.01;
+        return maxHealth != null && entity.getHealth() < maxHealth.getValue() - 0.01
+                ? "not-full-health" : null;
     }
 
     private void tryMerge(LivingEntity source) {
