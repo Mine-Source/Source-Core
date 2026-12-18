@@ -336,13 +336,14 @@ public final class EconomyLedger implements EconomyService {
             throw new SQLException("Economy balance would become negative or exceed supported precision.");
         }
         try (PreparedStatement statement = connection.prepareStatement(
-                "INSERT INTO sourcecore_economy_accounts(account_id,currency_id,balance,updated_at)"
-                        + " VALUES(?,?,?,?) ON CONFLICT(account_id,currency_id) DO UPDATE SET"
-                        + " balance=excluded.balance,updated_at=excluded.updated_at")) {
+                "INSERT INTO sourcecore_economy_accounts(account_id,currency_id,balance,balance_sort,updated_at)"
+                        + " VALUES(?,?,?,?,?) ON CONFLICT(account_id,currency_id) DO UPDATE SET"
+                        + " balance=excluded.balance,balance_sort=excluded.balance_sort,updated_at=excluded.updated_at")) {
             statement.setString(1, account);
             statement.setString(2, currency);
             statement.setString(3, balance.toPlainString());
-            statement.setLong(4, System.currentTimeMillis());
+            statement.setString(4, EconomyCurrencyRegistry.balanceSortKey(balance));
+            statement.setLong(5, System.currentTimeMillis());
             statement.executeUpdate();
         }
     }
