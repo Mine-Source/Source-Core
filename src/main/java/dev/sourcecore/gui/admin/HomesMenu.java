@@ -99,6 +99,34 @@ public final class HomesMenu extends PagedMenu<HomeService.Home> {
     }
 
     @Override
+    protected void extraButtons() {
+        set(46, ItemBuilder.of(Material.RED_BED)
+                .name(msg().item(viewer, "gui.homes.create.name"))
+                .lore(msg().itemLines(viewer, "gui.homes.create.lore"))
+                .build(), click -> plugin.menus().input().prompt(viewer, "homes.name-prompt", name -> {
+                    try {
+                        service.create(viewer, name).whenComplete((created, failure) -> plugin.runSync(() -> {
+                            if (!viewer.isOnline() || !plugin.modules().isActive("homes")) return;
+                            if (failure != null) {
+                                String detail = String.valueOf(failure.getMessage()).toLowerCase(java.util.Locale.ROOT);
+                                plugin.messenger().error(viewer, detail.contains("unique") ? "homes.exists"
+                                        : detail.contains("limit") ? "homes.limit-reached"
+                                        : detail.contains("world") ? "homes.world-denied" : "homes.operation-failed");
+                            } else {
+                                if (plugin.audit() != null) plugin.audit().record(viewer.getUniqueId(), viewer.getName(),
+                                        "home.create", created.id(), "SUCCESS", "name=" + created.name() + ", source=gui");
+                                plugin.messenger().ok(viewer, "homes.created", Messenger.p("name", created.name()));
+                            }
+                            openFor(plugin, viewer, service);
+                        }));
+                    } catch (IllegalArgumentException invalid) {
+                        plugin.messenger().error(viewer, "homes.invalid-name");
+                        openFor(plugin, viewer, service);
+                    }
+                }, this::open));
+    }
+
+    @Override
     protected Supplier<Menu> parent() {
         return () -> null;
     }
