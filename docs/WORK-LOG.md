@@ -175,3 +175,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Registered the mailbox service with the Economy module lifecycle so internal domains can deliver refunds/items through one shared service.
 - Durable item-removal reservations and escrow workflows remain pending for auction, bazaar, market and trader migrations.
 - No tests or simulations were run per the implementation-first instruction; existing CI remains enabled.
+
+## 2026-12-18 — public item-delivery API and mailbox command
+
+- Added `SourceCoreApi.ItemDeliveryService` with availability, idempotent enqueue and pending-count operations, plus the public `itemDelivery()` accessor.
+- Implemented the API facade as a dynamic lookup of the lifecycle-owned Economy mailbox service, so modules can be disabled/re-enabled without stale service references.
+- Registered the facade in the internal typed service registry.
+- Added `/mailbox` for players, permission metadata and English/Spanish localization. The command reports pending item units and invokes the existing safe delivery/reconciliation pipeline.
+- Replaced direct mailbox retry scheduler calls with shutdown-safe scheduling.
+- No tests or simulations run; comprehensive QA deferred to the final phase as requested.
