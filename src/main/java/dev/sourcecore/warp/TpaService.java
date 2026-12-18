@@ -126,7 +126,8 @@ public final class TpaService {
             plugin.messenger().error(target, "tpa.unavailable");
             return;
         }
-        HomeService.Home destinationRecord = new HomeService.Home("tpa", teleporter.getUniqueId(),
+        HomeService.Home destinationRecord = new HomeService.Home(
+                request.teleportTargetHere() ? "tpa-here" : "tpa", teleporter.getUniqueId(),
                 destination.getName(), location.getWorld().getUID().toString(),
                 location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch(),
                 "", "ENDER_PEARL", false, System.currentTimeMillis());
