@@ -476,7 +476,7 @@ public final class MinionService {
                         }
                         try (PreparedStatement pending = connection.prepareStatement(
                                 "SELECT COUNT(*) FROM sourcecore_minion_fuel_operations "
-                                        + "WHERE minion_id=? AND state='PREPARED' AND operation_id<>?")) {
+                                        + "WHERE minion_id=? AND state IN ('PREPARED','MANUAL_REVIEW') AND operation_id<>?")) {
                             pending.setString(1, minion.id());
                             pending.setString(2, operationId);
                             try (ResultSet row = pending.executeQuery()) {
@@ -494,7 +494,8 @@ public final class MinionService {
                         if (!row.next() || !owner.toString().equals(row.getString(1)) || row.getInt(2) != hours
                                 || !currency.equals(row.getString(3))
                                 || cost.compareTo(new java.math.BigDecimal(row.getString(4))) != 0
-                                || "FAILED".equals(row.getString(5))) {
+                                || "FAILED".equals(row.getString(5))
+                                || "MANUAL_REVIEW".equals(row.getString(5))) {
                             throw new SQLException("Fuel operation conflicts with an existing journal entry.");
                         }
                         if ("COMPLETED".equals(row.getString(5))) return newFuelUntil;
