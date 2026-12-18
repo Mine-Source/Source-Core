@@ -333,7 +333,7 @@ public final class CosmeticService implements Listener {
     public CompletableFuture<Boolean> equip(Player player, Item item) {
         if (item == null || !item.enabled() || !visibleTo(player, item)) return CompletableFuture.completedFuture(false);
         UUID owner = player.getUniqueId();
-        return plugin.database().transaction(connection -> {
+        return legacyImport.thenCompose(imported -> plugin.database().transaction(connection -> {
             if (item.price().signum() == 0) {
                 try (PreparedStatement ownFree = connection.prepareStatement(
                         "INSERT OR IGNORE INTO sourcecore_cosmetics_owned(owner_uuid,cosmetic_type,cosmetic_id,created_at) VALUES(?,?,?,?)")) {
@@ -356,12 +356,12 @@ public final class CosmeticService implements Listener {
             }
             equipWithin(connection, owner, item);
             return true;
-        }).thenCompose(changed -> refresh(owner).thenApply(ignored -> changed));
+        })).thenCompose(changed -> refresh(owner).thenApply(ignored -> changed));
     }
 
     public CompletableFuture<Boolean> grant(UUID owner, Item item) {
         if (owner == null || item == null) return CompletableFuture.completedFuture(false);
-        return plugin.database().transaction(connection -> {
+        return legacyImport.thenCompose(imported -> plugin.database().transaction(connection -> {
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT OR IGNORE INTO sourcecore_cosmetics_owned(owner_uuid,cosmetic_type,cosmetic_id,created_at) VALUES(?,?,?,?)")) {
                 insert.setString(1, owner.toString());
@@ -370,12 +370,12 @@ public final class CosmeticService implements Listener {
                 insert.setLong(4, System.currentTimeMillis());
                 return insert.executeUpdate() > 0;
             }
-        }).thenCompose(changed -> refresh(owner).thenApply(ignored -> changed));
+        })).thenCompose(changed -> refresh(owner).thenApply(ignored -> changed));
     }
 
     public CompletableFuture<Boolean> revoke(UUID owner, Item item) {
         if (owner == null || item == null) return CompletableFuture.completedFuture(false);
-        return plugin.database().transaction(connection -> {
+        return legacyImport.thenCompose(imported -> plugin.database().transaction(connection -> {
             try (PreparedStatement deleteEquipped = connection.prepareStatement(
                     "DELETE FROM sourcecore_cosmetics_equipped WHERE owner_uuid=? AND cosmetic_type=? AND cosmetic_id=?")) {
                 deleteEquipped.setString(1, owner.toString());
@@ -390,7 +390,7 @@ public final class CosmeticService implements Listener {
                 deleteOwned.setString(3, item.id());
                 return deleteOwned.executeUpdate() > 0;
             }
-        }).thenCompose(changed -> refresh(owner).thenApply(ignored -> changed));
+        })).thenCompose(changed -> refresh(owner).thenApply(ignored -> changed));
     }
 
     private static void equipWithin(java.sql.Connection connection, UUID owner, Item item) throws java.sql.SQLException {
@@ -407,7 +407,7 @@ public final class CosmeticService implements Listener {
 
     public CompletableFuture<Void> unequip(Player player, Type type) {
         UUID owner = player.getUniqueId();
-        return plugin.database().transaction(connection -> {
+        return legacyImport.thenCompose(imported -> plugin.database().transaction(connection -> {
             try (PreparedStatement delete = connection.prepareStatement(
                     "DELETE FROM sourcecore_cosmetics_equipped WHERE owner_uuid=? AND cosmetic_type=?")) {
                 delete.setString(1, owner.toString());
@@ -415,7 +415,7 @@ public final class CosmeticService implements Listener {
                 delete.executeUpdate();
             }
             return null;
-        }).thenCompose(ignored -> refresh(owner));
+        })).thenCompose(ignored -> refresh(owner));
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
