@@ -8,6 +8,8 @@ import dev.sourcecore.api.SourceCoreApi.EconomyPlayer;
 import dev.sourcecore.api.SourceCoreApi.EconomyService;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
+import dev.sourcecore.core.ServiceRegistry;
+import dev.sourcecore.economy.MailboxService;
 import dev.sourcecore.lang.Messenger;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -28,6 +30,8 @@ import java.util.concurrent.CompletableFuture;
 public final class EconomyModule implements Module, Listener {
     private final SourceCorePlugin plugin;
     private final List<SimpleCommand> commands = new ArrayList<>();
+    private MailboxService mailbox;
+    private ServiceRegistry.RegistrationHandle mailboxRegistration;
 
     public EconomyModule(SourceCorePlugin plugin) {
         this.plugin = plugin;
@@ -41,6 +45,9 @@ public final class EconomyModule implements Module, Listener {
     @Override
     public void enable() {
         Bukkit.getPluginManager().registerEvents(this, plugin);
+        mailbox = new MailboxService(plugin);
+        Bukkit.getPluginManager().registerEvents(mailbox, plugin);
+        mailboxRegistration = plugin.services().register(MailboxService.class, mailbox, id());
         commands.clear();
         commands.add(new BalanceCommand(plugin));
         commands.add(new PayCommand(plugin));
@@ -52,6 +59,12 @@ public final class EconomyModule implements Module, Listener {
     @Override
     public void disable() {
         HandlerList.unregisterAll(this);
+        if (mailbox != null) HandlerList.unregisterAll(mailbox);
+        if (mailboxRegistration != null) {
+            mailboxRegistration.close();
+            mailboxRegistration = null;
+        }
+        mailbox = null;
         commands.clear();
     }
 
