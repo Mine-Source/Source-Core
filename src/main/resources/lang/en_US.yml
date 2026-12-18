@@ -168,6 +168,7 @@ commands:
     stacker-scan: "<green>Incremental scan started: <white><chunks></white> loaded chunks queued."
     stacker-usage: "<yellow>Usage: /sourcecore stacker [stats|scan]"
     description: "SourceCore administration panel."
+    sub.audit: "View administrative and security audit records."
     diagnose-header: "<aqua>Server diagnosis:"
     entities-line: "<dark_gray> - <gray><category>: <white><count>"
     entities-type-line: "<dark_gray>   <gray><type>: <white><count>"
