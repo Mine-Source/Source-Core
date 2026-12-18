@@ -43,7 +43,7 @@ public final class HomesModule implements Module {
         service = new HomeService(plugin);
         registration = plugin.services().register(HomeService.class, service, id());
         plugin.commands().register(id(), new HomeCommand(), new SetHomeCommand(),
-                new DeleteHomeCommand(), new RenameHomeCommand());
+                new DeleteHomeCommand(), new RenameHomeCommand(), new BackCommand());
     }
 
     @Override
@@ -128,6 +128,23 @@ public final class HomesModule implements Module {
                 return filter(args[1], service.cachedNames(player.getUniqueId()));
             }
             return List.of();
+        }
+    }
+
+    private final class BackCommand extends SimpleCommand {
+        private BackCommand() {
+            super(plugin, "back", "sourcecore.warp.back.use", "return");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            Player player = requirePlayer(sender);
+            if (player == null || service == null) return;
+            if (args.length != 0) {
+                usage(sender);
+                return;
+            }
+            service.back(player);
         }
     }
 
