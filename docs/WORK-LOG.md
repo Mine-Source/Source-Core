@@ -702,3 +702,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added read-only catalog and UUID ownership import from SourceCosmetics/SourceChat. Catalog and player data are fingerprinted; imports are idempotent, bounded, backed up, and never modify legacy files. Missing catalog entries defer player-data import rather than dropping ownership.
 - Added bilingual messages, config/module/permission registration and documentation. Chat filtering now strips formatting before length/word/link/caps/duplicate checks.
 - Not yet migrated: particle animations, arrow trails, glow, loadouts, limited-circulation serials, and full legacy catalog administration. No builds/tests/simulations run.
+
+## 2026-12-18 — Cosmetics visual effects and migration safety
+
+- Added vanilla glow with ownership-aware cleanup: SourceCore only disables glow it originally applied, and clears only its own state on disable.
+- Added ambient player particles and arrow/trident trails using one shared synchronous effect task. Particle counts and tracked projectiles are bounded; no per-player/per-projectile tasks or forced chunk loads are used.
+- Added particle, arrowtrail and glow catalog types, defaults, GUI categories, PlaceholderAPI values and config controls.
+- Unsupported particle data types and named animation patterns are rejected rather than sold as nonfunctional effects.
+- Legacy player-data migration now detects name-derived identity mode and defers import instead of trusting UUID-shaped derived keys. Oversized player/ownership lists also defer the whole import; no partial import marker is written.
+- No build/tests/simulations run.
