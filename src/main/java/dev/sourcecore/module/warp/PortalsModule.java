@@ -687,6 +687,9 @@ public final class PortalsModule implements Module {
                 cooldowns.keySet().removeIf(value -> value.endsWith(":" + portalKey));
                 refresh();
                 sender.sendMessage(Component.text("Portal eliminado.", NamedTextColor.GREEN));
+                if (plugin.audit() != null) plugin.audit().record(sender instanceof Player player
+                                ? player.getUniqueId() : null, sender.getName(),
+                        "portal.delete", portalKey, "SUCCESS", "deleted");
             }
         }));
     }
@@ -768,6 +771,11 @@ public final class PortalsModule implements Module {
             else {
                 refresh();
                 sender.sendMessage(Component.text("Portal guardado: " + portal.name(), NamedTextColor.GREEN));
+                if (plugin.audit() != null) plugin.audit().record(sender instanceof Player player
+                                ? player.getUniqueId() : null, sender.getName(),
+                        update ? "portal.update" : "portal.create", key(portal.name()), "SUCCESS",
+                        "destination=" + portal.destType() + ",enabled=" + portal.enabled()
+                                + ",cost=" + portal.cost() + " " + portal.costCurrency());
             }
         }));
     }
