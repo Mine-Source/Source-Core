@@ -358,3 +358,13 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - The journal is not yet wired to auction commands. Auction writes remain disabled. Next implementation task: build a single recovery-aware auction orchestrator that coordinates journal transitions, escrow reserve/refund/settlement, auction CAS updates and idempotent mailbox delivery; first reconcile legacy shared bid escrow and safely decode legacy item payloads. Do not enable bidding until these are complete.
 - Tests/builds/simulations remain intentionally deferred until programming freeze.
 - Latest known commits for this work: `6f4e3572da424da200857d23e5da7178f519ec4d`, `fca9c7397f743d6bd26024850f39f5c08b3b9611`, `f2b70ca789dc82a1211af97231ff0f81371f5fa3`.
+
+
+## Resume checkpoint — 2026-12-18 — crash-aware auction bidding
+
+- Added migration 17 and `AuctionOperationJournal` as recorded above.
+- Added `AuctionBidCoordinator` and `/ah bid <id> <amount>`. The new bid path uses escrow reservation, compare-and-set auction updates, a journal transition committed atomically with the bid row, previous-escrow refund and startup recovery. Minimum increment and anti-sniping are configurable in `economy.yml`.
+- Legacy auctions with an existing bidder but no `current_escrow_id` are intentionally blocked from further bids until the old shared `escrow:AH` funds are reconciled. Never infer how much of that shared account belongs to a particular bidder.
+- Still disabled: listing creation, buy-now, cancellation, expiry settlement, item delivery and legacy item deserialization. These need a single durable operation workflow coordinating item removal/delivery and escrow, plus bounded safe conversion of the legacy BukkitObjectOutputStream payloads.
+- Latest code commits in this slice: `6dffe5124a32742795da24b562d28486b8ba2c40`, `a8e14587b33e323c8bc81f503e145814e85fbfd5`, `4ede54d5707d89f8788d4ee17b563204a2852ade`, `99dff423733316eff9f7f4c720082cf2199138be`, `54adbd67781e17589583f50fac4bb8613e39fa1e`, `477148352a60e64891ad795cc923b565abe8c20e`, `2f0763fc1a6e2e46b75b2710aa65032ef6c76701`, `12c235ea6796ce2a7f5fcff50b7c4ee2257543e1`.
+- No build or tests have been run; final QA phase remains deferred.
