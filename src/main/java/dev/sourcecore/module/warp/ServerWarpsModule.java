@@ -421,12 +421,16 @@ public final class ServerWarpsModule implements Module {
 
         @Override
         protected void run(CommandSender sender, String label, String[] args) {
+            if (args.length > 0 && args[0].equalsIgnoreCase("price")) {
+                setPrice(sender, args);
+                return;
+            }
             if (!(sender instanceof Player player)) {
                 sender.sendMessage(Component.text("Solo los jugadores pueden establecer un warp.", NamedTextColor.RED));
                 return;
             }
             if (args.length != 1) {
-                sender.sendMessage(Component.text("Uso: /setwarp <nombre>", NamedTextColor.YELLOW));
+                sender.sendMessage(Component.text("Uso: /setwarp <nombre> | /setwarp price <nombre> <cantidad>", NamedTextColor.YELLOW));
                 return;
             }
             String name = args[0].trim();
@@ -475,6 +479,62 @@ public final class ServerWarpsModule implements Module {
                             "warp.create", key, "SUCCESS", "world=" + location.getWorld().getName());
                 }
             }));
+        }
+        private void setPrice(CommandSender sender, String[] args) {
+            if (args.length != 3) {
+                sender.sendMessage(Component.text("Uso: /setwarp price <nombre> <cantidad>", NamedTextColor.YELLOW));
+                return;
+            }
+            java.math.BigDecimal amount;
+            try { amount = new java.math.BigDecimal(args[2]); }
+            catch (NumberFormatException invalid) {
+                sender.sendMessage(Component.text("Cantidad inválida.", NamedTextColor.RED));
+                return;
+            }
+            if (amount.signum() < 0 || amount.compareTo(new java.math.BigDecimal("1000000000000")) > 0) {
+                sender.sendMessage(Component.text("El precio debe estar entre 0 y 1000000000000.", NamedTextColor.RED));
+                return;
+            }
+            String currency = plugin.configs().get("warps.yml").getString("economy.currency", "coins");
+            currency = currency == null ? null : currency.trim().toLowerCase(Locale.ROOT);
+            var info = currency == null ? java.util.Optional.<dev.sourcecore.api.SourceCoreApi.CurrencyInfo>empty()
+                    : plugin.api().economy().currency(currency);
+            if (info.isEmpty()) {
+                sender.sendMessage(Component.text("La moneda configurada no está disponible.", NamedTextColor.RED));
+                return;
+            }
+            try { amount = amount.setScale(info.get().decimals(), java.math.RoundingMode.UNNECESSARY); }
+            catch (ArithmeticException invalidPrecision) {
+                sender.sendMessage(Component.text("El precio supera la precisión de la moneda.", NamedTextColor.RED));
+                return;
+            }
+            final String currencyId = currency;
+            final String key = normalize(args[1]);
+            final String storedPrice = amount.toPlainString();
+            plugin.database().transaction(connection -> {
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE sourcecore_warp_server_warps SET cost=?,cost_currency=? WHERE name_key=?")) {
+                    update.setString(1, storedPrice);
+                    update.setString(2, currencyId);
+                    update.setString(3, key);
+                    return update.executeUpdate();
+                }
+            }).whenComplete((updated, failure) -> plugin.runSync(() -> {
+                if (failure != null) sender.sendMessage(Component.text("No se pudo actualizar el precio del warp.", NamedTextColor.RED));
+                else if (updated == 0) sender.sendMessage(Component.text("Ese warp no existe.", NamedTextColor.RED));
+                else {
+                    sender.sendMessage(Component.text("Precio actualizado: " + storedPrice + " " + currencyId, NamedTextColor.GREEN));
+                    if (plugin.audit() != null) plugin.audit().record(sender instanceof Player player
+                                    ? player.getUniqueId() : null, sender.getName(),
+                            "warp.price", key, "SUCCESS", "price=" + storedPrice + " " + currencyId);
+                }
+            }));
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            if (args.length == 1) return filter(args[0], List.of("price"));
+            return List.of();
         }
     }
 
