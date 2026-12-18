@@ -535,7 +535,9 @@ public final class Migrations {
                     "CREATE TABLE IF NOT EXISTS sourcecore_warp_server_uses (warp_name TEXT NOT NULL,player_uuid TEXT NOT NULL,uses INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(warp_name,player_uuid))")),
             new Migration(48, List.of(
                     "CREATE TABLE IF NOT EXISTS sourcecore_warp_payment_operations (operation_id TEXT PRIMARY KEY,owner_uuid TEXT NOT NULL,warp_name TEXT NOT NULL,escrow_id TEXT NOT NULL UNIQUE,amount TEXT NOT NULL,currency TEXT NOT NULL,state TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,last_error TEXT)",
-                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_warp_payment_recovery ON sourcecore_warp_payment_operations(state,updated_at)"))
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_warp_payment_recovery ON sourcecore_warp_payment_operations(state,updated_at)")),
+            new Migration(49, List.of(
+                    "ALTER TABLE sourcecore_warp_payment_operations ADD COLUMN beneficiary_account TEXT NOT NULL DEFAULT 'treasury:main'"))
     );
 
     private Migrations() {
