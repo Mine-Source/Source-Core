@@ -82,9 +82,9 @@ public final class AuditMenu extends PagedMenu<AuditService.AuditEntry> {
         return ItemBuilder.of(material)
                 .name(msg().item(viewer, "gui.audit.entry.name",
                         Messenger.p("action", entry.action()), Messenger.p("outcome", entry.outcome())))
-                .lore(Component.text(TIME.format(Instant.ofEpochMilli(entry.createdAt()))),
+                .lore(List.of(Component.text(TIME.format(Instant.ofEpochMilli(entry.createdAt()))),
                         Component.text(entry.actorName() + " -> " + entry.target()),
-                        Component.text(entry.details()))
+                        Component.text(entry.details())))
                 .build();
     }
 
