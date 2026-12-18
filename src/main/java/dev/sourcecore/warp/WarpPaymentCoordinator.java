@@ -22,7 +22,7 @@ import java.util.logging.Level;
  */
 public final class WarpPaymentCoordinator {
     private record Operation(String id, UUID owner, String warp, String escrow, BigDecimal amount,
-                             String currency, String beneficiary, String state) { }
+                             String currency, String beneficiary, String targetType, String state) { }
 
     private final SourceCorePlugin plugin;
     private final AtomicBoolean recoveryInFlight = new AtomicBoolean();
@@ -32,22 +32,39 @@ public final class WarpPaymentCoordinator {
     }
 
     public CompletableFuture<String> prepare(UUID owner, String warp, BigDecimal amount, String currency) {
-        return prepare(owner, warp, amount, currency, EconomyAccounts.treasury());
+        return prepareInternal(owner, warp, amount, currency, EconomyAccounts.treasury(), "SERVER_WARP");
     }
 
     public CompletableFuture<String> prepare(UUID owner, String warp, BigDecimal amount, String currency,
                                              String beneficiaryAccount) {
+        String type = beneficiaryAccount != null && beneficiaryAccount.startsWith("player:")
+                ? "PLAYER_WARP" : "SERVER_WARP";
+        return prepareInternal(owner, warp, amount, currency, beneficiaryAccount, type);
+    }
+
+    public CompletableFuture<String> preparePortal(UUID owner, String portalName, BigDecimal amount, String currency) {
+        return prepareInternal(owner, portalName, amount, currency, EconomyAccounts.treasury(), "PORTAL");
+    }
+
+    private CompletableFuture<String> prepareInternal(UUID owner, String warp, BigDecimal amount, String currency,
+                                                      String beneficiaryAccount, String targetType) {
         if (owner == null || warp == null || warp.isBlank() || warp.length() > 48
                 || amount == null || amount.signum() <= 0 || currency == null
                 || !currency.matches("[a-z0-9_-]{1,32}")
-                || beneficiaryAccount == null || beneficiaryAccount.isBlank() || beneficiaryAccount.length() > 128) {
+                || beneficiaryAccount == null || beneficiaryAccount.isBlank() || beneficiaryAccount.length() > 128
+                || !List.of("SERVER_WARP", "PLAYER_WARP", "PORTAL").contains(targetType)) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid warp payment."));
+        }
+        if ("SERVER_WARP".equals(targetType) && !EconomyAccounts.treasury().equals(beneficiaryAccount)
+                || "PORTAL".equals(targetType) && !EconomyAccounts.treasury().equals(beneficiaryAccount)
+                || "PLAYER_WARP".equals(targetType) && !beneficiaryAccount.startsWith("player:")) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid paid-warp beneficiary."));
         }
         String operationId = "warp-payment-op-" + UUID.randomUUID();
         String escrowId = "warp-payment-" + UUID.randomUUID();
         long now = System.currentTimeMillis();
         return plugin.database().transaction(connection -> {
-            if (EconomyAccounts.treasury().equals(beneficiaryAccount)) {
+            if ("SERVER_WARP".equals(targetType)) {
                 try (PreparedStatement target = connection.prepareStatement(
                         "SELECT cost,cost_currency FROM sourcecore_warp_server_warps WHERE name_key=?")) {
                     target.setString(1, warp);
@@ -61,13 +78,14 @@ public final class WarpPaymentCoordinator {
                         }
                     }
                 }
-            } else if (beneficiaryAccount.startsWith("player:")) {
+            } else if ("PLAYER_WARP".equals(targetType)) {
                 final String beneficiaryUuid = beneficiaryAccount.substring("player:".length());
                 UUID ownerId;
                 try { ownerId = UUID.fromString(beneficiaryUuid); }
                 catch (IllegalArgumentException invalid) { throw new SQLException("Invalid player-warp beneficiary.", invalid); }
                 try (PreparedStatement target = connection.prepareStatement(
-                        "SELECT price,price_currency FROM sourcecore_warp_player_warps WHERE name_key=? AND owner_uuid=? AND active=1 AND suspended=0 AND is_public=1")) {
+                        "SELECT price,price_currency FROM sourcecore_warp_player_warps "
+                                + "WHERE name_key=? AND owner_uuid=? AND active=1 AND suspended=0 AND is_public=1")) {
                     target.setString(1, warp);
                     target.setString(2, ownerId.toString());
                     try (ResultSet row = target.executeQuery()) {
@@ -81,21 +99,34 @@ public final class WarpPaymentCoordinator {
                     }
                 }
             } else {
-                throw new SQLException("Unsupported paid-warp beneficiary account.");
+                try (PreparedStatement target = connection.prepareStatement(
+                        "SELECT cost,cost_currency FROM sourcecore_warp_portals WHERE name=? AND enabled=1")) {
+                    target.setString(1, warp);
+                    try (ResultSet row = target.executeQuery()) {
+                        if (!row.next()) throw new SQLException("Portal no longer exists or is disabled.");
+                        String rawPrice = row.getString(1);
+                        BigDecimal currentPrice = rawPrice == null || rawPrice.isBlank()
+                                ? BigDecimal.ZERO : new BigDecimal(rawPrice);
+                        if (currentPrice.compareTo(amount) != 0 || !currency.equals(row.getString(2))) {
+                            throw new SQLException("Portal price or currency changed; retry the command.");
+                        }
+                    }
+                }
             }
             try (PreparedStatement pending = connection.prepareStatement(
-                    "SELECT 1 FROM sourcecore_warp_payment_operations WHERE owner_uuid=? AND warp_name=? AND beneficiary_account=? "
-                            + "AND state NOT IN ('SETTLED','REFUNDED') LIMIT 1")) {
+                    "SELECT 1 FROM sourcecore_warp_payment_operations WHERE owner_uuid=? AND warp_name=? "
+                            + "AND beneficiary_account=? AND target_type=? AND state NOT IN ('SETTLED','REFUNDED') LIMIT 1")) {
                 pending.setString(1, owner.toString());
                 pending.setString(2, warp);
                 pending.setString(3, beneficiaryAccount);
+                pending.setString(4, targetType);
                 try (ResultSet row = pending.executeQuery()) {
                     if (row.next()) throw new SQLException("A previous paid-warp operation requires recovery or staff review.");
                 }
             }
             try (PreparedStatement insert = connection.prepareStatement(
-                    "INSERT INTO sourcecore_warp_payment_operations(operation_id,owner_uuid,warp_name,escrow_id,amount,currency,state,created_at,updated_at,beneficiary_account) "
-                            + "VALUES(?,?,?,?,?,?,'PREPARED',?,?,?)")) {
+                    "INSERT INTO sourcecore_warp_payment_operations(operation_id,owner_uuid,warp_name,escrow_id,amount,currency,state,created_at,updated_at,beneficiary_account,target_type) "
+                            + "VALUES(?,?,?,?,?,?,'PREPARED',?,?,?,?)")) {
                 insert.setString(1, operationId);
                 insert.setString(2, owner.toString());
                 insert.setString(3, warp);
@@ -105,17 +136,18 @@ public final class WarpPaymentCoordinator {
                 insert.setLong(7, now);
                 insert.setLong(8, now);
                 insert.setString(9, beneficiaryAccount);
+                insert.setString(10, targetType);
                 insert.executeUpdate();
             }
             return null;
         }).thenCompose(ignored -> plugin.api().economy().reserve(escrowId, EconomyAccounts.player(owner),
-                currency, amount, "server warp " + warp))
+                currency, amount, "paid " + targetType.toLowerCase(java.util.Locale.ROOT) + " " + warp))
                 .thenCompose(result -> {
                     if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) {
                         return transition(operationId, "PREPARED", "REFUND_PENDING", "insufficient funds")
                                 .thenCompose(changed -> transition(operationId, "REFUND_PENDING", "REFUNDED", null))
                                 .thenCompose(changed -> CompletableFuture.failedFuture(
-                                        new IllegalStateException("Saldo insuficiente para usar este warp.")));
+                                        new IllegalStateException("Saldo insuficiente para usar este destino.")));
                     }
                     return transition(operationId, "PREPARED", "RESERVED", null).thenCompose(changed -> {
                         if (changed) return CompletableFuture.completedFuture(operationId);
