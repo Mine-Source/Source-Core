@@ -230,7 +230,7 @@ public final class HomeService {
         int chunkZ = target.getBlockZ() >> 4;
         Platform.loadChunkAsync(world, chunkX, chunkZ).whenComplete((loaded, failure) -> plugin.runSync(() -> {
             teleporting.remove(playerId);
-            if (!player.isOnline()) return;
+            if (!player.isOnline() || !plugin.modules().isActive("homes")) return;
             if (failure != null || !Boolean.TRUE.equals(loaded)) {
                 plugin.messenger().error(player, "homes.chunk-unavailable");
                 return;
