@@ -678,3 +678,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Create/remove operations are audit logged without storing the moderation reason in audit details.
 - This is a SourceCore moderation freeze, not a replacement for LiteBans/AdvancedBan/LibertyBans punishment history.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Persistent freeze enforcement hardening
+
+- Freeze now blocks positional movement at sub-block precision while still allowing players to rotate their view.
+- Frozen players cannot open new inventories or switch hotbar slots, in addition to the existing click/drag/drop/pickup/use restrictions.
+- All enforcement remains event-driven; no per-player polling tasks are introduced.
+- No build/tests/simulations run.
