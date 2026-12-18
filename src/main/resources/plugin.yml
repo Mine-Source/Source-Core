@@ -25,6 +25,15 @@ permissions:
   sourcecore.economy.tax.exempt:
     description: Exención de impuestos económicos
     default: false
+  sourcecore.economy.bank.use:
+    description: Abrir el sistema bancario
+    default: true
+  sourcecore.economy.bank.create:
+    description: Crear cuentas bancarias
+    default: true
+  sourcecore.economy.bank.admin:
+    description: Administrar cuentas bancarias
+    default: op
   sourcecore.admin:
     description: Todos los permisos administrativos de SourceCore
     default: op
