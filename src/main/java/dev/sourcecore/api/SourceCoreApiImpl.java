@@ -2,6 +2,7 @@ package dev.sourcecore.api;
 
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.economy.EconomyLedger;
+import dev.sourcecore.economy.EconomyCurrencyRegistry;
 import dev.sourcecore.module.afk.AfkModule;
 import dev.sourcecore.module.playerutils.PlayerUtilitiesModule;
 import dev.sourcecore.module.preferences.PreferencesModule;
@@ -15,6 +16,8 @@ import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -26,6 +29,7 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
 
     private final SourceCorePlugin plugin;
     private final EconomyLedger economy;
+    private final EconomyCurrencyRegistry currencies;
     private final ModuleService modules = new ModuleService() {
         @Override
         public Collection<String> ids() {
@@ -247,7 +251,8 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
 
     public SourceCoreApiImpl(SourceCorePlugin plugin) {
         this.plugin = plugin;
-        this.economy = new EconomyLedger(plugin.database());
+        this.currencies = new EconomyCurrencyRegistry(plugin.database(), plugin.configs().get("economy.yml"));
+        this.economy = new EconomyLedger(plugin.database(), currencies);
     }
 
     @Override
@@ -304,4 +309,26 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
     public EconomyService economy() {
         return economy;
     }
+    @Override
+    public Collection<CurrencyInfo> currencies() {
+        return currencies.all();
+    }
+
+    @Override
+    public Optional<CurrencyInfo> currency(String currencyId) {
+        return currencies.find(currencyId);
+    }
+
+    @Override
+    public String defaultCurrency() {
+        return currencies.defaultCurrency();
+    }
+
+    @Override
+    public String format(String currencyId, BigDecimal amount) {
+        CurrencyInfo currency = currencies.require(currencyId);
+        if (amount == null) throw new IllegalArgumentException("Amount cannot be null.");
+        return currency.symbol() + amount.setScale(currency.decimals(), RoundingMode.HALF_UP).toPlainString();
+    }
+
 }
