@@ -54,6 +54,7 @@ public final class PerformanceModule extends AbstractModule {
 
     @Override
     protected void start() {
+        plugin.performanceBudget().reset();
         plugin.tracker().acquire();
         lastGcMillis = totalGcMillis();
         lastSampleMillis = System.currentTimeMillis();
@@ -66,6 +67,7 @@ public final class PerformanceModule extends AbstractModule {
     protected void stop() {
         cancelTask(sampleTask);
         sampleTask = null;
+        plugin.performanceBudget().reset();
         plugin.tracker().release();
         synchronized (history) {
             history.clear();
@@ -197,27 +199,38 @@ public final class PerformanceModule extends AbstractModule {
                 history.removeFirst();
             }
         }
-        evaluate();
-    }
-
-    // ---- Alertas ----
-
-    private void evaluate() {
+        e    private void evaluate() {
         YamlConfiguration cfg = plugin.configs().get("performance.yml");
-        if (!cfg.getBoolean("alerts.enabled", true)) {
-            return;
-        }
         int availableSamples = history().size();
         if (availableSamples == 0) {
             return;
         }
         int window = Math.max(1, Math.min(availableSamples, cfg.getInt("alerts.window-samples", 3)));
-        AlertService alerts = plugin.alerts();
         double tps = average(window, PerformanceSnapshot::tps);
         double mspt = average(window, PerformanceSnapshot::mspt);
         double heapPct = average(window, PerformanceSnapshot::heapUsedPercent);
         double gc = average(window, PerformanceSnapshot::gcTimePercent);
+        double cpu = average(window, PerformanceSnapshot::cpuLoad);
         String cmd = "/sourcecore performance";
+        AlertService alerts = plugin.alerts();
+
+        plugin.performanceBudget().update(tps, mspt, heapPct, gc, cpu, cfg).ifPresent(transition -> {
+            if (!cfg.getBoolean("alerts.enabled", true)) {
+                return;
+            }
+            Severity severity = switch (transition.current()) {
+                case NORMAL -> Severity.INFO;
+                case DEGRADED -> Severity.WARNING;
+                case CRITICAL -> Severity.CRITICAL;
+            };
+            alerts.raise("performance-budget", "performance", severity, cmd, "alerts.adaptive-tier",
+                    Messenger.p("tier", transition.current().name().toLowerCase(Locale.ROOT)),
+                    Messenger.p("reason", transition.reason()));
+        });
+
+        if (!cfg.getBoolean("alerts.enabled", true)) {
+            return;
+        }
 
         if (tps >= 0) {
             if (tps < cfg.getDouble("alerts.tps-critical", 12.0)) {
@@ -239,9 +252,9 @@ public final class PerformanceModule extends AbstractModule {
                     Messenger.p("heap", fmt(heapPct)), Messenger.p("gc", fmt(gc)));
         }
         long nowNanos = System.nanoTime();
-        // No se recorre el índice completo de chunks en cada muestra del monitor.
-        // El ranking es diagnóstico de baja frecuencia; el detalle inmediato sigue disponible en la GUI.
-        if (plugin.tracker().isPopulated()
+        // El ranking de hotspots se aplaza cuando el servidor está en estado crítico.
+        if (!plugin.performanceBudget().shouldDeferNonCriticalWork()
+                && plugin.tracker().isPopulated()
                 && (lastHotspotScanNanos == 0L || nowNanos - lastHotspotScanNanos >= 60_000_000_000L)) {
             List<EntityTracker.Hotspot> hotspots = plugin.tracker().hotspots(
                     Math.max(1, cfg.getInt("analyzer.hotspot-min-entities", 100)), 1);
@@ -252,6 +265,11 @@ public final class PerformanceModule extends AbstractModule {
                         "/sourcecore chunks info " + h.worldName() + " " + h.chunkX() + " " + h.chunkZ(), "alerts.hotspot",
                         Messenger.p("world", h.worldName()), Messenger.p("x", h.chunkX()), Messenger.p("z", h.chunkZ()),
                         Messenger.p("count", h.total()), Messenger.p("category", h.dominant().name().toLowerCase(Locale.ROOT)));
+            }
+        }
+    }
+
+ale.ROOT)));
             }
         }
     }
