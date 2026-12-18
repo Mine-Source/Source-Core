@@ -1065,52 +1065,70 @@ public final class MinionService {
 
     private CompletableFuture<Integer> recoverUpgrades() {
         long staleBefore = System.currentTimeMillis() - 300_000L;
-        return plugin.database().supply(connection -> {
-            List<String> pending = new ArrayList<>();
+        return plugin.database().transaction(connection -> {
+            List<UpgradeRecovery> pending = new ArrayList<>();
+            List<String> invalid = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT operation_id FROM sourcecore_minion_upgrades "
+                    "SELECT operation_id,owner,currency,cost,target_level FROM sourcecore_minion_upgrades "
                             + "WHERE state='PREPARED' AND created_at<? ORDER BY created_at ASC LIMIT ?")) {
                 query.setLong(1, staleBefore);
                 query.setInt(2, MAX_BATCH);
                 try (ResultSet rows = query.executeQuery()) {
-                    while (rows.next()) pending.add(rows.getString(1));
+                    while (rows.next()) {
+                        String operationId = rows.getString(1);
+                        try {
+                            UUID owner = UUID.fromString(rows.getString(2));
+                            String currency = rows.getString(3);
+                            java.math.BigDecimal cost = new java.math.BigDecimal(rows.getString(4));
+                            int targetLevel = rows.getInt(5);
+                            if (currency == null || currency.isBlank() || cost.signum() <= 0 || targetLevel < 2) {
+                                throw new IllegalArgumentException("Invalid upgrade journal fields.");
+                            }
+                            pending.add(new UpgradeRecovery(operationId, owner, currency, cost, targetLevel));
+                        } catch (RuntimeException corrupt) {
+                            invalid.add(operationId);
+                            plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                    "Minion upgrade journal " + operationId + " is corrupt; manual recovery required.", corrupt);
+                        }
+                    }
                 }
+            }
+            try (PreparedStatement quarantine = connection.prepareStatement(
+                    "UPDATE sourcecore_minion_upgrades SET state='MANUAL_REVIEW',updated_at=?,last_error=? "
+                            + "WHERE operation_id=? AND state='PREPARED'")) {
+                for (String operationId : invalid) {
+                    quarantine.setLong(1, System.currentTimeMillis());
+                    quarantine.setString(2, "Invalid owner, currency, cost or target level; manual recovery required.");
+                    quarantine.setString(3, operationId);
+                    quarantine.addBatch();
+                }
+                if (!invalid.isEmpty()) quarantine.executeBatch();
             }
             return pending;
         }).thenCompose(operations -> {
             CompletableFuture<Integer> chain = CompletableFuture.completedFuture(0);
-            for (String operationId : operations) {
-                chain = chain.thenCompose(count -> plugin.database().supply(connection -> {
-                    try (PreparedStatement query = connection.prepareStatement(
-                            "SELECT owner,currency,cost,target_level FROM sourcecore_minion_upgrades WHERE operation_id=? AND state='PREPARED'")) {
-                        query.setString(1, operationId);
-                        try (ResultSet row = query.executeQuery()) {
-                            return row.next() ? new UpgradeRecovery(operationId, UUID.fromString(row.getString(1)),
-                                    row.getString(2), new java.math.BigDecimal(row.getString(3)), row.getInt(4)) : null;
-                        }
-                    }
-                }).thenCompose(upgrade -> {
-                    if (upgrade == null) return CompletableFuture.completedFuture(count);
-                    return plugin.api().economy().transfer(EconomyAccounts.player(upgrade.owner()),
-                            EconomyAccounts.treasury(), upgrade.currency(), upgrade.cost(), upgrade.operationId(),
-                            "minion upgrade recovery to level " + upgrade.targetLevel())
-                            .thenCompose(result -> {
-                                if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) {
-                                    return plugin.database().transaction(connection -> {
-                                        try (PreparedStatement delete = connection.prepareStatement(
-                                                "DELETE FROM sourcecore_minion_upgrades WHERE operation_id=? AND state='PREPARED'")) {
-                                            delete.setString(1, upgrade.operationId());
-                                            delete.executeUpdate();
-                                        }
-                                        return count;
-                                    });
-                                }
-                                return applyUpgrade(upgrade.operationId()).thenApply(level -> count + 1);
-                            });
-                }).exceptionally(failure -> {
-                    plugin.getLogger().warning("Minion upgrade recovery pending for " + operationId + ": " + unwrap(failure).getMessage());
-                    return count;
-                }));
+            for (UpgradeRecovery upgrade : operations) {
+                chain = chain.thenCompose(count -> plugin.api().economy().transfer(
+                        EconomyAccounts.player(upgrade.owner()), EconomyAccounts.treasury(),
+                        upgrade.currency(), upgrade.cost(), upgrade.operationId(),
+                        "minion upgrade recovery to level " + upgrade.targetLevel())
+                        .thenCompose(result -> {
+                            if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                                return plugin.database().transaction(connection -> {
+                                    try (PreparedStatement delete = connection.prepareStatement(
+                                            "DELETE FROM sourcecore_minion_upgrades WHERE operation_id=? AND state='PREPARED'")) {
+                                        delete.setString(1, upgrade.operationId());
+                                        delete.executeUpdate();
+                                    }
+                                    return count;
+                                });
+                            }
+                            return applyUpgrade(upgrade.operationId()).thenApply(level -> count + 1);
+                        }).exceptionally(failure -> {
+                            plugin.getLogger().warning("Minion upgrade recovery pending for " + upgrade.operationId()
+                                    + ": " + unwrap(failure).getMessage());
+                            return count;
+                        }));
             }
             return chain;
         });
