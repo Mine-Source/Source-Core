@@ -80,7 +80,7 @@ public final class CosmeticService implements Listener {
 
     private record ArrowTrail(AbstractArrow arrow, UUID owner, Particle particle) { }
     private record Purchase(String id, UUID owner, Type type, String cosmeticId, String currency,
-                            BigDecimal amount, boolean autoEquip) { }
+                            BigDecimal amount, boolean autoEquip, boolean manualReview) { }
     private volatile boolean autoEquip;
     private volatile boolean running;
     private volatile long generation;
@@ -324,7 +324,7 @@ public final class CosmeticService implements Listener {
             if (owns(owner, item)) return CompletableFuture.completedFuture(EconomyOperationResult.ALREADY_APPLIED);
             return preparePurchase(owner, item).thenCompose(purchase -> purchase == null
                     ? CompletableFuture.completedFuture(EconomyOperationResult.ALREADY_APPLIED)
-                    : settlePurchase(purchase));
+                    : purchase.manualReview() ? CompletableFuture.completedFuture(null) : settlePurchase(purchase));
         }).thenCompose(result -> refreshIfOnline(owner).thenApply(ignored -> result));
     }
 
@@ -350,12 +350,12 @@ public final class CosmeticService implements Listener {
                     if (rows.next()) {
                         String purchaseId = rows.getString(1);
                         if ("MANUAL_REVIEW".equals(rows.getString(8))) {
-                            throw new java.sql.SQLException("Cosmetic purchase is quarantined for manual review.");
+                            return new Purchase(purchaseId, owner, item.type(), item.id(), currency, item.price(), false, true);
                         }
                         try {
                             return new Purchase(purchaseId, UUID.fromString(rows.getString(2)),
                                     Type.valueOf(rows.getString(3)), rows.getString(4), rows.getString(5),
-                                    new BigDecimal(rows.getString(6)), rows.getInt(7) != 0);
+                                    new BigDecimal(rows.getString(6)), rows.getInt(7) != 0, false);
                         } catch (RuntimeException corrupt) {
                             try (PreparedStatement quarantine = connection.prepareStatement(
                                     "UPDATE sourcecore_cosmetics_purchases SET state='MANUAL_REVIEW',updated_at=?,last_error=? "
@@ -365,7 +365,7 @@ public final class CosmeticService implements Listener {
                                 quarantine.setString(3, purchaseId);
                                 quarantine.executeUpdate();
                             }
-                            throw new java.sql.SQLException("Corrupt cosmetic purchase was quarantined.", corrupt);
+                            return new Purchase(purchaseId, owner, item.type(), item.id(), currency, item.price(), false, true);
                         }
                     }
                 }
@@ -386,7 +386,7 @@ public final class CosmeticService implements Listener {
                 insert.setLong(9, now);
                 insert.executeUpdate();
             }
-            return new Purchase(purchaseId, owner, item.type(), item.id(), currency, item.price(), autoEquip);
+            return new Purchase(purchaseId, owner, item.type(), item.id(), currency, item.price(), autoEquip, false);
         });
     }
 
@@ -442,7 +442,7 @@ public final class CosmeticService implements Listener {
                     try {
                         pending.add(new Purchase(purchaseId, UUID.fromString(rows.getString(2)),
                                 Type.valueOf(rows.getString(3)), rows.getString(4), rows.getString(5),
-                                new BigDecimal(rows.getString(6)), rows.getInt(7) != 0));
+                                new BigDecimal(rows.getString(6)), rows.getInt(7) != 0, false));
                     } catch (RuntimeException corrupt) {
                         try (PreparedStatement quarantine = connection.prepareStatement(
                                 "UPDATE sourcecore_cosmetics_purchases SET state='MANUAL_REVIEW',updated_at=?,last_error=? "
