@@ -117,7 +117,7 @@ public final class HelpopModule implements Module {
                     if (player.isOnline()) player.sendMessage(Component.text("Solicitud #" + id + " enviada al equipo.", NamedTextColor.GREEN));
                     notifyStaff(Component.text("[HelpOP #" + id + "] " + player.getName() + ": " + message, NamedTextColor.GOLD));
                     if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
-                            "helpop.create", Long.toString(id), "SUCCESS", message);
+                            "helpop.create", Long.toString(id), "SUCCESS", "ticket created");
                 }
             }));
         }
