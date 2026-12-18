@@ -676,3 +676,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Offline name resolution uses PlayerRepository; mail has 1,000-character message limit, 100 unread messages per recipient and enforces recipient ignore rules inside the same transaction.
 - Login notification and online delivery notification are marshalled to the main thread. Mail content is not audit-logged.
 - No build/tests/simulations run.
+
+## Resume checkpoint — 2026-12-18 — player notes
+
+- Added migration 39 for `sourcecore_player_notes`.
+- Registered `player-notes` module, enabled by default. Commands: `/note add <player> <note>`, `/note list <player>`, `/note delete <id>`.
+- Requires `sourcecore.admin.notes`. Resolves offline players through PlayerRepository, caps note text at 1,000 chars and notes at 500 per target. Lists newest 50.
+- Create/delete metadata is audit logged without storing note content in the audit log. No build/tests/simulations run.
