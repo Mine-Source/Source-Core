@@ -429,7 +429,17 @@ public final class Migrations {
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_warp_player_owner "
                             + "ON sourcecore_warp_player_warps(owner_uuid,created_at DESC)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_warp_player_public "
-                            + "ON sourcecore_warp_player_warps(is_public,name_key)"))
+                            + "ON sourcecore_warp_player_warps(is_public,name_key)")),
+            new Migration(38, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_chat_mail ("
+                            + "id INTEGER PRIMARY KEY AUTOINCREMENT,sender_uuid TEXT NOT NULL,sender_name TEXT NOT NULL,"
+                            + "recipient_uuid TEXT NOT NULL,recipient_name TEXT NOT NULL,message TEXT NOT NULL,"
+                            + "created_at INTEGER NOT NULL,read_at INTEGER,deleted_by_sender INTEGER NOT NULL DEFAULT 0,"
+                            + "deleted_by_recipient INTEGER NOT NULL DEFAULT 0)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_chat_mail_recipient "
+                            + "ON sourcecore_chat_mail(recipient_uuid,deleted_by_recipient,created_at DESC)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_chat_mail_sender "
+                            + "ON sourcecore_chat_mail(sender_uuid,deleted_by_sender,created_at DESC)"))
     );
 
     private Migrations() {
