@@ -58,3 +58,15 @@ The public `SourceCoreApi.itemDelivery()` contract exposes the same durable mail
 - If Economy is disabled, calls fail with an explicit unavailable-service exception rather than silently discarding an item.
 
 The player-facing `/mailbox` command reports pending item units and starts delivery. Administrators can inspect the newest ten journal entries for an offline or online player's account with `/eco history <player> [currency]`. Automatic delivery also starts on join. The API is intentionally separate from the money ledger: item delivery does not create or alter currency balances.
+
+## Personal vault
+
+The initial personal-vault runtime is now implemented on the shared Economy ledger and the existing namespaced vault tables:
+- One free page by default and up to eight configurable pages.
+- Configurable currency and per-page prices. Unlock debits use a stable per-owner/page operation key; a retry after a crash between debit and page-row insertion replays the same ledger operation instead of charging twice.
+- Inventory GUI with page navigation, one active editor per owner's vault, shift-click/drag handling, item blacklist and optional shulker-box restriction.
+- Item stacks are stored using Bukkit's version-aware byte serialization, preserving metadata and stack amounts. Unreadable legacy entries are represented by a marked placeholder so the raw payload remains recoverable rather than being silently discarded.
+- Vault page changes persist transactionally. Failed database saves retain the captured snapshot for bounded retries; the prior stored page is not deleted unless the replacement transaction commits.
+- Admins can inspect another player's vault and unlock a page without charging the target.
+
+This is the first runtime slice of the broader Economy migration. Auctions, markets, bazaar, traders, treasury projects, companies, stock exchange, player shops and showcases remain pending.
