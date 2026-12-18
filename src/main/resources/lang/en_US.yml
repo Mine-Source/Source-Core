@@ -44,6 +44,18 @@ cleanup:
   too-many: "<red>The preview exceeds the safe limit of <white><limit></white> entities. Narrow the selection or split the cleanup."
   preview-limit: "<yellow>Preview stopped at the safety limit: <white><limit></white> candidates or <white><scanned></white> scanned entities. Narrow the area or categories and preview again."
 commands:
+  home:
+    description: "Teleport to one of your saved homes."
+    usage: "/home [name|list|favorite <name>]"
+  sethome:
+    description: "Save your current location as a home."
+    usage: "/sethome [name]"
+  delhome:
+    description: "Delete one of your saved homes."
+    usage: "/delhome <name>"
+  renamehome:
+    description: "Rename one of your saved homes."
+    usage: "/renamehome <old> <new>"
   minion:
     description: "Manage virtual minions and collect their production."
     usage: "/minion [place|list|pause|resume|collect|refuel|upgrade|remove|help]"
@@ -274,6 +286,22 @@ errors:
   usage: "<red>Usage: <gray><usage>"
 general:
   prefix: "<dark_gray>[<gradient:#4facfe:#00f2fe>SourceCore</gradient>]</dark_gray> "
+homes:
+  created: "<green>Home <white><name></white> saved."
+  deleted: "<green>Home <white><name></white> deleted."
+  renamed: "<green>Home renamed to <white><name></white>."
+  not-found: "<red>Home <white><name></white> was not found."
+  invalid-name: "<red>Invalid name. Use letters, numbers, hyphens or underscores (max 32)."
+  limit-reached: "<red>You have reached your home limit."
+  world-denied: "<red>You cannot save homes in this world."
+  world-unavailable: "<red>The home's world is not loaded or no longer exists."
+  cross-world-disabled: "<red>Cross-world travel is disabled."
+  chunk-unavailable: "<red>The destination is not loaded and this server cannot load it without blocking the main thread."
+  no-safe-location: "<red>No safe location was found near that home."
+  teleported: "<green>Teleported to <white><name></white>."
+  teleport-failed: "<red>The server rejected the teleport."
+  operation-failed: "<red>The home operation could not be completed."
+  favorite-toggled: "<green>Home favorite updated: <white><name></white>."
 gui:
   mob-stacking:
     title: "<dark_aqua>Mob stacking"
