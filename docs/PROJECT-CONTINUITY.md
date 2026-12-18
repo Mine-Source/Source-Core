@@ -761,3 +761,7 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Snapshot captures storage/armor/offhand/ender chest with version-aware ItemStack bytes, max 8 MiB total and max 50 retained per target.
 - Restore validates owner UUID and all item payloads before mutation; writes automatic rollback snapshot first. Inventory interactions are locked during the restore window (15s hard timeout); disconnect/disable aborts.
 - Audit records snapshot IDs/actions only, not item contents. No tests/builds/simulations run.
+
+## Resume checkpoint — 2026-12-18 — snapshot restore outcome
+
+- PlayerSnapshotsModule restore returns success only after all item payloads decode and all containers are applied. Corrupt/incompatible data leaves the player's inventory unchanged, retains the pre-restore backup and does not produce a false SUCCESS audit entry.
