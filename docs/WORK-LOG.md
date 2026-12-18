@@ -331,3 +331,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - GUI displays unlimited, remaining or empty fuel state. Added English/Spanish messages and configuration documentation.
 - This is economy-backed virtual fuel, not coal/item consumption. It is opt-in and does not alter existing minion behavior unless enabled.
 - No build/tests/simulations run; final QA remains deferred.
+
+## 2026-12-18 — Minion fuel concurrency and management visibility
+
+- Serialized concurrent refuel requests per minion. The purchase journal checks the fuel snapshot and blocks a second pending purchase, preventing two simultaneous commands from charging against the same starting expiry and losing purchased time.
+- Fuel recovery can run immediately after restart because transfer IDs and journal state are idempotent; a recovery attempt racing the original command cannot double-charge.
+- Minion removal now refuses to delete a minion while purchase, upgrade, fuel or collection journals are pending, avoiding paid-but-unapplied operations.
+- Added anchor coordinates to the GUI so virtual minions remain locatable without spawning entities or loading chunks.
+- No build/tests/simulations run.
