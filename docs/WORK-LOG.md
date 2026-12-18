@@ -819,3 +819,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Recovery scans are serialized with an AtomicBoolean. WarpPaymentsModule retries stale operations on a bounded one-minute schedule; the five-minute age gate prevents touching current requests.
 - Enabling Economy now reconciles dependent modules so WarpPaymentsModule and its recovery task become active.
 - No builds/tests/simulations run.
+
+## 2026-12-18 — Warp privacy and payment quote race protection
+
+- Server-warp listings and tab completion now filter PUBLIC/RESTRICTED/PRIVATE visibility and custom permissions, preventing private names from leaking.
+- Server-warp use reservation rechecks the stored price inside its transaction, so a stale zero-price quote cannot bypass a newly configured charge.
+- Player-warp paid preparation rechecks that the warp is still public, active, unsuspended and owned by the beneficiary. Owner price/visibility edits and deletion are blocked while a visit is in progress.
+- Unresolved payment journals block a second charge for the same payer, warp and beneficiary.
+- No builds/tests/simulations run.
