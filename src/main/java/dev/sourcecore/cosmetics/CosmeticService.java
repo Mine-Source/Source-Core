@@ -348,12 +348,25 @@ public final class CosmeticService implements Listener {
                 pending.setString(3, item.id());
                 try (ResultSet rows = pending.executeQuery()) {
                     if (rows.next()) {
+                        String purchaseId = rows.getString(1);
                         if ("MANUAL_REVIEW".equals(rows.getString(8))) {
                             throw new java.sql.SQLException("Cosmetic purchase is quarantined for manual review.");
                         }
-                        return new Purchase(rows.getString(1), UUID.fromString(rows.getString(2)),
-                                Type.valueOf(rows.getString(3)), rows.getString(4), rows.getString(5),
-                                new BigDecimal(rows.getString(6)), rows.getInt(7) != 0);
+                        try {
+                            return new Purchase(purchaseId, UUID.fromString(rows.getString(2)),
+                                    Type.valueOf(rows.getString(3)), rows.getString(4), rows.getString(5),
+                                    new BigDecimal(rows.getString(6)), rows.getInt(7) != 0);
+                        } catch (RuntimeException corrupt) {
+                            try (PreparedStatement quarantine = connection.prepareStatement(
+                                    "UPDATE sourcecore_cosmetics_purchases SET state='MANUAL_REVIEW',updated_at=?,last_error=? "
+                                            + "WHERE purchase_id=? AND state='PREPARED'")) {
+                                quarantine.setLong(1, System.currentTimeMillis());
+                                quarantine.setString(2, "Corrupt purchase payload; manual review required.");
+                                quarantine.setString(3, purchaseId);
+                                quarantine.executeUpdate();
+                            }
+                            throw new java.sql.SQLException("Corrupt cosmetic purchase was quarantined.", corrupt);
+                        }
                     }
                 }
             }
