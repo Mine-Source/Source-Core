@@ -575,3 +575,5 @@ fuel:
 - `homes.teleport.allow-cross-world`: whether saved homes may teleport across worlds.
 - `spawn.group-priority`: ordered permission-group spawn keys; players with `sourcecore.warp.spawn.group.<group>` use the first matching group, then current-world spawn, global spawn, and the world's native spawn.
 - On Paper, unloaded destination chunks are loaded asynchronously. On Spigot, unloaded chunks are refused rather than synchronously loaded on the server thread.
+
+- Spawn points can be set with `/setspawn` (current world), `/setspawn global`, or `/setspawn group:<name>`. Group selection uses `spawn.group-priority` and `sourcecore.warp.spawn.group.<name>`.
