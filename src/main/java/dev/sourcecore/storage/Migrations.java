@@ -38,7 +38,27 @@ public final class Migrations {
                             + "category TEXT NOT NULL,"
                             + "severity TEXT NOT NULL,"
                             + "message TEXT NOT NULL)",
-                    "CREATE INDEX IF NOT EXISTS idx_alerts_created ON alerts(created_at)"))
+                    "CREATE INDEX IF NOT EXISTS idx_alerts_created ON alerts(created_at)")),
+            new Migration(3, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_economy_accounts ("
+                            + "account_id TEXT NOT NULL,"
+                            + "currency_id TEXT NOT NULL,"
+                            + "balance TEXT NOT NULL,"
+                            + "updated_at INTEGER NOT NULL,"
+                            + "PRIMARY KEY(account_id, currency_id))",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_economy_transactions ("
+                            + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                            + "operation_id TEXT NOT NULL UNIQUE,"
+                            + "from_account TEXT NOT NULL,"
+                            + "to_account TEXT NOT NULL,"
+                            + "currency_id TEXT NOT NULL,"
+                            + "amount TEXT NOT NULL,"
+                            + "reason TEXT NOT NULL,"
+                            + "created_at INTEGER NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_account_currency "
+                            + "ON sourcecore_economy_transactions(currency_id, from_account, to_account)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_created "
+                            + "ON sourcecore_economy_transactions(created_at)"))
     );
 
     private Migrations() {
