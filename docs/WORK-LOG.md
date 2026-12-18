@@ -368,3 +368,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Removing a minion deletes its terminal cycle journal rows after verifying no pending operation remains.
 - Fixed the displayed initial storage capacity to use the same hard clamp as the persisted capacity.
 - No build/tests/simulations run.
+
+## 2026-12-18 — Mailbox idempotency and collection retry hardening
+
+- Corrected mailbox receipt identity: operation ID + owner + serialized payload hash + amount determine idempotency; source remains immutable provenance metadata. Recovery workers may use a different label without causing a false conflict or duplicate delivery.
+- Minion collection and collection recovery now use the same source label and stable collection ID.
+- Re-running /minion collect retries an existing PREPARED collection before inspecting the now-empty virtual store, so a temporarily unavailable mailbox does not make a pending collection appear lost.
+- Corrupt collection/fuel journal rows are isolated and quarantined as MANUAL_REVIEW instead of blocking all recovery or logging on every tick. Minion removal is blocked while a manual-review journal still references it.
+- No build/tests/simulations run.
