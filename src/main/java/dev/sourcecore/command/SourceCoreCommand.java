@@ -372,6 +372,10 @@ public final class SourceCoreCommand extends SimpleCommand {
                                 Messenger.p("error", String.valueOf(ex.getMessage())));
                     }
                 }
+                recordAudit(sender, "optimization.apply", "configuration",
+                        applied == pending.items().size() ? "SUCCESS" : applied > 0 ? "FAILURE" : "FAILURE",
+                        "applied=" + applied + "/" + pending.items().size() + ", rules="
+                                + pending.items().stream().map(OptimizationAdvisor.Recommendation::id).toList());
                 if (applied > 0) {
                     msg().ok(sender, "gui.optimize.applied", Messenger.p("count", applied),
                             Messenger.p("backup", OptimizationAdvisor.backupDir(plugin).toString()));
@@ -436,8 +440,11 @@ public final class SourceCoreCommand extends SimpleCommand {
                     Messenger.p("pending", module.pendingChecks()),
                     Messenger.p("scan", module.pendingScanChunks()),
                     Messenger.p("diagnostics", module.diagnostics()));
-            case "scan" -> msg().sendRaw(sender, "commands.sourcecore.stacker-scan",
-                    Messenger.p("chunks", module.scanLoadedChunks()));
+            case "scan" -> {
+                int queued = module.scanLoadedChunks();
+                recordAudit(sender, "mob-stacking.scan", "loaded-chunks", "INFO", "queued=" + queued);
+                msg().sendRaw(sender, "commands.sourcecore.stacker-scan", Messenger.p("chunks", queued));
+            }
             default -> msg().sendRaw(sender, "commands.sourcecore.stacker-usage");
         }
     }
