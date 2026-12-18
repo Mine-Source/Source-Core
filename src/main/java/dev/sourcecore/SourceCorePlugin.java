@@ -11,6 +11,7 @@ import dev.sourcecore.core.CoreListener;
 import dev.sourcecore.core.ModuleManager;
 import dev.sourcecore.core.ServiceRegistry;
 import dev.sourcecore.economy.EconomyLegacyImporter;
+import dev.sourcecore.warp.WarpLegacyImporter;
 import dev.sourcecore.performance.PerformanceBudget;
 import dev.sourcecore.gui.MenuManager;
 import dev.sourcecore.integration.PapiHook;
@@ -139,6 +140,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         try {
             database.open();
             EconomyLegacyImporter.importIfPresent(this);
+            WarpLegacyImporter.importIfPresent(this);
             audit = new AuditService(this);
             audit.start();
         } catch (Exception ex) {
