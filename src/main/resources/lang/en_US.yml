@@ -490,9 +490,6 @@ gui:
     title: "<dark_aqua>SourceCore - Dashboard"
     tools:
       lore: "<gray>Safe cleanup, limit editors,\n<gray>backups and presets."
-      mob-stacking:
-        name: "<gold>Mob stacking"
-        lore: "<gray>Configure merging, rewards and mob safety filters."
       name: "<gold>Tools"
   diagnose:
     action-hint: "<yellow>Click to run the suggested action"
@@ -1370,6 +1367,9 @@ gui:
     cleanup:
       lore: "<gray>Preview and confirmation\n<gray>before removing anything."
       name: "<green>Safe cleanup"
+    mob-stacking:
+      name: "<gold>Mob stacking"
+      lore: "<gray>Configure merging, rewards and mob safety filters."
     entity-limits:
       lore: "<gray>Maximum entities per chunk\n<gray>by category."
       name: "<gold>Category limits"
