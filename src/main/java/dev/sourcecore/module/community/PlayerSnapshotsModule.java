@@ -238,7 +238,7 @@ public final class PlayerSnapshotsModule implements Module, Listener {
         });
     }
 
-    private void restore(Player target, SnapshotData snapshot) {
+    private boolean restore(Player target, SnapshotData snapshot) {
         ItemStack[] storage = new ItemStack[target.getInventory().getStorageContents().length];
         ItemStack[] armor = new ItemStack[target.getInventory().getArmorContents().length];
         ItemStack[] ender = new ItemStack[target.getEnderChest().getSize()];
@@ -270,7 +270,7 @@ public final class PlayerSnapshotsModule implements Module, Listener {
         } catch (RuntimeException invalid) {
             target.sendMessage(Component.text("Snapshot corrupto o incompatible; no se modificó tu inventario.", NamedTextColor.RED));
             plugin.getLogger().warning("Could not decode player snapshot #" + snapshot.id() + ": " + invalid.getMessage());
-            return;
+            return false;
         }
         target.getInventory().setStorageContents(storage);
         target.getInventory().setArmorContents(armor);
@@ -278,6 +278,7 @@ public final class PlayerSnapshotsModule implements Module, Listener {
         target.getEnderChest().setContents(ender);
         target.updateInventory();
         target.sendMessage(Component.text("Tu inventario fue restaurado desde el snapshot #" + snapshot.id() + ".", NamedTextColor.GREEN));
+        return true;
     }
 
     private final class SnapshotCommand extends SimpleCommand {
@@ -431,8 +432,12 @@ public final class PlayerSnapshotsModule implements Module, Listener {
                                     sender.sendMessage(Component.text("El jugador se desconectó antes de aplicar el snapshot; se conservó la copia de seguridad #" + backupId + ".", NamedTextColor.RED));
                                     return;
                                 }
-                                restore(target, snapshot);
+                                boolean restored = restore(target, snapshot);
                                 releaseRestoreLock(targetId);
+                                if (!restored) {
+                                    sender.sendMessage(Component.text("No se aplicó el snapshot. Se conservó la copia de seguridad #" + backupId + ".", NamedTextColor.RED));
+                                    return;
+                                }
                                 sender.sendMessage(Component.text("Snapshot de seguridad previo: #" + backupId + ".", NamedTextColor.GRAY));
                                 if (plugin.audit() != null) plugin.audit().record(actorId, actorName,
                                         "player-snapshot.restore", targetId.toString(), "SUCCESS",
