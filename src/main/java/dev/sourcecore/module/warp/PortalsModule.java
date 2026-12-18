@@ -303,7 +303,10 @@ public final class PortalsModule implements Module {
             return CompletableFuture.completedFuture(new Destination(world, 0, 0, 0, 0, 0, "world-spawn", null));
         }
         if ("SPAWN".equals(type)) {
-            String preferred = portal.destRef() == null || portal.destRef().isBlank() ? "global" : key(portal.destRef());
+            String preferred = portal.destRef() != null && !portal.destRef().isBlank()
+                    ? key(portal.destRef())
+                    : portal.destWorld() != null && !portal.destWorld().isBlank()
+                    ? "world:" + key(portal.destWorld()) : "global";
             return plugin.database().supply(connection -> {
                 List<String> candidates = new ArrayList<>();
                 candidates.add(preferred);
