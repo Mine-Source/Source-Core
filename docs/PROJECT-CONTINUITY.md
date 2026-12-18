@@ -805,3 +805,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Particle catalog values are restricted to Bukkit particle constants with no extra data; animation patterns are not implemented.
 - Legacy cosmetics player-data import now defers when the old config indicates name-derived identity (including auto on offline-mode), when a supported owned item is missing from catalog, or when player/ownership caps would truncate records. No marker is written for deferred imports; original YAML remains untouched.
 - No tests/builds/simulations run.
+
+## Resume checkpoint — 2026-12-18 — cosmetics durable purchases
+
+- Migration 44 adds sourcecore_cosmetics_purchases with recovery index and unique active-operation guard.
+- Purchase flow now writes PREPARED before payment, transfers using cosmetic-buy:<purchaseId>, then atomically persists ownership/equipment and COMPLETED. Retry and startup recovery reuse the same operation ID; a payment interrupted before ownership commit cannot charge twice.
+- FAILED insufficient-funds rows allow a new purchase attempt. Corrupt/unexpected rows become MANUAL_REVIEW; new purchase attempts for that item are blocked until reconciled.
+- Startup recovery processes at most 100 PREPARED rows per pass; corrupt rows are quarantined. Pending recovery errors retain PREPARED state for retry.
+- All purchase/equip/unequip/grant/revoke operations wait for legacy player-data reconciliation; unresolved identity/source/catalog/cap conditions block operations to avoid duplicate charges or lost ownership.
+- No builds/tests/simulations run.
