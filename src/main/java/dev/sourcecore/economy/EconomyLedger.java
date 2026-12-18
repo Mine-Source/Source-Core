@@ -101,26 +101,23 @@ public final class EconomyLedger implements EconomyService {
     public CompletableFuture<List<EconomyTransaction>> history(String accountId, String currencyId,
             int requestedLimit, long beforeId) {
         String account = account(accountId);
-        String currency = currencies.require(currencyId).id();
+        String currency = currencyId == null || currencyId.isBlank() ? null : currencyKey(currencyId);
         int limit = Math.max(1, Math.min(100, requestedLimit));
         return database.supply(connection -> {
-            String sql = beforeId > 0
-                    ? "SELECT id,operation_id,from_account,to_account,currency_id,amount,reason,created_at,"
+            StringBuilder sql = new StringBuilder(
+                    "SELECT id,operation_id,from_account,to_account,currency_id,amount,reason,created_at,"
                             + "operation_type,fee,tax FROM sourcecore_economy_transactions "
-                            + "WHERE (from_account=? OR to_account=?) AND currency_id=? AND id<? ORDER BY id DESC LIMIT ?"
-                    : "SELECT id,operation_id,from_account,to_account,currency_id,amount,reason,created_at,"
-                            + "operation_type,fee,tax FROM sourcecore_economy_transactions "
-                            + "WHERE (from_account=? OR to_account=?) AND currency_id=? ORDER BY id DESC LIMIT ?";
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setString(1, account);
-                statement.setString(2, account);
-                statement.setString(3, currency);
-                if (beforeId > 0) {
-                    statement.setLong(4, beforeId);
-                    statement.setInt(5, limit);
-                } else {
-                    statement.setInt(4, limit);
-                }
+                            + "WHERE (from_account=? OR to_account=?)");
+            if (currency != null) sql.append(" AND currency_id=?");
+            if (beforeId > 0) sql.append(" AND id<?");
+            sql.append(" ORDER BY id DESC LIMIT ?");
+            try (PreparedStatement statement = connection.prepareStatement(sql.toString())) {
+                int parameter = 1;
+                statement.setString(parameter++, account);
+                statement.setString(parameter++, account);
+                if (currency != null) statement.setString(parameter++, currency);
+                if (beforeId > 0) statement.setLong(parameter++, beforeId);
+                statement.setInt(parameter, limit);
                 try (ResultSet rows = statement.executeQuery()) {
                     List<EconomyTransaction> result = new ArrayList<>();
                     while (rows.next()) {
@@ -224,10 +221,11 @@ public final class EconomyLedger implements EconomyService {
         return value;
     }
 
-    private static String currency(String value) {
-        if (value == null || !value.matches("[a-z0-9][a-z0-9_-]{0,23}"))
+    private static String currencyKey(String value) {
+        String normalized = value.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!normalized.matches("[a-z0-9][a-z0-9_-]{0,23}"))
             throw new IllegalArgumentException("Invalid currency identifier.");
-        return value;
+        return normalized;
     }
 
     private static String operation(String value) {
