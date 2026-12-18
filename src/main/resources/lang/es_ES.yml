@@ -112,6 +112,9 @@ commands:
   mailbox:
     description: "Consulta y reclama los objetos pendientes de tu buzón."
     usage: "/mailbox"
+  vault:
+    description: "Abre tu bóveda personal de objetos."
+    usage: "/vault [página|jugador] | /vault unlock <página> | /vault unlock <jugador> <página>"
   near:
     description: "Lista a los jugadores cercanos."
     usage: "/near [radio]"
@@ -1822,3 +1825,13 @@ mailbox:
   delivered: "<green>Recibiste <white><amount></white> objeto(s) del buzón."
   empty: "<gray>No tienes objetos pendientes en el buzón."
   pending: "<yellow>Tienes <white><amount></white> objeto(s) pendientes. Intentando entregarlos."
+
+vault:
+  invalid-page: "<red>Página inválida. La bóveda admite hasta <white><max></white> páginas."
+  locked: "<yellow>La página <white><page></white> está bloqueada. Precio: <white><price></white>. Usa <white>/vault unlock <page></white>."
+  busy: "<red>La bóveda está siendo utilizada por <white><player></white>."
+  blacklisted: "<red>Ese objeto no se puede guardar en la bóveda."
+  insufficient: "<red>No tienes saldo suficiente para desbloquear esa página."
+  unlocked: "<green>Desbloqueaste la página <white><page></white> de la bóveda."
+  already-unlocked: "<yellow>La página <white><page></white> ya estaba desbloqueada."
+  save-error: "<red>No se pudo guardar esta página. Tus datos anteriores se conservaron."
