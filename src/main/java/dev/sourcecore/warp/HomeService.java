@@ -406,14 +406,23 @@ public final class HomeService {
     }
 
     public void teleport(Player player, Home home) {
-        if (player == null || home == null || !player.isOnline() || !plugin.modules().isActive("homes")) return;
-        String permission = switch (home.id()) {
+        String permission = home == null ? "sourcecore.warp.home.use" : switch (home.id()) {
             case "back" -> "sourcecore.warp.back.use";
             case "spawn" -> "sourcecore.warp.spawn.use";
             case "tpa" -> "sourcecore.warp.tpa.use";
             case "tpa-here" -> "sourcecore.warp.tpa.accept";
             default -> "sourcecore.warp.home.use";
         };
+        teleportWithPermission(player, home, permission);
+    }
+
+    /** Uses the same safe chunk-loading and landing checks as homes with the public-warp permission. */
+    public void teleportServerWarp(Player player, Home warp) {
+        teleportWithPermission(player, warp, "sourcecore.warp.warp.use");
+    }
+
+    private void teleportWithPermission(Player player, Home home, String permission) {
+        if (player == null || home == null || !player.isOnline() || !plugin.modules().isActive("homes")) return;
         if (!player.hasPermission(permission)) {
             plugin.messenger().error(player, "errors.no-permission");
             return;
