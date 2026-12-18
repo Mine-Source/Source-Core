@@ -89,7 +89,7 @@ public final class HomeService {
             }
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT INTO sourcecore_warp_homes(id,owner,name,name_key,world,x,y,z,yaw,pitch,description,icon,favorite,created_at,updated_at)"
-                            + " VALUES(?,?,?,?,?,?,?,?,?,'','RED_BED',0,?,?)")) {
+                            + " VALUES(?,?,?,?,?,?,?,?,?,?,'','RED_BED',0,?,?)")) {
                 insert.setString(1, id);
                 insert.setString(2, owner.toString());
                 insert.setString(3, name);
@@ -226,6 +226,7 @@ public final class HomeService {
             int y = baseY + offset[1];
             int z = baseZ + offset[2];
             if (y < world.getMinHeight() || y + 1 >= world.getMaxHeight()) continue;
+            if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
             Block feet = world.getBlockAt(x, y, z);
             Block head = world.getBlockAt(x, y + 1, z);
             Block floor = world.getBlockAt(x, y - 1, z);
