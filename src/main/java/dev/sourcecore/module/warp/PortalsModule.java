@@ -57,6 +57,7 @@ public final class PortalsModule implements Module {
     private final Map<String, Portal> portals = new java.util.concurrent.ConcurrentSkipListMap<>();
     private volatile Map<String, List<Portal>> portalsByWorld = Map.of();
     private final Map<String, Long> cooldowns = new ConcurrentHashMap<>();
+    private final java.util.Set<String> inFlight = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Long> playerThrottle = new ConcurrentHashMap<>();
     private Listener listener;
     private volatile boolean active;
@@ -86,6 +87,7 @@ public final class PortalsModule implements Module {
         portals.clear();
         portalsByWorld = Map.of();
         cooldowns.clear();
+        inFlight.clear();
         playerThrottle.clear();
     }
 
@@ -191,15 +193,18 @@ public final class PortalsModule implements Module {
         if (now < cooldowns.getOrDefault(cooldownKey, 0L)) return;
         String permission = portal.permission() == null ? "" : portal.permission().trim();
         if (!permission.isBlank() && !player.hasPermission(permission)) return;
+        if (!inFlight.add(cooldownKey)) return;
         playerThrottle.put(player.getUniqueId(), now);
         resolveDestination(portal).whenComplete((destination, failure) -> plugin.runSync(() -> {
-            if (!active || !player.isOnline()) return;
+            if (!active || !player.isOnline()) { inFlight.remove(cooldownKey); return; }
             if (failure != null || destination == null) {
+                inFlight.remove(cooldownKey);
                 player.sendActionBar(Component.text("El destino de este portal no está disponible.", NamedTextColor.RED));
                 return;
             }
             World world = Bukkit.getWorld(destination.world());
             if (world == null) {
+                inFlight.remove(cooldownKey);
                 player.sendActionBar(Component.text("El mundo del portal no está cargado.", NamedTextColor.RED));
                 return;
             }
@@ -212,19 +217,21 @@ public final class PortalsModule implements Module {
             }
             if (resolved.permission() != null && !resolved.permission().isBlank()
                     && !player.hasPermission(resolved.permission())) {
+                inFlight.remove(cooldownKey);
                 player.sendActionBar(Component.text("No tienes permiso para usar el destino del portal.", NamedTextColor.RED));
                 return;
             }
             final Destination target = resolved;
             HomeService homes = plugin.services().find(HomeService.class).orElse(null);
-            if (homes == null) return;
+            if (homes == null) { inFlight.remove(cooldownKey); return; }
             BigDecimal cost;
             try { cost = new BigDecimal(portal.cost() == null ? "0" : portal.cost()); }
             catch (NumberFormatException invalid) {
+                inFlight.remove(cooldownKey);
                 player.sendActionBar(Component.text("El precio del portal es inválido.", NamedTextColor.RED));
                 return;
             }
-            if (cost.signum() < 0) return;
+            if (cost.signum() < 0) { inFlight.remove(cooldownKey); return; }
             if (cost.signum() == 0) {
                 teleport(player, portal, target, world, homes, null);
                 return;
@@ -232,36 +239,42 @@ public final class PortalsModule implements Module {
             String currency = plugin.configs().get("warps.yml").getString("economy.currency", "coins");
             currency = currency == null ? null : currency.trim().toLowerCase(Locale.ROOT);
             if (currency == null || !currency.matches("[a-z0-9_-]{1,32}") || !currency.equals(portal.costCurrency())) {
+                inFlight.remove(cooldownKey);
                 player.sendActionBar(Component.text("La moneda del portal no coincide con la moneda configurada.", NamedTextColor.RED));
                 return;
             }
             var info = plugin.api().economy().currency(currency);
             if (info.isEmpty()) {
+                inFlight.remove(cooldownKey);
                 player.sendActionBar(Component.text("La moneda del portal no está disponible.", NamedTextColor.RED));
                 return;
             }
             try { cost = cost.setScale(info.get().decimals(), RoundingMode.UNNECESSARY); }
             catch (ArithmeticException invalidPrecision) {
+                inFlight.remove(cooldownKey);
                 player.sendActionBar(Component.text("El precio del portal supera la precisión de la moneda.", NamedTextColor.RED));
                 return;
             }
             WarpPaymentCoordinator payments = plugin.services().find(WarpPaymentCoordinator.class).orElse(null);
-            if (payments == null) return;
+            if (payments == null) { inFlight.remove(cooldownKey); return; }
             final String currencyId = currency;
             final BigDecimal amount = cost;
             payments.preparePortal(player.getUniqueId(), key(portal.name()), amount, currencyId)
                     .whenComplete((operationId, prepareFailure) -> plugin.runSync(() -> {
                         if (prepareFailure != null) {
+                            inFlight.remove(cooldownKey);
                             player.sendActionBar(Component.text("No se pudo reservar el pago del portal.", NamedTextColor.RED));
                             return;
                         }
                         if (!active || !player.isOnline()) {
                             payments.refund(operationId, "player/module unavailable before portal teleport");
+                            inFlight.remove(cooldownKey);
                             return;
                         }
                         payments.markTeleporting(operationId).whenComplete((ignored, markFailure) -> plugin.runSync(() -> {
                             if (markFailure != null || !active || !player.isOnline()) {
                                 payments.refund(operationId, "could not begin portal teleport");
+                                inFlight.remove(cooldownKey);
                                 return;
                             }
                             teleport(player, portal, target, world, homes, operationId, payments);
@@ -340,8 +353,11 @@ public final class PortalsModule implements Module {
                                                 settleFailure);
                                     });
                         }
-                        plugin.runSync(() -> cooldowns.put(player.getUniqueId() + ":" + key(portal.name()),
-                                System.currentTimeMillis() + portal.cooldown() * 1000L));
+                        plugin.runSync(() -> {
+                            cooldowns.put(player.getUniqueId() + ":" + key(portal.name()),
+                                    System.currentTimeMillis() + portal.cooldown() * 1000L);
+                            inFlight.remove(player.getUniqueId() + ":" + key(portal.name()));
+                        });
                     } else if (operationId != null && payments != null) {
                         payments.refund(operationId, "portal safe teleport failed")
                                 .exceptionally(refundFailure -> {
@@ -349,6 +365,7 @@ public final class PortalsModule implements Module {
                                     return null;
                                 });
                     }
+                    plugin.runSync(() -> inFlight.remove(player.getUniqueId() + ":" + key(portal.name())));
                 });
     }
 
