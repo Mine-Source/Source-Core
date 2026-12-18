@@ -291,6 +291,7 @@ homes:
   deleted: "<green>Hogar <white><name></white> eliminado."
   renamed: "<green>Hogar renombrado a <white><name></white>."
   not-found: "<red>No existe el hogar <white><name></white>."
+  exists: "<red>Ya tienes un hogar con ese nombre."
   invalid-name: "<red>Nombre inválido. Usa letras, números, guiones o guiones bajos (máximo 32)."
   limit-reached: "<red>Has alcanzado tu límite de hogares."
   world-denied: "<red>No puedes guardar hogares en este mundo."
