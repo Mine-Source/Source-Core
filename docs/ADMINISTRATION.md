@@ -156,3 +156,15 @@ La GUI de copias de seguridad permite restaurar la copia más reciente de un arc
 SourceCore keeps an append-only SQLite audit journal for privileged operational changes. The `/sourcecore audit recent [amount]` command displays recent entries; `/sourcecore audit player <player-name-or-uuid> [amount]` filters by actor, including offline players resolved through the persistent player directory. Results are bounded to 100 rows and do not block the server thread while querying SQLite. The `sourcecore.audit` permission is granted to `sourcecore.admin` by default.
 
 The journal stores actor UUID/name (console is represented without a UUID), action, target, outcome, bounded details and timestamp. Retention removes records older than 90 days and caps the table at 100,000 rows. Audit storage is separate from economy ledger history; it does not replace transaction receipts or security event evidence.
+
+## Cosmetics administration
+
+Players open the shared cosmetics catalog with `/cosmetics`. Staff with `sourcecore.cosmetics.admin` can reload the catalog and manage ownership:
+
+```
+/cosmetics reload
+/cosmetics grant <player-or-uuid> <type> <id>
+/cosmetics revoke <player-or-uuid> <type> <id>
+```
+
+Types currently supported: `prefix`, `tag`, `namecolor`, `chatcolor`, `joinmsg`, `quitmsg`, `jointitle`. Purchases are charged through the SourceCore economy ledger; the catalog currency and prices are configured in `cosmetics.yml`. Grant/revoke operations are audit logged.
