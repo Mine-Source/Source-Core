@@ -355,6 +355,7 @@ homes:
   teleported: "<green>Teletransportado a <white><name></white>."
   teleport-failed: "<red>El servidor rechazó el teletransporte."
   teleport-pending: "<yellow>Ya tienes un teletransporte en curso."
+  teleport-cancelled: "<yellow>Teletransporte pendiente cancelado."
   operation-failed: "<red>No se pudo completar la operación del hogar."
   favorite-toggled: "<green>Preferencia de hogar actualizada: <white><name></white>."
 gui:
