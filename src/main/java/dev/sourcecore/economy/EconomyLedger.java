@@ -2,6 +2,7 @@ package dev.sourcecore.economy;
 
 import dev.sourcecore.api.SourceCoreApi.EconomyOperationResult;
 import dev.sourcecore.api.SourceCoreApi.EconomyService;
+import dev.sourcecore.api.SourceCoreApi.CurrencyInfo;
 import dev.sourcecore.storage.Database;
 
 import java.math.BigDecimal;
@@ -14,15 +15,17 @@ import java.util.concurrent.CompletableFuture;
 public final class EconomyLedger implements EconomyService {
     private static final String SYSTEM_ACCOUNT = "system:mint-burn";
     private final Database database;
+    private final EconomyCurrencyRegistry currencies;
 
-    public EconomyLedger(Database database) {
+    public EconomyLedger(Database database, EconomyCurrencyRegistry currencies) {
         this.database = java.util.Objects.requireNonNull(database, "database");
+        this.currencies = java.util.Objects.requireNonNull(currencies, "currencies");
     }
 
     @Override
     public CompletableFuture<BigDecimal> balance(String accountId, String currencyId) {
         String account = account(accountId);
-        String currency = currency(currencyId);
+        String currency = currencies.require(currencyId).id();
         return database.supply(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(
                     "SELECT balance FROM sourcecore_economy_accounts WHERE account_id=? AND currency_id=?")) {
@@ -43,7 +46,9 @@ public final class EconomyLedger implements EconomyService {
         if (from.equals(to)) throw new IllegalArgumentException("Source and destination accounts must differ.");
         if (SYSTEM_ACCOUNT.equals(from) || SYSTEM_ACCOUNT.equals(to))
             throw new IllegalArgumentException("The system mint/burn account is not available to direct transfers.");
-        return apply(from, to, currency(currencyId), amount, operation(operationId), reason(reason));
+        CurrencyInfo currency = currencies.require(currencyId);
+        if (!currency.transferable()) throw new IllegalArgumentException("This currency is not transferable.");
+        return apply(from, to, currency, amount, operation(operationId), reason(reason));
     }
 
     @Override
@@ -51,7 +56,8 @@ public final class EconomyLedger implements EconomyService {
             BigDecimal amount, String operationId, String reason) {
         String target = account(accountId);
         if (SYSTEM_ACCOUNT.equals(target)) throw new IllegalArgumentException("Invalid deposit account.");
-        return apply(SYSTEM_ACCOUNT, target, currency(currencyId), amount, operation(operationId), reason(reason));
+        return apply(SYSTEM_ACCOUNT, target, currencies.require(currencyId), amount,
+                operation(operationId), reason(reason));
     }
 
     @Override
@@ -59,12 +65,14 @@ public final class EconomyLedger implements EconomyService {
             BigDecimal amount, String operationId, String reason) {
         String source = account(accountId);
         if (SYSTEM_ACCOUNT.equals(source)) throw new IllegalArgumentException("Invalid withdrawal account.");
-        return apply(source, SYSTEM_ACCOUNT, currency(currencyId), amount, operation(operationId), reason(reason));
+        return apply(source, SYSTEM_ACCOUNT, currencies.require(currencyId), amount,
+                operation(operationId), reason(reason));
     }
 
-    private CompletableFuture<EconomyOperationResult> apply(String from, String to, String currency,
+    private CompletableFuture<EconomyOperationResult> apply(String from, String to, CurrencyInfo currencyInfo,
             BigDecimal rawAmount, String operationId, String reason) {
-        BigDecimal amount = amount(rawAmount);
+        String currency = currencyInfo.id();
+        BigDecimal amount = EconomyCurrencyRegistry.normalizeAmount(currencyInfo, rawAmount);
         return database.transaction(connection -> {
             try (PreparedStatement existing = connection.prepareStatement(
                     "SELECT from_account,to_account,currency_id,amount,reason FROM sourcecore_economy_transactions WHERE operation_id=?")) {
