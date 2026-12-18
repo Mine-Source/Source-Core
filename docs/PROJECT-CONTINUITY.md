@@ -543,3 +543,5 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Command and GUI coverage: module toggles (command and GUI), config reload (command and dashboard), cleanup confirmation, alert-history clearing, vault inspection/page unlock, and privileged economy balance-set.
 - Audit command: `/sourcecore audit recent [amount]`; `/sourcecore audit player <online-player> [amount]`. Dashboard tile opens a searchable paginated read-only audit GUI. Permission `sourcecore.audit` is inherited by `sourcecore.admin`.
 - Latest code is on the existing draft PR #21 branch. No builds/tests/simulations run; do not merge.
+
+- Minion command and GUI actions now record create/pause/resume/collect/refuel/upgrade/remove outcomes in the shared audit journal; raw exception messages are not copied into audit details.
