@@ -1475,3 +1475,13 @@ Primary continuation point: Source-Core PR #21, branch integration/unified-platf
 - New runtime entry point: /announcements reload, permission sourcecore.chat.announcements.manage (op). Module key announcements is enabled by default. Default resource: announcements/server.yml.
 - Remaining Chat backlog: Discord bridge, chatbot provider, chat/party games, richer profile extras and remaining moderation/mail parity. Announcements are no longer a pending feature.
 - No tests, builds, simulations, runtime checks or CI runs were started.
+
+
+## Resume checkpoint — 2026-12-19 — SourceEconomy money sinks slice
+
+- Continue from the existing PR #21 / integration/unified-platform-foundation branch; no replacement PR or merge.
+- Added EconomySinksService and EconomySinksModule. It supports prorated open-player-shop upkeep, active player-company upkeep and optional offline inactivity decay. All three are disabled/zero by default; Treasury is the default destination and BURN is explicit.
+- Charges route through the shared Economy API with deterministic idempotency keys. Shop upkeep failure closes the shop; inactivity excludes online UUIDs and is bounded by max-accounts-per-pass. Amounts, percentages and intervals are clamped.
+- Module key economy-sinks is enabled but inert until economy.yml sinks.enabled=true and nonzero sink settings are configured. /sinks reload only reloads configuration and never charges immediately; permission sourcecore.economy.sinks.admin defaults to op.
+- Remaining Economy runtime gaps are still auction lifecycle/item custody, trade sessions, Bazaar matching, company lifecycle/employee/payroll/products/dividends, stock exchange orders/history, showcase displays and a full analytics GUI/ranking surface. Legacy tables/imported rows alone do not satisfy runtime parity.
+- No tests, builds, simulations, runtime checks or CI runs were initiated.
