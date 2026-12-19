@@ -4,7 +4,11 @@ import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.api.EconomyAccounts;
 import dev.sourcecore.api.SourceCoreApi.EconomyOperationResult;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -15,6 +19,9 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -24,10 +31,17 @@ import java.util.concurrent.CompletableFuture;
 public final class PShopService {
     private final SourceCorePlugin plugin;
     private final EconomyLedger ledger;
+    private final NamespacedKey listingTokenKey;
+    private final Set<UUID> inventoryLocks = ConcurrentHashMap.newKeySet();
 
     public PShopService(SourceCorePlugin plugin, EconomyLedger ledger) {
         this.plugin = plugin;
         this.ledger = ledger;
+        this.listingTokenKey = new NamespacedKey(plugin, "pshop-listing-token");
+    }
+
+    public boolean isInventoryLocked(UUID player) {
+        return inventoryLocks.contains(player);
     }
 
     public record Shop(int id, String owner, String ownerName, String name, String description,
