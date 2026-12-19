@@ -203,8 +203,21 @@ public final class AuctionModule implements Module {
             if (args[0].equalsIgnoreCase("favorites")) {
                 Player player = requirePlayer(sender);
                 if (player == null) return;
+                if (args.length == 2 && args[1].equalsIgnoreCase("gui")) {
+                    auctions.favorites(player.getUniqueId(), 50).whenComplete((list, failure) -> plugin.runSync(() -> {
+                        if (!player.isOnline()) return;
+                        if (failure != null) sender.sendMessage(Component.text("No se pudieron consultar tus favoritos."));
+                        else new AuctionMenu(plugin, player, list).open();
+                    }));
+                    return;
+                }
+                if (args.length != 1) {
+                    sender.sendMessage(Component.text("Uso: /ah favorites [gui]"));
+                    return;
+                }
                 auctions.favorites(player.getUniqueId(), 20).whenComplete((list, failure) ->
                         plugin.runSync(() -> {
+                            if (!player.isOnline()) return;
                             if (failure != null) {
                                 sender.sendMessage(Component.text("No se pudieron consultar tus favoritos."));
                                 return;
@@ -282,6 +295,7 @@ public final class AuctionModule implements Module {
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
             if (args.length == 1) return filter(args[0], List.of("list", "gui", "view", "bid", "favorite", "favorites", "review"));
+            if (args.length == 2 && args[0].equalsIgnoreCase("favorites")) return filter(args[1], List.of("gui"));
             if (args.length == 2 && (args[0].equalsIgnoreCase("list") || args[0].equalsIgnoreCase("gui")))
                 return filter(args[1], List.of("all", "blocks", "weapons", "armor", "tools", "food", "misc"));
             if (args.length == 3 && args[0].equalsIgnoreCase("gui"))
