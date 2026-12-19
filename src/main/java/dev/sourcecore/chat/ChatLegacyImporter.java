@@ -228,12 +228,13 @@ public final class ChatLegacyImporter {
                     UUID recipient = UUID.fromString(String.valueOf(row.get("recipient-id")));
                     String senderName = bounded(String.valueOf(row.get("sender")), 16);
                     String recipientName = bounded(String.valueOf(row.get("recipient")), 16);
-                    String subject = bounded(String.valueOf(row.get("subject")), 64);
+                    String subject = String.valueOf(row.get("subject"));
+                    if (subject.length() > 64 || subject.chars().anyMatch(Character::isISOControl)) continue;
                     String body = bounded(String.valueOf(row.get("body")), 500);
                     long created = Long.parseLong(String.valueOf(row.get("created-at")));
                     if (created < 0) continue;
                     String message = subject.isBlank() ? body : "[" + subject + "] " + body;
-                    if (message.length() > 512) continue;
+                    if (message.length() > 600) continue;
                     boolean read = Boolean.parseBoolean(String.valueOf(row.get("read")));
                     boolean deletedBySender = Boolean.parseBoolean(String.valueOf(row.get("sender-deleted")));
                     messages.add(new LegacyMail(sender, senderName, recipient, recipientName,
