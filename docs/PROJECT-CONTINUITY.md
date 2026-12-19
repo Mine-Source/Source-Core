@@ -1322,3 +1322,34 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Generated SourceCore IDs are mapped to legacy parent IDs before child records are inserted; notification flags and HelpOP category are preserved. Rejected/duplicate reports remain RESOLVED with legacy status in resolution text.
 - Multiline freeform text is preserved with control-character filtering and bounded lengths. Original SourceAdmin database remains unchanged.
 - Remaining SourceAdmin parity: preferences, inventory snapshots, staff-mode recovery state and external-provider punishment history. No QA/build/tests/simulations run.
+
+## Control checkpoint — 2026-12-19 — existing pull request audit and resume policy
+
+User instruction: before every continuation, inspect the newest checkpoint and current state of existing PRs. Do not create new PRs. Continue work on the existing branches/PRs; do not merge without explicit approval. Keep programming ahead of final QA unless the user changes that priority.
+
+Open PR inventory audited across the Mine-Source ecosystem (22 open PRs):
+- Source-Core: #21 unified core (primary ongoing implementation); #20 virtual mob stacking; #19 disposable-server QA bench; #16 concurrent preference persistence; #15 shared production assurance runner.
+- Source-Economy: #34 assurance workflow; #33 SQLite JDBC isolation.
+- Source-Warp: #11 assurance workflow.
+- Source-Admin: #11 assurance workflow/integration validation.
+- Source-Chat: #52 assurance workflow; #51 platform-neutral message contract; #50 SourceMail attachment GUI coverage; #49 moderation engine; #48 chatbot/Discord hardening; #47 moderation corpus capacity; #46 moderation coverage; #45 4.2.0 admin-boundary preproduction.
+- Source-Cosmetics: #13 assurance workflow; #12 ecosystem integration audit.
+- Source-Games: #6 assurance workflow; #4 integration/session hardening.
+- MineSource-Universe: #4 universal assurance runner v3.
+
+Latest observed checks at audit time (not a certification):
+- Source-Core #21: build and simulated-player-load checks running on head 540d411d945a623e9f856023d52fcd2faa363bd4.
+- Source-Core #20: build and Paper/Spigot/ARM smoke checks pass; simulated-player-load fails.
+- Source-Core #19: build fails.
+- Source-Core #16: build, smoke and concurrent preference persistence checks pass.
+- Source-Core #15: build, validate-kit and platform smoke pass; aggregate CodeQL check fails although component analyses pass.
+- Source-Economy #34: compile/validate and aggregate CodeQL fail; validate-kit and component analyses pass. #33 compile/validate fails.
+- Source-Warp #11: build and aggregate CodeQL fail; validate-kit and component analyses pass.
+- Source-Admin #11: Paper/Spigot/Purpur builds, runtime integrations, persistence soak and staging checks pass; aggregate CodeQL fails while component analyses pass.
+- Source-Chat #52: build and validate-kit pass; aggregate CodeQL fails while component analyses pass. #51 Paper/Spigot/Purpur smoke and integration/load checks pass but remains draft and its platform-neutral migration is incomplete.
+- Source-Chat #50 and #49: build/integration checks pass. #48 build fails. #47, #46 and #45 builds pass; these are stacked branches and must be reviewed/landed in dependency order, not independently reordered.
+- Source-Cosmetics #13: build and validate-kit pass; aggregate CodeQL fails while component analyses pass. #12 build passes.
+- Source-Games #6: build fails. #4 has merge conflicts (mergeable=false / dirty).
+- MineSource-Universe #4: manifest/kit validation passes; aggregate CodeQL fails while component analyses pass; runner remains incomplete.
+
+Primary continuation point: Source-Core PR #21, branch integration/unified-platform-foundation. The latest documented implementation checkpoint is SourceAdmin community-history import; remaining SourceAdmin parity includes preferences, inventory snapshots, staff-mode recovery state and external-provider punishment history. SourceChat ignore-list and text-mail migrations were added, with empty-file import safeguards just committed. Migrations currently extend through 71. No build/test/simulation certification is implied by these implementation checkpoints.
