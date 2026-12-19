@@ -109,6 +109,9 @@ permissions:
   sourcecore.economy.auction.use:
     description: Consultar publicaciones y administrar favoritos de la casa de subastas
     default: true
+  sourcecore.economy.auction.admin:
+    description: Consultar operaciones de subasta en revisión manual
+    default: op
   sourcecore.warp.warp.use:
     description: Consultar y usar warps públicos
     default: true
