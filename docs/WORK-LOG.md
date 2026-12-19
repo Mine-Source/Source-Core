@@ -875,3 +875,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - /pwarps gui opens a paginated public catalog with visit and favorite actions.
 - Deleting a player warp now deletes its favorite and rating rows in the same SQLite transaction after payment reconciliation checks.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Player-warp catalog metadata
+
+- Owners can now edit their player-warp description, category and catalog icon using /pwarp description, /pwarp category and /pwarp icon. Text and category values are length/control-character validated; icons must be valid non-air Bukkit item materials.
+- The paginated catalog now renders the stored icon, owner, category, description, visits, favorites and aggregate rating.
+- No builds/tests/simulations run.
