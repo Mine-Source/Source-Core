@@ -92,7 +92,11 @@ public final class PunishmentModule implements Module, Listener {
         if (mute == null) return;
         if (mute.expiresAt() != null && mute.expiresAt() <= System.currentTimeMillis()) {
             activeMutes.remove(event.getPlayer().getUniqueId(), mute);
-            deactivate(mute.id(), null, "temporary punishment expired");
+            deactivate(mute.id(), null, "temporary punishment expired")
+                    .whenComplete((ignored, failure) -> plugin.runSync(() -> {
+                        if (failure != null) plugin.getLogger().log(Level.WARNING, "Could not expire mute " + mute.id(), failure);
+                        if (event.getPlayer().isOnline()) loadPlayer(event.getPlayer());
+                    }));
             return;
         }
         event.setCancelled(true);
@@ -146,7 +150,7 @@ public final class PunishmentModule implements Module, Listener {
             if (mute != null) activeMutes.put(id, mute);
             if (ban != null) {
                 String message = "Has sido expulsado por una sanción activa. Motivo: " + ban.reason();
-                player.kick(Component.text(message, NamedTextColor.RED));
+                player.kickPlayer(message);
                 if (plugin.audit() != null) plugin.audit().record(null, "SourceCore",
                         "punishment.enforce-ban", id.toString(), "SUCCESS", "punishment=" + ban.id());
             }
@@ -284,7 +288,7 @@ public final class PunishmentModule implements Module, Listener {
         private void applyOnline(Player target, String type, String reason, Long expiresAt, String id) {
             if (!target.isOnline()) return;
             if ("BAN".equals(type) || "TEMPBAN".equals(type)) {
-                target.kick(Component.text("Has sido baneado. Motivo: " + reason, NamedTextColor.RED));
+                target.kickPlayer("Has sido baneado. Motivo: " + reason);
             } else if ("MUTE".equals(type) || "TEMPMUTE".equals(type)) {
                 activeMutes.put(target.getUniqueId(), new Punishment(id, target.getUniqueId(), target.getName(),
                         type, reason, System.currentTimeMillis(), expiresAt, true));
@@ -292,7 +296,7 @@ public final class PunishmentModule implements Module, Listener {
             } else if ("WARN".equals(type)) {
                 target.sendMessage(Component.text("Advertencia del equipo: " + reason, NamedTextColor.RED));
             } else if ("KICK".equals(type)) {
-                target.kick(Component.text("Has sido expulsado. Motivo: " + reason, NamedTextColor.RED));
+                target.kickPlayer("Has sido expulsado. Motivo: " + reason);
             }
         }
 
@@ -316,9 +320,13 @@ public final class PunishmentModule implements Module, Listener {
                 if (failure != null) sender.sendMessage(Component.text("No se pudo revocar: " + safeFailure(failure), NamedTextColor.RED));
                 else {
                     UUID targetId = UUID.fromString(target[0]);
-                    activeMutes.remove(targetId);
                     Player online = Bukkit.getPlayer(targetId);
-                    if (online != null) online.sendMessage(Component.text("Una sanción activa ha sido retirada.", NamedTextColor.GREEN));
+                    if (online != null) {
+                        online.sendMessage(Component.text("Una sanción activa ha sido retirada.", NamedTextColor.GREEN));
+                        loadPlayer(online);
+                    } else {
+                        activeMutes.remove(targetId);
+                    }
                     if (plugin.audit() != null) plugin.audit().record(sender instanceof Player p ? p.getUniqueId() : null,
                             sender.getName(), "punishment.pardon", id, "SUCCESS", reason);
                     sender.sendMessage(Component.text("Sanción revocada.", NamedTextColor.GREEN));
@@ -347,9 +355,13 @@ public final class PunishmentModule implements Module, Listener {
                 else {
                     PlayerData target = (PlayerData) result[0];
                     int count = (Integer) result[1];
-                    activeMutes.remove(target.uuid());
                     Player online = Bukkit.getPlayer(target.uuid());
-                    if (online != null) online.sendMessage(Component.text("La sanción ha sido retirada.", NamedTextColor.GREEN));
+                    if (online != null) {
+                        online.sendMessage(Component.text("La sanción ha sido retirada.", NamedTextColor.GREEN));
+                        loadPlayer(online);
+                    } else {
+                        activeMutes.remove(target.uuid());
+                    }
                     sender.sendMessage(Component.text("Sanciones retiradas: " + count, NamedTextColor.GREEN));
                     if (plugin.audit() != null) plugin.audit().record(sender instanceof Player p ? p.getUniqueId() : null,
                             sender.getName(), "punishment.revoke", target.uuid().toString(), "SUCCESS", "count=" + count);
