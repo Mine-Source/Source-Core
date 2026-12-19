@@ -175,6 +175,55 @@ public final class CompanyModule implements Module {
     }
 
 
+    private void openProduct(Player player, String companyId, String currency, Product product) {
+        new CompanyProductMenu(player, companyId, currency, product).open();
+    }
+
+    private void promptProductPrice(Player player, String companyId, Product product) {
+        plugin.menus().input().prompt(player, "Nuevo precio de " + product.name(), raw -> {
+            BigDecimal price;
+            try {
+                price = new BigDecimal(raw.trim());
+                if (price.signum() <= 0 || price.compareTo(new BigDecimal("1000000000000")) > 0)
+                    throw new NumberFormatException();
+            } catch (NumberFormatException invalid) {
+                player.sendMessage(Component.text("Precio inválido.", NamedTextColor.RED));
+                openProducts(player, companyId);
+                return;
+            }
+            service.setProductPrice(player.getUniqueId(), product.id(), price,
+                    player.hasPermission("sourcecore.economy.company.admin"))
+                    .whenComplete((ignored, failure) -> plugin.runSync(() -> {
+                        if (!active || !player.isOnline()) return;
+                        if (failure != null) error(player, failure);
+                        else player.sendMessage(Component.text("Precio actualizado.", NamedTextColor.GREEN));
+                        openProducts(player, companyId);
+                    }));
+        }, () -> openProducts(player, companyId));
+    }
+
+    private void promptProductStock(Player player, String companyId, Product product) {
+        plugin.menus().input().prompt(player, "Nuevo stock de " + product.name(), raw -> {
+            int stock;
+            try {
+                stock = Integer.parseInt(raw.trim());
+                if (stock < 0 || stock > 1_000_000_000) throw new NumberFormatException();
+            } catch (NumberFormatException invalid) {
+                player.sendMessage(Component.text("Stock inválido.", NamedTextColor.RED));
+                openProducts(player, companyId);
+                return;
+            }
+            service.setProductStock(player.getUniqueId(), product.id(), stock,
+                    player.hasPermission("sourcecore.economy.company.admin"))
+                    .whenComplete((ignored, failure) -> plugin.runSync(() -> {
+                        if (!active || !player.isOnline()) return;
+                        if (failure != null) error(player, failure);
+                        else player.sendMessage(Component.text("Stock actualizado.", NamedTextColor.GREEN));
+                        openProducts(player, companyId);
+                    }));
+        }, () -> openProducts(player, companyId));
+    }
+
     private void promptBuyProduct(Player player, String companyId, Product product) {
         String itemData;
         try {
@@ -475,7 +524,7 @@ public final class CompanyModule implements Module {
                                 Component.text("Material: " + product.material(), NamedTextColor.GRAY),
                                 Component.text("Precio: " + plugin.api().economy().format(currency, product.price()), NamedTextColor.GREEN),
                                 Component.text("Stock: " + product.stock(), NamedTextColor.GRAY))).build(),
-                        click -> promptBuyProduct(viewer, companyId, product));
+                        click -> openProduct(viewer, companyId, currency, product));
             }
             if (products.isEmpty()) {
                 set(13, ItemBuilder.of(Material.BARRIER).name(Component.text("Sin productos", NamedTextColor.RED)).build(), null);
@@ -485,6 +534,51 @@ public final class CompanyModule implements Module {
                     click -> promptAddProduct(viewer, companyId));
             set(18, ItemBuilder.of(Material.ARROW).name(Component.text("Volver", NamedTextColor.YELLOW)).build(),
                     click -> openDetail(viewer, companyId));
+            closeButton(26);
+        }
+    }
+
+    private final class CompanyProductMenu extends Menu {
+        private final String companyId;
+        private final String currency;
+        private final Product product;
+
+        private CompanyProductMenu(Player viewer, String companyId, String currency, Product product) {
+            super(plugin, viewer, 3);
+            this.companyId = companyId;
+            this.currency = currency;
+            this.product = product;
+        }
+
+        @Override protected Component title() {
+            return Component.text("Producto · " + product.name(), NamedTextColor.GOLD);
+        }
+
+        @Override
+        protected void build() {
+            Material material = Material.matchMaterial(product.material());
+            if (material == null || !material.isItem() || material.isAir()) material = Material.BARRIER;
+            set(4, ItemBuilder.of(material)
+                    .name(Component.text(product.name(), NamedTextColor.YELLOW))
+                    .lore(List.of(
+                            Component.text("ID: #" + product.id(), NamedTextColor.DARK_GRAY),
+                            Component.text("Precio: " + plugin.api().economy().format(currency, product.price()), NamedTextColor.GREEN),
+                            Component.text("Stock: " + product.stock(), NamedTextColor.GRAY)))
+                    .build(), null);
+            set(10, ItemBuilder.of(Material.GOLD_INGOT)
+                    .name(Component.text("Cambiar precio", NamedTextColor.YELLOW))
+                    .lore(Component.text("Solo miembros autorizados pueden modificarlo.", NamedTextColor.GRAY))
+                    .build(), click -> promptProductPrice(viewer, companyId, product));
+            set(12, ItemBuilder.of(Material.CHEST)
+                    .name(Component.text("Administrar stock", NamedTextColor.YELLOW))
+                    .lore(Component.text("Establecer las existencias disponibles.", NamedTextColor.GRAY))
+                    .build(), click -> promptProductStock(viewer, companyId, product));
+            set(14, ItemBuilder.of(Material.EMERALD)
+                    .name(Component.text("Comprar", NamedTextColor.GREEN))
+                    .lore(Component.text("Comprar este producto.", NamedTextColor.GRAY))
+                    .build(), click -> promptBuyProduct(viewer, companyId, product));
+            set(18, ItemBuilder.of(Material.ARROW).name(Component.text("Volver", NamedTextColor.YELLOW)).build(),
+                    click -> openProducts(viewer, companyId));
             closeButton(26);
         }
     }
