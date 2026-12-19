@@ -1339,3 +1339,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Legacy SourceChat chat-bots.yml is copied once without changing the source file or overwriting SourceCore configuration. No regular expressions, console commands, public bot speech or external AI calls are used.
 - Invalid permissions/triggers are ignored; malformed response formatting falls back to literal text. The module depends on chat-filters and is independently configurable.
 - No tests, builds, simulations or runtime checks were run.
+
+## 2026-12-19 — Company product management GUI
+
+- Extended the company product menu with a dedicated product detail screen.
+- Added GUI workflows to update a product's price and stock, alongside the existing purchase and product-creation flows.
+- Both changes use the transactional CompanyService methods, which re-check company membership and the PRODUCTS permission inside the database transaction; the GUI does not grant authority by itself.
+- No builds, tests, simulations, or runtime checks were run.
