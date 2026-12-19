@@ -1314,3 +1314,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Parent rows are inserted first and mapped from legacy IDs to generated SourceCore IDs; all child relations are preserved. Status values are translated to SourceCore's lifecycle states; rejected/duplicate reports are retained as resolved with explicit legacy status in the resolution text.
 - Import remains read-only against SourceAdmin's database and atomic in SourceCore. Invalid rows are skipped without changing legacy data.
 - Remaining SourceAdmin parity/import: preferences, inventory snapshots, staff-mode recovery state and external-provider punishment history. No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-19 — SourceAdmin community import finalized
+
+- AdminLegacyImporter now covers SourceAdmin punishments, notes, audit, reports and comments, HelpOP tickets/messages, suggestions/votes/comments.
+- It reads the actual configured SQLite filename from SourceAdmin/database.yml, constrained to a safe basename within the plugin folder. Source DB is opened read-only and queried from one stable transaction snapshot.
+- Generated SourceCore IDs are mapped to legacy parent IDs before child records are inserted; notification flags and HelpOP category are preserved. Rejected/duplicate reports remain RESOLVED with legacy status in resolution text.
+- Multiline freeform text is preserved with control-character filtering and bounded lengths. Original SourceAdmin database remains unchanged.
+- Remaining SourceAdmin parity: preferences, inventory snapshots, staff-mode recovery state and external-provider punishment history. No QA/build/tests/simulations run.
