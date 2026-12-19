@@ -589,7 +589,15 @@ public final class Migrations {
                     "ALTER TABLE sourcecore_economy_subsidies ADD COLUMN next_attempt_at INTEGER NOT NULL DEFAULT 0",
                     "ALTER TABLE sourcecore_economy_subsidies ADD COLUMN last_error TEXT",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_subsidies_due "
-                            + "ON sourcecore_economy_subsidies(active,next_attempt_at,last_paid)"))
+                            + "ON sourcecore_economy_subsidies(active,next_attempt_at,last_paid)")),
+            new Migration(60, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_staff_mode_sessions ("
+                            + "player_uuid TEXT PRIMARY KEY,player_name TEXT NOT NULL,snapshot_data BLOB NOT NULL,"
+                            + "game_mode TEXT NOT NULL,allow_flight INTEGER NOT NULL,flying INTEGER NOT NULL,"
+                            + "invulnerable INTEGER NOT NULL,collidable INTEGER NOT NULL,can_pickup INTEGER NOT NULL,"
+                            + "state TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,last_error TEXT)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_staff_mode_state "
+                            + "ON sourcecore_staff_mode_sessions(state,updated_at)"))
     );
 
     private Migrations() {
