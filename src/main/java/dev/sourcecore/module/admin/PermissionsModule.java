@@ -91,24 +91,32 @@ public final class PermissionsModule implements Module {
     private void createFromGui(Player player, String raw) {
         LuckPermsBridge current = bridge;
         if (current == null || !current.available()) return;
-        current.createGroup(raw).whenComplete((name, failure) -> plugin.runSync(() -> {
-            if (!player.isOnline()) return;
-            if (failure != null) player.sendMessage(Component.text("No se pudo crear el grupo: " + safeFailure(failure), NamedTextColor.RED));
-            else {
-                player.sendMessage(Component.text("Grupo creado: " + name, NamedTextColor.GREEN));
-                openGroups(player);
-            }
-        }));
+        try {
+            current.createGroup(raw).whenComplete((name, failure) -> plugin.runSync(() -> {
+                if (!player.isOnline()) return;
+                if (failure != null) player.sendMessage(Component.text("No se pudo crear el grupo: " + safeFailure(failure), NamedTextColor.RED));
+                else {
+                    player.sendMessage(Component.text("Grupo creado: " + name, NamedTextColor.GREEN));
+                    openGroups(player);
+                }
+            }));
+        } catch (RuntimeException invalid) {
+            player.sendMessage(Component.text("Nombre de grupo inválido: " + safeFailure(invalid), NamedTextColor.RED));
+        }
     }
 
     private void addPermissionFromGui(Player player, String group, List<String> groups, String permission) {
         LuckPermsBridge current = bridge;
         if (current == null || !current.available()) return;
-        current.setPermission(group, permission, true).whenComplete((ignored, failure) -> plugin.runSync(() -> {
-            if (!player.isOnline()) return;
-            if (failure != null) player.sendMessage(Component.text("No se pudo añadir el permiso: " + safeFailure(failure), NamedTextColor.RED));
-            else openGroup(player, group, groups);
-        }));
+        try {
+            current.setPermission(group, permission, true).whenComplete((ignored, failure) -> plugin.runSync(() -> {
+                if (!player.isOnline()) return;
+                if (failure != null) player.sendMessage(Component.text("No se pudo añadir el permiso: " + safeFailure(failure), NamedTextColor.RED));
+                else openGroup(player, group, groups);
+            }));
+        } catch (RuntimeException invalid) {
+            player.sendMessage(Component.text("Nodo de permiso inválido: " + safeFailure(invalid), NamedTextColor.RED));
+        }
     }
 
     private static String safeFailure(Throwable failure) {
