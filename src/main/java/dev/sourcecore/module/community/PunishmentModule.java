@@ -462,7 +462,7 @@ public final class PunishmentModule implements Module, Listener {
 
     private static String safeText(String value, int maximum) {
         if (value == null) return "";
-        String normalized = value.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]", "").trim();
+        String normalized = value.replaceAll("\\p{Cntrl}", "").trim();
         return normalized.length() > maximum ? normalized.substring(0, maximum) : normalized;
     }
 
