@@ -1285,3 +1285,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - PermissionsModule now records LuckPerms group creation/deletion, user-group membership changes and permission node grant/deny/removal through AuditService, for both GUI and command operations.
 - Minion production no longer consumes a cycle when virtual storage cannot fit the full output. Player-shop owner metadata editing/reopening is now exposed through /pshop edit and /pshop open, with existing names preserved on visibility-only changes.
 - Latest code changes include permission audit coverage and player-shop owner controls; no QA/build/tests/simulations have been run.
+
+## Resume checkpoint — 2026-12-19 — SourceChat ignore-list migration
+
+- Migration 68 adds sourcecore_chat_imports fingerprint tracking.
+- ChatLegacyImporter imports UUID-keyed ignored-player relationships from Source-Chat/data.yml into sourcecore_chat_ignores. It refuses name-derived/ambiguous identity mode, symlinks, malformed/oversized files and excessive rows; the legacy YAML remains untouched.
+- SocialChatModule queues the importer before registering chat commands. Repeated startup is idempotent; a changed legacy file after import is preserved and requires manual reconciliation.
+- No builds/tests/simulations run.
