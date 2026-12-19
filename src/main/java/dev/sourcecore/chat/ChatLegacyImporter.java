@@ -135,12 +135,7 @@ public final class ChatLegacyImporter {
                     "SELECT fingerprint FROM sourcecore_chat_imports WHERE source_key=?")) {
                 check.setString(1, sourceKey);
                 try (ResultSet row = check.executeQuery()) {
-                    if (row.next()) {
-                        if (!fingerprint.equals(row.getString(1))) {
-                            throw new SQLException("SourceChat profile file changed after its one-time import; manual reconciliation is required.");
-                        }
-                        return 0;
-                    }
+                    if (row.next() && fingerprint.equals(row.getString(1))) return 0;
                 }
             }
             int imported = 0;
@@ -159,7 +154,9 @@ public final class ChatLegacyImporter {
                 }
             }
             try (PreparedStatement marker = connection.prepareStatement(
-                    "INSERT INTO sourcecore_chat_imports(source_key,fingerprint,imported_at,records) VALUES(?,?,?,?)")) {
+                    "INSERT INTO sourcecore_chat_imports(source_key,fingerprint,imported_at,records) VALUES(?,?,?,?) "
+                            + "ON CONFLICT(source_key) DO UPDATE SET fingerprint=excluded.fingerprint,"
+                            + "imported_at=excluded.imported_at,records=sourcecore_chat_imports.records+excluded.records")) {
                 marker.setString(1, sourceKey);
                 marker.setString(2, fingerprint);
                 marker.setLong(3, System.currentTimeMillis());
@@ -224,7 +221,7 @@ public final class ChatLegacyImporter {
                     continue;
                 }
                 try {
-                    UUID.fromString(String.valueOf(row.get("id"))); // Validate the legacy message identity.
+                    String legacyId = UUID.fromString(String.valueOf(row.get("id"))).toString();
                     UUID sender = UUID.fromString(String.valueOf(row.get("sender-id")));
                     UUID recipient = UUID.fromString(String.valueOf(row.get("recipient-id")));
                     String senderName = bounded(String.valueOf(row.get("sender")), 16);
@@ -238,7 +235,7 @@ public final class ChatLegacyImporter {
                     if (message.length() > 600) continue;
                     boolean read = Boolean.parseBoolean(String.valueOf(row.get("read")));
                     boolean deletedBySender = Boolean.parseBoolean(String.valueOf(row.get("sender-deleted")));
-                    messages.add(new LegacyMail(sender, senderName, recipient, recipientName,
+                    messages.add(new LegacyMail(legacyId, sender, senderName, recipient, recipientName,
                             message, created, read, deletedBySender));
                 } catch (RuntimeException invalid) {
                     plugin.getLogger().warning("Skipping malformed text-only SourceChat mail record.");
@@ -269,18 +266,13 @@ public final class ChatLegacyImporter {
                     "SELECT fingerprint FROM sourcecore_chat_imports WHERE source_key=?")) {
                 check.setString(1, sourceKey);
                 try (ResultSet row = check.executeQuery()) {
-                    if (row.next()) {
-                        if (!fingerprint.equals(row.getString(1))) {
-                            throw new SQLException("Source-Chat mail changed after import; manual reconciliation is required.");
-                        }
-                        return 0;
-                    }
+                    if (row.next() && fingerprint.equals(row.getString(1))) return 0;
                 }
             }
             int imported = 0;
             try (PreparedStatement insert = connection.prepareStatement(
-                    "INSERT INTO sourcecore_chat_mail(sender_uuid,sender_name,recipient_uuid,recipient_name,message,"
-                            + "created_at,read_at,deleted_by_sender) VALUES(?,?,?,?,?,?,?,?)")) {
+                    "INSERT OR IGNORE INTO sourcecore_chat_mail(sender_uuid,sender_name,recipient_uuid,recipient_name,message,"
+                            + "created_at,read_at,deleted_by_sender,legacy_source,legacy_id) VALUES(?,?,?,?,?,?,?,?,?,?)")) {
                 for (LegacyMail mail : messages) {
                     insert.setString(1, mail.sender().toString());
                     insert.setString(2, mail.senderName());
@@ -291,6 +283,8 @@ public final class ChatLegacyImporter {
                     if (mail.read()) insert.setLong(7, mail.createdAt());
                     else insert.setNull(7, java.sql.Types.BIGINT);
                     insert.setInt(8, mail.deletedBySender() ? 1 : 0);
+                    insert.setString(9, sourceKey);
+                    insert.setString(10, mail.legacyId());
                     insert.addBatch();
                 }
                 for (int result : insert.executeBatch()) {
@@ -318,7 +312,7 @@ public final class ChatLegacyImporter {
         });
     }
 
-    private record LegacyMail(UUID sender, String senderName, UUID recipient, String recipientName,
+    private record LegacyMail(String legacyId, UUID sender, String senderName, UUID recipient, String recipientName,
                               String message, long createdAt, boolean read, boolean deletedBySender) { }
 
     private static String bounded(String value, int maximum) {
