@@ -2,7 +2,7 @@ name: SourceCore
 version: '${project.version}'
 main: dev.sourcecore.SourceCorePlugin
 api-version: '1.21'
-description: Utilidades modulares para Paper, Spigot y Purpur con rendimiento, protección y GUI de configuración.
+description: Utilidades modulares para Paper y Spigot con rendimiento, protección y GUI de configuración.
 author: SourceCore
 softdepend: [PlaceholderAPI, spark, LuckPerms]
 
