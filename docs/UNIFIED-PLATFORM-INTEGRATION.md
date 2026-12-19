@@ -128,9 +128,9 @@ The integration branch now contains the first runtime primitives needed to migra
 - **Core service publication:** ConfigManager, Database, AuditService, Localization, Messenger, PlayerService, AlertRepository, AlertService, CommandRegistry, MenuManager, EntityTracker, ModuleManager and SourceCoreApi are published before module startup.
 - **Reload behavior:** active modules reload in dependency order; a module that cannot apply its configuration is disabled fail-closed, and its dependents are also stopped.
 
-The unified migration is underway but is not feature-complete. SourceCore now contains substantial shared Economy foundations and first migrated slices from Warp, Admin/community and Chat: homes/TPA/public and player warps/RTP; reports/HelpOP/suggestions/maintenance/player notes; private messaging/ignore/offline mail/staff chat/explicit channels. Performance, protection, virtual minions, cleanup and entity systems also run as SourceCore modules.
+The unified migration is underway but is not feature-complete. The active PR #21 now contains runtime modules from all six target domains: SourceEconomy, SourceWarp, SourceAdmin, SourceChat, SourceCosmetics and SourceGames. SourceGames has a dedicated runtime adapter with arenas, game sessions, menus/listeners, legacy statistics import and rewards routed through the shared economy API. Cosmetics supports all twelve named legacy particle animation patterns and animated arrow trails. Admin includes an optional read-only CoreProtect v13+ history adapter. Economy includes shared-ledger circulation snapshots and alerts. Existing legacy repositories and databases are preserved; no legacy source project or user data is deleted as part of this work.
 
-Full feature parity is still pending. Cosmetics and Games have not yet been migrated; Warp portals and advanced player-warp features, Admin permission/rank GUI and punishment-provider adapters, Chat filters/Discord/formatting, and the full Economy marketplace lifecycle remain incomplete. Existing legacy repositories and databases are preserved; no legacy source project or user data is deleted as part of this work. Migration continues one service/domain at a time, with explicit data contracts and recovery paths.
+Full feature parity is still pending. Economy still needs durable auction listing creation/buy-now/cancel/expiry settlement, player trade sessions, Bazaar matching, company lifecycle/payroll/products/dividends, stock exchange orders/history, configurable sinks and showcase entities. Admin still needs provider-neutral LiteBans/AdvancedBan/LibertyBans adapters. Chat still needs Discord/chatbot/announcement/chat-game surfaces and remaining moderation/profile parity. Cosmetics still needs wardrobe presets/loadouts, limited-circulation serials and the full catalog editor. Warp still needs a final comparison of advanced player-warp and portal action parity. Legacy metadata that cannot yet be executed safely remains preserved rather than silently discarded.
 
 
 
@@ -172,7 +172,7 @@ The unified `cosmetics` module stores ownership and one equipped item per cosmet
 Supported types in this implementation:
 - Prefix and tag values (available as PlaceholderAPI values for chat/tab integrations).
 - Name color and chat color (chat color accepts bounded legacy color codes).
-- Join/quit messages, join titles, vanilla glow, ambient particles and arrow projectile trails. Glow cleanup only reverses glow that SourceCore itself applied; particle and projectile work uses one bounded shared scheduler and does not force-load chunks.
+- Join/quit messages, join titles, vanilla glow, ambient particles, twelve named animated particle patterns and arrow projectile trails (including animated trails). Glow cleanup only reverses glow that SourceCore itself applied; particle and projectile work uses one bounded shared scheduler and does not force-load chunks.
 
 PlaceholderAPI values (identifier `sourcecore`):
 - `%sourcecore_cosmetics_prefix%`
@@ -185,7 +185,7 @@ PlaceholderAPI values (identifier `sourcecore`):
 
 The one-time importer merges supported catalog entries and UUID-keyed ownership/equipment from legacy `plugins/SourceCosmetics` and `plugins/SourceChat` files. It creates a backup before changing the new SourceCore catalog, fingerprints both catalog and player-data imports to prevent removed entries/ownership from silently reappearing, defers ownership import when a supported item is missing from the imported catalog, and never edits or deletes the legacy files. Unsupported legacy effect types are not converted automatically. If the old cosmetics plugin used name-derived identity mode (including auto mode on offline-mode servers), player-data import is deferred and purchase/equip/grant/revoke operations fail closed rather than trusting the UUID-shaped legacy key; keep the old data as a recovery source until identity reconciliation is implemented. Unreadable source files, changed post-import fingerprints, missing catalog entries and safety-cap overflow also fail closed.
 
-Named animation patterns, loadouts, limited-circulation serials, admin testing, and the full legacy catalog editor are not part of this initial unified module yet. Ambient particles and basic arrow trails are supported.
+Loadout presets, limited-circulation serials, admin testing, and the full legacy catalog editor are still pending. Unknown animation/effect values remain disabled without deleting player ownership.
 
 
 ### Public cosmetics API
@@ -219,3 +219,17 @@ The native Punishments module is the current fallback authority. Provider-specif
 - This intentionally avoids a hard dependency on LuckPerms, Vault or another permission plugin. Compatible providers already integrate with Bukkit's permission checks.
 - Consumers can ask for one permission, any of a collection, all of a collection, or operator status. Null senders, blank permission nodes and empty collections fail closed.
 - Rank/group creation and provider-specific administration remain separate adapter capabilities for the future Source-Admin migration; this bridge does not pretend Bukkit's permission check API can create groups.
+
+
+
+## SourceGames runtime integration
+
+The SourceGames domain now runs inside SourceCore as a dedicated runtime adapter. Arena and map recovery/configuration files remain under the SourceCore data folder; player statistics use the canonical SourceCore SQLite database and are imported from the legacy statistics database through a bounded, fingerprinted, read-only migration. Game rewards use the shared Economy API and pending offline rewards have bounded recovery handling. The module includes the game registry, event/session manager, menu/input services, placeholders, world/lobby controls, block journal, backups and configuration migration. This is a runtime integration, not a separate plugin or separate economy authority.
+
+## Economy circulation analytics
+
+The economy-analytics module writes exact-decimal snapshots to the existing analytics table, reports supply and account distribution, tracks transaction volume and calculates 24-hour supply movement/velocity. Configurable low-treasury, supply-growth and player-concentration alerts are deduplicated. The /ecostats command is a read-only operational surface; the full legacy analytics dashboard/rankings remain pending.
+
+## Optional CoreProtect history adapter
+
+When CoreProtect v13+ is installed, SourceCore can query read-only block/entity/container/item activity for a bounded historical window through the provider's public API, using reflection and its own classloader. CoreProtect remains optional. The integration exposes history and loaded-chunk-only navigation; it does not expose rollback or destructive CoreProtect operations.
