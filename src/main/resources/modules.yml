@@ -27,6 +27,7 @@ modules:
   treasury: true
   market: true
   player-shops: true
+  traders: true
   vault: true
   auction-house: true
   player-utilities: true
