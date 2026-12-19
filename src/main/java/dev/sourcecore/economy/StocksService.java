@@ -39,7 +39,7 @@ public final class StocksService {
 
     public record Company(String id, String name, String ticker, String currency, int totalShares,
                           BigDecimal price, BigDecimal previousPrice, boolean listed,
-                          int ipoRemaining, BigDecimal ipoPrice, boolean active) { }
+                          int ipoRemaining, BigDecimal ipoPrice, boolean active, String ceo) { }
     public record Holding(String companyId, String name, String ticker, int shares,
                           BigDecimal averageCost, BigDecimal price, String currency) { }
     public record SellOrder(long id, String companyId, String ticker, String ownerName,
@@ -54,7 +54,7 @@ public final class StocksService {
         return plugin.database().supply(connection -> {
             List<Company> result = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT id,name,ticker,currency,total_shares,price,prev_price,listed,ipo_remaining,ipo_price,active "
+                    "SELECT id,name,ticker,currency,total_shares,price,prev_price,listed,ipo_remaining,ipo_price,active,ceo "
                             + "FROM " + COMPANIES + " WHERE active=1 ORDER BY listed DESC,ticker COLLATE NOCASE");
                  ResultSet rows = query.executeQuery()) {
                 while (rows.next()) result.add(mapCompany(rows));
@@ -67,7 +67,7 @@ public final class StocksService {
         String id = companyId(rawId);
         return plugin.database().supply(connection -> {
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT id,name,ticker,currency,total_shares,price,prev_price,listed,ipo_remaining,ipo_price,active "
+                    "SELECT id,name,ticker,currency,total_shares,price,prev_price,listed,ipo_remaining,ipo_price,active,ceo "
                             + "FROM " + COMPANIES + " WHERE id=?")) {
                 query.setString(1, id);
                 try (ResultSet row = query.executeQuery()) { return row.next() ? mapCompany(row) : null; }
@@ -149,6 +149,15 @@ public final class StocksService {
             CurrencyInfo currency = plugin.api().economy().currency(company.currency())
                     .orElseThrow(() -> new IllegalArgumentException("Company currency is not registered."));
             BigDecimal price = normalize(currency, rawPrice);
+            int maxOrders = Math.max(1, Math.min(100, plugin.configs().get("economy.yml").getInt("stocks.max-orders", 20)));
+            try (PreparedStatement count = connection.prepareStatement(
+                    "SELECT COUNT(*) FROM " + ORDERS + " WHERE owner=? AND state='OPEN'")) {
+                count.setString(1, owner.toString());
+                try (ResultSet row = count.executeQuery()) {
+                    if (row.next() && row.getInt(1) >= maxOrders)
+                        throw new IllegalArgumentException("You have reached the open stock order limit.");
+                }
+            }
             try (PreparedStatement reserve = connection.prepareStatement(
                     "UPDATE " + HOLDINGS + " SET shares=shares-? WHERE owner=? AND company=? AND shares>=?")) {
                 reserve.setInt(1, shares);
@@ -202,6 +211,8 @@ public final class StocksService {
             CurrencyInfo currency = plugin.api().economy().currency(company.currency())
                     .orElseThrow(() -> new IllegalArgumentException("Company currency is not registered."));
             BigDecimal cap = maximumPrice == null ? null : normalize(currency, maximumPrice);
+            if (cap != null && cap.compareTo(new BigDecimal("1000000000000")) > 0)
+                throw new IllegalArgumentException("Maximum share price exceeds the supported limit.");
             int remaining = requestedShares;
             int filled = 0;
             int ordersFilled = 0;
@@ -337,6 +348,12 @@ public final class StocksService {
             }
             if (!admin && !actor.toString().equals(owner))
                 throw new IllegalArgumentException("You cannot cancel another player's stock order.");
+            try (PreparedStatement close = connection.prepareStatement(
+                    "UPDATE " + ORDERS + " SET state='CANCELLED',updated=? WHERE id=? AND state='OPEN'")) {
+                close.setLong(1, System.currentTimeMillis());
+                close.setLong(2, orderId);
+                if (close.executeUpdate() != 1) return false;
+            }
             try (PreparedStatement updateHolding = connection.prepareStatement(
                     "INSERT INTO " + HOLDINGS + "(owner,company,shares,avg_cost) VALUES(?,?,?, '0') "
                             + "ON CONFLICT(owner,company) DO UPDATE SET shares=shares+excluded.shares")) {
@@ -345,12 +362,7 @@ public final class StocksService {
                 updateHolding.setInt(3, remaining);
                 updateHolding.executeUpdate();
             }
-            try (PreparedStatement close = connection.prepareStatement(
-                    "UPDATE " + ORDERS + " SET state='CANCELLED',updated=? WHERE id=? AND state='OPEN'")) {
-                close.setLong(1, System.currentTimeMillis());
-                close.setLong(2, orderId);
-                return close.executeUpdate() == 1;
-            }
+            return true;
         });
     }
 
@@ -395,8 +407,8 @@ public final class StocksService {
         return plugin.database().supply(connection -> {
             List<TradeResult> result = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT price,qty,currency FROM " + TRADES + " t JOIN " + COMPANIES
-                            + " c ON c.id=t.company WHERE company=? ORDER BY t.id DESC LIMIT ?")) {
+                    "SELECT t.price,t.qty,c.currency FROM " + TRADES + " t JOIN " + COMPANIES
+                            + " c ON c.id=t.company WHERE t.company=? ORDER BY t.id DESC LIMIT ?")) {
                 query.setString(1, company); query.setInt(2, limit);
                 try (ResultSet rows = query.executeQuery()) {
                     while (rows.next()) {
@@ -428,7 +440,7 @@ public final class StocksService {
 
     private static Company company(Connection connection, String id) throws SQLException {
         try (PreparedStatement query = connection.prepareStatement(
-                "SELECT id,name,ticker,currency,total_shares,price,prev_price,listed,ipo_remaining,ipo_price,active "
+                "SELECT id,name,ticker,currency,total_shares,price,prev_price,listed,ipo_remaining,ipo_price,active,ceo "
                         + "FROM " + COMPANIES + " WHERE id=?")) {
             query.setString(1, id);
             try (ResultSet row = query.executeQuery()) { return row.next() ? mapCompany(row) : null; }
@@ -438,7 +450,7 @@ public final class StocksService {
     private static Company mapCompany(ResultSet row) throws SQLException {
         return new Company(row.getString(1), row.getString(2), row.getString(3), row.getString(4),
                 row.getInt(5), decimal(row.getString(6)), decimal(row.getString(7)),
-                row.getInt(8) == 1, row.getInt(9), decimal(row.getString(10)), row.getInt(11) == 1);
+                row.getInt(8) == 1, row.getInt(9), decimal(row.getString(10)), row.getInt(11) == 1, row.getString(12));
     }
 
     private static void addHolding(Connection connection, String owner, String company,

@@ -16,7 +16,6 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -202,8 +201,7 @@ public final class StocksModule implements Module {
                     List.of("list", "orders", "buy", "sell", "ipo", "portfolio", "cancel", "setipo"));
             if (args.length == 2 && !args[0].equalsIgnoreCase("portfolio")
                     && !args[0].equalsIgnoreCase("cancel")) {
-                return service.listed().thenApply(list -> filter(args[1],
-                        list.stream().map(Company::id).toList())).getNow(List.of());
+                return List.of();
             }
             return List.of();
         }
