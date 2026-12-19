@@ -977,3 +977,8 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 
 - Migration 55 adds dedicated indexes for auction manual-review ordering and keyset recovery scans, avoiding full journal-table scans as operation history grows.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Portal runtime cache bounds
+
+- Portal per-player throttle, per-player/per-portal cooldown and in-flight trigger maps now have hard entry ceilings in addition to expiry cleanup. At capacity, new keys fail closed rather than allowing unbounded memory growth.
+- No builds/tests/simulations run.
