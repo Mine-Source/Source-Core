@@ -66,7 +66,7 @@ public final class TradeModule implements Module, Listener {
             Player player = requirePlayer(sender);
             if (player == null) return;
             if (args.length == 0) {
-                player.sendMessage(Component.text("Uso: /trade <jugador> | accept | deny | item [cantidad] | money <cantidad> [moneda] | remove | acceptoffer | confirm | cancel",
+                player.sendMessage(Component.text("Uso: /trade <jugador> | accept | deny | item [cantidad] | money <cantidad> [moneda] | remove [espacio] | acceptoffer | confirm | cancel",
                         NamedTextColor.YELLOW));
                 return;
             }
@@ -74,7 +74,10 @@ public final class TradeModule implements Module, Listener {
                 case "accept" -> service.acceptRequest(player);
                 case "deny" -> service.denyRequest(player);
                 case "item" -> service.offerItem(player, args.length == 1 ? player.getInventory().getItemInMainHand().getAmount() : parseInt(args[1]));
-                case "remove" -> service.removeItem(player);
+                case "remove" -> {
+                    if (args.length > 2) { usage(sender); return; }
+                    service.removeItem(player, args.length == 1 ? 0 : parseInt(args[1]));
+                }
                 case "acceptoffer", "accept-offer" -> service.acceptOffer(player);
                 case "confirm" -> service.confirm(player);
                 case "cancel" -> service.cancel(player);

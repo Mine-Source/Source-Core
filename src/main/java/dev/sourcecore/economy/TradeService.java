@@ -39,7 +39,7 @@ public final class TradeService {
     private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
 
     private static final class Offer {
-        private ItemStack item;
+        private final List<ItemStack> items = new ArrayList<>();
         private BigDecimal money = BigDecimal.ZERO;
         private String currency;
 
@@ -154,26 +154,45 @@ public final class TradeService {
             return;
         }
         Offer offer = offer(session, player);
-        if (offer.item != null && !offer.item.isSimilar(hand)) {
-            send(player, "Cada participante puede ofrecer un tipo de objeto por intercambio. Retira el objeto actual antes de cambiarlo.");
-            return;
+        int index = -1;
+        for (int i = 0; i < offer.items.size(); i++) {
+            if (offer.items.get(i).isSimilar(hand)) { index = i; break; }
         }
-        int current = offer.item == null ? 0 : offer.item.getAmount();
+        int current = index < 0 ? 0 : offer.items.get(index).getAmount();
         if (current + amount > 127 || count(player, hand) < current + amount) {
-            send(player, "El límite por objeto es 127.");
+            send(player, "La cantidad ofrecida supera los objetos disponibles o el límite de 127.");
             return;
         }
-        offer.item = hand.clone();
-        offer.item.setAmount(current + amount);
+        if (index < 0) {
+            if (offer.items.size() >= 20) {
+                send(player, "Cada participante puede ofrecer hasta 20 tipos de objetos.");
+                return;
+            }
+            ItemStack copy = hand.clone();
+            copy.setAmount(amount);
+            offer.items.add(copy);
+        } else {
+            ItemStack copy = hand.clone();
+            copy.setAmount(current + amount);
+            offer.items.set(index, copy);
+        }
         reset(session);
         refresh(session);
-        send(player, "Oferta actualizada: " + offer.item.getAmount() + "x " + hand.getType().name() + ".");
+        send(player, "Oferta de objetos actualizada: " + offer.items.size() + " tipo(s).");
     }
 
-    public void removeItem(Player player) {
+    public void removeItem(Player player, int requestedIndex) {
         Session session = session(player);
         if (session == null || session.finished || session.locked) return;
-        offer(session, player).item = null;
+        Offer offer = offer(session, player);
+        if (requestedIndex <= 0) {
+            offer.items.clear();
+        } else if (requestedIndex <= offer.items.size()) {
+            offer.items.remove(requestedIndex - 1);
+        } else {
+            send(player, "No existe ese espacio de la oferta.");
+            return;
+        }
         reset(session);
         refresh(session);
     }
@@ -305,34 +324,40 @@ public final class TradeService {
             send(session.b, "El intercambio ya no es válido.");
             return;
         }
-        ItemOperation opA = null;
-        ItemOperation opB = null;
+        List<ItemOperation> opsA = List.of();
+        List<ItemOperation> opsB = List.of();
         try {
-            if (session.offerA.item != null) {
-                if (count(session.a, session.offerA.item) < session.offerA.item.getAmount())
-                    throw new IllegalStateException("El primer jugador ya no tiene los objetos ofrecidos.");
-                opA = custody.prepareRemoval(session.a, session.offerA.item, session.offerA.item.getAmount(), "trade-offer");
+            if (!session.offerA.items.isEmpty()) {
+                for (ItemStack item : session.offerA.items) {
+                    if (count(session.a, item) < item.getAmount())
+                        throw new IllegalStateException("El primer jugador ya no tiene todos los objetos ofrecidos.");
+                }
+                opsA = custody.prepareRemovalBatch(session.a, session.offerA.items, "trade-offer");
             }
-            if (session.offerB.item != null) {
-                if (count(session.b, session.offerB.item) < session.offerB.item.getAmount())
-                    throw new IllegalStateException("El segundo jugador ya no tiene los objetos ofrecidos.");
-                opB = custody.prepareRemoval(session.b, session.offerB.item, session.offerB.item.getAmount(), "trade-offer");
+            if (!session.offerB.items.isEmpty()) {
+                for (ItemStack item : session.offerB.items) {
+                    if (count(session.b, item) < item.getAmount())
+                        throw new IllegalStateException("El segundo jugador ya no tiene todos los objetos ofrecidos.");
+                }
+                opsB = custody.prepareRemovalBatch(session.b, session.offerB.items, "trade-offer");
             }
         } catch (RuntimeException | LinkageError failure) {
-            if (opA != null) custody.refund(opA);
-            if (opB != null) custody.refund(opB);
+            if (!opsA.isEmpty()) custody.refundBatch(opsA);
+            if (!opsB.isEmpty()) custody.refundBatch(opsB);
+            custody.recover(session.a);
+            custody.recover(session.b);
             close(session);
-            send(session.a, "No se pudo reservar el objeto: " + safeMessage(failure));
-            send(session.b, "No se pudo reservar el objeto: " + safeMessage(failure));
+            send(session.a, "No se pudieron reservar los objetos: " + safeMessage(failure));
+            send(session.b, "No se pudieron reservar los objetos: " + safeMessage(failure));
             return;
         }
-        final ItemOperation itemFromA = opA;
-        final ItemOperation itemFromB = opB;
+        final List<ItemOperation> itemOpsA = opsA;
+        final List<ItemOperation> itemOpsB = opsB;
         UUID idA = session.a.getUniqueId();
         UUID idB = session.b.getUniqueId();
         Offer a = session.offerA, b = session.offerB;
         String nameA = session.a.getName(), nameB = session.b.getName();
-        String summaryA = itemSummary(a.item), summaryB = itemSummary(b.item);
+        String summaryA = itemSummary(a.items), summaryB = itemSummary(b.items);
         String operation = "trade:" + session.id;
         plugin.database().transaction(connection -> {
             if (a.money.signum() > 0) {
@@ -349,15 +374,17 @@ public final class TradeService {
                 if (result == EconomyOperationResult.INSUFFICIENT_FUNDS)
                     throw new IllegalStateException(nameB + " no tiene saldo suficiente.");
             }
-            if (itemFromA != null) {
-                MailboxService.addWithin(connection, idB, itemFromA.itemData(), itemFromA.amount(),
-                        "trade:" + nameA, operation + ":item-a");
-                custody.commitWithin(connection, itemFromA);
+            for (int i = 0; i < itemOpsA.size(); i++) {
+                ItemOperation item = itemOpsA.get(i);
+                MailboxService.addWithin(connection, idB, item.itemData(), item.amount(),
+                        "trade:" + nameA, operation + ":item-a:" + i);
+                custody.commitWithin(connection, item);
             }
-            if (itemFromB != null) {
-                MailboxService.addWithin(connection, idA, itemFromB.itemData(), itemFromB.amount(),
-                        "trade:" + nameB, operation + ":item-b");
-                custody.commitWithin(connection, itemFromB);
+            for (int i = 0; i < itemOpsB.size(); i++) {
+                ItemOperation item = itemOpsB.get(i);
+                MailboxService.addWithin(connection, idA, item.itemData(), item.amount(),
+                        "trade:" + nameB, operation + ":item-b:" + i);
+                custody.commitWithin(connection, item);
             }
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT INTO sourcecore_economy_trade_log(ts,a,a_name,b,b_name,a_items,b_items,a_money,b_money,currency,status) "
@@ -377,16 +404,18 @@ public final class TradeService {
             return null;
         }).whenComplete((ignored, failure) -> {
             if (failure != null) {
-                if (itemFromA != null) custody.refund(itemFromA);
-                if (itemFromB != null) custody.refund(itemFromB);
+                if (!itemOpsA.isEmpty()) custody.refundBatch(itemOpsA);
+                if (!itemOpsB.isEmpty()) custody.refundBatch(itemOpsB);
                 plugin.runSync(() -> {
                     close(session);
                     send(session.a, "No se pudo completar el intercambio: " + safeMessage(failure));
                     send(session.b, "No se pudo completar el intercambio: " + safeMessage(failure));
                 });
             } else {
-                if (itemFromA != null) custody.complete(session.a, itemFromA);
-                if (itemFromB != null) custody.complete(session.b, itemFromB);
+                if (!itemOpsA.isEmpty()) custody.completeBatch(session.a, itemOpsA)
+                        .whenComplete((done, problem) -> { if (problem != null) custody.recover(session.a); });
+                if (!itemOpsB.isEmpty()) custody.completeBatch(session.b, itemOpsB)
+                        .whenComplete((done, problem) -> { if (problem != null) custody.recover(session.b); });
                 plugin.runSync(() -> {
                     close(session);
                     send(session.a, "Intercambio completado con " + nameB + ".");
@@ -463,8 +492,14 @@ public final class TradeService {
         if (player != null && player.isOnline()) player.sendMessage(Component.text(message, NamedTextColor.YELLOW));
     }
 
-    private static String itemSummary(ItemStack item) {
-        return item == null ? "-" : item.getAmount() + "x " + item.getType().name();
+    private static String itemSummary(List<ItemStack> items) {
+        if (items == null || items.isEmpty()) return "-";
+        StringBuilder summary = new StringBuilder();
+        for (ItemStack item : items) {
+            if (summary.length() > 0) summary.append(", ");
+            summary.append(item.getAmount()).append("x ").append(item.getType().name());
+        }
+        return summary.toString();
     }
 
     private static String safeMessage(Throwable failure) {
@@ -491,8 +526,8 @@ public final class TradeService {
             Offer mine = sideA ? session.offerA : session.offerB;
             Offer theirs = sideA ? session.offerB : session.offerA;
             Player other = sideA ? session.b : session.a;
-            set(11, itemIcon(mine.item, "Tu objeto"));
-            set(15, itemIcon(theirs.item, "Objeto de " + other.getName()));
+            set(11, itemIcon(mine.items, "Tus objetos"));
+            set(15, itemIcon(theirs.items, "Objetos de " + other.getName()));
             set(29, ItemBuilder.of(Material.GOLD_INGOT).name(Component.text(
                     "Tu dinero: " + plugin.api().economy().format(mine.currency, mine.money), NamedTextColor.YELLOW))
                     .lore(List.of(Component.text("Usa /trade money <cantidad> [moneda].", NamedTextColor.GRAY))).build());
@@ -523,10 +558,16 @@ public final class TradeService {
                     .build());
         }
 
-        private ItemStack itemIcon(ItemStack item, String title) {
-            if (item == null) return ItemBuilder.of(Material.BARRIER).name(Component.text(title + ": ninguno", NamedTextColor.GRAY)).build();
-            return ItemBuilder.of(item.getType()).name(Component.text(title + ": " + item.getAmount() + "x", NamedTextColor.YELLOW))
-                    .lore(List.of(Component.text(item.getType().name(), NamedTextColor.GRAY))).build();
+        private ItemStack itemIcon(List<ItemStack> items, String title) {
+            if (items == null || items.isEmpty())
+                return ItemBuilder.of(Material.BARRIER).name(Component.text(title + ": ninguno", NamedTextColor.GRAY)).build();
+            ItemStack first = items.get(0);
+            List<Component> lore = new ArrayList<>();
+            for (ItemStack item : items) lore.add(Component.text(
+                    item.getAmount() + "x " + item.getType().name(), NamedTextColor.GRAY));
+            if (items.size() > 1) lore.add(Component.text("Usa /trade remove <espacio> para retirar uno.", NamedTextColor.YELLOW));
+            return ItemBuilder.of(first.getType()).name(Component.text(title + " (" + items.size() + " tipos)", NamedTextColor.YELLOW))
+                    .lore(lore).build();
         }
     }
 }
