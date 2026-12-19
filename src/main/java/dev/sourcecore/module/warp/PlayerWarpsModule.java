@@ -3,6 +3,10 @@ package dev.sourcecore.module.warp;
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
+import dev.sourcecore.gui.ItemBuilder;
+import dev.sourcecore.gui.Menu;
+import dev.sourcecore.gui.MenuItem;
+import dev.sourcecore.gui.PagedMenu;
 import dev.sourcecore.warp.HomeService;
 import dev.sourcecore.warp.WarpPaymentCoordinator;
 import dev.sourcecore.api.EconomyAccounts;
@@ -13,6 +17,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -679,6 +684,11 @@ public final class PlayerWarpsModule implements Module {
 
         @Override
         protected void run(CommandSender sender, String label, String[] args) {
+            if (args.length == 1 && args[0].equalsIgnoreCase("gui")) {
+                if (sender instanceof Player player) openCatalog(player, "popular");
+                else sender.sendMessage(Component.text("El catálogo visual solo está disponible dentro del juego.", NamedTextColor.RED));
+                return;
+            }
             String sort = args.length == 0 ? "popular" : args[0].toLowerCase(Locale.ROOT);
             if (args.length > 1 || !Set.of("popular", "rated", "new").contains(sort)) {
                 sender.sendMessage(Component.text("Uso: /pwarps [popular|rated|new]", NamedTextColor.YELLOW));
@@ -715,10 +725,79 @@ public final class PlayerWarpsModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return List.of("popular", "rated", "new").stream()
+            if (args.length == 1) return List.of("gui", "popular", "rated", "new").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
             return List.of();
         }
+    }
+
+    private record CatalogEntry(String name, String owner, long visits, int favorites, double rating, int votes) { }
+
+    private void openCatalog(Player viewer, String sort) {
+        String order = switch (sort) {
+            case "rated" -> "rating DESC,w.rating_count DESC,w.visits DESC";
+            case "new" -> "w.created_at DESC,w.name_key ASC";
+            default -> "w.visits DESC,rating DESC,w.created_at DESC";
+        };
+        plugin.database().supply(connection -> {
+            List<CatalogEntry> entries = new ArrayList<>();
+            String sql = "SELECT w.name,w.owner_name,w.visits,w.favorites,"
+                    + "COALESCE(w.rating_sum*1.0/NULLIF(w.rating_count,0),0) AS rating,w.rating_count "
+                    + "FROM sourcecore_warp_player_warps w WHERE w.is_public=1 AND w.active=1 AND w.suspended=0 "
+                    + "ORDER BY " + order + " LIMIT 200";
+            try (PreparedStatement query = connection.prepareStatement(sql);
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) entries.add(new CatalogEntry(rows.getString(1), rows.getString(2),
+                        rows.getLong(3), rows.getInt(4), rows.getDouble(5), rows.getInt(6)));
+            }
+            return List.copyOf(entries);
+        }).whenComplete((entries, failure) -> plugin.runSync(() -> {
+            if (!active || !viewer.isOnline()) return;
+            if (failure != null) {
+                viewer.sendMessage(Component.text("No se pudo cargar el catálogo de player warps.", NamedTextColor.RED));
+                return;
+            }
+            new PlayerWarpCatalogMenu(viewer, entries).open();
+        }));
+    }
+
+    private final class PlayerWarpCatalogMenu extends PagedMenu<CatalogEntry> {
+        private final List<CatalogEntry> entries;
+        private PlayerWarpCatalogMenu(Player viewer, List<CatalogEntry> entries) {
+            super(plugin, viewer);
+            this.entries = List.copyOf(entries);
+        }
+
+        @Override protected Component title() {
+            return Component.text("SourceCore - Player Warps", NamedTextColor.DARK_AQUA);
+        }
+
+        @Override protected List<CatalogEntry> entries() { return entries; }
+
+        @Override protected ItemStack icon(CatalogEntry entry) {
+            return ItemBuilder.of(org.bukkit.Material.ENDER_PEARL)
+                    .name(Component.text(entry.name(), NamedTextColor.GREEN))
+                    .lore(List.of(
+                            Component.text("Propietario: " + entry.owner(), NamedTextColor.GRAY),
+                            Component.text("Visitas: " + entry.visits(), NamedTextColor.GRAY),
+                            Component.text("Favoritos: " + entry.favorites(), NamedTextColor.GRAY),
+                            Component.text("Valoración: " + String.format(Locale.ROOT, "%.1f", entry.rating())
+                                    + "/5 (" + entry.votes() + " votos)", NamedTextColor.GRAY),
+                            Component.text("Clic izquierdo: visitar", NamedTextColor.YELLOW),
+                            Component.text("Clic derecho: favorito", NamedTextColor.YELLOW)))
+                    .build();
+        }
+
+        @Override protected void onSelect(CatalogEntry entry, MenuItem.MenuClick click) {
+            if (click.isLeft()) {
+                viewer.closeInventory();
+                viewer.performCommand("pwarp " + entry.name());
+            } else if (click.isRight()) {
+                viewer.performCommand("pwarp favorite " + entry.name());
+            }
+        }
+
+        @Override protected java.util.function.Supplier<Menu> parent() { return () -> null; }
     }
 
     private static String normalize(String value) {
