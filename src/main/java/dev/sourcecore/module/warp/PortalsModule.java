@@ -104,7 +104,7 @@ public final class PortalsModule implements Module {
                     "SELECT name,world,min_x,min_y,min_z,max_x,max_y,max_z,dest_type,dest_ref,dest_world,"
                             + "dest_x,dest_y,dest_z,dest_yaw,dest_pitch,enabled,cooldown,permission,cost,cost_currency,"
                             + "particles,insecure,fill_type,fill_material,particle,particle_mode,particle_count,"
-                            + "sound_enter,sound_arrive,sound_volume,sound_pitch,commands FROM sourcecore_warp_portals");
+                            + "sound_enter,sound_arrive,sound_volume,sound_pitch,commands FROM sourcecore_warp_portals ORDER BY name LIMIT 1001");
                  ResultSet rows = query.executeQuery()) {
                 while (rows.next()) {
                     try {
@@ -124,6 +124,11 @@ public final class PortalsModule implements Module {
                         plugin.getLogger().log(Level.SEVERE, "Skipping corrupt portal row; source data remains preserved.", corrupt);
                     }
                 }
+            }
+            if (loaded.size() > MAX_PORTALS) {
+                plugin.getLogger().severe("Portal table exceeds the runtime limit of " + MAX_PORTALS
+                        + "; only the first " + MAX_PORTALS + " sorted entries are activated. Source rows are preserved.");
+                return loaded.subList(0, MAX_PORTALS);
             }
             return loaded;
         }).whenComplete((loaded, failure) -> {
@@ -486,7 +491,7 @@ public final class PortalsModule implements Module {
                 updatePrice(sender, args[1], args[2]);
                 return;
             }
-            if (args.length >= 3 && args[0].equalsIgnoreCase("destination")) {
+            if (args.length >= 3 && args.length <= 9 && args[0].equalsIgnoreCase("destination")) {
                 setDestination(sender, args);
                 return;
             }
@@ -565,9 +570,13 @@ public final class PortalsModule implements Module {
         Portal updated;
         try {
             switch (type) {
-                case "NONE" -> updated = withDestination(old, "NONE", "", null, null, null, null, null, null);
+                case "NONE" -> {
+                    if (args.length != 3) throw new IllegalArgumentException();
+                    updated = withDestination(old, "NONE", "", null, null, null, null, null, null);
+                }
                 case "SPAWN" -> {
-                    String spawnWorld = args.length >= 4 ? args[3] : old.world();
+                    if (args.length != 3 && args.length != 4) throw new IllegalArgumentException();
+                    String spawnWorld = args.length == 4 ? args[3] : old.world();
                     if (Bukkit.getWorld(spawnWorld) == null) throw new IllegalArgumentException();
                     updated = withDestination(old, "SPAWN", "", spawnWorld, null, null, null, null, null);
                 }
