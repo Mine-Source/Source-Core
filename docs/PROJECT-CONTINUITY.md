@@ -1096,3 +1096,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - PunishmentModule is registered and enabled by default. Commands: /punish ban, tempban, mute, tempmute, warn, kick, history, pardon, unban, unmute.
 - Ban/mute records are UUID-based and enforced on join; mute cache is loaded before chat is allowed, and temp sanctions expire by persisted timestamps. Every staff action is audited.
 - Native fallback is implemented; LiteBans/AdvancedBan/LibertyBans provider adapters are still pending. No build/tests/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-19 — public moderation API
+
+- SourceCoreApi now exposes moderation().isMuted(UUID) and asynchronous history(UUID,limit), with immutable PunishmentInfo entries. The API returns neutral results when Punishments is disabled.
+- PunishmentModule now refreshes overlapping mutes after expiry/revocation, fails closed during join-state loading, retries failed checks on a bounded sweep, and stops async enforcement after module shutdown.
+- Migration 57 and PunishmentModule remain the native fallback. LiteBans/AdvancedBan/LibertyBans provider adapters are explicitly pending.
+- PR #21 remains Draft/open/unmerged. No build/tests/simulations/merge performed.
