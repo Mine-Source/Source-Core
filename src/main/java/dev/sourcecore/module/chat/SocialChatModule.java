@@ -342,7 +342,7 @@ public final class SocialChatModule implements Module, Listener {
     private final class MailCommand extends SimpleCommand {
         private MailCommand() { super(plugin, "mail", "sourcecore.chat.mail"); }
 
-        private record MailEntry(long id, String sender, String recipient, String message, long createdAt, Long readAt) { }
+        private record MailEntry(long id, String sender, String recipient, String message, long createdAt, Long readAt, boolean hasAttachment) { }
         private record MailSendResult(long id, UUID recipientId) { }
 
         @Override
@@ -355,12 +355,16 @@ public final class SocialChatModule implements Module, Listener {
                 inbox(player);
             } else if (args[0].equalsIgnoreCase("send")) {
                 send(player, args);
+            } else if (args[0].equalsIgnoreCase("attach")) {
+                attach(player, args);
+            } else if (args[0].equalsIgnoreCase("claim")) {
+                claim(player, args);
             } else if (args[0].equalsIgnoreCase("read")) {
                 read(player, args);
             } else if (args[0].equalsIgnoreCase("delete")) {
                 delete(player, args);
             } else {
-                player.sendMessage(Component.text("Uso: /mail send <jugador> <mensaje> | inbox | read <id> | delete <id>", NamedTextColor.YELLOW));
+                player.sendMessage(Component.text("Uso: /mail send <jugador> <mensaje> | attach <jugador> <asunto>|<mensaje> | inbox | read <id> | claim <id> | delete <id>", NamedTextColor.YELLOW));
             }
         }
 
@@ -457,20 +461,86 @@ public final class SocialChatModule implements Module, Listener {
             }));
         }
 
+        private void attach(Player sender, String[] args) {
+            if (args.length < 4) {
+                sender.sendMessage(Component.text("Uso: /mail attach <jugador> <asunto>|<mensaje> (el adjunto es el objeto de tu mano).",
+                        NamedTextColor.YELLOW));
+                return;
+            }
+            if (!sender.hasPermission("sourcecore.chat.mail.attach")) {
+                sender.sendMessage(Component.text("No tienes permiso para enviar adjuntos.", NamedTextColor.RED));
+                return;
+            }
+            String joined = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length));
+            int separator = joined.indexOf('|');
+            if (separator < 1 || separator >= joined.length() - 1) {
+                sender.sendMessage(Component.text("Separa el asunto y el mensaje con |.", NamedTextColor.YELLOW));
+                return;
+            }
+            String subject = joined.substring(0, separator).trim();
+            String body = joined.substring(separator + 1).trim();
+            if (subject.isBlank() || body.isBlank() || subject.length() > 64 || body.length() > 500) {
+                sender.sendMessage(Component.text("Asunto o mensaje inválido (máximo 64 y 500 caracteres).", NamedTextColor.RED));
+                return;
+            }
+            if (!rateAllowed(sender) || !filterAllowed(sender, subject + " " + body)) {
+                sender.sendMessage(Component.text("Espera antes de enviar otro correo o revisa el mensaje.", NamedTextColor.RED));
+                return;
+            }
+            if (mailAttachments == null) {
+                sender.sendMessage(Component.text("El sistema de adjuntos no está disponible.", NamedTextColor.RED));
+                return;
+            }
+            mailAttachments.send(sender, args[1], subject, body).whenComplete((sent, failure) -> plugin.runSync(() -> {
+                if (!sender.isOnline()) return;
+                if (failure != null) {
+                    plugin.getLogger().warning("SourceMail attachment send failed: " + failure.getMessage());
+                    sender.sendMessage(Component.text("No se pudo enviar el adjunto; la operación quedó protegida para recuperación.", NamedTextColor.RED));
+                } else if (!Boolean.TRUE.equals(sent)) {
+                    sender.sendMessage(Component.text("No se pudo enviar. Comprueba el destinatario, el objeto en tu mano y los límites del buzón.", NamedTextColor.RED));
+                }
+            }));
+        }
+
+        private void claim(Player player, String[] args) {
+            if (args.length != 2) {
+                player.sendMessage(Component.text("Uso: /mail claim <id>", NamedTextColor.YELLOW));
+                return;
+            }
+            long id = parseId(player, args[1]);
+            if (id <= 0) return;
+            if (mailAttachments == null) {
+                player.sendMessage(Component.text("El sistema de adjuntos no está disponible.", NamedTextColor.RED));
+                return;
+            }
+            mailAttachments.claim(player, id).whenComplete((claimed, failure) -> plugin.runSync(() -> {
+                if (!player.isOnline()) return;
+                if (failure != null) {
+                    plugin.getLogger().warning("SourceMail attachment claim failed: " + failure.getMessage());
+                    player.sendMessage(Component.text("No se pudo reclamar el adjunto; se conservará para recuperación.", NamedTextColor.RED));
+                } else if (!Boolean.TRUE.equals(claimed)) {
+                    player.sendMessage(Component.text("Adjunto no disponible, correo ajeno o inventario lleno.", NamedTextColor.RED));
+                }
+            }));
+        }
+
         private void inbox(Player player) {
             UUID owner = player.getUniqueId();
             plugin.database().supply(connection -> {
                 List<MailEntry> entries = new ArrayList<>();
                 try (PreparedStatement query = connection.prepareStatement(
-                        "SELECT id,sender_name,recipient_name,message,created_at,read_at FROM sourcecore_chat_mail "
-                                + "WHERE recipient_uuid=? AND deleted_by_recipient=0 ORDER BY created_at DESC LIMIT 50")) {
+                        "SELECT m.id,m.sender_name,m.recipient_name,m.message,m.created_at,m.read_at,"
+                                + "EXISTS(SELECT 1 FROM sourcecore_chat_mail_attachments a WHERE a.mail_id=m.id "
+                                + "AND a.state IN ('AVAILABLE','CLAIM_PREPARED','CLAIM_ADDED')) "
+                                + "FROM sourcecore_chat_mail m WHERE m.recipient_uuid=? AND m.deleted_by_recipient=0 "
+                                + "ORDER BY m.created_at DESC LIMIT 50")) {
                     query.setString(1, owner.toString());
                     try (ResultSet rows = query.executeQuery()) {
                         while (rows.next()) {
                             long read = rows.getLong(6);
                             Long readAt = rows.wasNull() ? null : read;
                             entries.add(new MailEntry(rows.getLong(1), rows.getString(2), rows.getString(3),
-                                    rows.getString(4), rows.getLong(5), readAt));
+                                    rows.getString(4), rows.getLong(5), readAt, rows.getInt(7) == 1));
                         }
                     }
                 }
@@ -482,7 +552,8 @@ public final class SocialChatModule implements Module, Listener {
                     player.sendMessage(Component.text("Correo (máximo 50 recientes):", NamedTextColor.GOLD));
                     for (MailEntry entry : entries) {
                         player.sendMessage(Component.text("#" + entry.id() + " " + entry.sender()
-                                + (entry.readAt() == null ? " [NUEVO]" : " [leído]") + ": "
+                                + (entry.readAt() == null ? " [NUEVO]" : " [leído]")
+                                + (entry.hasAttachment() ? " [ADJUNTO]" : "") + ": "
                                 + (entry.message().length() > 80 ? entry.message().substring(0, 80) + "…" : entry.message()),
                                 entry.readAt() == null ? NamedTextColor.YELLOW : NamedTextColor.GRAY));
                     }
@@ -502,14 +573,16 @@ public final class SocialChatModule implements Module, Listener {
             plugin.database().transaction(connection -> {
                 MailEntry entry;
                 try (PreparedStatement query = connection.prepareStatement(
-                        "SELECT sender_name,message,created_at FROM sourcecore_chat_mail "
-                                + "WHERE id=? AND recipient_uuid=? AND deleted_by_recipient=0")) {
+                        "SELECT m.sender_name,m.message,m.created_at,"
+                                + "EXISTS(SELECT 1 FROM sourcecore_chat_mail_attachments a WHERE a.mail_id=m.id "
+                                + "AND a.state IN ('AVAILABLE','CLAIM_PREPARED','CLAIM_ADDED')) "
+                                + "FROM sourcecore_chat_mail m WHERE m.id=? AND m.recipient_uuid=? AND m.deleted_by_recipient=0")) {
                     query.setLong(1, id);
                     query.setString(2, owner.toString());
                     try (ResultSet row = query.executeQuery()) {
                         if (!row.next()) return null;
                         entry = new MailEntry(id, row.getString(1), playerName,
-                                row.getString(2), row.getLong(3), System.currentTimeMillis());
+                                row.getString(2), row.getLong(3), System.currentTimeMillis(), row.getInt(4) == 1);
                     }
                 }
                 try (PreparedStatement update = connection.prepareStatement(
@@ -526,6 +599,9 @@ public final class SocialChatModule implements Module, Listener {
                 else {
                     player.sendMessage(Component.text("Correo #" + id + " de " + entry.sender() + ":", NamedTextColor.GOLD));
                     player.sendMessage(Component.text(entry.message(), NamedTextColor.WHITE));
+                    if (entry.hasAttachment()) player.sendMessage(Component.text(
+                            "Este correo incluye un objeto adjunto. Usa /mail claim " + id + " para reclamarlo.",
+                            NamedTextColor.GREEN));
                 }
             }));
         }
@@ -539,6 +615,14 @@ public final class SocialChatModule implements Module, Listener {
             if (id <= 0) return;
             UUID owner = player.getUniqueId();
             plugin.database().transaction(connection -> {
+                try (PreparedStatement attachment = connection.prepareStatement(
+                        "SELECT 1 FROM sourcecore_chat_mail_attachments WHERE mail_id=? "
+                                + "AND state NOT IN ('CLAIMED','ABORTED') LIMIT 1")) {
+                    attachment.setLong(1, id);
+                    try (ResultSet row = attachment.executeQuery()) {
+                        if (row.next()) return -1;
+                    }
+                }
                 try (PreparedStatement update = connection.prepareStatement(
                         "UPDATE sourcecore_chat_mail SET deleted_by_recipient=1 WHERE id=? AND recipient_uuid=? AND deleted_by_recipient=0")) {
                     update.setLong(1, id);
@@ -547,6 +631,7 @@ public final class SocialChatModule implements Module, Listener {
                 }
             }).whenComplete((deleted, failure) -> plugin.runSync(() -> {
                 if (failure != null) player.sendMessage(Component.text("No se pudo eliminar el correo.", NamedTextColor.RED));
+                else if (deleted == -1) player.sendMessage(Component.text("Primero reclama el adjunto con /mail claim " + id + ".", NamedTextColor.YELLOW));
                 else if (deleted == 0) player.sendMessage(Component.text("Correo no encontrado.", NamedTextColor.RED));
                 else player.sendMessage(Component.text("Correo eliminado.", NamedTextColor.GREEN));
             }));
@@ -563,7 +648,7 @@ public final class SocialChatModule implements Module, Listener {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return List.of("send", "inbox", "read", "delete").stream()
+            if (args.length == 1) return List.of("send", "attach", "inbox", "read", "claim", "delete").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
             if (args.length == 2 && args[0].equalsIgnoreCase("send")) {
                 return Bukkit.getOnlinePlayers().stream().map(Player::getName)
