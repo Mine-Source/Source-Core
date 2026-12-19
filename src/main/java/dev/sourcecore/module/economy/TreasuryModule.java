@@ -58,17 +58,34 @@ public final class TreasuryModule implements Module, Listener {
         subsidyTask = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, () -> {
             TreasuryService current = service;
             if (!active || current == null || !subsidyRunInFlight.compareAndSet(false, true)) return;
-            current.processDueSubsidies().thenCombine(current.processDueProjects(1),
-                    (subsidies, projects) -> new int[]{subsidies, projects}).whenComplete((counts, failure) -> {
-                subsidyRunInFlight.set(false);
-                if (!active) return;
-                if (failure != null) plugin.getLogger().log(java.util.logging.Level.SEVERE,
-                        "Treasury recurring payment/project scheduler failed.", failure);
-                else {
-                    if (counts[0] > 0) plugin.getLogger().info("Treasury recurring subsidies processed: " + counts[0]);
-                    if (counts[1] > 0) plugin.getLogger().info("Treasury projects resolved/funded: " + counts[1]);
+            java.util.concurrent.CompletableFuture<Integer> wealthTax = java.util.concurrent.CompletableFuture.completedFuture(0);
+            var economyConfig = plugin.configs().get("economy.yml");
+            if (economyConfig.getBoolean("taxes.wealth.enabled", false)) {
+                try {
+                    String currency = economyConfig.getString("taxes.wealth.currency", "coins")
+                            .toLowerCase(java.util.Locale.ROOT);
+                    BigDecimal minimum = new BigDecimal(economyConfig.getString("taxes.wealth.minimum-balance", "10000"));
+                    int intervalHours = economyConfig.getInt("taxes.wealth.interval-hours", 24);
+                    int batchSize = economyConfig.getInt("taxes.wealth.batch-size", 100);
+                    wealthTax = current.processWealthTax(currency, minimum, intervalHours, batchSize);
+                } catch (RuntimeException invalidConfig) {
+                    wealthTax = java.util.concurrent.CompletableFuture.failedFuture(invalidConfig);
                 }
-            });
+            }
+            current.processDueSubsidies().thenCombine(current.processDueProjects(1),
+                    (subsidies, projects) -> new int[]{subsidies, projects})
+                    .thenCombine(wealthTax, (payments, taxed) -> new int[]{payments[0], payments[1], taxed})
+                    .whenComplete((counts, failure) -> {
+                        subsidyRunInFlight.set(false);
+                        if (!active) return;
+                        if (failure != null) plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                "Treasury payment/project/wealth-tax scheduler failed.", failure);
+                        else {
+                            if (counts[0] > 0) plugin.getLogger().info("Treasury recurring subsidies processed: " + counts[0]);
+                            if (counts[1] > 0) plugin.getLogger().info("Treasury projects resolved/funded: " + counts[1]);
+                            if (counts[2] > 0) plugin.getLogger().info("Treasury wealth tax assessments charged: " + counts[2]);
+                        }
+                    });
         }, 20L * 60L, 20L * 60L);
     }
 
