@@ -16,9 +16,7 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /** Spawn, back and top travel utilities migrated from the SourceWarp domain. */
 public final class SpawnBackModule extends AbstractModule implements Listener {
@@ -87,10 +85,11 @@ public final class SpawnBackModule extends AbstractModule implements Listener {
         SpawnCommand() { super(plugin, "spawn", "sourcecore.spawn"); }
         @Override protected void run(CommandSender sender, String label, String[] args) {
             if (!(sender instanceof Player player)) { sender.sendMessage("Este comando solo puede usarlo un jugador."); return; }
+            String worldName = player.getWorld().getName();
             plugin.database().supply(connection -> {
                 try (PreparedStatement query = connection.prepareStatement(
                         "SELECT world,x,y,z,yaw,pitch FROM sourcecore_warp_spawns WHERE spawn_key=?")) {
-                    query.setString(1, "world:" + player.getWorld().getName());
+                    query.setString(1, "world:" + worldName);
                     try (ResultSet row = query.executeQuery()) {
                         if (!row.next()) return null;
                         return new SavedLocation(row.getString(1), row.getDouble(2), row.getDouble(3),
@@ -140,10 +139,11 @@ public final class SpawnBackModule extends AbstractModule implements Listener {
         BackCommand() { super(plugin, "back", "sourcecore.back"); }
         @Override protected void run(CommandSender sender, String label, String[] args) {
             if (!(sender instanceof Player player)) { sender.sendMessage("Este comando solo puede usarlo un jugador."); return; }
+            String playerId = player.getUniqueId().toString();
             plugin.database().supply(connection -> {
                 try (PreparedStatement query = connection.prepareStatement(
                         "SELECT world,x,y,z,yaw,pitch FROM sourcecore_warp_back WHERE owner=?")) {
-                    query.setString(1, player.getUniqueId().toString());
+                    query.setString(1, playerId);
                     try (ResultSet row = query.executeQuery()) {
                         if (!row.next()) return null;
                         return new SavedLocation(row.getString(1), row.getDouble(2), row.getDouble(3),
