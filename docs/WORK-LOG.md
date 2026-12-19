@@ -1238,7 +1238,7 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - AdminLegacyImporter now imports reports and comments, HelpOP tickets and messages, suggestions, votes and comments in addition to punishments, player notes and audit history.
 - Legacy parent IDs are mapped to new SourceCore-generated IDs inside the same transaction; child records are attached through those mappings. Statuses are normalized to the SourceCore lifecycle while preserving legacy rejected/duplicate outcomes in resolution text.
 - All imported records and the logical source fingerprint marker commit atomically. Unsupported/malformed rows are skipped and remain untouched in the source database.
-- Still pending from SourceAdmin: preferences, inventory snapshots, staff-mode recovery state and external-provider punishment history.
+- Still pending from SourceAdmin: inventory snapshots, staff-mode recovery state and external-provider punishment history.
 - No builds/tests/simulations run.
 
 ## 2026-12-19 — SourceAdmin importer completeness and text preservation
@@ -1255,4 +1255,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - AdminLegacyImporter now imports UUID-keyed player language and sound preferences into SourceCore player_data, retaining first/last-seen timestamps and names where available.
 - Existing SourceCore player_data rows win via INSERT OR IGNORE; import never overwrites newer local preferences.
 - Language codes are bounded and validated; malformed preference rows are skipped and remain in the legacy database. Preferences are included in the stable source fingerprint and one-time import marker.
+- No build/tests/simulations run.
+
+## 2026-12-19 — SourceAdmin player preference import
+
+- Added SourceAdmin player_preferences migration into SourceCore player_data for UUID-matched players, including language, sounds preference, first-join and last-seen timestamps.
+- Uses INSERT OR IGNORE so existing SourceCore player profiles and preferences are never overwritten.
+- Migration 73 records the imported preference count in the same atomic SourceAdmin import marker.
 - No build/tests/simulations run.
