@@ -32,6 +32,7 @@ modules:
   traders: true
   vault: true
   auction-house: true
+  economy-analytics: true
   player-utilities: true
   player-info: true
   preferences: true
