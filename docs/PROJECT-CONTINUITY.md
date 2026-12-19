@@ -1088,3 +1088,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Auction staff can inspect quarantined operations via /ah review (operator permission sourcecore.economy.auction.admin); the view is read-only and deliberately does not guess settlement/refund decisions.
 - Optional LuckPerms 5.x GUI administration is registered and enabled by default; without LuckPerms the module degrades without preventing SourceCore startup.
 - No compile, test, simulation, soak, or Paper/Spigot QA has been run. Continue programming; defer all tests until programming freeze. Do not merge without explicit approval.
+
+## Resume checkpoint — 2026-12-19 — persistent moderation
+
+- SourceCore branch: integration/unified-platform-foundation; PR #21 remains Draft and unmerged.
+- Migration 57 creates sourcecore_punishments and indexes by target/active, expiry and actor/time.
+- PunishmentModule is registered and enabled by default. Commands: /punish ban, tempban, mute, tempmute, warn, kick, history, pardon, unban, unmute.
+- Ban/mute records are UUID-based and enforced on join; mute cache is loaded before chat is allowed, and temp sanctions expire by persisted timestamps. Every staff action is audited.
+- Native fallback is implemented; LiteBans/AdvancedBan/LibertyBans provider adapters are still pending. No build/tests/simulations/merge performed.
