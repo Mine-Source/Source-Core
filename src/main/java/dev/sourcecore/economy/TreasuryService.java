@@ -237,7 +237,12 @@ public final class TreasuryService {
                     "SELECT id,name,target_type,target_id,currency,amount,interval_min,last_paid,active,budget_id,next_attempt_at,last_error "
                             + "FROM sourcecore_economy_subsidies ORDER BY id DESC LIMIT 100");
                  ResultSet rows = query.executeQuery()) {
-                while (rows.next()) result.add(mapSubsidy(rows));
+                while (rows.next()) {
+                    try { result.add(mapSubsidy(rows)); }
+                    catch (RuntimeException corrupt) {
+                        plugin.getLogger().warning("Skipping corrupt treasury subsidy row " + rows.getLong(1) + ".");
+                    }
+                }
             }
             return List.copyOf(result);
         });
@@ -295,10 +300,23 @@ public final class TreasuryService {
                 query.setLong(1, id);
                 try (ResultSet row = query.executeQuery()) {
                     if (!row.next()) return false;
-                    subsidy = mapSubsidy(row);
+                    try {
+                        subsidy = mapSubsidy(row);
+                    } catch (RuntimeException corrupt) {
+                        try (PreparedStatement quarantine = connection.prepareStatement(
+                                "UPDATE sourcecore_economy_subsidies SET active=0,next_attempt_at=0,last_error=? WHERE id=?")) {
+                            quarantine.setString(1, "Corrupt subsidy data; disabled for manual repair.");
+                            quarantine.setLong(2, id);
+                            quarantine.executeUpdate();
+                        }
+                        plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                "Disabled corrupt treasury subsidy " + id + "; source data is preserved.", corrupt);
+                        return false;
+                    }
                 }
             }
-            if (!subsidy.active() || subsidy.nextAttemptAt() > now
+            if (!subsidy.active() || subsidy.intervalMinutes() < 60 || subsidy.intervalMinutes() > 43_200
+                    || subsidy.nextAttemptAt() > now
                     || subsidy.lastPaid() > 0 && subsidy.lastPaid() > now - subsidy.intervalMinutes() * 60_000L) return false;
             String targetAccount;
             try {
@@ -322,7 +340,12 @@ public final class TreasuryService {
                             deferSubsidy(connection, id, now, "Configured treasury budget no longer exists.");
                             return false;
                         }
-                        budget = map(row);
+                        try {
+                            budget = map(row);
+                        } catch (RuntimeException corruptBudget) {
+                            deferSubsidy(connection, id, now, "Configured treasury budget contains invalid data.");
+                            return false;
+                        }
                     }
                 }
                 if (!subsidy.currency().equals(budget.currency())
