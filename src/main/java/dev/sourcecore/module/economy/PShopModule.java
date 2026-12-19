@@ -154,6 +154,18 @@ public final class PShopModule implements Module {
                 openShops(player);
                 return;
             }
+            if (args[0].equalsIgnoreCase("close") && args.length == 1) {
+                if (!sender.hasPermission("sourcecore.economy.pshop.manage")) {
+                    player.sendMessage(Component.text("No tienes permiso para administrar tu tienda.", NamedTextColor.RED));
+                    return;
+                }
+                service.closeOwnerShop(player.getUniqueId()).whenComplete((closed, failure) -> plugin.runSync(() -> {
+                    if (failure != null) error(player, failure);
+                    else player.sendMessage(Component.text(closed ? "Tu tienda fue cerrada." : "No tienes una tienda abierta.",
+                            closed ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
+                }));
+                return;
+            }
             if (args[0].equalsIgnoreCase("list") && (args.length == 2 || args.length == 3)) {
                 if (!sender.hasPermission("sourcecore.economy.pshop.manage")) {
                     player.sendMessage(Component.text("No tienes permiso para crear publicaciones.", NamedTextColor.RED));
@@ -204,7 +216,7 @@ public final class PShopModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("buy", "list"));
+            if (args.length == 1) return filter(args[0], List.of("buy", "list", "close"));
             return List.of();
         }
     }
