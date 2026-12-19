@@ -420,13 +420,18 @@ public final class ServerWarpsModule implements Module {
                 else sender.sendMessage(Component.text("Los favoritos son personales y requieren un jugador.", NamedTextColor.RED));
                 return;
             }
+            if (args.length == 2 && args[0].equalsIgnoreCase("favorites") && args[1].equalsIgnoreCase("gui")) {
+                if (sender instanceof Player player) openFavorites(player);
+                else sender.sendMessage(Component.text("Los favoritos son personales y requieren un jugador.", NamedTextColor.RED));
+                return;
+            }
             if (args.length == 2 && args[0].equalsIgnoreCase("favorite")) {
                 if (sender instanceof Player player) toggleFavorite(player, args[1]);
                 else sender.sendMessage(Component.text("Los favoritos son personales y requieren un jugador.", NamedTextColor.RED));
                 return;
             }
             if (args.length != 0) {
-                sender.sendMessage(Component.text("Uso: /warps [gui|favorites|favorite <nombre>]", NamedTextColor.YELLOW));
+                sender.sendMessage(Component.text("Uso: /warps [gui|favorites [gui]|favorite <nombre>]", NamedTextColor.YELLOW));
                 return;
             }
             List<String> names = cachedNames.stream().filter(warp -> visibleTo(sender, warp))
@@ -443,6 +448,7 @@ public final class ServerWarpsModule implements Module {
             if (args.length == 1) return filter(args[0], List.of("gui", "favorites", "favorite"));
             if (args.length == 2 && args[0].equalsIgnoreCase("favorite"))
                 return filter(args[1], cachedNames.stream().filter(warp -> visibleTo(sender, warp)).map(WarpName::name).toList());
+            if (args.length == 2 && args[0].equalsIgnoreCase("favorites")) return filter(args[1], List.of("gui"));
             return List.of();
         }
     }
@@ -531,6 +537,33 @@ public final class ServerWarpsModule implements Module {
                     visible.forEach(name -> player.sendMessage(Component.text(name, NamedTextColor.YELLOW)));
                 }
             }
+        }));
+    }
+
+    private void openFavorites(Player viewer) {
+        UUID playerId = viewer.getUniqueId();
+        plugin.database().supply(connection -> {
+            List<WarpName> favorites = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT w.name,w.permission,w.visibility FROM sourcecore_warp_server_favorites f "
+                            + "JOIN sourcecore_warp_server_warps w ON w.name_key=f.warp_name "
+                            + "WHERE f.player_uuid=? ORDER BY w.name_key LIMIT 200")) {
+                query.setString(1, playerId.toString());
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) favorites.add(new WarpName(rows.getString(1), normalize(rows.getString(1)),
+                            rows.getString(2), rows.getString(3)));
+                }
+            }
+            return List.copyOf(favorites);
+        }).whenComplete((favorites, failure) -> plugin.runSync(() -> {
+            if (!viewer.isOnline()) return;
+            if (failure != null) {
+                viewer.sendMessage(Component.text("No se pudieron cargar tus favoritos.", NamedTextColor.RED));
+                return;
+            }
+            List<WarpName> visible = favorites.stream().filter(warp -> visibleTo(viewer, warp)).toList();
+            if (visible.isEmpty()) viewer.sendMessage(Component.text("No tienes warps favoritos disponibles.", NamedTextColor.GRAY));
+            else new ServerWarpMenu(viewer, visible).open();
         }));
     }
 
