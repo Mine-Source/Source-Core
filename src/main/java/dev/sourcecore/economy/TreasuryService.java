@@ -621,10 +621,22 @@ public final class TreasuryService {
                 query.setLong(1, id);
                 try (ResultSet row = query.executeQuery()) {
                     if (!row.next()) return false;
-                    project = mapProject(row);
+                    try {
+                        project = mapProject(row);
+                    } catch (RuntimeException corrupt) {
+                        try (PreparedStatement quarantine = connection.prepareStatement(
+                                "UPDATE sourcecore_economy_treasury_projects SET status='MANUAL_REVIEW' WHERE id=?")) {
+                            quarantine.setLong(1, id);
+                            quarantine.executeUpdate();
+                        }
+                        plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                "Treasury project " + id + " contains corrupt data; preserved for manual review.", corrupt);
+                        return false;
+                    }
                 }
             }
-            if ("FUNDED".equals(project.status()) || "REJECTED".equals(project.status())) return false;
+            if ("FUNDED".equals(project.status()) || "REJECTED".equals(project.status())
+                    || "MANUAL_REVIEW".equals(project.status())) return false;
             if ("VOTING".equals(project.status())) {
                 if (project.votingEnds() > System.currentTimeMillis()) return false;
                 int yes = 0, no = 0;
