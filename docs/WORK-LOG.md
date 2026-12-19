@@ -956,3 +956,8 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 
 - Migration 54 adds a reverse index on server-warp favorites by warp name, keeping deletion and visibility cleanup bounded as the personal favorites table grows.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Server-warp deletion cleanup
+
+- Deleting a server warp now removes its per-player usage counters alongside favorites in the same SQLite transaction. Payment journal history is retained for audit/reconciliation.
+- No builds/tests/simulations run.
