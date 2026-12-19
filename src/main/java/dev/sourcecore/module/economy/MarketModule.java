@@ -212,11 +212,11 @@ public final class MarketModule implements Module {
                 sender.sendMessage(Component.text("No tienes permiso.", NamedTextColor.RED));
                 return;
             }
-            if (args.length != 4) {
+            if (args.length != 5) {
                 sender.sendMessage(Component.text("Uso: /market create <id> <nombre> <moneda>", NamedTextColor.YELLOW));
                 return;
             }
-            service.createMarket(args[1], args[2], args[3].toLowerCase(Locale.ROOT))
+            service.createMarket(args[2], args[3], args[4].toLowerCase(Locale.ROOT))
                     .whenComplete((market, failure) -> plugin.runSync(() -> {
                         if (failure != null) error(sender, failure);
                         else {
@@ -234,7 +234,7 @@ public final class MarketModule implements Module {
             }
             if (args.length == 4 && args[1].equalsIgnoreCase("remove")) {
                 int id;
-                try { id = Integer.parseInt(args[2]); }
+                try { id = Integer.parseInt(args[3]); }
                 catch (NumberFormatException invalid) {
                     sender.sendMessage(Component.text("ID de producto inválido.", NamedTextColor.RED));
                     return;
@@ -246,7 +246,7 @@ public final class MarketModule implements Module {
                 }));
                 return;
             }
-            if (args.length < 7 || !args[1].equalsIgnoreCase("add")) {
+            if (args.length < 8 || !args[2].equalsIgnoreCase("add")) {
                 sender.sendMessage(Component.text("Uso: /market product add <mercado> <material> <precio> <stock|-1> <nombre...> | remove <id>",
                         NamedTextColor.YELLOW));
                 return;
@@ -254,14 +254,14 @@ public final class MarketModule implements Module {
             BigDecimal price;
             int stock;
             try {
-                price = new BigDecimal(args[4]);
-                stock = Integer.parseInt(args[5]);
+                price = new BigDecimal(args[5]);
+                stock = Integer.parseInt(args[6]);
             } catch (NumberFormatException invalid) {
                 sender.sendMessage(Component.text("Precio o stock inválido.", NamedTextColor.RED));
                 return;
             }
-            String name = String.join(" ", java.util.Arrays.copyOfRange(args, 6, args.length));
-            service.createProduct(args[2], args[3], name, price, stock)
+            String name = String.join(" ", java.util.Arrays.copyOfRange(args, 7, args.length));
+            service.createProduct(args[3], args[4], name, price, stock)
                     .whenComplete((id, failure) -> plugin.runSync(() -> {
                         if (failure != null) error(sender, failure);
                         else {
