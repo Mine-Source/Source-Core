@@ -1036,10 +1036,12 @@ public final class MinionService {
             long now = System.currentTimeMillis();
             int amountPerCycle;
             int intervalSeconds;
+            int storedAmount;
+            int storageCapacity;
             long fuelUntil;
             try (PreparedStatement current = connection.prepareStatement(
-                    "SELECT amount_per_cycle,interval_seconds,fuel_until,last_processed_cycle,next_cycle_at,enabled "
-                            + "FROM sourcecore_minions WHERE id=?")) {
+                    "SELECT amount_per_cycle,interval_seconds,fuel_until,last_processed_cycle,next_cycle_at,enabled,"
+                            + "stored_amount,storage_capacity FROM sourcecore_minions WHERE id=?")) {
                 current.setString(1, minion.id());
                 try (ResultSet row = current.executeQuery()) {
                     if (!row.next() || row.getInt(6) != 1
@@ -1053,22 +1055,32 @@ public final class MinionService {
                     amountPerCycle = row.getInt(1);
                     intervalSeconds = row.getInt(2);
                     fuelUntil = row.getLong(3);
+                    storedAmount = row.getInt(7);
+                    storageCapacity = row.getInt(8);
+                    if (storedAmount < 0 || storageCapacity < 1 || storedAmount > storageCapacity) {
+                        throw new SQLException("Minion storage is outside its configured capacity.");
+                    }
                 }
             }
             long currentIntervalMillis = intervalSeconds * 1000L;
+            int processedCycles = 0;
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT OR IGNORE INTO sourcecore_minion_operations(operation_id,minion_id,cycle,state,created_at)"
                             + " VALUES(?,?,?,?,?)");
                  PreparedStatement update = connection.prepareStatement(
-                         "UPDATE sourcecore_minions SET stored_amount=MIN(storage_capacity,stored_amount+?),"
+                         "UPDATE sourcecore_minions SET stored_amount=stored_amount+?,"
                                  + "last_processed_cycle=?,next_cycle_at=next_cycle_at+?,updated_at=? "
-                                 + "WHERE id=? AND last_processed_cycle=? AND enabled=1");
+                                 + "WHERE id=? AND last_processed_cycle=? AND enabled=1 "
+                                 + "AND stored_amount<=storage_capacity-?");
                  PreparedStatement verify = connection.prepareStatement(
                          "SELECT state FROM sourcecore_minion_operations WHERE operation_id=?")) {
                 for (int offset = 0; offset < cycles; offset++) {
                     long cycle = firstCycle + offset;
                     long dueAt = firstDueAt + offset * currentIntervalMillis;
                     boolean produce = !fuelEnabled || dueAt <= fuelUntil;
+                    // Never consume a production cycle while storage cannot hold the full output.
+                    // The cycle remains due and is retried after the owner collects resources.
+                    if (produce && storageCapacity - storedAmount < amountPerCycle) break;
                     String operationId = "minion:" + minion.id() + ":" + cycle;
                     String state = produce ? "STORED" : "NO_FUEL";
                     insert.setString(1, operationId);
@@ -1083,9 +1095,11 @@ public final class MinionService {
                         update.setLong(4, now);
                         update.setString(5, minion.id());
                         update.setLong(6, cycle - 1);
+                        update.setInt(7, produce ? amountPerCycle : 0);
                         if (update.executeUpdate() != 1) {
                             throw new SQLException("Minion cycle changed concurrently; transaction rolled back.");
                         }
+                        if (produce) storedAmount += amountPerCycle;
                     } else {
                         verify.setString(1, operationId);
                         try (ResultSet row = verify.executeQuery()) {
@@ -1094,9 +1108,11 @@ public final class MinionService {
                             }
                         }
                     }
+                    processedCycles++;
                 }
             }
-            long lastCycle = firstCycle + cycles - 1L;
+            if (processedCycles == 0) return 0;
+            long lastCycle = firstCycle + processedCycles - 1L;
             long pruneBefore = lastCycle - 1_000L;
             if (pruneBefore > 0) {
                 try (PreparedStatement prune = connection.prepareStatement(
@@ -1107,7 +1123,7 @@ public final class MinionService {
                     prune.executeUpdate();
                 }
             }
-            return cycles;
+            return processedCycles;
         });
     }
 
