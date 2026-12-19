@@ -399,9 +399,13 @@ public final class ShowcaseModule implements Module, Listener {
             }
             player.sendMessage(Component.text(chosen.name() + " · " + chosen.price() + " " + chosen.currency(),
                     NamedTextColor.GOLD));
-            if (chosen.kind().equals(ShowcaseService.AUCTION))
-                player.sendMessage(Component.text("Abre /ah gui para ver la subasta #" + chosen.id() + ".", NamedTextColor.YELLOW));
-            else player.sendMessage(Component.text("Abre /market " + chosen.market() + " para ver el producto #" + chosen.id() + ".", NamedTextColor.YELLOW));
+            if (chosen.kind().equals(ShowcaseService.AUCTION)) {
+                player.sendMessage(Component.text("Abriendo la casa de subastas...", NamedTextColor.YELLOW));
+                player.performCommand("ah gui");
+            } else {
+                player.sendMessage(Component.text("Abriendo el mercado...", NamedTextColor.YELLOW));
+                player.performCommand("market " + chosen.market());
+            }
         }));
     }
 
