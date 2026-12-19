@@ -1306,3 +1306,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - AdminLegacyImporter is invoked during SourceCore bootstrap. It reads SourceAdmin/sourceadmin.db read-only and imports punishments, player notes (including edit metadata) and audit_logs.
 - Import uses one SQLite read snapshot, row caps, UUID validation, stable legacy IDs, and a logical SHA-256 fingerprint. SourceCore writes and import marker are atomic; source DB/WAL are not modified. Source changes after initial import require manual reconciliation.
 - Remaining SourceAdmin migration domains: reports/comments, HelpOP tickets/messages, suggestions/votes/comments, preferences and inventory snapshots/staff state. No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-19 — SourceAdmin community history migration
+
+- Migrations 70–71 preserve notification flags/category metadata, add report/suggestion comment tables, and expand the admin import journal counts.
+- AdminLegacyImporter now covers native punishments, player notes with edit metadata, audit_logs, reports/comments, HelpOP tickets/messages, suggestions/votes/comments.
+- Parent rows are inserted first and mapped from legacy IDs to generated SourceCore IDs; all child relations are preserved. Status values are translated to SourceCore's lifecycle states; rejected/duplicate reports are retained as resolved with explicit legacy status in the resolution text.
+- Import remains read-only against SourceAdmin's database and atomic in SourceCore. Invalid rows are skipped without changing legacy data.
+- Remaining SourceAdmin parity/import: preferences, inventory snapshots, staff-mode recovery state and external-provider punishment history. No builds/tests/simulations run.
