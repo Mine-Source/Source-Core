@@ -115,6 +115,48 @@ public final class TraderService {
         });
     }
 
+    public CompletableFuture<Boolean> bindNpc(String npcKey, String traderId) {
+        String key = npcKey == null ? "" : npcKey.trim();
+        String trader = traderId == null ? "" : traderId.trim().toLowerCase(Locale.ROOT);
+        if (key.isBlank() || key.length() > 128 || key.chars().anyMatch(Character::isISOControl)) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid NPC binding key."));
+        }
+        return plugin.database().transaction(connection -> {
+            if (loadTrader(connection, trader) == null) throw new IllegalArgumentException("Trader not found.");
+            try (PreparedStatement upsert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_economy_trader_bindings(npc_key,trader) VALUES(?,?) "
+                            + "ON CONFLICT(npc_key) DO UPDATE SET trader=excluded.trader")) {
+                upsert.setString(1, key);
+                upsert.setString(2, trader);
+                return upsert.executeUpdate() > 0;
+            }
+        });
+    }
+
+    public CompletableFuture<Boolean> unbindNpc(String npcKey) {
+        if (npcKey == null || npcKey.isBlank()) return CompletableFuture.completedFuture(false);
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement delete = connection.prepareStatement(
+                    "DELETE FROM sourcecore_economy_trader_bindings WHERE npc_key=?")) {
+                delete.setString(1, npcKey.trim());
+                return delete.executeUpdate() == 1;
+            }
+        });
+    }
+
+    public CompletableFuture<java.util.Optional<String>> traderForNpc(String npcKey) {
+        if (npcKey == null || npcKey.isBlank()) return CompletableFuture.completedFuture(java.util.Optional.empty());
+        return plugin.database().supply(connection -> {
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT trader FROM sourcecore_economy_trader_bindings WHERE npc_key=?")) {
+                query.setString(1, npcKey.trim());
+                try (ResultSet row = query.executeQuery()) {
+                    return row.next() ? java.util.Optional.ofNullable(row.getString(1)) : java.util.Optional.empty();
+                }
+            }
+        });
+    }
+
     public CompletableFuture<Integer> createMoneyOffer(String traderId, BigDecimal cost, String costCurrency,
                                                         BigDecimal reward, String rewardCurrency,
                                                         int maxUses, int globalStock, int cooldownSeconds) {
