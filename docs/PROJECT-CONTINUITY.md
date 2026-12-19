@@ -1103,3 +1103,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - PunishmentModule now refreshes overlapping mutes after expiry/revocation, fails closed during join-state loading, retries failed checks on a bounded sweep, and stops async enforcement after module shutdown.
 - Migration 57 and PunishmentModule remain the native fallback. LiteBans/AdvancedBan/LibertyBans provider adapters are explicitly pending.
 - PR #21 remains Draft/open/unmerged. No build/tests/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-19 — moderation history and idempotent sanctions
+
+- Punishment history now includes issuing/revoking staff and revocation reason/time. Pardon is compare-and-set and detects concurrent changes.
+- Ban and tempban share one active-sanction family; mute and tempmute share another. A transaction expires stale rows and rejects duplicate active sanctions before inserting a new one.
+- SourceCoreApi moderation bridge is registered in the internal ServiceRegistry. Native punishments are UUID-backed and enabled by default.
+- No build/tests/simulations/merge performed; external provider adapters remain pending.
