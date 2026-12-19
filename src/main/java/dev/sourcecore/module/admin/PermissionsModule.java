@@ -10,6 +10,7 @@ import dev.sourcecore.gui.PagedMenu;
 import dev.sourcecore.permissions.LuckPermsBridge;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -108,6 +109,28 @@ public final class PermissionsModule implements Module {
         } catch (RuntimeException invalid) {
             player.sendMessage(Component.text("Nombre de grupo inválido: " + safeFailure(invalid), NamedTextColor.RED));
         }
+    }
+
+    private void changeUserGroupFromGui(Player viewer, String group, boolean add, String rawPlayer,
+                                         List<String> groups) {
+        Player target = Bukkit.getPlayerExact(rawPlayer == null ? "" : rawPlayer.trim());
+        if (target == null) {
+            viewer.sendMessage(Component.text("El jugador debe estar conectado para asignarle un grupo desde la GUI.", NamedTextColor.RED));
+            return;
+        }
+        LuckPermsBridge current = bridge;
+        if (current == null || !current.available()) return;
+        UUID targetId = target.getUniqueId();
+        String targetName = target.getName();
+        current.setUserGroup(targetId, group, add).whenComplete((ignored, failure) -> plugin.runSync(() -> {
+            if (!viewer.isOnline()) return;
+            if (failure != null) viewer.sendMessage(Component.text("No se pudo actualizar el grupo: " + safeFailure(failure), NamedTextColor.RED));
+            else {
+                viewer.sendMessage(Component.text((add ? "Grupo asignado a " : "Grupo retirado de ")
+                        + targetName + ".", NamedTextColor.GREEN));
+                openGroup(viewer, group, groups);
+            }
+        }));
     }
 
     private void addPermissionFromGui(Player player, String group, List<String> groups, String permission) {
@@ -222,8 +245,18 @@ public final class PermissionsModule implements Module {
                     .lore(List.of(plugin.messenger().component(viewer, "gui.permissions.add-permission-lore"))).build(), click ->
                     plugin.menus().input().prompt(viewer, "gui.permissions.permission-node",
                             input -> addPermissionFromGui(viewer, group, groups, input), () -> openGroup(viewer, group, groups)));
-            set(52, ItemBuilder.of(Material.PAPER).name(plugin.messenger().component(viewer,
-                    "gui.permissions.group-label", dev.sourcecore.lang.Messenger.p("group", group))).build());
+            set(51, ItemBuilder.of(Material.PLAYER_HEAD)
+                    .name(plugin.messenger().component(viewer, "gui.permissions.assign-player"))
+                    .lore(List.of(plugin.messenger().component(viewer, "gui.permissions.assign-player-lore"))).build(), click ->
+                    plugin.menus().input().prompt(viewer, "gui.permissions.player-name",
+                            input -> changeUserGroupFromGui(viewer, group, true, input, groups),
+                            () -> openGroup(viewer, group, groups)));
+            set(52, ItemBuilder.of(Material.BARRIER)
+                    .name(plugin.messenger().component(viewer, "gui.permissions.remove-player"))
+                    .lore(List.of(plugin.messenger().component(viewer, "gui.permissions.remove-player-lore"))).build(), click ->
+                    plugin.menus().input().prompt(viewer, "gui.permissions.player-name",
+                            input -> changeUserGroupFromGui(viewer, group, false, input, groups),
+                            () -> openGroup(viewer, group, groups)));
         }
 
         @Override protected Supplier<Menu> parent() { return () -> new GroupMenu(viewer, groups); }
