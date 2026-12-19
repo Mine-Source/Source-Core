@@ -16,6 +16,8 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -460,6 +462,228 @@ public final class AdminLegacyImporter {
             for (int result : insert.executeBatch()) if (result > 0 || result == Statement.SUCCESS_NO_INFO) count++;
         }
         return count;
+    }
+
+    private static Map<Long, Long> importReports(Connection connection, List<Report> rows) throws SQLException {
+        Map<Long, Long> ids = new HashMap<>();
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT INTO sourcecore_reports(reporter_uuid,reporter_name,target_uuid,target_name,reason,description,status,"
+                        + "world,x,y,z,assigned_uuid,assigned_name,resolution,created_at,updated_at,reporter_notified) "
+                        + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", Statement.RETURN_GENERATED_KEYS)) {
+            for (Report row : rows) {
+                insert.setString(1, row.reporter().toString());
+                insert.setString(2, row.reporterName());
+                insert.setString(3, row.target().toString());
+                insert.setString(4, row.targetName());
+                insert.setString(5, row.reason());
+                insert.setString(6, row.description());
+                insert.setString(7, row.status());
+                if (row.world() == null) {
+                    insert.setNull(8, java.sql.Types.VARCHAR);
+                    insert.setNull(9, java.sql.Types.REAL);
+                    insert.setNull(10, java.sql.Types.REAL);
+                    insert.setNull(11, java.sql.Types.REAL);
+                } else {
+                    insert.setString(8, row.world());
+                    setNullableDouble(insert, 9, row.x());
+                    setNullableDouble(insert, 10, row.y());
+                    setNullableDouble(insert, 11, row.z());
+                }
+                if (row.assigned() == null) insert.setNull(12, java.sql.Types.VARCHAR);
+                else insert.setString(12, row.assigned().toString());
+                insert.setString(13, row.assignedName());
+                insert.setString(14, row.resolution());
+                insert.setLong(15, row.createdAt());
+                insert.setLong(16, row.updatedAt());
+                insert.setInt(17, row.notified() ? 1 : 0);
+                insert.executeUpdate();
+                ids.put(row.sourceId(), generatedId(connection, insert));
+            }
+        }
+        return ids;
+    }
+
+    private static int importReportComments(Connection connection, Map<Long, Long> ids,
+                                             List<ReportComment> rows) throws SQLException {
+        int count = 0;
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT INTO sourcecore_report_comments(report_id,author_uuid,author_name,text,created_at) VALUES(?,?,?,?,?)")) {
+            for (ReportComment row : rows) {
+                Long reportId = ids.get(row.sourceId());
+                if (reportId == null) continue;
+                insert.setLong(1, reportId);
+                if (row.author() == null) insert.setNull(2, java.sql.Types.VARCHAR);
+                else insert.setString(2, row.author().toString());
+                insert.setString(3, row.authorName());
+                insert.setString(4, row.text());
+                insert.setLong(5, row.createdAt());
+                count += insert.executeUpdate();
+            }
+        }
+        return count;
+    }
+
+    private static Map<Long, Long> importTickets(Connection connection, List<Ticket> rows) throws SQLException {
+        Map<Long, Long> ids = new HashMap<>();
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT INTO sourcecore_helpop_tickets(player_uuid,player_name,subject,priority,status,assigned_uuid,"
+                        + "assigned_name,created_at,updated_at,category) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                Statement.RETURN_GENERATED_KEYS)) {
+            for (Ticket row : rows) {
+                insert.setString(1, row.player().toString());
+                insert.setString(2, row.playerName());
+                insert.setString(3, row.subject());
+                insert.setString(4, row.priority());
+                insert.setString(5, row.status());
+                if (row.assigned() == null) insert.setNull(6, java.sql.Types.VARCHAR);
+                else insert.setString(6, row.assigned().toString());
+                insert.setString(7, row.assignedName());
+                insert.setLong(8, row.createdAt());
+                insert.setLong(9, row.updatedAt());
+                insert.setString(10, row.category());
+                insert.executeUpdate();
+                ids.put(row.sourceId(), generatedId(connection, insert));
+            }
+        }
+        return ids;
+    }
+
+    private static int importTicketMessages(Connection connection, Map<Long, Long> ids,
+                                             List<TicketMessage> rows) throws SQLException {
+        int count = 0;
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT INTO sourcecore_helpop_messages(ticket_id,author_uuid,author_name,staff,message,created_at,player_notified) "
+                        + "VALUES(?,?,?,?,?,?,?)")) {
+            for (TicketMessage row : rows) {
+                Long ticketId = ids.get(row.sourceId());
+                if (ticketId == null) continue;
+                insert.setLong(1, ticketId);
+                if (row.author() == null) insert.setNull(2, java.sql.Types.VARCHAR);
+                else insert.setString(2, row.author().toString());
+                insert.setString(3, row.authorName());
+                insert.setInt(4, row.staff() ? 1 : 0);
+                insert.setString(5, row.text());
+                insert.setLong(6, row.createdAt());
+                insert.setInt(7, row.notified() ? 1 : 0);
+                count += insert.executeUpdate();
+            }
+        }
+        return count;
+    }
+
+    private static Map<Long, Long> importSuggestions(Connection connection, List<Suggestion> rows) throws SQLException {
+        Map<Long, Long> ids = new HashMap<>();
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT INTO sourcecore_suggestions(author_uuid,author_name,category,text,text_norm,status,response,"
+                        + "created_at,updated_at,author_notified) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                Statement.RETURN_GENERATED_KEYS)) {
+            for (Suggestion row : rows) {
+                insert.setString(1, row.author().toString());
+                insert.setString(2, row.authorName());
+                insert.setString(3, row.category());
+                insert.setString(4, row.text());
+                insert.setString(5, row.normalized());
+                insert.setString(6, row.status());
+                insert.setString(7, row.response());
+                insert.setLong(8, row.createdAt());
+                insert.setLong(9, row.updatedAt());
+                insert.setInt(10, row.notified() ? 1 : 0);
+                insert.executeUpdate();
+                ids.put(row.sourceId(), generatedId(connection, insert));
+            }
+        }
+        return ids;
+    }
+
+    private static int importSuggestionVotes(Connection connection, Map<Long, Long> ids,
+                                              List<SuggestionVote> rows) throws SQLException {
+        int count = 0;
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT OR IGNORE INTO sourcecore_suggestion_votes(suggestion_id,voter_uuid,created_at) VALUES(?,?,?)")) {
+            for (SuggestionVote row : rows) {
+                Long suggestionId = ids.get(row.sourceId());
+                if (suggestionId == null) continue;
+                insert.setLong(1, suggestionId);
+                insert.setString(2, row.voter().toString());
+                insert.setLong(3, row.createdAt());
+                count += insert.executeUpdate();
+            }
+        }
+        return count;
+    }
+
+    private static int importSuggestionComments(Connection connection, Map<Long, Long> ids,
+                                                 List<SuggestionComment> rows) throws SQLException {
+        int count = 0;
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT INTO sourcecore_suggestion_comments(suggestion_id,author_uuid,author_name,text,created_at) "
+                        + "VALUES(?,?,?,?,?)")) {
+            for (SuggestionComment row : rows) {
+                Long suggestionId = ids.get(row.sourceId());
+                if (suggestionId == null) continue;
+                insert.setLong(1, suggestionId);
+                if (row.author() == null) insert.setNull(2, java.sql.Types.VARCHAR);
+                else insert.setString(2, row.author().toString());
+                insert.setString(3, row.authorName());
+                insert.setString(4, row.text());
+                insert.setLong(5, row.createdAt());
+                count += insert.executeUpdate();
+            }
+        }
+        return count;
+    }
+
+    private static long generatedId(Connection connection, PreparedStatement insert) throws SQLException {
+        try (ResultSet keys = insert.getGeneratedKeys()) {
+            if (keys.next()) return keys.getLong(1);
+        }
+        try (Statement query = connection.createStatement();
+             ResultSet row = query.executeQuery("SELECT last_insert_rowid()")) {
+            if (!row.next()) throw new SQLException("Legacy import insert did not return a generated ID.");
+            return row.getLong(1);
+        }
+    }
+
+    private static void setNullableDouble(PreparedStatement statement, int index, Double value) throws SQLException {
+        if (value == null || !Double.isFinite(value)) statement.setNull(index, java.sql.Types.REAL);
+        else statement.setDouble(index, value);
+    }
+
+    private static Double nullableDouble(ResultSet rows, int index) throws SQLException {
+        double value = rows.getDouble(index);
+        return rows.wasNull() || !Double.isFinite(value) ? null : value;
+    }
+
+    private static String mapReportStatus(String raw) {
+        return switch (raw == null ? "" : raw.toUpperCase(java.util.Locale.ROOT)) {
+            case "IN_REVIEW" -> "IN_REVIEW";
+            case "RESOLVED", "REJECTED", "DUPLICATE" -> "RESOLVED";
+            default -> "OPEN";
+        };
+    }
+
+    private static String mapHelpopStatus(String raw) {
+        return switch (raw == null ? "" : raw.toUpperCase(java.util.Locale.ROOT)) {
+            case "CLAIMED", "IN_PROGRESS" -> "IN_PROGRESS";
+            case "RESOLVED", "CLOSED" -> "CLOSED";
+            default -> "OPEN";
+        };
+    }
+
+    private static String mapPriority(String raw) {
+        return switch (raw == null ? "" : raw.toUpperCase(java.util.Locale.ROOT)) {
+            case "LOW", "HIGH", "URGENT" -> raw.toUpperCase(java.util.Locale.ROOT);
+            default -> "NORMAL";
+        };
+    }
+
+    private static String mapSuggestionStatus(String raw) {
+        return switch (raw == null ? "" : raw.toUpperCase(java.util.Locale.ROOT)) {
+            case "APPROVED", "PLANNED" -> "PLANNED";
+            case "IMPLEMENTED" -> "IMPLEMENTED";
+            case "REJECTED", "DECLINED" -> "DECLINED";
+            default -> "OPEN";
+        };
     }
 
     private static Connection openReadOnly(Path source) throws Exception {
