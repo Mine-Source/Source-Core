@@ -54,6 +54,9 @@ public final class TreasuryService {
                           String payeeType, String payeeId, String creator, long createdAt, long votingEnds,
                           String status, int yesVotes, int noVotes) { }
 
+    public record TaxBracket(long id, String kind, String currency, BigDecimal minimum, BigDecimal ratePercent) { }
+    public record TaxExemption(long id, String subject, String kind, String note) { }
+
     public CompletableFuture<Map<String, BigDecimal>> balances() {
         List<CurrencyInfo> currencies = new ArrayList<>(plugin.api().economy().currencies());
         List<CompletableFuture<BigDecimal>> reads = currencies.stream()
@@ -426,6 +429,291 @@ public final class TreasuryService {
         } catch (ArithmeticException invalidPrecision) {
             throw new IllegalArgumentException("Amount exceeds currency precision.", invalidPrecision);
         }
+    }
+
+    public CompletableFuture<BigDecimal> computeTax(String kind, String currency, BigDecimal amount, UUID subject) {
+        if (subject == null || amount == null || amount.signum() <= 0) return CompletableFuture.completedFuture(BigDecimal.ZERO);
+        String normalizedKind = normalizeTaxKind(kind);
+        if (plugin.api().economy().currency(currency).isEmpty()) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Unknown tax currency."));
+        }
+        return plugin.database().supply(connection -> computeTaxInTransaction(connection, normalizedKind, currency, amount, subject));
+    }
+
+    public CompletableFuture<List<TaxBracket>> taxBrackets(String kind, String currency) {
+        String normalizedKind = normalizeTaxKind(kind);
+        if (currency == null || (!"*".equals(currency) && plugin.api().economy().currency(currency).isEmpty())) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Unknown tax currency."));
+        }
+        return plugin.database().supply(connection -> {
+            List<TaxBracket> result = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id,kind,currency,min_amount,rate FROM sourcecore_economy_tax_brackets "
+                            + "WHERE kind=? AND currency IN (?, '*') ORDER BY id")) {
+                query.setString(1, normalizedKind);
+                query.setString(2, currency);
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) result.add(new TaxBracket(rows.getLong(1), rows.getString(2), rows.getString(3),
+                            decimal(rows.getString(4)), decimal(rows.getString(5))));
+                }
+            }
+            result.sort(java.util.Comparator.comparing(TaxBracket::minimum));
+            return List.copyOf(result);
+        });
+    }
+
+    public CompletableFuture<TaxBracket> createTaxBracket(String kind, String currency, BigDecimal minimum,
+                                                           BigDecimal ratePercent) {
+        String normalizedKind = normalizeTaxKind(kind);
+        if (currency == null || (!"*".equals(currency) && plugin.api().economy().currency(currency).isEmpty())
+                || minimum == null || minimum.signum() < 0 || ratePercent == null
+                || ratePercent.signum() < 0 || ratePercent.compareTo(BigDecimal.valueOf(100)) > 0) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid progressive tax bracket."));
+        }
+        BigDecimal min = minimum.stripTrailingZeros();
+        BigDecimal rate = ratePercent.stripTrailingZeros();
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement duplicate = connection.prepareStatement(
+                    "SELECT 1 FROM sourcecore_economy_tax_brackets WHERE kind=? AND currency=? AND min_amount=? LIMIT 1")) {
+                duplicate.setString(1, normalizedKind);
+                duplicate.setString(2, currency);
+                duplicate.setString(3, min.toPlainString());
+                try (ResultSet row = duplicate.executeQuery()) {
+                    if (row.next()) throw new IllegalArgumentException("A bracket already exists at this threshold.");
+                }
+            }
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_economy_tax_brackets(kind,currency,min_amount,rate) VALUES(?,?,?,?)")) {
+                insert.setString(1, normalizedKind);
+                insert.setString(2, currency);
+                insert.setString(3, min.toPlainString());
+                insert.setString(4, rate.toPlainString());
+                insert.executeUpdate();
+            }
+            try (Statement query = connection.createStatement();
+                 ResultSet row = query.executeQuery("SELECT last_insert_rowid()")) {
+                if (!row.next()) throw new SQLException("Could not obtain tax bracket ID.");
+                return new TaxBracket(row.getLong(1), normalizedKind, currency, min, rate);
+            }
+        });
+    }
+
+    public CompletableFuture<Boolean> deleteTaxBracket(long id) {
+        if (id <= 0) return CompletableFuture.completedFuture(false);
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement delete = connection.prepareStatement(
+                    "DELETE FROM sourcecore_economy_tax_brackets WHERE id=?")) {
+                delete.setLong(1, id);
+                return delete.executeUpdate() == 1;
+            }
+        });
+    }
+
+    public CompletableFuture<TaxExemption> createTaxExemption(String subject, String kind, String note) {
+        String normalizedSubject = subject == null ? "" : subject.trim();
+        String normalizedKind = "*".equals(kind) ? "*" : normalizeTaxKind(kind);
+        String normalizedNote = safeText(note, 200);
+        if (!"*".equals(normalizedSubject)) {
+            try { normalizedSubject = UUID.fromString(normalizedSubject).toString(); }
+            catch (IllegalArgumentException invalid) {
+                return CompletableFuture.failedFuture(new IllegalArgumentException("Exemption subject must be a player UUID or *."));
+            }
+        }
+        if (normalizedNote.isBlank()) normalizedNote = "staff exemption";
+        final String subjectKey = normalizedSubject;
+        final String kindKey = normalizedKind;
+        final String noteValue = normalizedNote;
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_economy_tax_exemptions(subject,kind,note) VALUES(?,?,?)")) {
+                insert.setString(1, subjectKey);
+                insert.setString(2, kindKey);
+                insert.setString(3, noteValue);
+                insert.executeUpdate();
+            }
+            try (Statement query = connection.createStatement();
+                 ResultSet row = query.executeQuery("SELECT last_insert_rowid()")) {
+                if (!row.next()) throw new SQLException("Could not obtain tax exemption ID.");
+                return new TaxExemption(row.getLong(1), subjectKey, kindKey, noteValue);
+            }
+        });
+    }
+
+    public CompletableFuture<List<TaxExemption>> taxExemptions() {
+        return plugin.database().supply(connection -> {
+            List<TaxExemption> result = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id,subject,kind,note FROM sourcecore_economy_tax_exemptions ORDER BY id DESC LIMIT 200");
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) result.add(new TaxExemption(rows.getLong(1), rows.getString(2),
+                        rows.getString(3), rows.getString(4)));
+            }
+            return List.copyOf(result);
+        });
+    }
+
+    public CompletableFuture<Boolean> deleteTaxExemption(long id) {
+        if (id <= 0) return CompletableFuture.completedFuture(false);
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement delete = connection.prepareStatement(
+                    "DELETE FROM sourcecore_economy_tax_exemptions WHERE id=?")) {
+                delete.setLong(1, id);
+                return delete.executeUpdate() == 1;
+            }
+        });
+    }
+
+    public CompletableFuture<Integer> processWealthTax(String currency, BigDecimal minimumBalance,
+                                                        int intervalHours, int batchSize) {
+        if (plugin.api().economy().currency(currency).isEmpty() || minimumBalance == null
+                || minimumBalance.signum() < 0 || intervalHours < 1 || intervalHours > 720) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid wealth tax settings."));
+        }
+        int limit = Math.max(1, Math.min(500, batchSize));
+        long now = System.currentTimeMillis();
+        long interval = intervalHours * 3_600_000L;
+        return plugin.database().supply(connection -> {
+            List<UUID> due = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT substr(a.account_id,8) FROM sourcecore_economy_accounts a "
+                            + "LEFT JOIN sourcecore_economy_wealth_tax_runs r "
+                            + "ON r.player_uuid=substr(a.account_id,8) AND r.currency_id=a.currency_id "
+                            + "WHERE a.currency_id=? AND a.account_id LIKE 'player:%' "
+                            + "AND (r.last_assessed IS NULL OR r.last_assessed<=?) "
+                            + "ORDER BY a.account_id LIMIT ?")) {
+                query.setString(1, currency);
+                query.setLong(2, now - interval);
+                query.setInt(3, limit);
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) {
+                        try { due.add(UUID.fromString(rows.getString(1))); }
+                        catch (IllegalArgumentException invalid) {
+                            plugin.getLogger().warning("Skipping economy player account with invalid UUID during wealth tax.");
+                        }
+                    }
+                }
+            }
+            return due;
+        }).thenCompose(due -> {
+            CompletableFuture<Integer> assessed = CompletableFuture.completedFuture(0);
+            for (UUID player : due) {
+                assessed = assessed.thenCompose(count -> assessWealthTax(player, currency, minimumBalance, interval)
+                        .handle((charged, failure) -> {
+                            if (failure != null) {
+                                plugin.getLogger().log(java.util.logging.Level.WARNING,
+                                        "Wealth tax assessment failed for " + player + ".", failure);
+                                return count;
+                            }
+                            return Boolean.TRUE.equals(charged) ? count + 1 : count;
+                        }));
+            }
+            return assessed;
+        });
+    }
+
+    private CompletableFuture<Boolean> assessWealthTax(UUID player, String currency,
+                                                        BigDecimal minimumBalance, long intervalMillis) {
+        long now = System.currentTimeMillis();
+        return plugin.database().transaction(connection -> {
+            long lastAssessed = 0L;
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT last_assessed FROM sourcecore_economy_wealth_tax_runs WHERE player_uuid=? AND currency_id=?")) {
+                query.setString(1, player.toString());
+                query.setString(2, currency);
+                try (ResultSet row = query.executeQuery()) {
+                    if (row.next()) lastAssessed = row.getLong(1);
+                }
+            }
+            if (lastAssessed > now - intervalMillis) return false;
+            BigDecimal balance;
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT balance FROM sourcecore_economy_accounts WHERE account_id=? AND currency_id=?")) {
+                query.setString(1, EconomyAccounts.player(player));
+                query.setString(2, currency);
+                try (ResultSet row = query.executeQuery()) {
+                    if (!row.next()) return false;
+                    balance = decimal(row.getString(1));
+                }
+            }
+            BigDecimal tax = BigDecimal.ZERO;
+            if (balance.compareTo(minimumBalance) >= 0) {
+                tax = computeTaxInTransaction(connection, "WEALTH", currency, balance, player);
+            }
+            if (tax.signum() > 0) {
+                String operationId = "wealth-tax:" + player + ":" + currency + ":" + now;
+                EconomyOperationResult result = ledger.transferInTransaction(connection, EconomyAccounts.player(player),
+                        EconomyAccounts.treasury(), currency, tax, operationId, "periodic progressive wealth tax");
+                if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) return false;
+            }
+            try (PreparedStatement upsert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_economy_wealth_tax_runs(player_uuid,currency_id,last_assessed,assessed_balance,tax_amount,operation_id) "
+                            + "VALUES(?,?,?,?,?,?) ON CONFLICT(player_uuid,currency_id) DO UPDATE SET "
+                            + "last_assessed=excluded.last_assessed,assessed_balance=excluded.assessed_balance,"
+                            + "tax_amount=excluded.tax_amount,operation_id=excluded.operation_id")) {
+                upsert.setString(1, player.toString());
+                upsert.setString(2, currency);
+                upsert.setLong(3, now);
+                upsert.setString(4, balance.toPlainString());
+                upsert.setString(5, tax.toPlainString());
+                upsert.setString(6, tax.signum() > 0 ? "wealth-tax:" + player + ":" + currency + ":" + now : null);
+                upsert.executeUpdate();
+            }
+            if (tax.signum() > 0 && plugin.audit() != null) plugin.audit().record(null, "SourceCore",
+                    "treasury.wealth-tax", player.toString(), "SUCCESS", tax.toPlainString() + " " + currency);
+            return tax.signum() > 0;
+        });
+    }
+
+    private BigDecimal computeTaxInTransaction(java.sql.Connection connection, String kind, String currency,
+                                                BigDecimal amount, UUID subject) throws SQLException {
+        if (subject == null || amount.signum() <= 0) return BigDecimal.ZERO;
+        try (PreparedStatement exemption = connection.prepareStatement(
+                "SELECT 1 FROM sourcecore_economy_tax_exemptions WHERE subject IN (?, '*') AND kind IN (?, '*') LIMIT 1")) {
+            exemption.setString(1, subject.toString());
+            exemption.setString(2, kind);
+            try (ResultSet row = exemption.executeQuery()) {
+                if (row.next()) return BigDecimal.ZERO;
+            }
+        }
+        Map<BigDecimal, TaxBracket> byThreshold = new java.util.TreeMap<>();
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT id,kind,currency,min_amount,rate FROM sourcecore_economy_tax_brackets "
+                        + "WHERE kind=? AND currency IN (?, '*')")) {
+            query.setString(1, kind);
+            query.setString(2, currency);
+            try (ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    BigDecimal minimum = decimal(rows.getString(4));
+                    BigDecimal rate = decimal(rows.getString(5));
+                    if (minimum.signum() < 0 || rate.signum() < 0 || rate.compareTo(BigDecimal.valueOf(100)) > 0) {
+                        throw new IllegalArgumentException("Invalid progressive tax bracket.");
+                    }
+                    TaxBracket bracket = new TaxBracket(rows.getLong(1), rows.getString(2), rows.getString(3), minimum, rate);
+                    TaxBracket existing = byThreshold.get(minimum);
+                    if (existing == null || currency.equals(bracket.currency())) byThreshold.put(minimum, bracket);
+                }
+            }
+        }
+        List<TaxBracket> brackets = new ArrayList<>(byThreshold.values());
+        BigDecimal tax = BigDecimal.ZERO;
+        for (int i = 0; i < brackets.size(); i++) {
+            BigDecimal lower = brackets.get(i).minimum();
+            if (amount.compareTo(lower) <= 0) break;
+            BigDecimal upper = i + 1 < brackets.size() ? brackets.get(i + 1).minimum() : amount;
+            BigDecimal slice = amount.min(upper).subtract(lower);
+            if (slice.signum() > 0) tax = tax.add(slice.multiply(brackets.get(i).ratePercent())
+                    .divide(BigDecimal.valueOf(100), 12, java.math.RoundingMode.HALF_UP));
+        }
+        CurrencyInfo info = plugin.api().economy().currency(currency).orElseThrow();
+        return tax.setScale(info.decimals(), java.math.RoundingMode.HALF_UP);
+    }
+
+    private static String normalizeTaxKind(String kind) {
+        String normalized = kind == null ? "" : kind.trim().toUpperCase(Locale.ROOT);
+        if (!List.of("SALES", "INCOME", "TRANSFER", "WEALTH").contains(normalized)) {
+            throw new IllegalArgumentException("Unknown tax kind.");
+        }
+        return normalized;
     }
 
     public CompletableFuture<List<Project>> projects() {
