@@ -67,12 +67,12 @@ public final class SpawnBackModule extends AbstractModule implements Listener {
         if (location.getWorld() == null) return;
         plugin.database().transaction(connection -> {
             try (PreparedStatement update = connection.prepareStatement(
-                    "INSERT INTO sourcecore_warp_back(player_uuid,world_uuid,x,y,z,yaw,pitch,updated_at) "
+                    "INSERT INTO sourcecore_warp_back(owner,world,x,y,z,yaw,pitch,updated_at) "
                             + "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(player_uuid) DO UPDATE SET "
-                            + "world_uuid=excluded.world_uuid,x=excluded.x,y=excluded.y,z=excluded.z,"
+                            + "world=excluded.world,x=excluded.x,y=excluded.y,z=excluded.z,"
                             + "yaw=excluded.yaw,pitch=excluded.pitch,updated_at=excluded.updated_at")) {
                 update.setString(1, player.toString());
-                update.setString(2, location.getWorld().getUID().toString());
+                update.setString(2, location.getWorld().getName());
                 update.setDouble(3, location.getX());
                 update.setDouble(4, location.getY());
                 update.setDouble(5, location.getZ());
@@ -94,8 +94,8 @@ public final class SpawnBackModule extends AbstractModule implements Listener {
             if (!(sender instanceof Player player)) { sender.sendMessage("Este comando solo puede usarlo un jugador."); return; }
             plugin.database().supply(connection -> {
                 try (PreparedStatement query = connection.prepareStatement(
-                        "SELECT world_uuid,x,y,z,yaw,pitch FROM sourcecore_warps_spawn WHERE world_uuid=?")) {
-                    query.setString(1, player.getWorld().getUID().toString());
+                        "SELECT world,x,y,z,yaw,pitch FROM sourcecore_warp_spawns WHERE spawn_key=?")) {
+                    query.setString(1, "world:" + player.getWorld().getName());
                     try (ResultSet row = query.executeQuery()) {
                         if (!row.next()) return null;
                         return new SavedLocation(row.getString(1), row.getDouble(2), row.getDouble(3),
@@ -124,14 +124,15 @@ public final class SpawnBackModule extends AbstractModule implements Listener {
             Location location = player.getLocation().clone();
             plugin.database().transaction(connection -> {
                 try (PreparedStatement update = connection.prepareStatement(
-                        "INSERT INTO sourcecore_warps_spawn(world_uuid,x,y,z,yaw,pitch,updated_by,updated_at) "
-                                + "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(world_uuid) DO UPDATE SET "
+                        "INSERT INTO sourcecore_warp_spawns(spawn_key,world,x,y,z,yaw,pitch,set_by,updated_at) "
+                                + "VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(spawn_key) DO UPDATE SET "
                                 + "x=excluded.x,y=excluded.y,z=excluded.z,yaw=excluded.yaw,pitch=excluded.pitch,"
-                                + "updated_by=excluded.updated_by,updated_at=excluded.updated_at")) {
-                    update.setString(1, location.getWorld().getUID().toString());
-                    update.setDouble(2, location.getX()); update.setDouble(3, location.getY()); update.setDouble(4, location.getZ());
-                    update.setFloat(5, location.getYaw()); update.setFloat(6, location.getPitch());
-                    update.setString(7, player.getUniqueId().toString()); update.setLong(8, System.currentTimeMillis());
+                                + "set_by=excluded.set_by,updated_at=excluded.updated_at")) {
+                    update.setString(1, "world:" + location.getWorld().getName());
+                    update.setString(2, location.getWorld().getName());
+                    update.setDouble(3, location.getX()); update.setDouble(4, location.getY()); update.setDouble(5, location.getZ());
+                    update.setFloat(6, location.getYaw()); update.setFloat(7, location.getPitch());
+                    update.setString(8, player.getUniqueId().toString()); update.setLong(9, System.currentTimeMillis());
                     update.executeUpdate();
                 }
                 return null;
@@ -146,7 +147,7 @@ public final class SpawnBackModule extends AbstractModule implements Listener {
             if (!(sender instanceof Player player)) { sender.sendMessage("Este comando solo puede usarlo un jugador."); return; }
             plugin.database().supply(connection -> {
                 try (PreparedStatement query = connection.prepareStatement(
-                        "SELECT world_uuid,x,y,z,yaw,pitch FROM sourcecore_warp_back WHERE player_uuid=?")) {
+                        "SELECT world,x,y,z,yaw,pitch FROM sourcecore_warp_back WHERE owner=?")) {
                     query.setString(1, player.getUniqueId().toString());
                     try (ResultSet row = query.executeQuery()) {
                         if (!row.next()) return null;
