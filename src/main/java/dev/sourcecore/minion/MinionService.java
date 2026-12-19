@@ -1277,6 +1277,7 @@ public final class MinionService {
     }
 
     private CompletableFuture<Integer> recoverPending() {
+        long staleBefore = System.currentTimeMillis() - 300_000L;
         return plugin.database().transaction(connection -> {
             List<MinionCycle> pending = new ArrayList<>();
             List<String> invalid = new ArrayList<>();
