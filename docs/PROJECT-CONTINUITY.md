@@ -1055,3 +1055,9 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 
 - Migration 55 adds dedicated indexes for auction manual-review ordering and keyset recovery scans, avoiding full journal-table scans as operation history grows.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Portal-routed warp accounting
+
+- Portal destinations that route through server/player warps now reject paid destinations and any destination with its own cooldown or max-use restriction; those policies cannot be bypassed by entering a portal.
+- Successful routes increment the destination warp's visit statistics; server-warp per-player usage is recorded as well. Player-warp cooldown/max-use columns are checked before allowing the route.
+- No builds/tests/simulations run.
