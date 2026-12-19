@@ -234,7 +234,7 @@ public final class AuctionBidCoordinator {
             try (PreparedStatement update = connection.prepareStatement(
                     "UPDATE sourcecore_economy_auctions SET current_bid=?,bidder=?,bidder_name=?,"
                             + "bid_count=bid_count+1,ends=?,extensions=?,current_escrow_id=? "
-                            + "WHERE id=? AND state='ACTIVE' AND ends>? AND bid_count=? AND current_escrow_id IS ? "
+                            + "WHERE id=? AND state='ACTIVE' AND type='AUCTION' AND ends>? AND bid_count=? AND current_escrow_id IS ? "
                             + "AND current_bid IS ? AND start_price=? AND buy_now IS ? AND currency=?")) {
                 update.setString(1, amount.toPlainString());
                 update.setString(2, bidder.toString());
