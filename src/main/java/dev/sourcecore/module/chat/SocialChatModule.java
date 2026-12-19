@@ -3,6 +3,7 @@ package dev.sourcecore.module.chat;
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.chat.ChatLegacyImporter;
 import dev.sourcecore.chat.ChatAttachmentService;
+import dev.sourcecore.api.event.CosmeticJoinTitleEvent;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
 import dev.sourcecore.core.ServiceRegistry;
@@ -115,7 +116,6 @@ public final class SocialChatModule implements Module, Listener {
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         if (mailAttachments != null) mailAttachments.recover(player);
-        Bukkit.getScheduler().runTaskLater(plugin, () -> showCosmeticJoinTitle(player), 2L);
         UUID owner = player.getUniqueId();
         plugin.database().supply(connection -> {
             try (PreparedStatement query = connection.prepareStatement(
@@ -132,6 +132,19 @@ public final class SocialChatModule implements Module, Listener {
     }
 
     @EventHandler
+    public void onCosmeticJoinTitle(CosmeticJoinTitleEvent event) {
+        Player player = event.player();
+        if (event.title().isBlank() || !player.isOnline()) return;
+        if ("all".equals(event.audience())) {
+            for (Player viewer : Bukkit.getOnlinePlayers()) {
+                viewer.sendTitle(event.title(), event.subtitle(), 10, 60, 10);
+            }
+        } else {
+            player.sendTitle(event.title(), event.subtitle(), 10, 60, 10);
+        }
+    }
+
+    @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         replies.remove(id);
@@ -140,26 +153,7 @@ public final class SocialChatModule implements Module, Listener {
         selectedChannels.remove(id);
     }
 
-    private void showCosmeticJoinTitle(Player player) {
-        if (!player.isOnline() || !plugin.modules().isActive("chat")) return;
-        String main = metadata(player, "sourcecosmetics:jointitle");
-        if (main == null || main.isBlank()) return;
-        String subtitle = metadata(player, "sourcecosmetics:jointitle:subtitle");
-        String audience = metadata(player, "sourcecosmetics:jointitle:audience");
-        if (subtitle == null) subtitle = "";
-        if ("all".equalsIgnoreCase(audience)) {
-            for (Player viewer : Bukkit.getOnlinePlayers()) viewer.sendTitle(main, subtitle, 10, 60, 10);
-        } else {
-            player.sendTitle(main, subtitle, 10, 60, 10);
-        }
-    }
 
-    private String metadata(Player player, String key) {
-        for (org.bukkit.metadata.MetadataValue value : player.getMetadata(key)) {
-            if (value.getOwningPlugin() == plugin) return value.asString();
-        }
-        return null;
-    }
 
     private final class MessageCommand extends SimpleCommand {
         private MessageCommand() { super(plugin, "msg", "sourcecore.chat.private", "tell", "whisper"); }

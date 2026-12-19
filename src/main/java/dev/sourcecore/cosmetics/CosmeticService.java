@@ -2,6 +2,7 @@ package dev.sourcecore.cosmetics;
 
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.api.EconomyAccounts;
+import dev.sourcecore.api.event.CosmeticJoinTitleEvent;
 import dev.sourcecore.api.SourceCoreApi.EconomyOperationResult;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
@@ -90,6 +91,7 @@ public final class CosmeticService implements Listener {
     private volatile int maxTrackedProjectiles = 512;
     private volatile boolean respectSourceGamesSession = true;
     private volatile boolean hideWhenSourceAdminVanished = true;
+    private static final String JOINTITLE_METADATA = "sourcecosmetics:jointitle";
     private static final String JOINTITLE_SUBTITLE_METADATA = "sourcecosmetics:jointitle:subtitle";
     private static final String JOINTITLE_AUDIENCE_METADATA = "sourcecosmetics:jointitle:audience";
     private static final String SOURCE_GAMES_SESSION_METADATA = "sourcegames:active-session";
@@ -131,6 +133,9 @@ public final class CosmeticService implements Listener {
         arrowTrails.clear();
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (appliedGlow.remove(player.getUniqueId()) && player.isGlowing()) player.setGlowing(false);
+            player.removeMetadata(JOINTITLE_METADATA, plugin);
+            player.removeMetadata(JOINTITLE_SUBTITLE_METADATA, plugin);
+            player.removeMetadata(JOINTITLE_AUDIENCE_METADATA, plugin);
         }
         appliedGlow.clear();
         profiles.clear();
@@ -754,6 +759,7 @@ public final class CosmeticService implements Listener {
         if (quit != null && visibleTo(player, quit)) event.setQuitMessage(Platform.legacy(plugin.localization().parse(quit.value(),
                 Placeholder.unparsed("player", player.getName()))));
         appliedGlow.remove(player.getUniqueId());
+        player.removeMetadata(JOINTITLE_METADATA, plugin);
         player.removeMetadata(JOINTITLE_SUBTITLE_METADATA, plugin);
         player.removeMetadata(JOINTITLE_AUDIENCE_METADATA, plugin);
         profiles.remove(player.getUniqueId());
@@ -815,17 +821,25 @@ public final class CosmeticService implements Listener {
     private void publishJoinTitleMetadata(Player player) {
         Item title = equippedItem(player.getUniqueId(), Type.JOINTITLE);
         if (title == null || !visibleTo(player, title)) {
+            player.removeMetadata(JOINTITLE_METADATA, plugin);
             player.removeMetadata(JOINTITLE_SUBTITLE_METADATA, plugin);
             player.removeMetadata(JOINTITLE_AUDIENCE_METADATA, plugin);
             return;
         }
+        Component main = plugin.localization().parse(title.value(), Placeholder.unparsed("player", player.getName()));
+        player.setMetadata(JOINTITLE_METADATA, new FixedMetadataValue(plugin, Platform.legacy(main)));
         if (title.subtitle().isBlank()) player.removeMetadata(JOINTITLE_SUBTITLE_METADATA, plugin);
         else player.setMetadata(JOINTITLE_SUBTITLE_METADATA,
                 new FixedMetadataValue(plugin, Platform.legacy(plugin.localization().parse(title.subtitle(),
                         Placeholder.unparsed("player", player.getName())))));
         String audience = plugin.configs().get("cosmetics.yml").getString("titles.audience", "self");
-        player.setMetadata(JOINTITLE_AUDIENCE_METADATA, new FixedMetadataValue(plugin,
-                "all".equalsIgnoreCase(audience) ? "all" : "self"));
+        String resolvedAudience = "all".equalsIgnoreCase(audience) ? "all" : "self";
+        player.setMetadata(JOINTITLE_AUDIENCE_METADATA, new FixedMetadataValue(plugin, resolvedAudience));
+        Bukkit.getPluginManager().callEvent(new CosmeticJoinTitleEvent(player,
+                Platform.legacy(main), title.subtitle().isBlank() ? ""
+                        : Platform.legacy(plugin.localization().parse(title.subtitle(),
+                                Placeholder.unparsed("player", player.getName()))),
+                resolvedAudience));
     }
 
     private static Type parseType(String raw) {
