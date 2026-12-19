@@ -347,7 +347,9 @@ public final class AnnouncementsModule extends AbstractModule {
 
     private static String safePermission(String raw) {
         String value = raw == null ? "" : raw.trim();
-        if (value.startsWith("!")) value = value.substring(1);
+        boolean negative = value.startsWith("!");
+        if (negative) value = value.substring(1);
+        if (negative && value.isEmpty()) return null;
         if (!value.isEmpty() && !value.matches("[A-Za-z0-9._:-]{1,128}")) return null;
         return raw != null && raw.trim().startsWith("!") ? "!" + value : value;
     }
