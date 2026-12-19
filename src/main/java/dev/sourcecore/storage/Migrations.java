@@ -724,7 +724,14 @@ public final class Migrations {
             new Migration(78, List.of(
                     "ALTER TABLE sourcecore_economy_bazaar_orders ADD COLUMN escrow_id TEXT",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_bazaar_escrow "
-                            + "ON sourcecore_economy_bazaar_orders(escrow_id,state)"))
+                            + "ON sourcecore_economy_bazaar_orders(escrow_id,state)")),
+            new Migration(79, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_games_pending_commands ("
+                            + "operation_id TEXT PRIMARY KEY,owner_uuid TEXT NOT NULL,player_name TEXT NOT NULL,"
+                            + "game_id TEXT NOT NULL,command TEXT NOT NULL,execution_mode TEXT NOT NULL,"
+                            + "state TEXT NOT NULL DEFAULT 'PENDING',created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,last_error TEXT)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_games_pending_commands_owner "
+                            + "ON sourcecore_games_pending_commands(owner_uuid,state,created_at,operation_id)"))
     );
 
     private Migrations() {
