@@ -255,9 +255,10 @@ public final class TraderService {
                     new IllegalArgumentException("You do not have permission to use this offer."));
             if (!offer.enabled()) return CompletableFuture.failedFuture(
                     new IllegalArgumentException("Trader offer is unavailable."));
-            if (offer.command() != null && !offer.command().isBlank()) {
+            String commandTemplate = approvedTraderCommand(offer.command());
+            if (offer.command() != null && !offer.command().isBlank() && commandTemplate == null) {
                 return CompletableFuture.failedFuture(new IllegalStateException(
-                        "This trader offer contains a command payload. It must be migrated to an explicitly approved command policy before it can run."));
+                        "Trader command is not approved. Configure traders.allowed-console-commands first."));
             }
             String costOne = cleanItemKey(offer.costItem());
             String costTwo = cleanItemKey(offer.costItem2());
@@ -337,8 +338,10 @@ public final class TraderService {
                     if (current == null || !current.enabled()) throw new IllegalArgumentException("Trader offer is unavailable.");
                     Trader trader = loadTrader(connection, current.traderId());
                     if (trader == null || !trader.enabled()) throw new IllegalArgumentException("Trader is disabled.");
-                    if (current.command() != null && !current.command().isBlank())
-                        throw new IllegalStateException("Command-bearing trader offer is not approved for execution.");
+                    if (!java.util.Objects.equals(cleanCommandKey(current.command()),
+                            cleanCommandKey(offer.command()))) {
+                        throw new IllegalStateException("Trader offer changed while the transaction was being prepared.");
+                    }
                     int uses = 0;
                     long lastUse = 0L;
                     try (PreparedStatement query = connection.prepareStatement(
@@ -415,12 +418,86 @@ public final class TraderService {
                 transaction.whenComplete((result, failure) -> {
                     if (failure != null || result == null || result.result() == EconomyOperationResult.INSUFFICIENT_FUNDS) {
                         if (!reservations.isEmpty()) custody.refundBatch(reservations);
-                    } else if (!reservations.isEmpty()) {
-                        custody.completeBatch(player, reservations);
+                    } else {
+                        if (!reservations.isEmpty()) custody.completeBatch(player, reservations);
+                        if (result.result() == EconomyOperationResult.APPLIED && commandTemplate != null)
+                            executeApprovedTraderCommand(operationId, offerId, player.getName(), commandTemplate);
                     }
                 });
                 return transaction;
             });
+        });
+    }
+
+    private String approvedTraderCommand(String raw) {
+        String clean = cleanCommandKey(raw);
+        if (clean == null) return null;
+        if (clean.length() > 256 || clean.chars().anyMatch(Character::isISOControl)
+                || clean.indexOf(';') >= 0 || clean.indexOf('\\n') >= 0 || clean.indexOf('\\r') >= 0) {
+            throw new IllegalArgumentException("Trader command contains unsafe characters.");
+        }
+        String command = clean.startsWith("/") ? clean.substring(1) : clean;
+        int split = command.indexOf(' ');
+        String root = (split < 0 ? command : command.substring(0, split)).toLowerCase(Locale.ROOT);
+        List<String> allowed = plugin.configs().get("economy.yml")
+                .getStringList("traders.allowed-console-commands");
+        boolean approved = allowed.stream().filter(java.util.Objects::nonNull)
+                .map(value -> value.trim().toLowerCase(Locale.ROOT))
+                .anyMatch(root::equals);
+        if (!approved) return null;
+        return command;
+    }
+
+    private static String cleanCommandKey(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        return raw.trim();
+    }
+
+    /**
+     * Claim the command side effect before dispatch. A crash between claim and dispatch is
+     * deliberately at-most-once and left in COMMAND_CLAIMED for manual reconciliation.
+     */
+    private void executeApprovedTraderCommand(String operationId, int offerId,
+                                              String playerName, String commandTemplate) {
+        plugin.database().transaction(connection -> {
+            try (PreparedStatement claim = connection.prepareStatement(
+                    "UPDATE sourcecore_economy_trader_receipts SET state='COMMAND_CLAIMED' "
+                            + "WHERE operation_id=? AND state='COMPLETED'")) {
+                claim.setString(1, operationId);
+                return claim.executeUpdate() == 1;
+            }
+        }).thenAccept(claimed -> {
+            if (!claimed) return;
+            String command = commandTemplate.replace("{player}", playerName)
+                    .replace("{offer_id}", Integer.toString(offerId)).trim();
+            if (command.startsWith("/")) command = command.substring(1);
+            final String dispatch = command;
+            plugin.runSync(() -> {
+                boolean success = false;
+                try {
+                    success = org.bukkit.Bukkit.dispatchCommand(org.bukkit.Bukkit.getConsoleSender(), dispatch);
+                } catch (RuntimeException failure) {
+                    plugin.getLogger().warning("Approved trader command failed for offer " + offerId
+                            + ": " + failure.getMessage());
+                }
+                final boolean completed = success;
+                plugin.database().transaction(connection -> {
+                    try (PreparedStatement update = connection.prepareStatement(
+                            "UPDATE sourcecore_economy_trader_receipts SET state=? "
+                                    + "WHERE operation_id=? AND state='COMMAND_CLAIMED'")) {
+                        update.setString(1, completed ? "COMMAND_DONE" : "COMMAND_FAILED");
+                        update.setString(2, operationId);
+                        update.executeUpdate();
+                    }
+                    return null;
+                });
+                if (!success) plugin.getLogger().warning(
+                        "Trader command was claimed but not confirmed. Manual review required: " + operationId);
+            });
+        }).exceptionally(failure -> {
+            plugin.getLogger().warning("Could not claim trader command operation " + operationId
+                    + ": " + failure.getMessage());
+            return null;
         });
     }
 
