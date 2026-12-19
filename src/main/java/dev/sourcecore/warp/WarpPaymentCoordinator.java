@@ -234,10 +234,14 @@ public final class WarpPaymentCoordinator {
         return recovery.whenComplete((ignored, failure) -> recoveryInFlight.set(false));
     }
 
+    private record RecoveryPage(List<Operation> operations, int rowsRead, String lastOperationId) { }
+
     private CompletableFuture<Integer> recoverBatch(int total, String afterOperationId, long staleBefore) {
         return plugin.database().supply(connection -> {
             List<Operation> operations = new ArrayList<>();
             List<String> corruptIds = new ArrayList<>();
+            int rowsRead = 0;
+            String lastOperationId = afterOperationId == null ? "" : afterOperationId;
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT operation_id,owner_uuid,warp_name,escrow_id,amount,currency,beneficiary_account,target_type,state "
                             + "FROM sourcecore_warp_payment_operations WHERE state IN "
@@ -247,7 +251,9 @@ public final class WarpPaymentCoordinator {
                 query.setString(2, afterOperationId == null ? "" : afterOperationId);
                 try (ResultSet rows = query.executeQuery()) {
                     while (rows.next()) {
+                        rowsRead++;
                         String operationId = rows.getString(1);
+                        lastOperationId = operationId;
                         try {
                             operations.add(new Operation(operationId, UUID.fromString(rows.getString(2)),
                                     rows.getString(3), rows.getString(4), new BigDecimal(rows.getString(5)),
@@ -271,8 +277,9 @@ public final class WarpPaymentCoordinator {
                 }
                 if (!corruptIds.isEmpty()) quarantine.executeBatch();
             }
-            return operations;
-        }).thenCompose(operations -> {
+            return new RecoveryPage(List.copyOf(operations), rowsRead, lastOperationId);
+        }).thenCompose(page -> {
+            List<Operation> operations = page.operations();
             CompletableFuture<Integer> batch = CompletableFuture.completedFuture(0);
             for (Operation operation : operations) {
                 batch = batch.thenCompose(count -> recoverOne(operation).handle((done, failure) -> {
@@ -284,9 +291,8 @@ public final class WarpPaymentCoordinator {
                     return count + (Boolean.TRUE.equals(done) ? 1 : 0);
                 }));
             }
-            if (operations.size() < 500) return batch.thenApply(count -> total + count);
-            String nextCursor = operations.get(operations.size() - 1).id();
-            return batch.thenCompose(count -> recoverBatch(total + count, nextCursor, staleBefore));
+            if (page.rowsRead() < 500) return batch.thenApply(count -> total + count);
+            return batch.thenCompose(count -> recoverBatch(total + count, page.lastOperationId(), staleBefore));
         });
     }
 
