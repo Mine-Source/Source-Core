@@ -1182,3 +1182,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - SourceCoreApiImpl resolves Treasury dynamically through ServiceRegistry; calls fail with a clear failed future while Treasury is disabled.
 - Registered the facade as a core-owned service and documented that calculation previews do not replace tax-aware transactional ledger operations.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Public NPC trader resolver API
+
+- Added `SourceCoreApi.TraderIntegrationService` with asynchronous `resolveNpc(npcKey)`.
+- SourceCoreApiImpl dynamically resolves TraderService through the core service registry; unavailable Traders module returns an empty Optional.
+- Registered the facade as a core-owned service and documented provider-neutral integration without Citizens coupling.
