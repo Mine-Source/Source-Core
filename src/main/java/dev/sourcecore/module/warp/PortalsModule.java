@@ -551,7 +551,7 @@ public final class PortalsModule implements Module {
                         BigDecimal destinationCost = new BigDecimal(row.getString(8) == null ? "0" : row.getString(8));
                         if (destinationCost.signum() != 0) return null;
                         String visibility = row.getString(11) == null ? "PUBLIC" : row.getString(11);
-                        if (!"PUBLIC".equalsIgnoreCase(visibility) || row.getInt(12) > 0 || row.getInt(13) > 0) return null;
+                        if (!"PUBLIC".equalsIgnoreCase(visibility) || row.getInt(12) != 0 || row.getInt(13) != 0) return null;
                         return new Destination(row.getString(2), row.getDouble(3), row.getDouble(4), row.getDouble(5),
                                 row.getFloat(6), row.getFloat(7), row.getString(1), row.getString(10));
                     }
