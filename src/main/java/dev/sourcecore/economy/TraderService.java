@@ -82,7 +82,12 @@ public final class TraderService {
 
     public static boolean isMoneyOnly(Offer offer) {
         return offer != null && !hasItemOrCommandPayload(offer)
-                && (offer.costMoney().signum() > 0 || offer.resultMoney().signum() > 0)
+                && offer.costMoney().signum() >= 0 && offer.resultMoney().signum() >= 0
+                && offer.costMoney().compareTo(new BigDecimal("1000000000000")) <= 0
+                && offer.resultMoney().compareTo(new BigDecimal("1000000000000")) <= 0
+                && offer.costMoney().add(offer.resultMoney()).signum() > 0
+                && offer.maxUses() >= 0 && offer.globalStock() >= -1
+                && offer.cooldownSeconds() >= 0 && offer.cooldownSeconds() <= 2_592_000
                 && (offer.costMoney().signum() == 0 || offer.costCurrency() != null && !offer.costCurrency().isBlank())
                 && (offer.resultMoney().signum() == 0 || offer.resultCurrency() != null && !offer.resultCurrency().isBlank());
     }
