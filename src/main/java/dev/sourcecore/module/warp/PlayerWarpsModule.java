@@ -67,6 +67,9 @@ public final class PlayerWarpsModule implements Module {
                 case "delete", "del" -> delete(player, args);
                 case "private", "public" -> visibility(player, args, args[0].equalsIgnoreCase("public"));
                 case "price" -> price(player, args);
+                case "favorite", "fav" -> toggleFavorite(player, args);
+                case "favorites" -> listFavorites(player);
+                case "rate" -> rateWarp(player, args);
                 default -> visit(player, args[0]);
             }
         }
@@ -156,6 +159,152 @@ public final class PlayerWarpsModule implements Module {
                     player.sendMessage(Component.text("Player warp '" + name + "' creado (" + (isPublic ? "público" : "privado") + ").", NamedTextColor.GREEN));
                     if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
                             "playerwarp.create", key, "SUCCESS", "public=" + isPublic);
+                }
+            }));
+        }
+
+        private void toggleFavorite(Player player, String[] args) {
+            if (args.length != 2) {
+                player.sendMessage(Component.text("Uso: /pwarp favorite <nombre>", NamedTextColor.YELLOW));
+                return;
+            }
+            String key = normalize(args[1]);
+            plugin.database().transaction(connection -> {
+                String id;
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT id FROM sourcecore_warp_player_warps WHERE name_key=? AND is_public=1 AND active=1 AND suspended=0")) {
+                    query.setString(1, key);
+                    try (ResultSet row = query.executeQuery()) {
+                        if (!row.next()) return null;
+                        id = row.getString(1);
+                    }
+                }
+                boolean exists;
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT 1 FROM sourcecore_warp_player_favorites WHERE player_uuid=? AND warp_id=?")) {
+                    query.setString(1, player.getUniqueId().toString());
+                    query.setString(2, id);
+                    try (ResultSet row = query.executeQuery()) { exists = row.next(); }
+                }
+                if (exists) {
+                    try (PreparedStatement delete = connection.prepareStatement(
+                            "DELETE FROM sourcecore_warp_player_favorites WHERE player_uuid=? AND warp_id=?")) {
+                        delete.setString(1, player.getUniqueId().toString());
+                        delete.setString(2, id);
+                        delete.executeUpdate();
+                    }
+                    try (PreparedStatement update = connection.prepareStatement(
+                            "UPDATE sourcecore_warp_player_warps SET favorites=MAX(0,favorites-1) WHERE id=?")) {
+                        update.setString(1, id); update.executeUpdate();
+                    }
+                    return false;
+                }
+                try (PreparedStatement insert = connection.prepareStatement(
+                        "INSERT INTO sourcecore_warp_player_favorites(player_uuid,warp_id,created_at) VALUES(?,?,?)")) {
+                    insert.setString(1, player.getUniqueId().toString());
+                    insert.setString(2, id);
+                    insert.setLong(3, System.currentTimeMillis());
+                    insert.executeUpdate();
+                }
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE sourcecore_warp_player_warps SET favorites=favorites+1 WHERE id=?")) {
+                    update.setString(1, id); update.executeUpdate();
+                }
+                return true;
+            }).whenComplete((added, failure) -> plugin.runSync(() -> {
+                if (failure != null) player.sendMessage(Component.text("No se pudo actualizar el favorito.", NamedTextColor.RED));
+                else if (added == null) player.sendMessage(Component.text("Ese warp no está disponible para favoritos.", NamedTextColor.RED));
+                else {
+                    player.sendMessage(Component.text(Boolean.TRUE.equals(added)
+                            ? "Player warp añadido a favoritos." : "Player warp eliminado de favoritos.", NamedTextColor.GREEN));
+                    if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                            "playerwarp.favorite", key, "SUCCESS", Boolean.TRUE.equals(added) ? "added" : "removed");
+                }
+            }));
+        }
+
+        private void listFavorites(Player player) {
+            plugin.database().supply(connection -> {
+                List<String> names = new ArrayList<>();
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT w.name,w.owner_name,w.visits,COALESCE(w.rating_sum*1.0/NULLIF(w.rating_count,0),0) "
+                                + "FROM sourcecore_warp_player_favorites f JOIN sourcecore_warp_player_warps w ON w.id=f.warp_id "
+                                + "WHERE f.player_uuid=? AND w.is_public=1 AND w.active=1 AND w.suspended=0 "
+                                + "ORDER BY f.created_at DESC LIMIT 100")) {
+                    query.setString(1, player.getUniqueId().toString());
+                    try (ResultSet rows = query.executeQuery()) {
+                        while (rows.next()) names.add(rows.getString(1) + " — " + rows.getString(2)
+                                + " (visitas: " + rows.getLong(3) + ", valoración: "
+                                + String.format(Locale.ROOT, "%.1f", rows.getDouble(4)) + "/5)");
+                    }
+                }
+                return List.copyOf(names);
+            }).whenComplete((names, failure) -> plugin.runSync(() -> {
+                if (failure != null) player.sendMessage(Component.text("No se pudieron cargar tus favoritos.", NamedTextColor.RED));
+                else if (names.isEmpty()) player.sendMessage(Component.text("Todavía no tienes player warps favoritos.", NamedTextColor.GRAY));
+                else {
+                    player.sendMessage(Component.text("Tus player warps favoritos:", NamedTextColor.GOLD));
+                    names.forEach(name -> player.sendMessage(Component.text(name, NamedTextColor.YELLOW)));
+                }
+            }));
+        }
+
+        private void rateWarp(Player player, String[] args) {
+            if (args.length != 3) {
+                player.sendMessage(Component.text("Uso: /pwarp rate <nombre> <1-5>", NamedTextColor.YELLOW));
+                return;
+            }
+            int stars;
+            try { stars = Integer.parseInt(args[2]); }
+            catch (NumberFormatException invalid) { stars = 0; }
+            if (stars < 1 || stars > 5) {
+                player.sendMessage(Component.text("La valoración debe estar entre 1 y 5 estrellas.", NamedTextColor.RED));
+                return;
+            }
+            final int rating = stars;
+            String key = normalize(args[1]);
+            plugin.database().transaction(connection -> {
+                String id, owner;
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT id,owner_uuid FROM sourcecore_warp_player_warps "
+                                + "WHERE name_key=? AND is_public=1 AND active=1 AND suspended=0")) {
+                    query.setString(1, key);
+                    try (ResultSet row = query.executeQuery()) {
+                        if (!row.next()) return 0;
+                        id = row.getString(1); owner = row.getString(2);
+                    }
+                }
+                if (player.getUniqueId().toString().equals(owner)) return -1;
+                Integer previous = null;
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT stars FROM sourcecore_warp_player_ratings WHERE warp_id=? AND player_uuid=?")) {
+                    query.setString(1, id); query.setString(2, player.getUniqueId().toString());
+                    try (ResultSet row = query.executeQuery()) { if (row.next()) previous = row.getInt(1); }
+                }
+                try (PreparedStatement upsert = connection.prepareStatement(
+                        "INSERT INTO sourcecore_warp_player_ratings(warp_id,player_uuid,stars,created_at) VALUES(?,?,?,?) "
+                                + "ON CONFLICT(warp_id,player_uuid) DO UPDATE SET stars=excluded.stars,created_at=excluded.created_at")) {
+                    upsert.setString(1, id); upsert.setString(2, player.getUniqueId().toString());
+                    upsert.setInt(3, rating); upsert.setLong(4, System.currentTimeMillis());
+                    upsert.executeUpdate();
+                }
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE sourcecore_warp_player_warps SET rating_sum=MAX(0,rating_sum+?),"
+                                + "rating_count=MAX(0,rating_count+?) WHERE id=?")) {
+                    update.setInt(1, rating - (previous == null ? 0 : previous));
+                    update.setInt(2, previous == null ? 1 : 0);
+                    update.setString(3, id);
+                    update.executeUpdate();
+                }
+                return 1;
+            }).whenComplete((result, failure) -> plugin.runSync(() -> {
+                if (failure != null) player.sendMessage(Component.text("No se pudo guardar tu valoración.", NamedTextColor.RED));
+                else if (result == -1) player.sendMessage(Component.text("No puedes valorar tu propio player warp.", NamedTextColor.RED));
+                else if (result == 0) player.sendMessage(Component.text("Ese player warp no está disponible para valorar.", NamedTextColor.RED));
+                else {
+                    player.sendMessage(Component.text("Valoración guardada: " + rating + "/5.", NamedTextColor.GREEN));
+                    if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                            "playerwarp.rate", key, "SUCCESS", "stars=" + rating);
                 }
             }));
         }
@@ -509,7 +658,7 @@ public final class PlayerWarpsModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return List.of("set", "delete", "private", "public", "price", "list").stream()
+            if (args.length == 1) return List.of("set", "delete", "private", "public", "price", "favorite", "favorites", "rate", "list").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
             return List.of();
         }
