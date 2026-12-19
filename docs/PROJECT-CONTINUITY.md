@@ -1299,3 +1299,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Item attachments and unfinished attachment transactions are not imported because the core mailbox does not yet implement the legacy attachment claim protocol. Those rows remain intact in the original mail.yml and are counted in a warning.
 - Mail migration has its own fingerprint marker in sourcecore_chat_imports and refuses name-derived identities, malformed/oversized files and source changes after import.
 - No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-19 — SourceAdmin history migration
+
+- Migration 69 adds sourcecore_admin_imports and edited_at/edited_by columns to sourcecore_player_notes.
+- AdminLegacyImporter is invoked during SourceCore bootstrap. It reads SourceAdmin/sourceadmin.db read-only and imports punishments, player notes (including edit metadata) and audit_logs.
+- Import uses one SQLite read snapshot, row caps, UUID validation, stable legacy IDs, and a logical SHA-256 fingerprint. SourceCore writes and import marker are atomic; source DB/WAL are not modified. Source changes after initial import require manual reconciliation.
+- Remaining SourceAdmin migration domains: reports/comments, HelpOP tickets/messages, suggestions/votes/comments, preferences and inventory snapshots/staff state. No builds/tests/simulations run.
