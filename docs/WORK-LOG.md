@@ -1076,3 +1076,13 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Insufficient treasury funds or budget allocation defers the next attempt for one hour with a stored error; corrupt subsidy rows are disabled and preserved for manual repair. Per-row failures do not stop the rest of the batch.
 - TreasuryModule runs the scheduler asynchronously once per minute with overlap protection and provides GUI/commands to create, list, pause and resume subsidies.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Event-driven Treasury rewards
+
+- Added migration 61 indexes for reward trigger and per-player cooldown lookups.
+- TreasuryService now supports reward definitions for JOIN, BLOCK_BREAK and MOB_KILL with wildcard or exact trigger keys, currency precision validation, amount bounds, cooldowns and enable/disable controls.
+- Player join, block break and mob kill events feed the reward engine. Each payout is a treasury-to-player ledger transfer and the cooldown update commits in the same SQLite transaction.
+- Trigger definitions are loaded into an immutable cache; gameplay events do not scan reward tables. The cache refreshes asynchronously and is awaited when stale. Concurrent duplicate events for the same reward/player are suppressed.
+- Rewards with insufficient treasury funds do not consume cooldown. Unknown-currency and corrupt rows are excluded from the cache; successful payouts are audited.
+- Added reward listing/toggle GUI and staff commands to create, list, enable and disable reward definitions.
+- No builds/tests/simulations run.
