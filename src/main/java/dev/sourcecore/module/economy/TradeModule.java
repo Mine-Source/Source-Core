@@ -46,7 +46,6 @@ public final class TradeModule implements Module, Listener {
     @Override
     public void disable() {
         if (expiryTask != null) { expiryTask.cancel(); expiryTask = null; }
-        Bukkit.getPluginManager().disablePlugin(plugin); // no-op guard is intentionally not used for listener cleanup
         org.bukkit.event.HandlerList.unregisterAll(this);
         if (registration != null) { registration.close(); registration = null; }
         if (service != null) service.shutdown();

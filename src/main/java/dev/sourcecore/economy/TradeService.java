@@ -48,6 +48,7 @@ public final class TradeService {
 
     private static final class Session {
         private final String id = UUID.randomUUID().toString();
+        private final long createdAt = System.currentTimeMillis();
         private final Player a;
         private final Player b;
         private final Offer offerA;
@@ -158,7 +159,7 @@ public final class TradeService {
             return;
         }
         int current = offer.item == null ? 0 : offer.item.getAmount();
-        if (current + amount > 127) {
+        if (current + amount > 127 || count(player, hand) < current + amount) {
             send(player, "El límite por objeto es 127.");
             return;
         }
@@ -277,12 +278,20 @@ public final class TradeService {
         if (session != null) cancel(session, "Intercambio cancelado porque un participante se desconectó.");
     }
 
+    public void shutdown() {
+        for (Session session : new java.util.HashSet<>(sessions.values())) {
+            cancel(session, "SourceCore se está apagando; el intercambio fue cancelado.");
+        }
+        requests.clear();
+        sessions.clear();
+    }
+
     public void expire() {
         long timeout = Math.max(30L, Math.min(3600L,
                 plugin.configs().get("economy.yml").getLong("trade.session-timeout-seconds", 300L))) * 1000L;
         long now = System.currentTimeMillis();
         for (Session session : new java.util.HashSet<>(sessions.values())) {
-            if (now - session.createdAt() >= timeout) cancel(session, "El intercambio expiró.");
+            if (now - session.createdAt >= timeout) cancel(session, "El intercambio expiró.");
         }
     }
 
@@ -307,10 +316,6 @@ public final class TradeService {
             if (session.offerB.item != null) {
                 if (count(session.b, session.offerB.item) < session.offerB.item.getAmount())
                     throw new IllegalStateException("El segundo jugador ya no tiene los objetos ofrecidos.");
-                if (opA != null) {
-                    custody.complete(session.a, opA).join();
-                    opA = null;
-                }
                 opB = custody.prepareRemoval(session.b, session.offerB.item, session.offerB.item.getAmount(), "trade-offer");
             }
             if (opA != null && opB != null) throw new IllegalStateException("Unexpected dual item reservation state.");
@@ -324,14 +329,6 @@ public final class TradeService {
         }
         final ItemOperation itemFromA = opA;
         final ItemOperation itemFromB = opB;
-        if (itemFromA != null && itemFromB != null) {
-            custody.refund(itemFromA);
-            custody.refund(itemFromB);
-            close(session);
-            send(session.a, "No se pudieron asegurar ambos inventarios; el intercambio se canceló.");
-            send(session.b, "No se pudieron asegurar ambos inventarios; el intercambio se canceló.");
-            return;
-        }
         UUID idA = session.a.getUniqueId();
         UUID idB = session.b.getUniqueId();
         Offer a = session.offerA, b = session.offerB;
@@ -507,10 +504,11 @@ public final class TradeService {
                         "Ofertas bloqueadas", NamedTextColor.GOLD))
                         .lore(List.of(Component.text("Espera y revisa ambas ofertas.", NamedTextColor.GRAY))).build());
                 boolean ready = System.currentTimeMillis() - session.lockedAt >= confirmDelayMillis();
-                set(41, ItemBuilder.of(session.confirmedA == sideA || session.confirmedB && !sideA
-                                ? Material.LIME_CONCRETE : ready ? Material.EMERALD_BLOCK : Material.ORANGE_CONCRETE)
-                        .name(Component.text(ready ? "Confirmar intercambio" : "Espera para confirmar",
-                                ready ? NamedTextColor.GREEN : NamedTextColor.GOLD))
+                boolean confirmed = sideA ? session.confirmedA : session.confirmedB;
+                set(41, ItemBuilder.of(confirmed ? Material.LIME_CONCRETE
+                                : ready ? Material.EMERALD_BLOCK : Material.ORANGE_CONCRETE)
+                        .name(Component.text(confirmed ? "Ya confirmaste" : ready ? "Confirmar intercambio" : "Espera para confirmar",
+                                confirmed || ready ? NamedTextColor.GREEN : NamedTextColor.GOLD))
                         .build(), click -> confirm(viewer));
             } else {
                 boolean accepted = sideA ? session.acceptedA : session.acceptedB;
