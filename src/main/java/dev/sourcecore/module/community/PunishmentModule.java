@@ -143,7 +143,7 @@ public final class PunishmentModule implements Module, Listener {
                     "SELECT id,target_uuid,target_name,type,reason,created_at,expires_at,active "
                             + "FROM sourcecore_punishments WHERE target_uuid=? AND active=1 "
                             + "AND type IN ('BAN','TEMPBAN','MUTE','TEMPMUTE') "
-                            + "ORDER BY created_at DESC LIMIT 100")) {
+                            + "ORDER BY CASE WHEN type IN ('BAN','TEMPBAN') THEN 0 ELSE 1 END,created_at DESC LIMIT 100")) {
                 query.setString(1, id.toString());
                 try (ResultSet result = query.executeQuery()) {
                     while (result.next()) {
