@@ -43,6 +43,15 @@ permissions:
   sourcecore.admin.punishments:
     description: Aplicar, consultar y revocar sanciones de moderación
     default: op
+  sourcecore.staffmode.use:
+    description: Activar o desactivar el modo staff
+    default: op
+  sourcecore.staffmode.see:
+    description: Ver a los miembros del staff en modo invisible
+    default: op
+  sourcecore.staffmode.admin:
+    description: Recuperar respaldos de inventario de staff
+    default: op
   sourcecore.maintenance:
     description: Activar y gestionar el modo mantenimiento
     default: op
@@ -255,6 +264,9 @@ permissions:
       sourcecore.economy.vault.admin: true
       sourcecore.admin.permissions: true
       sourcecore.admin.punishments: true
+      sourcecore.staffmode.use: true
+      sourcecore.staffmode.see: true
+      sourcecore.staffmode.admin: true
       sourcecore.economy.auction.admin: true
       sourcecore.warp.portal.admin: true
       sourcecore.warp.payment.admin: true
