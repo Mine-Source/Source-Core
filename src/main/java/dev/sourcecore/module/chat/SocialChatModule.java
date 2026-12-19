@@ -46,6 +46,7 @@ public final class SocialChatModule implements Module, Listener {
         // Queue the read-only legacy import before registering commands so subsequent
         // ignore-list reads/writes are serialized after it by the shared SQLite executor.
         ChatLegacyImporter.importIfPresent(plugin);
+        ChatLegacyImporter.importMailIfPresent(plugin);
         plugin.commands().register(id(), new MessageCommand(), new ReplyCommand(),
                 new IgnoreCommand(), new StaffChatCommand(), new MailCommand(),
                 new ChannelCommand(), new ChannelMessageCommand());
