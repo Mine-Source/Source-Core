@@ -10,22 +10,28 @@ import dev.sourcecore.gui.ItemBuilder;
 import dev.sourcecore.gui.Menu;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Treasury overview, player deposits, admin budgets and audited payouts. */
 public final class TreasuryModule implements Module {
     private final SourceCorePlugin plugin;
     private TreasuryService service;
     private ServiceRegistry.RegistrationHandle registration;
+    private BukkitTask subsidyTask;
+    private final AtomicBoolean subsidyRunInFlight = new AtomicBoolean();
+    private volatile boolean active;
 
     public TreasuryModule(SourceCorePlugin plugin) {
         this.plugin = plugin;
@@ -36,13 +42,31 @@ public final class TreasuryModule implements Module {
 
     @Override
     public void enable() {
+        active = true;
         service = new TreasuryService(plugin, plugin.api().economyLedger());
         registration = plugin.services().register(TreasuryService.class, service, id());
         plugin.commands().register(id(), new TreasuryCommand());
+        subsidyTask = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, () -> {
+            TreasuryService current = service;
+            if (!active || current == null || !subsidyRunInFlight.compareAndSet(false, true)) return;
+            current.processDueSubsidies().whenComplete((count, failure) -> {
+                subsidyRunInFlight.set(false);
+                if (!active) return;
+                if (failure != null) plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                        "Treasury recurring subsidy scheduler failed.", failure);
+                else if (count != null && count > 0) plugin.getLogger().info(
+                        "Treasury recurring subsidies processed: " + count);
+            });
+        }, 20L * 60L, 20L * 60L);
     }
 
     @Override
     public void disable() {
+        active = false;
+        if (subsidyTask != null) {
+            subsidyTask.cancel();
+            subsidyTask = null;
+        }
         if (registration != null) {
             registration.close();
             registration = null;
@@ -172,6 +196,77 @@ public final class TreasuryModule implements Module {
                         }));
                 return;
             }
+            if (args[0].equalsIgnoreCase("subsidies")) {
+                if (!sender.hasPermission("sourcecore.economy.treasury.admin")) {
+                    sender.sendMessage(Component.text("No tienes permiso.", NamedTextColor.RED));
+                    return;
+                }
+                service.subsidies().whenComplete((subsidies, failure) -> plugin.runSync(() -> {
+                    if (failure != null) error(sender, failure);
+                    else if (subsidies.isEmpty()) sender.sendMessage(Component.text("No hay subsidios recurrentes.", NamedTextColor.GRAY));
+                    else subsidies.forEach(subsidy -> sender.sendMessage(Component.text(
+                            "#" + subsidy.id() + " " + subsidy.name() + " | " + subsidy.targetType() + ":"
+                                    + subsidy.targetId() + " | " + subsidy.amount() + " " + subsidy.currency()
+                                    + " cada " + subsidy.intervalMinutes() + "m | " + (subsidy.active() ? "ACTIVO" : "PAUSADO")
+                                    + " | budget=" + subsidy.budgetId()
+                                    + (subsidy.lastError() == null ? "" : " | " + subsidy.lastError()),
+                            NamedTextColor.YELLOW)));
+                }));
+                return;
+            }
+            if (args[0].equalsIgnoreCase("subsidy") && args.length >= 3) {
+                if (!sender.hasPermission("sourcecore.economy.treasury.admin")) {
+                    sender.sendMessage(Component.text("No tienes permiso.", NamedTextColor.RED));
+                    return;
+                }
+                if (args[1].equalsIgnoreCase("create") && (args.length == 9 || args.length == 10)) {
+                    BigDecimal amount;
+                    int interval;
+                    long budgetId = 0;
+                    try {
+                        amount = new BigDecimal(args[7]);
+                        interval = Integer.parseInt(args[8]);
+                        if (args.length == 10) budgetId = Long.parseLong(args[9]);
+                    } catch (NumberFormatException invalid) {
+                        sender.sendMessage(Component.text("Cantidad, intervalo o presupuesto inválido.", NamedTextColor.RED));
+                        return;
+                    }
+                    service.createSubsidy(args[3], args[4], args[5], args[6].toLowerCase(java.util.Locale.ROOT),
+                            amount, interval, budgetId).whenComplete((subsidy, failure) -> plugin.runSync(() -> {
+                        if (failure != null) error(sender, failure);
+                        else {
+                            sender.sendMessage(Component.text("Subsidio creado #" + subsidy.id(), NamedTextColor.GREEN));
+                            if (plugin.audit() != null) plugin.audit().record(sender instanceof Player p ? p.getUniqueId() : null,
+                                    sender.getName(), "treasury.subsidy.create", Long.toString(subsidy.id()),
+                                    "SUCCESS", subsidy.name() + " " + subsidy.amount() + " " + subsidy.currency());
+                        }
+                    }));
+                    return;
+                }
+                if ((args[1].equalsIgnoreCase("enable") || args[1].equalsIgnoreCase("disable")) && args.length == 3) {
+                    long id;
+                    try { id = Long.parseLong(args[2]); }
+                    catch (NumberFormatException invalid) {
+                        sender.sendMessage(Component.text("ID de subsidio inválido.", NamedTextColor.RED));
+                        return;
+                    }
+                    boolean enabled = args[1].equalsIgnoreCase("enable");
+                    service.setSubsidyActive(id, enabled).whenComplete((changed, failure) -> plugin.runSync(() -> {
+                        if (failure != null) error(sender, failure);
+                        else if (!changed) sender.sendMessage(Component.text("Subsidio no encontrado.", NamedTextColor.RED));
+                        else {
+                            sender.sendMessage(Component.text(enabled ? "Subsidio activado." : "Subsidio pausado.", NamedTextColor.GREEN));
+                            if (plugin.audit() != null) plugin.audit().record(sender instanceof Player p ? p.getUniqueId() : null,
+                                    sender.getName(), enabled ? "treasury.subsidy.enable" : "treasury.subsidy.disable",
+                                    Long.toString(id), "SUCCESS", "changed");
+                        }
+                    }));
+                    return;
+                }
+                sender.sendMessage(Component.text("Uso: /treasury subsidy create <nombre> <PLAYER|COMPANY> <targetId> <moneda> <cantidad> <intervalMin> [budgetId] | enable/disable <id>",
+                        NamedTextColor.YELLOW));
+                return;
+            }
             if (args[0].equalsIgnoreCase("budgets")) {
                 if (!sender.hasPermission("sourcecore.economy.treasury.admin")) {
                     sender.sendMessage(Component.text("No tienes permiso.", NamedTextColor.RED));
@@ -274,7 +369,7 @@ public final class TreasuryModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("balance", "deposit", "budgets", "budget", "payout", "collected"));
+            if (args.length == 1) return filter(args[0], List.of("balance", "deposit", "budgets", "budget", "payout", "collected", "subsidies", "subsidy"));
             if (args.length == 2 && args[0].equalsIgnoreCase("collected")) {
                 return filter(args[1], plugin.api().economy().currencies().stream().map(info -> info.id()).toList());
             }
