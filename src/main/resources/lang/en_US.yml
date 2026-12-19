@@ -1718,6 +1718,19 @@ gui:
       name: "<green>Add member"
       lore:
         - "<gray>Enter a player name."
+  permissions:
+    groups-title: "<dark_aqua>SourceCore - Groups"
+    create-group: "<green>Create group"
+    create-group-lore: "<gray>Create a new LuckPerms rank"
+    group-help: "<gray>Click to manage permissions"
+    group-title: "<dark_aqua>Permissions - <group>"
+    allowed: "<gray>Value: <green>allowed"
+    denied: "<gray>Value: <red>denied"
+    remove-node: "<yellow>Left-click: remove node"
+    toggle-node: "<yellow>Right-click: toggle value"
+    add-permission: "<green>Add permission"
+    add-permission-lore: "<gray>Enter a permission node"
+    group-label: "<aqua>Group: <group>"
 guide:
   open-hint: "<yellow>Click to open"
   page:
