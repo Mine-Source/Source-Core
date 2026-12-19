@@ -745,10 +745,18 @@ public final class PlayerWarpsModule implements Module {
                 return;
             }
             String sort = args.length == 0 ? "popular" : args[0].toLowerCase(Locale.ROOT);
-            if (args.length > 1 || !Set.of("popular", "rated", "new").contains(sort)) {
-                sender.sendMessage(Component.text("Uso: /pwarps [popular|rated|new]", NamedTextColor.YELLOW));
+            String categoryFilter = null;
+            if ("category".equals(sort) && args.length == 2) {
+                categoryFilter = normalize(args[1]);
+                if (!categoryFilter.matches("[a-z0-9_-]{1,24}")) {
+                    sender.sendMessage(Component.text("Categoría inválida.", NamedTextColor.RED));
+                    return;
+                }
+            } else if (args.length > 1 || !Set.of("popular", "rated", "new").contains(sort)) {
+                sender.sendMessage(Component.text("Uso: /pwarps [popular|rated|new] | /pwarps category <categoría>", NamedTextColor.YELLOW));
                 return;
             }
+            final String selectedCategory = categoryFilter;
             String order = switch (sort) {
                 case "rated" -> "rating DESC, w.rating_count DESC, w.visits DESC";
                 case "new" -> "w.created_at DESC, w.name_key ASC";
@@ -759,13 +767,16 @@ public final class PlayerWarpsModule implements Module {
                 String sql = "SELECT w.name,w.owner_name,w.visits,w.favorites,"
                         + "COALESCE(w.rating_sum*1.0/NULLIF(w.rating_count,0),0) AS rating,w.rating_count "
                         + "FROM sourcecore_warp_player_warps w WHERE w.is_public=1 AND w.active=1 AND w.suspended=0 "
+                        + (selectedCategory == null ? "" : "AND lower(w.category)=? ")
                         + "ORDER BY " + order + " LIMIT 100";
-                try (PreparedStatement query = connection.prepareStatement(sql);
-                     ResultSet rows = query.executeQuery()) {
-                    while (rows.next()) names.add(rows.getString(1) + " — " + rows.getString(2)
-                            + " (visitas: " + rows.getLong(3) + ", favoritos: " + rows.getInt(4)
-                            + ", valoración: " + String.format(Locale.ROOT, "%.1f", rows.getDouble(5))
-                            + "/5 en " + rows.getInt(6) + " votos)");
+                try (PreparedStatement query = connection.prepareStatement(sql)) {
+                    if (selectedCategory != null) query.setString(1, selectedCategory);
+                    try (ResultSet rows = query.executeQuery()) {
+                        while (rows.next()) names.add(rows.getString(1) + " — " + rows.getString(2)
+                                + " (visitas: " + rows.getLong(3) + ", favoritos: " + rows.getInt(4)
+                                + ", valoración: " + String.format(Locale.ROOT, "%.1f", rows.getDouble(5))
+                                + "/5 en " + rows.getInt(6) + " votos)");
+                    }
                 }
                 return List.copyOf(names);
             }).whenComplete((names, failure) -> plugin.runSync(() -> {
@@ -780,7 +791,7 @@ public final class PlayerWarpsModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return List.of("gui", "popular", "rated", "new").stream()
+            if (args.length == 1) return List.of("gui", "popular", "rated", "new", "category").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
             return List.of();
         }
