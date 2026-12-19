@@ -129,6 +129,7 @@ public final class ChatLegacyImporter {
             return CompletableFuture.failedFuture(failure);
         }
 
+        if (ignores.isEmpty()) return CompletableFuture.completedFuture(0);
         return plugin.database().transaction(connection -> {
             try (PreparedStatement check = connection.prepareStatement(
                     "SELECT fingerprint FROM sourcecore_chat_imports WHERE source_key=?")) {
@@ -258,6 +259,11 @@ public final class ChatLegacyImporter {
             return CompletableFuture.failedFuture(failure);
         }
         final int skipped = skippedAttachments;
+        if (messages.isEmpty()) {
+            if (skipped > 0) plugin.getLogger().warning(skipped
+                    + " SourceChat mail records with item attachments or incomplete attachment transactions remain only in legacy mail.yml.");
+            return CompletableFuture.completedFuture(0);
+        }
         return plugin.database().transaction(connection -> {
             try (PreparedStatement check = connection.prepareStatement(
                     "SELECT fingerprint FROM sourcecore_chat_imports WHERE source_key=?")) {
