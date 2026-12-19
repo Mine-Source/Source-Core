@@ -40,11 +40,15 @@ public final class EconomySinksService {
         long intervalMillis = interval * 60_000L;
         long bucket = System.currentTimeMillis() / intervalMillis;
         BigDecimal fraction = BigDecimal.valueOf(interval).divide(BigDecimal.valueOf(1_440), 8, RoundingMode.DOWN);
-        BigDecimal shopPerDay = decimal(config.getString("sinks.shop-upkeep-per-day", "0"));
-        BigDecimal companyPerDay = decimal(config.getString("sinks.company-upkeep-per-day", "0"));
+        BigDecimal maximumDailyFee = new BigDecimal("1000000000000");
+        BigDecimal shopPerDay = decimal(config.getString("sinks.shop-upkeep-per-day", "0"))
+                .max(BigDecimal.ZERO).min(maximumDailyFee);
+        BigDecimal companyPerDay = decimal(config.getString("sinks.company-upkeep-per-day", "0"))
+                .max(BigDecimal.ZERO).min(maximumDailyFee);
         BigDecimal inactivityPercent = decimal(config.getString("sinks.inactivity.percent-per-day", "0"))
                 .max(BigDecimal.ZERO).min(BigDecimal.valueOf(100));
-        BigDecimal exemptBelow = decimal(config.getString("sinks.inactivity.exempt-below", "0"));
+        BigDecimal exemptBelow = decimal(config.getString("sinks.inactivity.exempt-below", "0"))
+                .max(BigDecimal.ZERO).min(maximumDailyFee);
         int inactiveDays = bounded(config.getInt("sinks.inactivity.after-days", 30), 1, 3_650);
         int maxInactive = bounded(config.getInt("sinks.inactivity.max-accounts-per-pass", 500), 1, 5_000);
         boolean burn = "BURN".equalsIgnoreCase(config.getString("sinks.destination", "TREASURY"));
