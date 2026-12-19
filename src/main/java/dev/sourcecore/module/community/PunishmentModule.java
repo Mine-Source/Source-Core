@@ -1,0 +1,448 @@
+package dev.sourcecore.module.community;
+
+import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.command.SimpleCommand;
+import dev.sourcecore.core.Module;
+import dev.sourcecore.storage.PlayerData;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.logging.Level;
+
+/**
+ * Persistent native moderation records. Ban and mute enforcement is UUID-based and survives
+ * reconnects/restarts; temporary punishments expire from their persisted timestamp.
+ */
+public final class PunishmentModule implements Module, Listener {
+    private static final int MAX_REASON = 300;
+    private static final int HISTORY_LIMIT = 20;
+    private static final long MAX_DURATION_MILLIS = Duration.ofDays(365).toMillis();
+
+    private record Punishment(String id, UUID target, String targetName, String type,
+                              String reason, long createdAt, Long expiresAt, boolean active) { }
+
+    private final SourceCorePlugin plugin;
+    private final ConcurrentHashMap<UUID, Punishment> activeMutes = new ConcurrentHashMap<>();
+    private final AtomicBoolean expirySweepInFlight = new AtomicBoolean();
+    private BukkitTask expiryTask;
+
+    public PunishmentModule(SourceCorePlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    @Override public String id() { return "punishments"; }
+    @Override public Set<String> dependencies() { return Set.of(); }
+
+    @Override
+    public void enable() {
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+        plugin.commands().register(id(), new PunishCommand());
+        expiryTask = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, this::expireStale, 20L * 60L, 20L * 60L);
+        for (Player player : Bukkit.getOnlinePlayers()) loadPlayer(player);
+    }
+
+    @Override
+    public void disable() {
+        if (expiryTask != null) {
+            expiryTask.cancel();
+            expiryTask = null;
+        }
+        HandlerList.unregisterAll(this);
+        plugin.commands().unregisterAll(id());
+        activeMutes.clear();
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent event) {
+        loadPlayer(event.getPlayer());
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        activeMutes.remove(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onChat(AsyncPlayerChatEvent event) {
+        Punishment mute = activeMutes.get(event.getPlayer().getUniqueId());
+        if (mute == null) return;
+        if (mute.expiresAt() != null && mute.expiresAt() <= System.currentTimeMillis()) {
+            activeMutes.remove(event.getPlayer().getUniqueId(), mute);
+            deactivate(mute.id(), null, "temporary punishment expired");
+            return;
+        }
+        event.setCancelled(true);
+        plugin.runSync(() -> {
+            if (event.getPlayer().isOnline()) {
+                event.getPlayer().sendMessage(Component.text("No puedes hablar mientras estés silenciado. Motivo: "
+                        + mute.reason(), NamedTextColor.RED));
+            }
+        });
+    }
+
+    private void loadPlayer(Player player) {
+        UUID id = player.getUniqueId();
+        plugin.database().supply(connection -> {
+            List<Punishment> rows = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id,target_uuid,target_name,type,reason,created_at,expires_at,active "
+                            + "FROM sourcecore_punishments WHERE target_uuid=? AND active=1 "
+                            + "AND type IN ('BAN','TEMPBAN','MUTE','TEMPMUTE') "
+                            + "ORDER BY created_at DESC LIMIT 100")) {
+                query.setString(1, id.toString());
+                try (ResultSet result = query.executeQuery()) {
+                    while (result.next()) {
+                        long expiry = result.getLong(7);
+                        Long expiresAt = result.wasNull() ? null : expiry;
+                        rows.add(new Punishment(result.getString(1), UUID.fromString(result.getString(2)),
+                                result.getString(3), result.getString(4), result.getString(5),
+                                result.getLong(6), expiresAt, result.getInt(8) == 1));
+                    }
+                }
+            }
+            return rows;
+        }).whenComplete((rows, failure) -> plugin.runSync(() -> {
+            if (!player.isOnline()) return;
+            if (failure != null) {
+                plugin.getLogger().log(Level.SEVERE, "Could not load active punishments for " + player.getUniqueId(), failure);
+                return;
+            }
+            activeMutes.remove(id);
+            long now = System.currentTimeMillis();
+            Punishment ban = null;
+            Punishment mute = null;
+            for (Punishment punishment : rows) {
+                if (punishment.expiresAt() != null && punishment.expiresAt() <= now) {
+                    deactivate(punishment.id(), null, "temporary punishment expired");
+                    continue;
+                }
+                if (("BAN".equals(punishment.type()) || "TEMPBAN".equals(punishment.type())) && ban == null) ban = punishment;
+                if (("MUTE".equals(punishment.type()) || "TEMPMUTE".equals(punishment.type())) && mute == null) mute = punishment;
+            }
+            if (mute != null) activeMutes.put(id, mute);
+            if (ban != null) {
+                String message = "Has sido expulsado por una sanción activa. Motivo: " + ban.reason();
+                player.kick(Component.text(message, NamedTextColor.RED));
+                if (plugin.audit() != null) plugin.audit().record(null, "SourceCore",
+                        "punishment.enforce-ban", id.toString(), "SUCCESS", "punishment=" + ban.id());
+            }
+        }));
+    }
+
+    private void expireStale() {
+        if (!expirySweepInFlight.compareAndSet(false, true)) return;
+        plugin.database().transaction(connection -> {
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_punishments SET active=0,revoked_at=?,revoke_reason='temporary punishment expired' "
+                            + "WHERE active=1 AND expires_at IS NOT NULL AND expires_at<=?")) {
+                long now = System.currentTimeMillis();
+                update.setLong(1, now);
+                update.setLong(2, now);
+                return update.executeUpdate();
+            }
+        }).whenComplete((count, failure) -> {
+            expirySweepInFlight.set(false);
+            if (failure != null) plugin.getLogger().log(Level.WARNING, "Punishment expiry sweep failed.", failure);
+        });
+    }
+
+    private CompletableFuture<Void> deactivate(String id, CommandSender actor, String reason) {
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_punishments SET active=0,revoked_at=?,revoked_by_uuid=?,revoked_by_name=?,revoke_reason=? "
+                            + "WHERE id=? AND active=1")) {
+                update.setLong(1, System.currentTimeMillis());
+                if (actor instanceof Player player) update.setString(2, player.getUniqueId().toString());
+                else update.setNull(2, java.sql.Types.VARCHAR);
+                update.setString(3, actor == null ? "SourceCore" : actor.getName());
+                update.setString(4, safeText(reason, MAX_REASON));
+                update.setString(5, id);
+                update.executeUpdate();
+            }
+            return null;
+        });
+    }
+
+    private CompletableFuture<PlayerData> resolveTarget(String name) {
+        Player online = Bukkit.getPlayerExact(name);
+        if (online != null) return CompletableFuture.completedFuture(new PlayerData(online.getUniqueId(), online.getName()));
+        return plugin.players().repository().findByName(name).thenApply(Optional::orElseThrow);
+    }
+
+    private CompletableFuture<String> createPunishment(CommandSender actor, PlayerData target, String type,
+                                                       String reason, Long expiresAt) {
+        String id = UUID.randomUUID().toString();
+        boolean enforce = Set.of("BAN", "TEMPBAN", "MUTE", "TEMPMUTE").contains(type);
+        long now = System.currentTimeMillis();
+        UUID actorId = actor instanceof Player player ? player.getUniqueId() : null;
+        String actorName = actor.getName();
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_punishments(id,target_uuid,target_name,actor_uuid,actor_name,type,reason,created_at,expires_at,active) "
+                            + "VALUES(?,?,?,?,?,?,?,?,?,?)")) {
+                insert.setString(1, id);
+                insert.setString(2, target.uuid().toString());
+                insert.setString(3, target.name());
+                if (actorId == null) insert.setNull(4, java.sql.Types.VARCHAR);
+                else insert.setString(4, actorId.toString());
+                insert.setString(5, actorName);
+                insert.setString(6, type);
+                insert.setString(7, reason);
+                insert.setLong(8, now);
+                if (expiresAt == null) insert.setNull(9, java.sql.Types.BIGINT);
+                else insert.setLong(9, expiresAt);
+                insert.setInt(10, enforce ? 1 : 0);
+                insert.executeUpdate();
+            }
+            return id;
+        });
+    }
+
+    private final class PunishCommand extends SimpleCommand {
+        private PunishCommand() {
+            super(plugin, "punish", "sourcecore.admin.punishments");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            if (args.length == 0) {
+                usage(sender);
+                return;
+            }
+            switch (args[0].toLowerCase(Locale.ROOT)) {
+                case "history" -> history(sender, args);
+                case "pardon" -> pardon(sender, args);
+                case "unban" -> revokeByType(sender, args, "BAN", "TEMPBAN");
+                case "unmute" -> revokeByType(sender, args, "MUTE", "TEMPMUTE");
+                case "ban", "tempban", "mute", "tempmute", "warn", "kick" -> apply(sender, args);
+                default -> usage(sender);
+            }
+        }
+
+        private void apply(CommandSender sender, String[] args) {
+            String action = args[0].toUpperCase(Locale.ROOT);
+            int reasonIndex = 2;
+            Long expiresAt = null;
+            if ("TEMPBAN".equals(action) || "TEMPMUTE".equals(action)) {
+                if (args.length < 4) { usage(sender); return; }
+                Long duration = parseDuration(args[2]);
+                if (duration == null) {
+                    sender.sendMessage(Component.text("Duración inválida. Usa 10m, 2h, 7d o 1w (máximo 365d).", NamedTextColor.RED));
+                    return;
+                }
+                expiresAt = System.currentTimeMillis() + duration;
+                reasonIndex = 3;
+            }
+            if (args.length <= reasonIndex) { usage(sender); return; }
+            String targetName = args[1];
+            String reason = safeText(String.join(" ", java.util.Arrays.copyOfRange(args, reasonIndex, args.length)), MAX_REASON);
+            if (reason.isBlank()) { usage(sender); return; }
+            final Long expiry = expiresAt;
+            resolveTarget(targetName).thenCompose(target -> {
+                if ("KICK".equals(action) && Bukkit.getPlayer(target.uuid()) == null) {
+                    return CompletableFuture.failedFuture(new IllegalArgumentException("El jugador debe estar conectado para expulsarlo."));
+                }
+                return createPunishment(sender, target, action, reason, expiry).thenApply(id -> {
+                    Player online = Bukkit.getPlayer(target.uuid());
+                    if (online != null) plugin.runSync(() -> applyOnline(online, action, reason, expiry, id));
+                    if (plugin.audit() != null) plugin.audit().record(sender instanceof Player p ? p.getUniqueId() : null,
+                            sender.getName(), "punishment." + action.toLowerCase(Locale.ROOT), target.uuid().toString(),
+                            "SUCCESS", "id=" + id + ",reason=" + reason + ",expires=" + expiry);
+                    return id;
+                });
+            }).whenComplete((id, failure) -> plugin.runSync(() -> {
+                if (failure != null) sender.sendMessage(Component.text("No se pudo aplicar la sanción: "
+                        + safeFailure(failure), NamedTextColor.RED));
+                else sender.sendMessage(Component.text("Sanción registrada. ID: " + id, NamedTextColor.GREEN));
+            }));
+        }
+
+        private void applyOnline(Player target, String type, String reason, Long expiresAt, String id) {
+            if (!target.isOnline()) return;
+            if ("BAN".equals(type) || "TEMPBAN".equals(type)) {
+                target.kick(Component.text("Has sido baneado. Motivo: " + reason, NamedTextColor.RED));
+            } else if ("MUTE".equals(type) || "TEMPMUTE".equals(type)) {
+                activeMutes.put(target.getUniqueId(), new Punishment(id, target.getUniqueId(), target.getName(),
+                        type, reason, System.currentTimeMillis(), expiresAt, true));
+                target.sendMessage(Component.text("Has sido silenciado. Motivo: " + reason, NamedTextColor.RED));
+            } else if ("WARN".equals(type)) {
+                target.sendMessage(Component.text("Advertencia del equipo: " + reason, NamedTextColor.RED));
+            } else if ("KICK".equals(type)) {
+                target.kick(Component.text("Has sido expulsado. Motivo: " + reason, NamedTextColor.RED));
+            }
+        }
+
+        private void pardon(CommandSender sender, String[] args) {
+            if (args.length < 2) { usage(sender); return; }
+            String id = args[1];
+            String reason = args.length > 2 ? safeText(String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length)), MAX_REASON)
+                    : "revoked by staff";
+            plugin.database().supply(connection -> {
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT target_uuid,type FROM sourcecore_punishments WHERE id=? AND active=1")) {
+                    query.setString(1, id);
+                    try (ResultSet row = query.executeQuery()) {
+                        return row.next() ? new String[]{row.getString(1), row.getString(2)} : null;
+                    }
+                }
+            }).thenCompose(target -> {
+                if (target == null) return CompletableFuture.failedFuture(new IllegalArgumentException("Sanción activa no encontrada."));
+                return deactivate(id, sender, reason).thenApply(ignored -> target);
+            }).whenComplete((target, failure) -> plugin.runSync(() -> {
+                if (failure != null) sender.sendMessage(Component.text("No se pudo revocar: " + safeFailure(failure), NamedTextColor.RED));
+                else {
+                    UUID targetId = UUID.fromString(target[0]);
+                    activeMutes.remove(targetId);
+                    Player online = Bukkit.getPlayer(targetId);
+                    if (online != null) online.sendMessage(Component.text("Una sanción activa ha sido retirada.", NamedTextColor.GREEN));
+                    if (plugin.audit() != null) plugin.audit().record(sender instanceof Player p ? p.getUniqueId() : null,
+                            sender.getName(), "punishment.pardon", id, "SUCCESS", reason);
+                    sender.sendMessage(Component.text("Sanción revocada.", NamedTextColor.GREEN));
+                }
+            }));
+        }
+
+        private void revokeByType(CommandSender sender, String[] args, String first, String second) {
+            if (args.length != 2) { usage(sender); return; }
+            resolveTarget(args[1]).thenCompose(target -> plugin.database().transaction(connection -> {
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE sourcecore_punishments SET active=0,revoked_at=?,revoked_by_uuid=?,revoked_by_name=?,revoke_reason=? "
+                                + "WHERE target_uuid=? AND type IN (?,?) AND active=1")) {
+                    update.setLong(1, System.currentTimeMillis());
+                    if (sender instanceof Player player) update.setString(2, player.getUniqueId().toString());
+                    else update.setNull(2, java.sql.Types.VARCHAR);
+                    update.setString(3, sender.getName());
+                    update.setString(4, "revoked by staff");
+                    update.setString(5, target.uuid().toString());
+                    update.setString(6, first);
+                    update.setString(7, second);
+                    return update.executeUpdate();
+                }
+            }).thenApply(count -> new Object[]{target, count})).whenComplete((result, failure) -> plugin.runSync(() -> {
+                if (failure != null) sender.sendMessage(Component.text("No se pudo retirar la sanción: " + safeFailure(failure), NamedTextColor.RED));
+                else {
+                    PlayerData target = (PlayerData) result[0];
+                    int count = (Integer) result[1];
+                    activeMutes.remove(target.uuid());
+                    Player online = Bukkit.getPlayer(target.uuid());
+                    if (online != null) online.sendMessage(Component.text("La sanción ha sido retirada.", NamedTextColor.GREEN));
+                    sender.sendMessage(Component.text("Sanciones retiradas: " + count, NamedTextColor.GREEN));
+                    if (plugin.audit() != null) plugin.audit().record(sender instanceof Player p ? p.getUniqueId() : null,
+                            sender.getName(), "punishment.revoke", target.uuid().toString(), "SUCCESS", "count=" + count);
+                }
+            }));
+        }
+
+        private void history(CommandSender sender, String[] args) {
+            if (args.length != 2) { usage(sender); return; }
+            resolveTarget(args[1]).thenCompose(target -> plugin.database().supply(connection -> {
+                List<Punishment> history = new ArrayList<>();
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT id,target_uuid,target_name,type,reason,created_at,expires_at,active "
+                                + "FROM sourcecore_punishments WHERE target_uuid=? ORDER BY created_at DESC LIMIT ?")) {
+                    query.setString(1, target.uuid().toString());
+                    query.setInt(2, HISTORY_LIMIT);
+                    try (ResultSet rows = query.executeQuery()) {
+                        while (rows.next()) {
+                            long rawExpiry = rows.getLong(7);
+                            Long expiry = rows.wasNull() ? null : rawExpiry;
+                            history.add(new Punishment(rows.getString(1), target.uuid(), rows.getString(3),
+                                    rows.getString(4), rows.getString(5), rows.getLong(6), expiry, rows.getInt(8) == 1));
+                        }
+                    }
+                }
+                return new Object[]{target, history};
+            })).whenComplete((result, failure) -> plugin.runSync(() -> {
+                if (failure != null) {
+                    sender.sendMessage(Component.text("No se pudo consultar el historial: " + safeFailure(failure), NamedTextColor.RED));
+                    return;
+                }
+                PlayerData target = (PlayerData) result[0];
+                @SuppressWarnings("unchecked")
+                List<Punishment> history = (List<Punishment>) result[1];
+                sender.sendMessage(Component.text("Historial de sanciones de " + target.name() + ":", NamedTextColor.GOLD));
+                if (history.isEmpty()) sender.sendMessage(Component.text("Sin sanciones registradas.", NamedTextColor.GRAY));
+                for (Punishment entry : history) {
+                    String expiry = entry.expiresAt() == null ? "permanente"
+                            : java.time.Instant.ofEpochMilli(entry.expiresAt()).toString();
+                    sender.sendMessage(Component.text(entry.id() + " | " + entry.type() + " | "
+                            + (entry.active() ? "ACTIVA" : "cerrada") + " | " + expiry + " | " + entry.reason(),
+                            NamedTextColor.YELLOW));
+                }
+            }));
+        }
+
+        private void usage(CommandSender sender) {
+            sender.sendMessage(Component.text("Uso: /punish <ban|tempban|mute|tempmute|warn|kick> <jugador> [duración] <motivo> | "
+                    + "history <jugador> | unban/unmute <jugador> | pardon <id> [motivo]", NamedTextColor.YELLOW));
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            if (args.length == 1) return filter(args[0],
+                    List.of("ban", "tempban", "mute", "tempmute", "warn", "kick", "unban", "unmute", "history", "pardon"));
+            return List.of();
+        }
+    }
+
+    private static Long parseDuration(String raw) {
+        if (raw == null || raw.length() < 2 || raw.length() > 12) return null;
+        String value = raw.toLowerCase(Locale.ROOT);
+        char unit = value.charAt(value.length() - 1);
+        long multiplier = switch (unit) {
+            case 'm' -> 60_000L;
+            case 'h' -> 3_600_000L;
+            case 'd' -> 86_400_000L;
+            case 'w' -> 604_800_000L;
+            default -> 0L;
+        };
+        if (multiplier == 0L) return null;
+        try {
+            long amount = Long.parseLong(value.substring(0, value.length() - 1));
+            if (amount <= 0 || amount > MAX_DURATION_MILLIS / multiplier) return null;
+            return Math.multiplyExact(amount, multiplier);
+        } catch (ArithmeticException | NumberFormatException invalid) {
+            return null;
+        }
+    }
+
+    private static String safeText(String value, int maximum) {
+        if (value == null) return "";
+        String normalized = value.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]", "").trim();
+        return normalized.length() > maximum ? normalized.substring(0, maximum) : normalized;
+    }
+
+    private static String safeFailure(Throwable failure) {
+        Throwable current = failure;
+        while ((current instanceof java.util.concurrent.CompletionException
+                || current instanceof java.util.concurrent.ExecutionException) && current.getCause() != null) {
+            current = current.getCause();
+        }
+        String message = current.getMessage();
+        return message == null || message.isBlank() ? current.getClass().getSimpleName() : message;
+    }
+}
