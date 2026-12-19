@@ -72,7 +72,12 @@ public final class PortalsModule implements Module {
                     || Math.abs((long) minX) > 30_000_000L || Math.abs((long) maxX) > 30_000_000L
                     || Math.abs((long) minZ) > 30_000_000L || Math.abs((long) maxZ) > 30_000_000L
                     || cooldown < 0 || cooldown > 86400 || permission == null || permission.length() > 128
-                    || costCurrency == null || !costCurrency.matches("[a-z0-9_-]{1,32}")) return false;
+                    || costCurrency == null || !costCurrency.matches("[a-z0-9_-]{1,32}")
+                    || (destRef != null && destRef.length() > 128)
+                    || (destWorld != null && destWorld.length() > 64)
+                    || (commands != null && commands.length() > 8192)
+                    || (fillMaterial != null && fillMaterial.length() > 64)
+                    || (particle != null && particle.length() > 64)) return false;
             try {
                 long volume = Math.multiplyExact(Math.multiplyExact((long) maxX - minX + 1L,
                         (long) maxY - minY + 1L), (long) maxZ - minZ + 1L);
@@ -151,15 +156,21 @@ public final class PortalsModule implements Module {
                  ResultSet rows = query.executeQuery()) {
                 while (rows.next()) {
                     try {
+                        int enabledFlag = rows.getInt(17), particleFlag = rows.getInt(22), insecureFlag = rows.getInt(23);
+                        if ((enabledFlag != 0 && enabledFlag != 1) || (particleFlag != 0 && particleFlag != 1)
+                                || (insecureFlag != 0 && insecureFlag != 1)) {
+                            plugin.getLogger().severe("Skipping portal row with invalid boolean flags; source row is preserved.");
+                            continue;
+                        }
                         Portal portal = new Portal(rows.getString(1), rows.getString(2),
                                 rows.getInt(3), rows.getInt(4), rows.getInt(5),
                                 rows.getInt(6), rows.getInt(7), rows.getInt(8),
                                 rows.getString(9), rows.getString(10), rows.getString(11),
                                 nullableDouble(rows, 12), nullableDouble(rows, 13), nullableDouble(rows, 14),
                                 nullableFloat(rows, 15), nullableFloat(rows, 16),
-                                rows.getInt(17) == 1, rows.getInt(18), rows.getString(19),
-                                rows.getString(20), rows.getString(21), rows.getInt(22) == 1,
-                                rows.getInt(23) == 1, rows.getString(24), rows.getString(25),
+                                enabledFlag == 1, rows.getInt(18), rows.getString(19),
+                                rows.getString(20), rows.getString(21), particleFlag == 1,
+                                insecureFlag == 1, rows.getString(24), rows.getString(25),
                                 rows.getString(26), rows.getString(27), rows.getInt(28),
                                 rows.getString(29), rows.getString(30), rows.getFloat(31), rows.getFloat(32),
                                 rows.getString(33));
