@@ -225,10 +225,14 @@ public final class PShopModule implements Module {
                 if (slot > 43) break;
                 Material material = listing.material() == null ? null : Material.matchMaterial(listing.material());
                 if (material == null || !material.isItem() || material.isAir()) material = Material.BARRIER;
+                boolean currencyValid = listing.currency() != null
+                        && plugin.api().economy().currency(listing.currency()).isPresent();
+                String priceText = currencyValid ? plugin.api().economy().format(listing.currency(), listing.price())
+                        : listing.price().toPlainString() + " " + (listing.currency() == null ? "?" : listing.currency());
                 set(slot++, ItemBuilder.of(material)
                         .name(Component.text(listing.itemName() == null ? "Producto" : listing.itemName(), NamedTextColor.YELLOW))
                         .lore(List.of(
-                                Component.text("Precio: " + (listing.currency() == null ? listing.price() : plugin.api().economy().format(listing.currency(), listing.price())), NamedTextColor.GOLD),
+                                Component.text("Precio: " + priceText, NamedTextColor.GOLD),
                                 Component.text("Stock: " + listing.stock(), NamedTextColor.GRAY),
                                 Component.text("Vendidos: " + listing.sold(), NamedTextColor.GRAY),
                                 Component.text("Propietario: " + (listing.ownerName() == null ? "Desconocido" : listing.ownerName()), NamedTextColor.DARK_GRAY),
