@@ -198,9 +198,16 @@ public final class PShopModule implements Module {
                     return;
                 }
                 service.closeOwnerShop(player.getUniqueId()).whenComplete((closed, failure) -> plugin.runSync(() -> {
-                    if (failure != null) error(player, failure);
-                    else player.sendMessage(Component.text(closed ? "Tu tienda fue cerrada." : "No tienes una tienda abierta.",
-                            closed ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
+                    if (failure != null) {
+                        if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                                "pshop.shop.close", "own-shop", "FAILURE", failure.getClass().getSimpleName());
+                        error(player, failure);
+                    } else {
+                        if (closed && plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                                "pshop.shop.close", "own-shop", "SUCCESS", "closed");
+                        player.sendMessage(Component.text(closed ? "Tu tienda fue cerrada." : "No tienes una tienda abierta.",
+                                closed ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
+                    }
                 }));
                 return;
             }
