@@ -154,6 +154,31 @@ public final class PShopModule implements Module {
                 openShops(player);
                 return;
             }
+            if (args[0].equalsIgnoreCase("list") && (args.length == 2 || args.length == 3)) {
+                if (!sender.hasPermission("sourcecore.economy.pshop.manage")) {
+                    player.sendMessage(Component.text("No tienes permiso para crear publicaciones.", NamedTextColor.RED));
+                    return;
+                }
+                BigDecimal price;
+                try { price = new BigDecimal(args[1]); }
+                catch (NumberFormatException invalid) {
+                    player.sendMessage(Component.text("Precio inválido.", NamedTextColor.RED));
+                    return;
+                }
+                String currency = args.length == 3 ? args[2].toLowerCase(java.util.Locale.ROOT)
+                        : plugin.api().economy().defaultCurrency();
+                service.createListing(player, price, currency).whenComplete((listingId, failure) -> plugin.runSync(() -> {
+                    if (failure != null) error(player, failure);
+                    else {
+                        player.sendMessage(Component.text("Publicación creada #" + listingId
+                                + ". El stack completo de tu mano fue transferido a la tienda.", NamedTextColor.GREEN));
+                        if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                                "pshop.listing.create", Integer.toString(listingId), "SUCCESS",
+                                price + " " + currency);
+                    }
+                }));
+                return;
+            }
             if (args[0].equalsIgnoreCase("buy") && (args.length == 3 || args.length == 4)) {
                 int listingId, quantity;
                 try {
@@ -179,7 +204,7 @@ public final class PShopModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("buy"));
+            if (args.length == 1) return filter(args[0], List.of("buy", "list"));
             return List.of();
         }
     }
