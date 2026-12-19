@@ -1272,6 +1272,30 @@ gui:
     entity-worlds:
       desc: "<gray>Qué hace: En estos mundos no se limitan las entidades.\n<gray>Consecuencias: Lista vacía: se aplica en todos."
       name: "<aqua>Mundos sin límites"
+    mob-stack-radius:
+      desc: "<gray>Qué hace: Distancia máxima entre criaturas compatibles para fusionarlas.\\n<gray>Consecuencias: Radios mayores pueden aumentar las comprobaciones y unir mobs más separados."
+      name: "<aqua>Radio de fusión de mobs"
+    mob-stack-max:
+      desc: "<gray>Qué hace: Máximo de criaturas representadas por una entidad.\\n<gray>Consecuencias: Valores altos concentran más recompensas en una sola muerte."
+      name: "<aqua>Máximo de mobs por pila"
+    mob-stack-batch:
+      desc: "<gray>Qué hace: Máximo de candidatos procesados en cada lote.\\n<gray>Consecuencias: Lotes mayores hacen más trabajo por tick; mantén un límite moderado."
+      name: "<aqua>Candidatos por lote"
+    mob-stack-drops:
+      desc: "<gray>Qué hace: Multiplica los drops según el tamaño de la pila.\\n<gray>Consecuencias: Desactivado: los drops corresponden a una sola criatura."
+      name: "<aqua>Multiplicar drops"
+    mob-stack-experience:
+      desc: "<gray>Qué hace: Multiplica la experiencia según el tamaño de la pila.\\n<gray>Consecuencias: Desactivado: la experiencia corresponde a una sola criatura."
+      name: "<aqua>Multiplicar experiencia"
+    mob-stack-worlds:
+      desc: "<gray>Qué hace: Excluye estos mundos del apilamiento virtual.\\n<gray>Consecuencias: Útil para mundos de granjas, eventos o mecánicas especiales."
+      name: "<aqua>Mundos excluidos del apilamiento"
+    mob-stack-disabled-types:
+      desc: "<gray>Qué hace: Entidades que nunca pueden formar pilas.\\n<gray>Consecuencias: Mantén excluidos jefes, aldeanos y entidades con mecánicas especiales."
+      name: "<aqua>Tipos de entidad excluidos"
+    mob-stack-reasons:
+      desc: "<gray>Qué hace: Motivos de aparición que permiten entrar al apilamiento.\\n<gray>Consecuencias: Una lista vacía no habilita apariciones automáticamente."
+      name: "<aqua>Motivos de aparición permitidos"
     feed-saturation:
       desc: "<gray>Qué hace: Saturación que se concede con /feed (0-20).\n<gray>Consecuencias: Valores altos mantienen la barra llena más tiempo."
       name: "<aqua>Saturación de /feed"
