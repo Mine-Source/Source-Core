@@ -43,7 +43,7 @@ public final class ChatLegacyImporter {
         if (plugins == null || !Files.isDirectory(plugins, LinkOption.NOFOLLOW_LINKS)) {
             return CompletableFuture.completedFuture(0);
         }
-        Path root = plugins.resolve("Source-Chat").normalize();
+        Path root = plugins.resolve("SourceChat").normalize();
         if (!root.startsWith(plugins) || Files.isSymbolicLink(root)
                 || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
             return CompletableFuture.completedFuture(0);
@@ -54,10 +54,10 @@ public final class ChatLegacyImporter {
         }
         if (Files.isSymbolicLink(source) || !Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) {
             return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Source-Chat/data.yml is not a regular non-symlink file; import was refused."));
+                    "SourceChat/data.yml is not a regular non-symlink file; import was refused."));
         }
         if (usesNameIdentity(root)) {
-            plugin.getLogger().warning("Source-Chat profile import skipped: legacy identity mode is name-based or ambiguous. "
+            plugin.getLogger().warning("SourceChat profile import skipped: legacy identity mode is name-based or ambiguous. "
                     + "The original data.yml remains untouched; UUID reconciliation is required.");
             return CompletableFuture.completedFuture(0);
         }
@@ -67,13 +67,13 @@ public final class ChatLegacyImporter {
         try {
             long size = Files.size(source);
             if (size <= 0 || size > MAX_FILE_BYTES) {
-                throw new IOException("Source-Chat/data.yml size is outside the safe import bounds.");
+                throw new IOException("SourceChat/data.yml size is outside the safe import bounds.");
             }
             bytes = Files.readAllBytes(source);
             yaml.loadFromString(new String(bytes, StandardCharsets.UTF_8));
         } catch (IOException | InvalidConfigurationException failure) {
             plugin.getLogger().log(Level.SEVERE,
-                    "Source-Chat/data.yml could not be read safely. It was preserved and no chat profiles were imported.", failure);
+                    "SourceChat/data.yml could not be read safely. It was preserved and no chat profiles were imported.", failure);
             return CompletableFuture.failedFuture(failure);
         }
 
@@ -81,10 +81,10 @@ public final class ChatLegacyImporter {
         if (players == null) {
             if (yaml.getKeys(false).isEmpty()) return CompletableFuture.completedFuture(0);
             return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Source-Chat/data.yml has no valid players section; import was refused."));
+                    "SourceChat/data.yml has no valid players section; import was refused."));
         }
         if (players.getKeys(false).size() > MAX_PLAYERS) {
-            return CompletableFuture.failedFuture(new IllegalStateException("Source-Chat profile count exceeds the safe import bound."));
+            return CompletableFuture.failedFuture(new IllegalStateException("SourceChat profile count exceeds the safe import bound."));
         }
 
         List<Ignore> ignores = new ArrayList<>();
@@ -137,7 +137,7 @@ public final class ChatLegacyImporter {
                 try (ResultSet row = check.executeQuery()) {
                     if (row.next()) {
                         if (!fingerprint.equals(row.getString(1))) {
-                            throw new SQLException("Source-Chat profile file changed after its one-time import; manual reconciliation is required.");
+                            throw new SQLException("SourceChat profile file changed after its one-time import; manual reconciliation is required.");
                         }
                         return 0;
                     }
@@ -170,9 +170,9 @@ public final class ChatLegacyImporter {
         }).whenComplete((count, failure) -> {
             if (failure != null) {
                 plugin.getLogger().log(Level.SEVERE,
-                        "Source-Chat ignore-list import failed. The original data.yml was preserved.", unwrap(failure));
+                        "SourceChat ignore-list import failed. The original data.yml was preserved.", unwrap(failure));
             } else if (count != null && count > 0) {
-                plugin.getLogger().info("Imported " + count + " Source-Chat ignore relationships. Legacy data.yml was left untouched.");
+                plugin.getLogger().info("Imported " + count + " SourceChat ignore relationships. Legacy data.yml was left untouched.");
             }
         });
     }
@@ -190,7 +190,7 @@ public final class ChatLegacyImporter {
         }
         if (Files.isSymbolicLink(source) || !Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) {
             return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Source-Chat/mail.yml is not a regular non-symlink file; import was refused."));
+                    "SourceChat/mail.yml is not a regular non-symlink file; import was refused."));
         }
         if (usesNameIdentity(root)) {
             plugin.getLogger().warning("SourceChat mail import skipped because legacy player identities are name-derived or ambiguous.");
@@ -202,14 +202,14 @@ public final class ChatLegacyImporter {
         int skippedAttachments = 0;
         try {
             long size = Files.size(source);
-            if (size <= 0 || size > MAX_FILE_BYTES) throw new IOException("Source-Chat/mail.yml exceeds safe size bounds.");
+            if (size <= 0 || size > MAX_FILE_BYTES) throw new IOException("SourceChat/mail.yml exceeds safe size bounds.");
             bytes = Files.readAllBytes(source);
             YamlConfiguration yaml = new YamlConfiguration();
             yaml.loadFromString(new String(bytes, StandardCharsets.UTF_8));
             Object raw = yaml.get("messages");
             if (!(raw instanceof List<?> rows)) {
                 if (yaml.getKeys(false).isEmpty()) return CompletableFuture.completedFuture(0);
-                throw new IOException("Source-Chat/mail.yml has no valid messages list.");
+                throw new IOException("SourceChat/mail.yml has no valid messages list.");
             }
             if (rows.size() > MAX_PLAYERS) throw new IOException("Source-Chat mail count exceeds the safe import bound.");
             for (Object value : rows) {
@@ -246,7 +246,7 @@ public final class ChatLegacyImporter {
             }
         } catch (IOException | InvalidConfigurationException failure) {
             plugin.getLogger().log(Level.SEVERE,
-                    "Source-Chat/mail.yml could not be read safely. The original mailbox was preserved.", failure);
+                    "SourceChat/mail.yml could not be read safely. The original mailbox was preserved.", failure);
             return CompletableFuture.failedFuture(failure);
         }
 
