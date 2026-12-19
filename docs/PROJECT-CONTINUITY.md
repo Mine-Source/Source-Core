@@ -1015,3 +1015,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Added localized /permissions command help and group/permission input prompts in Spanish and English.
 - LuckPerms remains an optional soft dependency; no API classes are bundled or linked into SourceCore. The reflection adapter uses LuckPerms' classloader and fails closed when the provider is absent.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Auction recovery queue hardening
+
+- Auction bid recovery now isolates per-operation failures so one corrupt or temporarily unavailable escrow does not abort the entire recovery pass.
+- Recovery pages use a stable (created_at, operation_id) keyset cursor, preventing unresolved older rows from causing infinite retry loops or starving later operations.
+- Unresolved operations remain durable and block new operations for their auction; no funds or item state is silently discarded.
+- No builds/tests/simulations run.
