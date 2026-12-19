@@ -993,3 +993,8 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 
 - Migration 56 adds a composite index matching the stale warp-payment keyset recovery predicate and ordering, complementing the existing state/updated_at index.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Player-warp favorites GUI
+
+- Added /pwarps favorites to open a searchable, paginated catalog limited to the player's public, active and unsuspended favorites. Existing text favorite listing remains available through /pwarp favorites.
+- No builds/tests/simulations run.
