@@ -30,7 +30,7 @@ public final class TraderService {
     public record Offer(int id, String traderId, String costItem, int costItemAmount, BigDecimal costMoney,
                         String costCurrency, String resultItem, int resultItemAmount, BigDecimal resultMoney,
                         String resultCurrency, int maxUses, int globalStock, boolean enabled, int sort,
-                        int cooldownSeconds, String permission, String command) { }
+                        String costItem2, int costItem2Amount, int cooldownSeconds, String permission, String command) { }
     public record TradeResult(EconomyOperationResult result, int offerId, BigDecimal cost,
                               String costCurrency, BigDecimal reward, String rewardCurrency) { }
 
@@ -55,7 +55,7 @@ public final class TraderService {
             List<Offer> result = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT id,trader,cost_item,cost_item_amt,cost_money,cost_currency,res_item,res_item_amt,"
-                            + "res_money,res_currency,max_uses,global_stock,enabled,sort,cooldown_sec,permission,command "
+                            + "res_money,res_currency,max_uses,global_stock,enabled,sort,cost_item2,cost_item2_amt,cooldown_sec,permission,command "
                             + "FROM sourcecore_economy_trader_offers WHERE trader=? AND enabled=1 ORDER BY sort,id LIMIT 100")) {
                 query.setString(1, traderId);
                 try (ResultSet rows = query.executeQuery()) {
@@ -104,12 +104,14 @@ public final class TraderService {
                                                         int maxUses, int globalStock, int cooldownSeconds) {
         String trader = traderId == null ? "" : traderId.trim().toLowerCase(Locale.ROOT);
         if (trader.isBlank() || cost == null || reward == null || cost.signum() < 0 || reward.signum() < 0
-                || cost.add(reward).signum() <= 0 || maxUses < 0 || globalStock < -1
-                || cooldownSeconds < 0 || cooldownSeconds > 2_592_000) {
+                || cost.add(reward).signum() <= 0
+                || cost.compareTo(new BigDecimal("1000000000000")) > 0
+                || reward.compareTo(new BigDecimal("1000000000000")) > 0
+                || maxUses < 0 || globalStock < -1 || cooldownSeconds < 0 || cooldownSeconds > 2_592_000) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid money trader offer."));
         }
-        if (cost.signum() > 0 && plugin.api().economy().currency(costCurrency).isEmpty()
-                || reward.signum() > 0 && plugin.api().economy().currency(rewardCurrency).isEmpty()) {
+        if (cost.signum() > 0 && (costCurrency == null || plugin.api().economy().currency(costCurrency).isEmpty())
+                || reward.signum() > 0 && (rewardCurrency == null || plugin.api().economy().currency(rewardCurrency).isEmpty())) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Trader currency is not registered."));
         }
         return plugin.database().transaction(connection -> {
@@ -196,8 +198,8 @@ public final class TraderService {
             if (offer.costMoney().signum() <= 0 && offer.resultMoney().signum() <= 0) {
                 throw new IllegalStateException("Offer has no supported money exchange.");
             }
-            if (offer.costMoney().signum() > 0 && plugin.api().economy().currency(offer.costCurrency()).isEmpty()
-                    || offer.resultMoney().signum() > 0 && plugin.api().economy().currency(offer.resultCurrency()).isEmpty()) {
+            if (offer.costMoney().signum() > 0 && (offer.costCurrency() == null || plugin.api().economy().currency(offer.costCurrency()).isEmpty())
+                    || offer.resultMoney().signum() > 0 && (offer.resultCurrency() == null || plugin.api().economy().currency(offer.resultCurrency()).isEmpty())) {
                 throw new IllegalStateException("Offer currency is not registered.");
             }
             int uses = 0;
@@ -276,6 +278,8 @@ public final class TraderService {
                 || offer.costItemAmount() > 0
                 || (offer.resultItem() != null && !offer.resultItem().isBlank())
                 || offer.resultItemAmount() > 0
+                || (offer.costItem2() != null && !offer.costItem2().isBlank())
+                || offer.costItem2Amount() > 0
                 || offer.command() != null && !offer.command().isBlank();
     }
 
@@ -290,7 +294,7 @@ public final class TraderService {
     private static Offer loadOffer(Connection connection, int id) throws SQLException {
         try (PreparedStatement query = connection.prepareStatement(
                 "SELECT id,trader,cost_item,cost_item_amt,cost_money,cost_currency,res_item,res_item_amt,"
-                        + "res_money,res_currency,max_uses,global_stock,enabled,sort,cooldown_sec,permission,command "
+                        + "res_money,res_currency,max_uses,global_stock,enabled,sort,cost_item2,cost_item2_amt,cooldown_sec,permission,command "
                         + "FROM sourcecore_economy_trader_offers WHERE id=?")) {
             query.setInt(1, id);
             try (ResultSet row = query.executeQuery()) { return row.next() ? mapOffer(row) : null; }
@@ -306,7 +310,8 @@ public final class TraderService {
         return new Offer(row.getInt(1), row.getString(2), row.getString(3), row.getInt(4),
                 decimal(row.getString(5)), row.getString(6), row.getString(7), row.getInt(8),
                 decimal(row.getString(9)), row.getString(10), row.getInt(11), row.getInt(12),
-                row.getInt(13) == 1, row.getInt(14), row.getInt(15), row.getString(16), row.getString(17));
+                row.getInt(13) == 1, row.getInt(14), row.getString(15), row.getInt(16),
+                row.getInt(17), row.getString(18), row.getString(19));
     }
 
     private static BigDecimal decimal(String raw) {
