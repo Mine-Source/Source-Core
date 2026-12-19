@@ -28,6 +28,7 @@ import java.util.UUID;
  */
 public final class AdminLegacyImporter {
     private static final int MAX_ROWS_PER_TABLE = 500_000;
+    private static final long MAX_TOTAL_ROWS = 200_000L;
 
     private record Punishment(String id, UUID target, String targetName, String type, String reason,
                               UUID actor, String actorName, long createdAt, Long expiresAt,
@@ -159,6 +160,18 @@ public final class AdminLegacyImporter {
 
     private static Snapshot readSnapshot(Path source, Connection legacy) throws Exception {
         String sourceKey = source.toRealPath().toString();
+        long totalRows = 0L;
+        for (String table : List.of("punishments", "player_notes", "audit_logs", "reports", "report_comments",
+                "helpop_tickets", "helpop_messages", "suggestions", "suggestion_votes", "suggestion_comments")) {
+            if (tableExists(legacy, table)) {
+                long rows = countRows(legacy, table);
+                if (rows > MAX_ROWS_PER_TABLE || totalRows + rows > MAX_TOTAL_ROWS) {
+                    throw new SQLException("SourceAdmin history exceeds bounded import capacity at table " + table
+                            + "; the original database was preserved and no import was applied.");
+                }
+                totalRows += rows;
+            }
+        }
         List<Punishment> punishments = new ArrayList<>();
         List<Note> notes = new ArrayList<>();
         List<Audit> audit = new ArrayList<>();
@@ -740,12 +753,17 @@ public final class AdminLegacyImporter {
         }
     }
 
-    private static void requireBoundedCount(Connection connection, String table) throws SQLException {
+    private static long countRows(Connection connection, String table) throws SQLException {
         try (Statement query = connection.createStatement();
              ResultSet row = query.executeQuery("SELECT COUNT(*) FROM " + table)) {
-            if (row.next() && row.getLong(1) > MAX_ROWS_PER_TABLE) {
-                throw new SQLException("SourceAdmin " + table + " table exceeds safe import bound.");
-            }
+            if (!row.next()) return 0L;
+            return row.getLong(1);
+        }
+    }
+
+    private static void requireBoundedCount(Connection connection, String table) throws SQLException {
+        if (countRows(connection, table) > MAX_ROWS_PER_TABLE) {
+            throw new SQLException("SourceAdmin " + table + " table exceeds safe import bound.");
         }
     }
 
