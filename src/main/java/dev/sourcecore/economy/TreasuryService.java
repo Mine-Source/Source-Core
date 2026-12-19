@@ -16,6 +16,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -25,6 +27,7 @@ public final class TreasuryService {
     private final SourceCorePlugin plugin;
     private final EconomyLedger ledger;
     private final AtomicBoolean rewardRefreshInFlight = new AtomicBoolean();
+    private final Set<String> rewardOperationsInFlight = ConcurrentHashMap.newKeySet();
     private volatile Map<String, List<Reward>> rewardCache = Map.of();
     private volatile long rewardCacheUpdatedAt;
     private volatile CompletableFuture<Void> rewardRefreshFuture = CompletableFuture.completedFuture(null);
@@ -556,6 +559,8 @@ public final class TreasuryService {
     }
 
     private CompletableFuture<Boolean> processReward(long id, UUID player) {
+        String inFlightKey = id + ":" + player;
+        if (!rewardOperationsInFlight.add(inFlightKey)) return CompletableFuture.completedFuture(false);
         long now = System.currentTimeMillis();
         return plugin.database().transaction(connection -> {
             Reward reward;
@@ -602,7 +607,7 @@ public final class TreasuryService {
             if (paid && plugin.audit() != null) plugin.audit().record(null, "SourceCore",
                     "treasury.reward", Long.toString(id), "SUCCESS", "player=" + player);
             return paid;
-        });
+        }).whenComplete((ignored, failure) -> rewardOperationsInFlight.remove(inFlightKey));
     }
 
     private static Reward mapReward(ResultSet row) throws SQLException {
