@@ -614,7 +614,8 @@ public final class PortalsModule implements Module {
     private void create(CommandSender sender, String[] args) {
         String name = key(args[1]);
         String world = args[2];
-        if (!name.matches("[a-z0-9_-]{2,32}") || Bukkit.getWorld(world) == null) {
+        World regionWorld = Bukkit.getWorld(world);
+        if (!name.matches("[a-z0-9_-]{2,32}") || regionWorld == null) {
             sender.sendMessage(Component.text("Nombre o mundo inválido.", NamedTextColor.RED));
             return;
         }
@@ -633,7 +634,8 @@ public final class PortalsModule implements Module {
         } catch (ArithmeticException overflow) {
             volume = Long.MAX_VALUE;
         }
-        if (volume <= 0 || volume > 1_000_000L || minY < -4096 || maxY > 4096
+        if (volume <= 0 || volume > 1_000_000L || minY < regionWorld.getMinHeight()
+                || maxY >= regionWorld.getMaxHeight()
                 || Math.abs((long) minX) > 30_000_000L || Math.abs((long) maxX) > 30_000_000L
                 || Math.abs((long) minZ) > 30_000_000L || Math.abs((long) maxZ) > 30_000_000L) {
             sender.sendMessage(Component.text("Región fuera de los límites permitidos.", NamedTextColor.RED));
