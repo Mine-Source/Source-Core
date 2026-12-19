@@ -1286,3 +1286,20 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Reused the established `sourcecore_warp_spawns` and `sourcecore_warp_back` tables from migrations 30 and 29 respectively; no duplicate schema or new migration was retained. This preserves compatibility with the existing SourceWarp importer and database contract.
 - Back locations are recorded on successful teleport and death, persisted asynchronously, and Bukkit world/player access is resolved on the server thread. Top checks the current chunk only and does not force-load terrain.
 - No tests, builds, simulations or runtime checks were run, per instruction.
+
+
+## 2026-12-19 — SourceCosmetics animated particle patterns
+
+- Restored the twelve deterministic legacy animation patterns (aurora, orbit, spiral, halo, wings, runes, inferno, frost, galaxy, hearts, volt, totem) in the unified cosmetics effect loop.
+- Particle and arrow-trail catalog validation now accepts only known anim: patterns or Bukkit particles with a Void payload. Unknown values remain disabled without deleting ownership.
+- Arrow trails retain the selected effect string so animated trails can be rendered in-flight and on impact. Animation work is capped per player/projectile and skips unloaded chunks; it never force-loads terrain.
+- Added default catalog examples and explicit animation enable/budget settings in cosmetics.yml.
+- No tests, builds, simulations or runtime checks were run.
+
+## 2026-12-19 — SourceEconomy circulation analytics
+
+- Added the modular economy-analytics domain and /ecostats [currency] read command, dependent on the shared economy module.
+- Reuses the existing sourcecore_economy_analytics and sourcecore_economy_alerts tables; no duplicate migration or legacy database was introduced.
+- Periodic snapshots aggregate exact-decimal account balances by canonical account namespace, transaction count/volume, monetary supply, player concentration and treasury balance. Retention is bounded to 90 days.
+- Added configurable supply-growth, low-treasury and concentration alerts with a six-hour deduplication window. Analytics reads use the shared database executor and do not run SQL in command/event callbacks.
+- No tests, builds, simulations or runtime checks were run.
