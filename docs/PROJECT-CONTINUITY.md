@@ -1252,3 +1252,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - SourceCoreApiImpl dynamically resolves TreasuryService; the returned future fails clearly when Treasury is disabled.
 - Core registers the facade. External modules/plugins should use this for previews and use tax-aware transactional ledger operations for actual charges.
 - No builds/tests/simulations/merge performed.
+
+## Latest branch checkpoint — 2026-12-19
+
+- Current branch head: `21d4b7ddb7be1d7e200cd474585431b3966d6812`.
+- Migrations through 66: progressive/wealth tax, market purchase receipts, player-shop purchase receipts (including seller tax), trader operation receipts.
+- Added server market purchasing, player-shop purchases, money-only traders and NPC-key binding API; all use durable operation IDs and transactional ledger/stock/receipt/mailbox updates.
+- Tax application: TRANSFER on direct player-to-player transfers; INCOME on player deposits, non-player payouts and escrow settlements; SALES on market/player-shop purchases and WEALTH on optional periodic assessments. Public TaxService preview API added.
+- Added LUMBERJACK/OAK_LOG and FISHER/COD virtual minions with config costs and localized GUI.
+- SourceCore PR #21 remains open and unmerged. No builds, tests, simulations or final QA have been run; testing remains intentionally deferred until programming freeze.
