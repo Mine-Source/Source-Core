@@ -55,6 +55,294 @@ public final class PShopService {
                                  String currency, int quantity, BigDecimal subtotal,
                                  BigDecimal salesTax, BigDecimal sellerTax, BigDecimal total) { }
 
+    /**
+     * Lists the entire main-hand stack using a persistent token/journal handshake. Inventory
+     * movement is locked while the operation is in flight; an interrupted operation is resumed
+     * on the owner's next join.
+     */
+    public CompletableFuture<Integer> createListing(Player owner, BigDecimal rawPrice, String currencyId) {
+        if (owner == null || !org.bukkit.Bukkit.isPrimaryThread()) {
+            return CompletableFuture.failedFuture(new IllegalStateException("Create shop listings from the server thread."));
+        }
+        UUID ownerId = owner.getUniqueId();
+        if (!inventoryLocks.add(ownerId)) {
+            return CompletableFuture.failedFuture(new IllegalStateException("A shop inventory operation is already running."));
+        }
+        ItemStack hand = owner.getInventory().getItemInMainHand();
+        if (hand == null || hand.getType().isAir() || hand.getAmount() <= 0 || hasListingToken(hand)) {
+            inventoryLocks.remove(ownerId);
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Hold a valid, unreserved item stack in your main hand."));
+        }
+        var currency = plugin.api().economy().currency(currencyId)
+                .orElse(null);
+        if (currency == null || rawPrice == null || rawPrice.signum() <= 0) {
+            inventoryLocks.remove(ownerId);
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid listing price or currency."));
+        }
+        final BigDecimal price;
+        try {
+            price = EconomyCurrencyRegistry.normalizeAmount(currency, rawPrice);
+        } catch (RuntimeException invalid) {
+            inventoryLocks.remove(ownerId);
+            return CompletableFuture.failedFuture(invalid);
+        }
+        String token = UUID.randomUUID().toString();
+        String operationId = "pshop-list:" + UUID.randomUUID();
+        int quantity = hand.getAmount();
+        String material = hand.getType().name();
+        ItemStack clean = hand.clone();
+        clean.setAmount(1);
+        removeListingToken(clean);
+        String itemData = Base64.getEncoder().encodeToString(clean.serializeAsBytes());
+        String itemName = clean.hasItemMeta() && clean.getItemMeta().hasDisplayName()
+                ? PlainTextComponentSerializer.plainText().serialize(clean.getItemMeta().displayName())
+                : material;
+        itemName = safeText(itemName, 64);
+        ItemStack tagged = hand.clone();
+        setListingToken(tagged, token);
+        owner.getInventory().setItemInMainHand(tagged);
+        long now = System.currentTimeMillis();
+        String finalItemName = itemName;
+        return plugin.database().transaction(connection -> {
+            int shopId;
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id,currency FROM sourcecore_economy_pshops WHERE owner=? AND open=1 ORDER BY id LIMIT 1")) {
+                query.setString(1, ownerId.toString());
+                try (ResultSet row = query.executeQuery()) {
+                    if (row.next()) {
+                        shopId = row.getInt(1);
+                        if (!currency.id().equals(row.getString(2))) {
+                            throw new IllegalStateException("Your open shop uses another currency; close it before changing currency.");
+                        }
+                    } else {
+                        try (PreparedStatement insert = connection.prepareStatement(
+                                "INSERT INTO sourcecore_economy_pshops(owner,owner_name,name,description,icon,open,currency,created) "
+                                        + "VALUES(?,?,?,'','CHEST',1,?,?)")) {
+                            insert.setString(1, ownerId.toString());
+                            insert.setString(2, owner.getName());
+                            insert.setString(3, safeText(owner.getName() + "'s Shop", 48));
+                            insert.setString(4, currency.id());
+                            insert.setLong(5, now);
+                            insert.executeUpdate();
+                        }
+                        try (Statement last = connection.createStatement();
+                             ResultSet row = last.executeQuery("SELECT last_insert_rowid()")) {
+                            if (!row.next()) throw new SQLException("Could not create player shop.");
+                            shopId = row.getInt(1);
+                        }
+                    }
+                }
+            }
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_economy_pshop_listing_ops(operation_id,token,owner,shop_id,item_data,material,"
+                            + "item_name,price,quantity,currency,state,created_at,updated_at) "
+                            + "VALUES(?,?,?,?,?,?,?,?,?,?,'PREPARED',?,?)")) {
+                insert.setString(1, operationId);
+                insert.setString(2, token);
+                insert.setString(3, ownerId.toString());
+                insert.setInt(4, shopId);
+                insert.setString(5, itemData);
+                insert.setString(6, material);
+                insert.setString(7, finalItemName);
+                insert.setString(8, price.toPlainString());
+                insert.setInt(9, quantity);
+                insert.setString(10, currency.id());
+                insert.setLong(11, now);
+                insert.setLong(12, now);
+                insert.executeUpdate();
+            }
+            return shopId;
+        }).thenCompose(shopId -> {
+            CompletableFuture<Integer> completion = new CompletableFuture<>();
+            plugin.runSync(() -> {
+                if (!owner.isOnline()) {
+                    inventoryLocks.remove(ownerId);
+                    completion.completeExceptionally(new IllegalStateException(
+                            "Listing journal saved; the listing will finish recovery when you rejoin."));
+                    return;
+                }
+                removeTokenFromInventory(owner, token);
+                finalizeListing(operationId).whenComplete((listingId, failure) -> plugin.runSync(() -> {
+                    inventoryLocks.remove(ownerId);
+                    if (failure != null) completion.completeExceptionally(failure);
+                    else completion.complete(listingId);
+                }));
+            });
+            return completion;
+        }).exceptionallyCompose(failure -> {
+            plugin.runSync(() -> {
+                if (owner.isOnline()) stripListingTokenFromInventory(owner, token);
+                inventoryLocks.remove(ownerId);
+            });
+            return CompletableFuture.failedFuture(failure);
+        });
+    }
+
+    public void recoverPlayer(Player player) {
+        if (player == null || !player.isOnline() || !inventoryLocks.add(player.getUniqueId())) return;
+        UUID owner = player.getUniqueId();
+        plugin.database().supply(connection -> {
+            List<ListingRecovery> pending = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT operation_id,token FROM sourcecore_economy_pshop_listing_ops "
+                            + "WHERE owner=? AND state='PREPARED' ORDER BY created_at LIMIT 100")) {
+                query.setString(1, owner.toString());
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) pending.add(new ListingRecovery(rows.getString(1), rows.getString(2)));
+                }
+            }
+            return pending;
+        }).whenComplete((pending, failure) -> plugin.runSync(() -> {
+            if (failure != null || !player.isOnline()) {
+                inventoryLocks.remove(owner);
+                if (failure != null) plugin.getLogger().warning("Could not load pending player-shop listings for "
+                        + owner + ": " + failure.getMessage());
+                return;
+            }
+            for (ListingRecovery operation : pending) removeTokenFromInventory(player, operation.token());
+            CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
+            for (ListingRecovery operation : pending) {
+                chain = chain.thenCompose(ignored -> finalizeListing(operation.operationId()).thenApply(id -> null));
+            }
+            chain.whenComplete((ignored, finalizeFailure) -> plugin.database().supply(connection -> {
+                Set<String> unresolved = new HashSet<>();
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT token FROM sourcecore_economy_pshop_listing_ops WHERE owner=? AND state='PREPARED'")) {
+                    query.setString(1, owner.toString());
+                    try (ResultSet rows = query.executeQuery()) {
+                        while (rows.next()) unresolved.add(rows.getString(1));
+                    }
+                }
+                return unresolved;
+            }).whenComplete((unresolved, queryFailure) -> plugin.runSync(() -> {
+                if (queryFailure == null && player.isOnline()) stripOrphanListingTokens(player, unresolved);
+                else if (queryFailure != null) plugin.getLogger().warning("Could not reconcile orphan player-shop listing tokens: "
+                        + queryFailure.getMessage());
+                if (finalizeFailure != null) plugin.getLogger().warning("Some player-shop listing operations remain pending for "
+                        + owner + ": " + finalizeFailure.getMessage());
+                inventoryLocks.remove(owner);
+            })));
+        }));
+    }
+
+    private CompletableFuture<Integer> finalizeListing(String operationId) {
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT shop_id,item_data,material,item_name,price,quantity,state,listing_id "
+                            + "FROM sourcecore_economy_pshop_listing_ops WHERE operation_id=?")) {
+                query.setString(1, operationId);
+                try (ResultSet row = query.executeQuery()) {
+                    if (!row.next()) throw new SQLException("Player-shop listing journal not found.");
+                    if ("COMPLETED".equalsIgnoreCase(row.getString(7))) return row.getInt(8);
+                    if (!"PREPARED".equalsIgnoreCase(row.getString(7))) {
+                        throw new SQLException("Player-shop listing is not in a recoverable state.");
+                    }
+                    try (PreparedStatement insert = connection.prepareStatement(
+                            "INSERT INTO sourcecore_economy_pshop_items(shop_id,item_data,material,item_name,price,stock,sold) "
+                                    + "VALUES(?,?,?,?,?,?,0)")) {
+                        insert.setInt(1, row.getInt(1));
+                        insert.setString(2, row.getString(2));
+                        insert.setString(3, row.getString(3));
+                        insert.setString(4, row.getString(4));
+                        insert.setString(5, row.getString(5));
+                        insert.setInt(6, row.getInt(6));
+                        insert.executeUpdate();
+                    }
+                    int listingId;
+                    try (Statement last = connection.createStatement();
+                         ResultSet id = last.executeQuery("SELECT last_insert_rowid()")) {
+                        if (!id.next()) throw new SQLException("Could not obtain player-shop listing ID.");
+                        listingId = id.getInt(1);
+                    }
+                    try (PreparedStatement update = connection.prepareStatement(
+                            "UPDATE sourcecore_economy_pshop_listing_ops SET state='COMPLETED',listing_id=?,updated_at=? "
+                                    + "WHERE operation_id=? AND state='PREPARED'")) {
+                        update.setInt(1, listingId);
+                        update.setLong(2, System.currentTimeMillis());
+                        update.setString(3, operationId);
+                        if (update.executeUpdate() != 1) throw new SQLException("Could not complete player-shop listing journal.");
+                    }
+                    return listingId;
+                }
+            }
+        });
+    }
+
+    private boolean hasListingToken(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) return false;
+        return item.getItemMeta().getPersistentDataContainer().has(listingTokenKey, PersistentDataType.STRING);
+    }
+
+    private void setListingToken(ItemStack item, String token) {
+        var meta = item.getItemMeta();
+        meta.getPersistentDataContainer().set(listingTokenKey, PersistentDataType.STRING, token);
+        item.setItemMeta(meta);
+    }
+
+    private void removeListingToken(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) return;
+        var meta = item.getItemMeta();
+        meta.getPersistentDataContainer().remove(listingTokenKey);
+        item.setItemMeta(meta);
+    }
+
+    private boolean removeTokenFromInventory(Player player, String token) {
+        boolean removed = false;
+        ItemStack[] storage = player.getInventory().getStorageContents();
+        for (int slot = 0; slot < storage.length; slot++) {
+            if (token.equals(readListingToken(storage[slot]))) {
+                storage[slot] = null;
+                removed = true;
+            }
+        }
+        player.getInventory().setStorageContents(storage);
+        ItemStack cursor = player.getItemOnCursor();
+        if (token.equals(readListingToken(cursor))) {
+            player.setItemOnCursor(null);
+            removed = true;
+        }
+        ItemStack[] ender = player.getEnderChest().getContents();
+        for (int slot = 0; slot < ender.length; slot++) {
+            if (token.equals(readListingToken(ender[slot]))) {
+                ender[slot] = null;
+                removed = true;
+            }
+        }
+        if (removed) player.getEnderChest().setContents(ender);
+        return removed;
+    }
+
+    private void stripListingTokenFromInventory(Player player, String token) {
+        ItemStack[] storage = player.getInventory().getStorageContents();
+        for (ItemStack item : storage) if (token.equals(readListingToken(item))) removeListingToken(item);
+        player.getInventory().setStorageContents(storage);
+        ItemStack[] ender = player.getEnderChest().getContents();
+        for (ItemStack item : ender) if (token.equals(readListingToken(item))) removeListingToken(item);
+        player.getEnderChest().setContents(ender);
+    }
+
+    private void stripOrphanListingTokens(Player player, Set<String> unresolved) {
+        ItemStack[] storage = player.getInventory().getStorageContents();
+        for (ItemStack item : storage) {
+            String token = readListingToken(item);
+            if (token != null && !unresolved.contains(token)) removeListingToken(item);
+        }
+        player.getInventory().setStorageContents(storage);
+        ItemStack[] ender = player.getEnderChest().getContents();
+        for (ItemStack item : ender) {
+            String token = readListingToken(item);
+            if (token != null && !unresolved.contains(token)) removeListingToken(item);
+        }
+        player.getEnderChest().setContents(ender);
+    }
+
+    private String readListingToken(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) return null;
+        return item.getItemMeta().getPersistentDataContainer().get(listingTokenKey, PersistentDataType.STRING);
+    }
+
+    private record ListingRecovery(String operationId, String token) { }
+
     public CompletableFuture<List<Shop>> shops() {
         return plugin.database().supply(connection -> {
             List<Shop> result = new ArrayList<>();
