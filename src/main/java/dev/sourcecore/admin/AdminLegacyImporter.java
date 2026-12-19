@@ -116,6 +116,13 @@ public final class AdminLegacyImporter {
         List<Punishment> punishments = new ArrayList<>();
         List<Note> notes = new ArrayList<>();
         List<Audit> audit = new ArrayList<>();
+        List<Report> reports = new ArrayList<>();
+        List<ReportComment> reportComments = new ArrayList<>();
+        List<Ticket> tickets = new ArrayList<>();
+        List<TicketMessage> ticketMessages = new ArrayList<>();
+        List<Suggestion> suggestions = new ArrayList<>();
+        List<SuggestionVote> suggestionVotes = new ArrayList<>();
+        List<SuggestionComment> suggestionComments = new ArrayList<>();
 
         if (tableExists(legacy, "punishments")) {
             requireBoundedCount(legacy, "punishments");
@@ -193,8 +200,171 @@ public final class AdminLegacyImporter {
                 }
             }
         }
-        String fingerprint = fingerprint(sourceKey, punishments, notes, audit);
-        return new Snapshot(sourceKey, fingerprint, List.copyOf(punishments), List.copyOf(notes), List.copyOf(audit));
+        if (tableExists(legacy, "reports")) {
+            requireBoundedCount(legacy, "reports");
+            try (PreparedStatement query = legacy.prepareStatement(
+                    "SELECT id,reporter_uuid,reporter_name,target_uuid,target_name,reason,description,status,"
+                            + "assigned_uuid,assigned_name,world,x,y,z,created_at,updated_at,resolution,reporter_notified "
+                            + "FROM reports ORDER BY id");
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    try {
+                        UUID reporter = UUID.fromString(rows.getString(2));
+                        UUID target = UUID.fromString(rows.getString(4));
+                        String status = mapReportStatus(rows.getString(8));
+                        String world = boundedNullable(rows.getString(11), 128);
+                        Double x = nullableDouble(rows, 12);
+                        Double y = nullableDouble(rows, 13);
+                        Double z = nullableDouble(rows, 14);
+                        if (world == null) { x = null; y = null; z = null; }
+                        long created = rows.getLong(15);
+                        long updated = rows.getLong(16);
+                        if (created < 0 || updated < 0) continue;
+                        String resolution = boundedNullable(rows.getString(17), 512);
+                        if ("REJECTED".equalsIgnoreCase(rows.getString(8))
+                                || "DUPLICATE".equalsIgnoreCase(rows.getString(8))) {
+                            String prefix = "Legacy status: " + rows.getString(8) + ". ";
+                            resolution = bounded(prefix + (resolution == null ? "" : resolution), 512, prefix.trim());
+                        }
+                        reports.add(new Report(rows.getLong(1), reporter,
+                                bounded(rows.getString(3), 64, reporter.toString()), target,
+                                bounded(rows.getString(5), 64, target.toString()),
+                                bounded(rows.getString(6), 128, "Legacy report"),
+                                boundedNullable(rows.getString(7), 2000) == null ? "" : bounded(rows.getString(7), 2000, ""),
+                                status, parseUuid(rows.getString(9)), boundedNullable(rows.getString(10), 64),
+                                world, x, y, z, created, updated, resolution, rows.getInt(18) != 0));
+                    } catch (RuntimeException invalid) {
+                        // Preserve malformed source rows; valid reports continue to migrate.
+                    }
+                }
+            }
+        }
+
+        if (tableExists(legacy, "report_comments")) {
+            requireBoundedCount(legacy, "report_comments");
+            try (PreparedStatement query = legacy.prepareStatement(
+                    "SELECT report_id,author_uuid,author_name,text,created_at FROM report_comments ORDER BY id");
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    try {
+                        long reportId = rows.getLong(1);
+                        long created = rows.getLong(5);
+                        if (reportId <= 0 || created < 0) continue;
+                        reportComments.add(new ReportComment(reportId, parseUuid(rows.getString(2)),
+                                bounded(rows.getString(3), 64, "SourceAdmin"),
+                                bounded(rows.getString(4), 1000, "Legacy report comment"), created));
+                    } catch (RuntimeException invalid) { /* Preserve malformed legacy comment. */ }
+                }
+            }
+        }
+
+        if (tableExists(legacy, "helpop_tickets")) {
+            requireBoundedCount(legacy, "helpop_tickets");
+            try (PreparedStatement query = legacy.prepareStatement(
+                    "SELECT id,player_uuid,player_name,category,subject,priority,status,assigned_uuid,assigned_name,"
+                            + "created_at,updated_at FROM helpop_tickets ORDER BY id");
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    try {
+                        UUID player = UUID.fromString(rows.getString(2));
+                        long created = rows.getLong(10), updated = rows.getLong(11);
+                        if (created < 0 || updated < 0) continue;
+                        String priority = mapPriority(rows.getString(6));
+                        String status = mapHelpopStatus(rows.getString(7));
+                        tickets.add(new Ticket(rows.getLong(1), player,
+                                bounded(rows.getString(3), 64, player.toString()),
+                                bounded(rows.getString(4), 48, "general"),
+                                bounded(rows.getString(5), 128, "Legacy HelpOP"),
+                                priority, status, parseUuid(rows.getString(8)),
+                                boundedNullable(rows.getString(9), 64), created, updated));
+                    } catch (RuntimeException invalid) { /* Preserve malformed legacy ticket. */ }
+                }
+            }
+        }
+
+        if (tableExists(legacy, "helpop_messages")) {
+            requireBoundedCount(legacy, "helpop_messages");
+            try (PreparedStatement query = legacy.prepareStatement(
+                    "SELECT ticket_id,author_uuid,author_name,staff,text,created_at,player_notified "
+                            + "FROM helpop_messages ORDER BY id");
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    try {
+                        long ticketId = rows.getLong(1), created = rows.getLong(6);
+                        if (ticketId <= 0 || created < 0) continue;
+                        ticketMessages.add(new TicketMessage(ticketId, parseUuid(rows.getString(2)),
+                                bounded(rows.getString(3), 64, "SourceAdmin"), rows.getInt(4) != 0,
+                                bounded(rows.getString(5), 1000, "Legacy HelpOP message"),
+                                created, rows.getInt(7) != 0));
+                    } catch (RuntimeException invalid) { /* Preserve malformed legacy message. */ }
+                }
+            }
+        }
+
+        if (tableExists(legacy, "suggestions")) {
+            requireBoundedCount(legacy, "suggestions");
+            try (PreparedStatement query = legacy.prepareStatement(
+                    "SELECT id,author_uuid,author_name,category,text,text_norm,status,response,created_at,updated_at,author_notified "
+                            + "FROM suggestions ORDER BY id");
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    try {
+                        UUID author = UUID.fromString(rows.getString(2));
+                        long created = rows.getLong(9), updated = rows.getLong(10);
+                        if (created < 0 || updated < 0) continue;
+                        String text = bounded(rows.getString(5), 2000, "Legacy suggestion");
+                        String normalized = boundedNullable(rows.getString(6), 2000);
+                        suggestions.add(new Suggestion(rows.getLong(1), author,
+                                bounded(rows.getString(3), 64, author.toString()),
+                                bounded(rows.getString(4), 48, "general"), text,
+                                normalized == null ? text.toLowerCase(java.util.Locale.ROOT) : normalized,
+                                mapSuggestionStatus(rows.getString(7)),
+                                boundedNullable(rows.getString(8), 1000), created, updated, rows.getInt(11) != 0));
+                    } catch (RuntimeException invalid) { /* Preserve malformed legacy suggestion. */ }
+                }
+            }
+        }
+
+        if (tableExists(legacy, "suggestion_votes")) {
+            requireBoundedCount(legacy, "suggestion_votes");
+            try (PreparedStatement query = legacy.prepareStatement(
+                    "SELECT suggestion_id,voter_uuid,created_at FROM suggestion_votes ORDER BY suggestion_id,voter_uuid");
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    try {
+                        long suggestionId = rows.getLong(1), created = rows.getLong(3);
+                        if (suggestionId > 0 && created >= 0) {
+                            suggestionVotes.add(new SuggestionVote(suggestionId, UUID.fromString(rows.getString(2)), created));
+                        }
+                    } catch (RuntimeException invalid) { /* Preserve malformed legacy vote. */ }
+                }
+            }
+        }
+
+        if (tableExists(legacy, "suggestion_comments")) {
+            requireBoundedCount(legacy, "suggestion_comments");
+            try (PreparedStatement query = legacy.prepareStatement(
+                    "SELECT suggestion_id,author_uuid,author_name,text,created_at FROM suggestion_comments ORDER BY id");
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    try {
+                        long suggestionId = rows.getLong(1), created = rows.getLong(5);
+                        if (suggestionId > 0 && created >= 0) {
+                            suggestionComments.add(new SuggestionComment(suggestionId, parseUuid(rows.getString(2)),
+                                    bounded(rows.getString(3), 64, "SourceAdmin"),
+                                    bounded(rows.getString(4), 1000, "Legacy suggestion comment"), created));
+                        }
+                    } catch (RuntimeException invalid) { /* Preserve malformed legacy comment. */ }
+                }
+            }
+        }
+
+        String fingerprint = fingerprint(sourceKey, punishments, notes, audit, reports, reportComments,
+                tickets, ticketMessages, suggestions, suggestionVotes, suggestionComments);
+        return new Snapshot(sourceKey, fingerprint, List.copyOf(punishments), List.copyOf(notes),
+                List.copyOf(audit), List.copyOf(reports), List.copyOf(reportComments), List.copyOf(tickets),
+                List.copyOf(ticketMessages), List.copyOf(suggestions), List.copyOf(suggestionVotes),
+                List.copyOf(suggestionComments));
     }
 
     private static int importPunishments(Connection connection, List<Punishment> rows) throws SQLException {
