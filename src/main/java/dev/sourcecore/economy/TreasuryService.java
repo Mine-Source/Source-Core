@@ -510,6 +510,11 @@ public final class TreasuryService {
                 while (rows.next()) {
                     try {
                         Reward reward = mapReward(rows);
+                        if (plugin.api().economy().currency(reward.currency()).isEmpty()) {
+                            plugin.getLogger().warning("Skipping treasury reward " + reward.id()
+                                    + " because its currency is not registered.");
+                            continue;
+                        }
                         grouped.computeIfAbsent(reward.triggerType(), ignored -> new ArrayList<>()).add(reward);
                     } catch (RuntimeException corrupt) {
                         plugin.getLogger().warning("Skipping corrupt automatic treasury reward row.");
