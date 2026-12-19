@@ -102,8 +102,9 @@ public final class AuctionBidCoordinator {
     }
 
     private CompletableFuture<Integer> recoverBatch(int total, long afterCreatedAt, String afterOperationId) {
-        return journal.recoverable(250, afterCreatedAt, afterOperationId).thenCompose(operations -> {
-            if (operations.isEmpty()) return CompletableFuture.completedFuture(total);
+        return journal.recoverablePage(250, afterCreatedAt, afterOperationId).thenCompose(page -> {
+            List<AuctionOperationJournal.Operation> operations = page.operations();
+            if (page.rowsRead() == 0) return CompletableFuture.completedFuture(total);
             CompletableFuture<RecoveryBatch> batch = CompletableFuture.completedFuture(new RecoveryBatch(0, 0));
             for (AuctionOperationJournal.Operation operation : operations) {
                 batch = batch.thenCompose(result -> recoverOne(operation).handle((recovered, failure) -> {
@@ -118,9 +119,8 @@ public final class AuctionBidCoordinator {
             }
             return batch.thenCompose(result -> {
                 int recoveredTotal = total + result.recovered();
-                if (operations.size() < 250) return CompletableFuture.completedFuture(recoveredTotal);
-                AuctionOperationJournal.Operation last = operations.get(operations.size() - 1);
-                return recoverBatch(recoveredTotal, last.createdAt(), last.operationId());
+                if (page.rowsRead() < 250) return CompletableFuture.completedFuture(recoveredTotal);
+                return recoverBatch(recoveredTotal, page.lastCreatedAt(), page.lastOperationId());
             });
         });
     }
