@@ -546,6 +546,13 @@ A stock value of `-1` means unlimited stock. Purchases validate market hours/day
 
 Current scope is safe material-based buying. The module does not yet implement selling items back to markets, player-owned shop payouts, rotations, or safe conversion of legacy Java-serialized custom item payloads. Products with unsupported legacy custom item data fail closed without charging the buyer.
 
+
+### Player-owned shops
+
+The player-shop browser is available with `/pshop`; open a shop with `/pshop <shopId>`. Purchase a listing with `/pshop buy <listingId> <quantity> [operationId]`. This currently operates on existing imported player-shop records and stock; it does not yet create shops or listings from a player's inventory.
+
+The purchase is atomic: buyer payment, SALES tax, seller INCOME withholding, stock/sold counters, purchase receipt and mailbox item delivery commit together. The buyer pays subtotal plus SALES tax; the seller receives subtotal minus INCOME tax; Treasury receives both taxes. Unsupported legacy Java-serialized item payloads fail closed without charging either party.
+
 ### Progressive and wealth taxes
 
 The optional wealth-tax scheduler is disabled by default. Configure it in `economy.yml`:
