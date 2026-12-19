@@ -9,6 +9,8 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -227,6 +229,7 @@ public final class PortalsModule implements Module {
         if (!permission.isBlank() && !player.hasPermission(permission)) return;
         if (!inFlight.add(cooldownKey)) return;
         playerThrottle.put(player.getUniqueId(), now);
+        playPortalEffects(portal, player.getLocation(), portal.soundEnter());
         resolveDestination(portal).whenComplete((destination, failure) -> plugin.runSync(() -> {
             if (!active || !player.isOnline()) { inFlight.remove(cooldownKey); return; }
             if (failure != null || destination == null) {
@@ -317,6 +320,32 @@ public final class PortalsModule implements Module {
                         }));
                     }));
         }));
+    }
+
+    /** Small, bounded cosmetic effects only; imported commands and block fills are never executed. */
+    private void playPortalEffects(Portal portal, Location location, String soundName) {
+        if (location == null || location.getWorld() == null) return;
+        if (soundName != null && !soundName.isBlank()) {
+            try {
+                Sound sound = Sound.valueOf(soundName.trim().toUpperCase(Locale.ROOT));
+                float volume = Float.isFinite(portal.soundVolume())
+                        ? Math.max(0f, Math.min(2f, portal.soundVolume())) : 1f;
+                float pitch = Float.isFinite(portal.soundPitch())
+                        ? Math.max(0.5f, Math.min(2f, portal.soundPitch())) : 1f;
+                location.getWorld().playSound(location, sound, volume, pitch);
+            } catch (IllegalArgumentException ignored) {
+                // Unknown legacy sound names are retained but ignored safely.
+            }
+        }
+        if (portal.particles() && portal.particle() != null && !portal.particle().isBlank()) {
+            try {
+                Particle particle = Particle.valueOf(portal.particle().trim().toUpperCase(Locale.ROOT));
+                int count = Math.max(1, Math.min(64, portal.particleCount()));
+                location.getWorld().spawnParticle(particle, location, count, 0.25, 0.35, 0.25, 0.01);
+            } catch (IllegalArgumentException ignored) {
+                // Unknown or data-requiring particle types are ignored; no imported metadata is executed.
+            }
+        }
     }
 
     private CompletableFuture<Destination> resolveDestination(Portal portal) {
@@ -460,6 +489,8 @@ public final class PortalsModule implements Module {
                         plugin.runSync(() -> {
                             cooldowns.put(player.getUniqueId() + ":" + key(portal.name()),
                                     System.currentTimeMillis() + portal.cooldown() * 1000L);
+                            playPortalEffects(portal, new Location(world, destination.x(), destination.y(),
+                                    destination.z(), destination.yaw(), destination.pitch()), portal.soundArrive());
                             inFlight.remove(player.getUniqueId() + ":" + key(portal.name()));
                         });
                     } else if (operationId != null && payments != null) {
