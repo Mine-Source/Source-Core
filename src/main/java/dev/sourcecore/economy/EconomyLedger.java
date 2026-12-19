@@ -235,8 +235,40 @@ public final class EconomyLedger implements EconomyService {
         String target = account(accountId);
         if (SYSTEM_ACCOUNT.equals(target) || managedEscrowAccount(target))
             throw new IllegalArgumentException("Invalid deposit account.");
-        return apply(SYSTEM_ACCOUNT, target, currencies.require(currencyId), amount,
-                operation(operationId), reason(reason), "DEPOSIT");
+        CurrencyInfo currency = currencies.require(currencyId);
+        BigDecimal gross = EconomyCurrencyRegistry.normalizeAmount(currency, amount);
+        String op = operation(operationId);
+        String safeReason = reason(reason);
+        return database.transaction(connection -> {
+            // Replay the original gross deposit without recalculating income tax after policy changes.
+            try (PreparedStatement existing = connection.prepareStatement(
+                    "SELECT from_account,to_account,currency_id,amount,reason,operation_type,fee,tax,legacy_id "
+                            + "FROM sourcecore_economy_transactions WHERE operation_id=?")) {
+                existing.setString(1, op);
+                try (ResultSet row = existing.executeQuery()) {
+                    if (row.next()) {
+                        BigDecimal recordedGross = new BigDecimal(row.getString(4)).add(new BigDecimal(row.getString(8)));
+                        boolean same = SYSTEM_ACCOUNT.equals(row.getString(1)) && target.equals(row.getString(2))
+                                && currency.id().equals(row.getString(3)) && gross.compareTo(recordedGross) == 0
+                                && safeReason.equals(row.getString(5)) && "DEPOSIT".equals(row.getString(6))
+                                && BigDecimal.ZERO.compareTo(new BigDecimal(row.getString(7))) == 0
+                                && row.getString(9) == null;
+                        if (!same) throw new SQLException("Idempotency key reused for a different economy deposit.");
+                        return EconomyOperationResult.ALREADY_APPLIED;
+                    }
+                }
+            }
+            BigDecimal tax = BigDecimal.ZERO;
+            if (target.startsWith("player:")) {
+                UUID subject;
+                try { subject = UUID.fromString(target.substring("player:".length())); }
+                catch (IllegalArgumentException invalid) { throw new IllegalArgumentException("Invalid player deposit account.", invalid); }
+                tax = TreasuryService.computeTaxInTransaction(plugin, connection, "INCOME", currency.id(), gross, subject);
+            }
+            BigDecimal net = gross.subtract(tax).setScale(currency.decimals(), java.math.RoundingMode.UNNECESSARY);
+            return applyInTransaction(connection, SYSTEM_ACCOUNT, target, currency, net, op,
+                    safeReason, "DEPOSIT", BigDecimal.ZERO, tax);
+        });
     }
 
     @Override
