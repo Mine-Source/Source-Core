@@ -1,0 +1,114 @@
+# ============================================================
+#  SourceGames - Menús: posición e iconos de los botones
+#
+#  Para cada botón puedes poner:
+#    material: NOMBRE_DEL_MATERIAL     ej. DIAMOND_SWORD
+#    texture:  BASE64_DE_LA_TEXTURA    cabeza personalizada (tiene prioridad sobre material)
+#  Si no pones nada, se usa el icono por defecto que se indica en cada línea (comentario).
+#  Los nombres y descripciones de los botones están en lang/es.yml y lang/en.yml.
+# ============================================================
+
+# ------------------------------------------------------------
+#  1. Menú del jugador (/games)
+#  slot: posición (0-26 con 3 filas). material/texture: icono del botón.
+# ------------------------------------------------------------
+main:
+  rows: 3
+  items:
+    event:
+      slot: 11
+      material: NETHER_STAR
+    join:
+      slot: 13
+      material: EMERALD
+    leave:
+      slot: 15
+      material: REDSTONE
+    lobby:
+      slot: 17
+      material: ENDER_PEARL
+    top:
+      slot: 21
+      material: GOLD_INGOT
+    profile:
+      slot: 23
+      material: PLAYER_HEAD
+
+# ------------------------------------------------------------
+#  2. Botones del panel de administración (/games admin)
+#  Estructura: buttons.<pantalla>.<botón>
+#  Cada línea comentada muestra el icono por defecto.
+# ------------------------------------------------------------
+buttons:
+
+  admin:                                # Panel principal
+    events:   { material: NETHER_STAR }
+    arenas:   { material: MAP }
+    games:    { material: COMMAND_BLOCK }
+    reload:   { material: WRITABLE_BOOK }
+    language: { material: BOOK }
+    close:    { material: BARRIER }
+    migrate:  { material: REDSTONE_TORCH }
+    lobby:
+      # Ejemplo: cabeza con textura (base64 de la textura de Minecraft)
+      texture: "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYjllNDJlYzUxMzk4NzExZDEyMDIyM2U4YjAxZGI2NjU5ZTU3YzBlMTAwZDE4YzllNWZkMDc2NzcxZGNlYjQyMyJ9fX0="
+
+  events:                               # Pantalla de eventos
+    start:  { material: LIME_DYE }
+    cancel: { material: BARRIER }
+    status: { material: BOOK }
+    auto:   { material: COMPARATOR }
+    timing: { material: CLOCK }
+    return: { material: ENDER_PEARL }
+    fallback: { material: LEVER }
+
+  games:                                # Pantalla de minijuegos (una por modalidad)
+    sumo:       { material: SLIME_BLOCK }
+    knockback:  { material: BLAZE_ROD }
+    boxing:     { material: LEATHER_CHESTPLATE }
+    parkour:    { material: FEATHER }
+    dropper:    { material: ANVIL }
+    tntrun:     { material: TNT }
+    spleef:     { material: DIAMOND_SHOVEL }
+    blockparty: { material: WHITE_WOOL }
+
+  arenas:                               # Lista de arenas
+    new:   { material: EMERALD_BLOCK }
+    empty: { material: PAPER }
+
+  timing:                               # Tiempos globales
+    signup:       { material: CLOCK }
+    countdown:    { material: REPEATER }
+    interval-min: { material: CLOCK }
+    interval-max: { material: CLOCK }
+
+  picker:                               # Selector de minijuego al crear arena
+    sumo:       { material: SLIME_BLOCK }
+    knockback:  { material: BLAZE_ROD }
+    boxing:     { material: LEATHER_CHESTPLATE }
+    parkour:    { material: FEATHER }
+    dropper:    { material: ANVIL }
+    tntrun:     { material: TNT }
+    spleef:     { material: DIAMOND_SHOVEL }
+    blockparty: { material: WHITE_WOOL }
+
+  arena:                                # Detalle de una arena
+    spawns:      { material: ARMOR_STAND }
+    exit:        { material: TARGET }
+    checkpoints: { material: IRON_BARS }
+    pos1:        { material: LIGHT_BLUE_WOOL }
+    pos2:        { material: BLUE_WOOL }
+    apply:       { material: MAP }
+    game:        { material: COMPASS }
+    start:       { material: FIREWORK_ROCKET }
+    delete:      { material: LAVA_BUCKET }
+    duration:    { material: CLOCK }
+    warp-from:   { material: ENDER_EYE }     # teletransporte: origen (placa)
+    warp-to:     { material: ENDER_PEARL }   # teletransporte: destino
+    hazard-point:    { material: TNT }          # bloque peligroso: punto concreto
+    hazard-hand:     { material: MAGMA_BLOCK }  # bloque peligroso: el que tienes en la mano
+    hazard-inventory: { material: CHEST }        # bloque peligroso: todos los bloques del inventario
+    verify:          { material: BOOK }
+
+  common:
+    back: { material: ARROW }           # botón "Volver" de todas las pantallas

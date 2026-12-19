@@ -1,0 +1,570 @@
+# ============================================================
+#  SourceGames - Language: English
+#  MiniMessage format: https://docs.papermc.io/adventure/minimessage/format/
+#  Placeholders: <game> <arena> <count> <max> <seconds> <player> <winner> <points> <amount> <phase> <state> <missing> <name> <value> <label> <lang>
+# ============================================================
+
+lang:
+  name: "English"
+
+prefix: "<gradient:#ff8a00:#ffd000><bold>SourceGames</bold></gradient> <dark_gray>»</dark_gray> "
+
+announce:
+  global: "<prefix><gradient:#00d2ff:#3a7bd5><bold><game></bold></gradient> <gray>is now open for sign-ups. Type <click:run_command:'/games join'><hover:show_text:'<green>Join the event'><green><underlined>/games join</underlined></green></hover></click>"
+  global-title: "<gradient:#ff8a00:#ffd000><bold><game></bold></gradient>"
+  global-subtitle: "<gray>Sign-ups are open"
+
+signup:
+  joined: "<prefix><green>You joined <white><game></white>. <gray>Slots: <white><count>/<max></white>"
+  left: "<prefix><yellow>You left the sign-up."
+  full: "<prefix><red>This event is full."
+  closed: "<prefix><red>Sign-ups are closed."
+  already: "<prefix><yellow>You are already signed up or playing."
+  not-enrolled: "<prefix><red>You are not signed up for any event."
+  minimum-not-met: "<prefix><red>Not enough players for <game>. Event cancelled."
+
+countdown:
+  action-bar: "<gradient:#ff5f6d:#ffc371><bold>Starts in <seconds>s</bold></gradient>"
+
+start:
+  message: "<prefix><gradient:#00f260:#0575e6><bold>Let's go, <game>!</bold></gradient>"
+  title: "<gradient:#00f260:#0575e6><bold>GO!</bold></gradient>"
+  subtitle: "<white><game></white>"
+
+eliminated: "<prefix><red>You were eliminated from <game>. <gray>You can watch from here."
+
+end:
+  winner-title: "<gradient:#f7971e:#ffd200><bold>VICTORY!</bold></gradient>"
+  winner-subtitle: "<yellow>+<points> GamePoints"
+  loser-title: "<gradient:#757f9a:#d7dde8><bold>Match over</bold></gradient>"
+  loser-subtitle: "<gray>Better luck next time"
+  winner-broadcast: "<prefix><gold>🏆 <winner> won <game>.</gold>"
+  cancelled: "<prefix><red><game> was cancelled."
+  timeout: "<prefix><red><game> reached its time limit and was cancelled."
+  no-finisher: "<prefix><red><bold>Nobody reached the finish.</bold></red> <gray>The game is over."
+  record: "<prefix><gradient:#f7971e:#ffd200><bold>★ New record in <arena>: <time> by <player></bold></gradient>"
+
+rewards:
+  received: "<prefix><green>Reward: <gold>+<amount></gold> and <light_purple>+<points> GamePoints</light_purple>"
+  delivered: "<prefix><green>Your pending rewards have been delivered."
+
+stats:
+  header: "<gradient:#4facfe:#00f2fe><bold>── Statistics ──</bold></gradient>"
+  line: "<gray><label>: <white><value>"
+  label:
+    played: "Played"
+    wins: "Wins"
+    losses: "Losses"
+    score: "Score"
+    points: "GamePoints"
+    streak: "Current streak"
+    best: "Best streak"
+    rank: "Rank"
+  empty: "<gray>No data yet."
+
+phase:
+  idle: "No event"
+  signup: "Sign-ups open"
+  countdown: "Countdown"
+  running: "In progress"
+
+state:
+  ready: "<green>✔ Ready to play"
+  missing: "<red>✖ Missing: <missing>"
+  enabled: "<green>● Enabled"
+  disabled: "<red>● Disabled"
+  busy: "<yellow>● In use"
+  free: "<gray>● Free"
+  set: "<green>✔ Set"
+  unset: "<gray>Not set"
+  active: "<green>✔ Enabled"
+  inactive: "<red>✖ Disabled"
+
+help:
+  - "<gradient:#ff8a00:#ffd000><bold>SourceGames commands</bold></gradient>"
+  - "<yellow>/games</yellow> <gray>- main menu"
+  - "<yellow>/games join</yellow> <gray>- join the event"
+  - "<yellow>/games leave</yellow> <gray>- leave the sign-up"
+  - "<yellow>/games lobby</yellow> <gray>- go to the general lobby"
+  - "<yellow>/games profile</yellow> <gray>- your statistics"
+  - "<yellow>/games top</yellow> <gray>- rankings"
+  - "<yellow>/games admin</yellow> <gray>- admin panel"
+
+no-permission: "<prefix><red>You don't have permission to do that."
+player-only: "<prefix><red>Only a player can use that command."
+no-global-lobby: "<prefix><red>There is no general lobby, or you are in a match."
+blocked: "<prefix><red>That action is not allowed during a match."
+rewards-delivered-key: "<prefix><green>Your pending rewards have been delivered."
+
+cmd:
+  game-required: "<prefix><red>Specify the game: /games admin arena create <name> <game>."
+  top-usage: "<gray>Usage: <yellow>/games top <wins|score|points|played> [game]"
+  top-empty: "<gray>No data for that ranking yet."
+  unknown-game: "<prefix><red>Unknown game."
+  admin-usage: "<gray>Usage: <yellow>/games admin <start|cancel|toggle|arena|reload></yellow>"
+  arena-usage: "<gray>Usage: <yellow>/games admin arena <create|delete|list|setgame|setlobby|setexit|addspawn|clearspawns|addcheckpoint|pos1|pos2|setbounds|enable|disable> [arena] [value]"
+  arena-name-missing: "<prefix><red>Missing arena name."
+  arena-list-empty: "<gray>No arenas created yet."
+  arena-list-line: "<gray>- <white><name></white> <dark_gray>(<game>)</dark_gray> <state>"
+  toggle-usage: "<gray>Usage: <yellow>/games admin toggle <game> [on|off]"
+  toggle-status-on: "<gray><game> is <green>enabled</green>."
+  toggle-status-off: "<gray><game> is <red>disabled</red>."
+  player-required: "<prefix><red>This command requires you to be in the game."
+  unknown-op: "<prefix><red>Unknown operation."
+  start-usage: "<gray>Usage: <yellow>/games admin start [arena]"
+
+admin:
+  reloaded: "<prefix><green>Configuration reloaded."
+  lang-changed: "<prefix><green>Language set to <white><lang></white>."
+  event:
+    started: "<prefix><green>Sign-ups are open. Players use <yellow>/games</yellow>."
+    start-failed: "<prefix><red>Cannot start: an event is running or no arena is ready."
+    cancelled: "<prefix><yellow>Event cancelled."
+    none: "<prefix><gray>No event is running."
+    auto-on: "<prefix><green>Automatic events enabled."
+    auto-off: "<prefix><yellow>Automatic events disabled."
+  game:
+    activated: "<prefix><green><game> enabled."
+    deactivated: "<prefix><yellow><game> disabled."
+  lobby:
+    set: "<prefix><green>General lobby set to your position."
+    cleared: "<prefix><yellow>General lobby removed."
+  arena:
+    created: "<prefix><green>Arena <arena> created."
+    exists: "<prefix><red>An arena with that name already exists."
+    deleted: "<prefix><yellow>Arena <arena> deleted."
+    delete-busy: "<prefix><red>Cannot delete: the arena is in use."
+    gone: "<prefix><red>That arena no longer exists."
+    busy: "<prefix><red>The arena is in use. Wait until the event ends."
+    toggled-on: "<prefix><green>Arena enabled."
+    toggled-off: "<prefix><yellow>Arena disabled."
+    game-set: "<prefix><green>The arena is now <game>."
+    start-ok: "<prefix><green>Sign-ups open in <arena>."
+    start-fail: "<prefix><red>Cannot start <arena>: it is incomplete, disabled, in use, or an event is running."
+    need-pos: "<prefix><red>Save Boundary 1 and Boundary 2 first."
+    pos-world: "<prefix><red>Both boundaries must be in the same world."
+    bounds-ok: "<prefix><green>Boundaries applied."
+    spawn-added: "<prefix><green>Spawn added (<count> total)."
+    spawns-cleared: "<prefix><yellow>Spawns removed."
+    exit-set: "<prefix><green>Finish set to your position."
+    lobby-set: "<prefix><green>Arena lobby set to your position."
+    checkpoint-added: "<prefix><green>Checkpoint added."
+    checkpoints-cleared: "<prefix><yellow>Checkpoints removed."
+    pos1-saved: "<prefix><green>Boundary 1 saved."
+    pos2-saved: "<prefix><green>Boundary 2 saved. Now use <yellow>Apply boundaries</yellow>."
+    unknown-game: "<prefix><red>Unknown game."
+    warp-origin-set: "<prefix><green>Origin marked. Now stand at the destination and use the destination button."
+    warp-origin-cleared: "<prefix><yellow>Origin cancelled."
+    warp-need-origin: "<prefix><red>Mark the teleport origin first."
+    warp-added: "<prefix><green>Teleport created."
+    warps-cleared: "<prefix><yellow>Teleports removed."
+    hazard-point-added: "<prefix><green>Dangerous block marked under your feet."
+    hazard-point-cleared: "<prefix><yellow>Dangerous points removed."
+    hazard-material-added: "<prefix><green>Dangerous material added to the arena."
+    hazard-material-cleared: "<prefix><yellow>Dangerous materials removed."
+    hazard-air: "<prefix><red>Stand on a solid block to mark it."
+    hazard-invalid: "<prefix><red>Hold a block in your hand or carry blocks in your inventory."
+    return-changed: "<prefix><green>After the match: <value>."
+    migrate-confirm: "<prefix><yellow>Click the button again to apply these changes."
+    migrate-none: "<prefix><gray>The configuration is up to date."
+    migrate-done: "<prefix><green>Migration applied: <count> changes."
+    migrate-preview: "<prefix><yellow>Preview: <count> changes. Run without 'preview' to apply them."
+    migrate-line: "<gray>· <change>"
+    timing-limit: "<prefix><yellow>Already at the limit (<value>)."
+    duration-limit: "<prefix><red>Duration must be between 30 s and 2 h."
+    bad-name: "<prefix><red>Invalid name: use only letters, numbers, _ or - (max 32)."
+    outside-bounds: "<prefix><red>That point is outside the arena boundaries."
+    map-saved: "<prefix><green>Map saved: <blocks> blocks."
+    map-too-big: "<prefix><red>The map has more than <max> blocks. Reduce the boundaries or raise maps.max-blocks."
+    map-no-bounds: "<prefix><red>Set the arena boundaries first."
+    map-busy: "<prefix><red>The map cannot be saved while the arena is in use."
+    map-io: "<prefix><red>The map could not be written. Check the console."
+    edit-busy: "<prefix><red>The arena is in a match: it cannot be changed now."
+    timing-changed: "<prefix><green>Setting saved: <value>."
+    duration-changed: "<prefix><green>Duration of <arena>: <value>."
+    list-line-ready: "<green>ready"
+    list-line-missing: "<red>incomplete"
+
+hologram:
+  start:
+    idle: "<gradient:#00d2ff:#3a7bd5><bold>▶  START</bold></gradient>\n<white><game>\n<gray>No event · <arena>"
+    open: "<gradient:#00f260:#0575e6><bold>▶  START</bold></gradient>\n<white><game>\n<green>Sign-ups · <count>/<max>"
+    running: "<gradient:#ff8a00:#ffd000><bold>▶  START</bold></gradient>\n<white><game>\n<yellow>In progress · <time> · <count> playing"
+  checkpoint: "<gradient:#38ef7d:#11998e><bold>✦ CHECKPOINT <index></bold></gradient>\n<gray>Your progress is saved here"
+  exit:
+    idle: "<gradient:#f7971e:#ffd200><bold>⚑  FINISH</bold></gradient>\n<gray><arena>\n<gold>★ Record <best> · <holder>"
+    open: "<gradient:#f7971e:#ffd200><bold>⚑  FINISH</bold></gradient>\n<green>Sign-ups open\n<gold>★ Record <best> · <holder>"
+    running: "<gradient:#f7971e:#ffd200><bold>⚑  FINISH</bold></gradient>\n<yellow>In progress · <time>\n<gold>★ Record <best> · <holder>"
+
+alert:
+  checkpoint:
+    title: "<gradient:#38ef7d:#11998e><bold>✦ CHECKPOINT <index></bold></gradient>"
+    subtitle: "<gray>Progress saved"
+  hazard: "<red><bold>⚠ Dangerous block</bold></red>"
+  return-start: "<gray>Back to the start"
+  return-checkpoint: "<gray>Back to checkpoint <index>"
+
+return:
+  original: "Where you were"
+  lobby: "Lobby"
+  spawn: "Server spawn"
+match:
+  no-lobby: "<prefix><gray>No lobby is set; you were returned to your previous position."
+
+fallback:
+  lobby: "General lobby"
+  command: "Run a command"
+
+rules:
+  title: "<gradient:#ff8a00:#ffd000><bold>Rules and schedule</bold></gradient>"
+  commands:
+    title: "<gradient:#ff5f6d:#ffc371><bold>Commands during matches</bold></gradient>"
+  lists:
+    allowed-title: "<green><bold>Allowed commands</bold></green>"
+    blocked-title: "<red><bold>Blocked commands</bold></red>"
+  holograms:
+    title: "<aqua><bold>Holograms</bold></aqua>"
+  schedule:
+    title: "<gold><bold>Fixed schedule</bold></gold>"
+  sounds:
+    title: "<light_purple><bold>Sounds</bold></light_purple>"
+  mode:
+    all: "allowed only"
+    listed: "everything except blocked"
+  holo:
+    event: "only during the match"
+    always: "always visible"
+  state:
+    active: "on"
+    inactive: "off"
+  sound:
+    announce: "Announcement"
+    signup: "Sign-ups"
+    countdown: "Countdown"
+    start: "Start"
+    eliminated: "Eliminated"
+    victory: "Victory"
+    defeat: "Defeat"
+    reward: "Reward"
+    notify: "Notice"
+    checkpoint: "Checkpoint"
+    hazard: "Dangerous block"
+  error:
+    core: "<prefix><red>/<name> cannot be removed: it is the SourceGames command."
+    core-blocked: "<prefix><red>/games cannot be blocked: it would close the match menu."
+    core-missing: "<prefix><red>First keep /games in the allowed list."
+    full: "<prefix><red>The list is full (maximum <max>)."
+    no-times: "<prefix><red>Add at least one time before enabling the schedule."
+    sound-disabled: "<prefix><red>That sound is off; turn it on to test it."
+  saved: "<prefix><green>Saved: <what>."
+
+input:
+  prompt-command: "<prefix><yellow>Type the command without a slash (e.g. fly) or 'cancel'."
+  prompt-time: "<prefix><yellow>Type the time as HH:mm (e.g. 21:30) or 'cancel'."
+  invalid-command: "<prefix><red>Invalid name: letters, numbers or _ only (max 32)."
+  invalid-time: "<prefix><red>Invalid time: use HH:mm between 00:00 and 23:59."
+  duplicate: "<prefix><gray>Already in the list: <name>."
+  cancelled: "<prefix><gray>Cancelled."
+  timeout: "<prefix><gray>Time to type is over."
+
+map:
+  state:
+    ok: "up to date"
+    none: "not saved or outdated"
+
+verify:
+  title: "<prefix><gradient:#00d2ff:#3a7bd5><bold>Checking <arena></bold></gradient>"
+  ok: "<prefix><green>✔ All good. The arena can open sign-ups."
+  missing: "<prefix><red>✖ Missing: <missing>"
+  world-missing: "<prefix><red>✖ The world <world> is not loaded."
+  spawn-outside: "<prefix><red>✖ Spawn <index> is outside the boundaries."
+  exit-outside: "<prefix><red>✖ The finish is outside the boundaries."
+  checkpoint-outside: "<prefix><yellow>⚠ A checkpoint is outside the boundaries."
+  hazard-outside: "<prefix><yellow>⚠ A hazard block is outside the boundaries."
+  warp-outside: "<prefix><yellow>⚠ A teleport starts outside the boundaries."
+  warp-world-missing: "<prefix><red>✖ A teleport points to a world that is not loaded."
+  no-lobby: "<prefix><gray>No own lobby: the general lobby will be used."
+  game-disabled: "<prefix><red>✖ This arena's game is disabled."
+  bad-players: "<prefix><red>✖ The game's minimum players is larger than the arena capacity."
+  busy: "<prefix><yellow>⚠ The arena is in use right now."
+  no-global-lobby: "<prefix><red>✖ No general lobby is set. Set it in Administration -> General lobby."
+  config-error: "<prefix><red>✖ Game: <error>"
+  item:
+    snapshot: "a saved map that is up to date (Save map)"
+    world: "the world loaded"
+    outside: "spawns or finish inside the boundaries"
+    spawns-few: "at least one spawn per minimum player"
+    floor: "a solid floor inside the boundaries"
+    world-not-allowed: "a world from events.allowed-worlds"
+    warp: "teleport destinations in a loaded world"
+    hazard-floor: "a dangerous block different from the floor"
+    config: "the game settings"
+    players: "the game's minimum players (larger than the arena capacity)"
+    game: "the game enabled"
+    boundaries: "the boundaries"
+    overlap: "a region that does not overlap another arena"
+    spawns: "spawns"
+    exit: "the finish"
+
+gui:
+  main:
+    title: "<gradient:#ff8a00:#ffd000><bold>SourceGames</bold></gradient>"
+    event:
+      name: "<aqua><bold>Event</bold></aqua>"
+      lore: ["<gray>Game: <white><game>", "<gray>Phase: <white><phase>", "<gray>Players: <white><count>/<max>", "<gray>Time: <white><seconds>s"]
+    join:
+      name: "<green><bold>Join</bold></green>"
+      lore: ["<gray>Sign up for the current event"]
+    leave:
+      name: "<red><bold>Leave</bold></red>"
+      lore: ["<gray>Leave the sign-up"]
+    lobby:
+      name: "<light_purple><bold>Lobby</bold></light_purple>"
+      lore: ["<gray>Go to the shared waiting room"]
+    top:
+      name: "<gold><bold>Rankings</bold></gold>"
+      lore: ["<gray>The best players"]
+    profile:
+      name: "<aqua><bold>My profile</bold></aqua>"
+      lore: ["<gray>Wins, matches and GamePoints"]
+  common:
+    back:
+      name: "<gray>Back"
+      lore: []
+    switch: "<yellow>Click to switch"
+  admin:
+    title: "<gradient:#ff8a00:#ffd000><bold>Administration</bold></gradient>"
+    events:
+      name: "<aqua><bold>Events</bold></aqua>"
+      lore: ["<gray>Start, cancel and automatic events"]
+    arenas:
+      name: "<green><bold>Arenas</bold></green>"
+      lore: ["<gray>Create and configure maps"]
+    games:
+      name: "<gold><bold>Games</bold></gold>"
+      lore: ["<gray>Enable or disable game modes"]
+    reload:
+      name: "<yellow><bold>Reload</bold></yellow>"
+      lore: ["<gray>Re-read the configuration files"]
+    lobby:
+      name: "<light_purple><bold>General lobby</bold></light_purple>"
+      lore: ["<gray>Shared waiting room for the whole server", "<gray>Status: <status>", "<yellow>Left click: set here", "<red>Right click: remove"]
+    language:
+      name: "<aqua><bold>Language</bold></aqua>"
+      lore: ["<gray>Current: <white><lang></white>", "<yellow>Click to switch"]
+    migrate:
+      name: "<yellow><bold>Migrate configuration</bold></yellow>"
+      lore: ["<gray>Adds new keys and removes obsolete ones.", "<gray>Your values are kept.", "<yellow>Click to migrate"]
+    close:
+      name: "<red>Close</red>"
+      lore: []
+  events:
+    title: "<gradient:#ff8a00:#ffd000><bold>Events</bold></gradient>"
+    fallback:
+      name: "<light_purple><bold>Fallback</bold></light_purple>"
+      lore: ["<gray>If there is no original spot outside the arena:", "<white><value>", "<yellow>Click to switch"]
+    return:
+      name: "<light_purple><bold>After the match</bold></light_purple>"
+      lore: ["<gray>You return to: <white><value>", "<yellow>Click: next   <red>Right click: previous"]
+    timing:
+      name: "<aqua><bold>Timing</bold></aqua>"
+      lore: ["<gray>Sign-ups, countdown and intervals", "<yellow>Click to adjust"]
+    status:
+      name: "<aqua><bold>Status</bold></aqua>"
+      lore: ["<gray>Phase: <white><phase>", "<gray>Game: <white><game>", "<gray>Players: <white><count>/<max>", "<gray>Time left: <white><seconds>s"]
+    start:
+      name: "<green><bold>Start event now</bold></green>"
+      lore: ["<gray>Picks a ready arena at random.", "<gray>Players sign up with /games."]
+    cancel:
+      name: "<red><bold>Cancel event</bold></red>"
+      lore: ["<gray>Stops the event or the sign-ups."]
+    auto:
+      name: "<light_purple><bold>Automatic events</bold></light_purple>"
+      lore: ["<state>", "<yellow>Click to switch"]
+  games:
+    title: "<gradient:#ff8a00:#ffd000><bold>Games</bold></gradient>"
+  timing:
+    title: "<gradient:#ff8a00:#ffd000><bold>Timing</bold></gradient>"
+    signup:
+      name: "<aqua><bold>Sign-ups</bold></aqua>"
+      lore: ["<gray>Time to sign up: <white><value>", "<yellow>Left +5 s · Right -5 s"]
+    countdown:
+      name: "<gold><bold>Countdown</bold></gold>"
+      lore: ["<gray>Before the start: <white><value>", "<yellow>Left +1 s · Right -1 s"]
+    interval-min:
+      name: "<green><bold>Minimum interval</bold></green>"
+      lore: ["<gray>Between automatic events: <white><value>", "<yellow>Left +1 min · Right -1 min"]
+    interval-max:
+      name: "<green><bold>Maximum interval</bold></green>"
+      lore: ["<gray>Between automatic events: <white><value>", "<yellow>Left +1 min · Right -1 min"]
+  rules:
+    open:
+      name: "<gold><bold>Rules and schedule</bold></gold>"
+      lore: ["<gray>Match commands, holograms,", "<gray>fixed schedule and sounds.", "<yellow>Click to open"]
+    commands:
+      name: "<light_purple><bold>Match commands</bold></light_purple>"
+      lore: ["<gray>Which commands players can use", "<gray>while they are in a match.", "<yellow>Click to open"]
+    holograms:
+      name: "<aqua><bold>Holograms</bold></aqua>"
+      lore: ["<gray>When holograms are shown.", "<yellow>Click to open"]
+    schedule:
+      name: "<gold><bold>Fixed schedule</bold></gold>"
+      lore: ["<gray>Automatic events at fixed times.", "<yellow>Click to open"]
+    sounds:
+      name: "<light_purple><bold>Sounds</bold></light_purple>"
+      lore: ["<gray>Turn each sound on or off.", "<yellow>Click: on or off", "<yellow>Right click: test it"]
+    mode:
+      name: "<gold><bold>Mode</bold></gold>"
+      lore: ["<gray>Current: <white><value>", "<gray>Allowed only: only the green list works.", "<gray>Everything except blocked: only the red list is blocked.", "<yellow>Click to change"]
+    allowed:
+      name: "<green><bold>Allowed</bold></green>"
+      lore: ["<gray>In the list: <white><count>", "<yellow>Click to open"]
+    blocked:
+      name: "<red><bold>Blocked</bold></red>"
+      lore: ["<gray>In the list: <white><count>", "<yellow>Click to open"]
+    entry:
+      name: "<white><name> <gray>(<state>)"
+      lore: ["<yellow>Click to change"]
+    custom:
+      name: "<white><name>"
+      lore: ["<red>Click to remove"]
+    add:
+      name: "<green><bold>Add another</bold></green>"
+      lore: ["<gray>Type the name in chat."]
+    hologram-mode:
+      name: "<aqua><bold>Hologram mode</bold></aqua>"
+      lore: ["<gray>Current: <white><value>", "<yellow>Click to change"]
+    schedule-enabled:
+      name: "<gold><bold>Fixed schedule</bold></gold>"
+      lore: ["<gray>Status: <white><value>", "<yellow>Click to change"]
+    time:
+      name: "<white><name> <gray>(<state>)"
+      lore: ["<yellow>Click to change"]
+    custom-time:
+      name: "<white><name>"
+      lore: ["<red>Click to remove"]
+    add-time:
+      name: "<green><bold>Add time</bold></green>"
+      lore: ["<gray>Type HH:mm in chat."]
+    sound:
+      name: "<white><name> <gray>(<state>)"
+      lore: ["<yellow>Click: on or off", "<yellow>Right click: test it"]
+  arenas:
+    title: "<gradient:#ff8a00:#ffd000><bold>Arenas</bold></gradient>"
+    item:
+      name: "<white><bold><arena></bold></white>"
+    new:
+      name: "<green><bold>+ New arena</bold></green>"
+      lore: ["<gray>Pick the game and you're set."]
+    empty:
+      name: "<gray>No arenas yet"
+      lore: ["<gray>Use the green button to create one."]
+  picker:
+    title: "<gradient:#ff8a00:#ffd000><bold>Choose a game</bold></gradient>"
+    pick: "<yellow>Click to choose"
+  arena:
+    duration:
+      name: "<light_purple><bold>Duration</bold></light_purple>"
+      lore: ["<gray>Maximum match time: <white><value>", "<yellow>Left +30 s · Right -30 s"]
+    verify:
+      name: "<aqua><bold>Check arena</bold></aqua>"
+      lore: ["<gray>Checks the arena and shows what's wrong in chat.", "<yellow>Click to check"]
+    hazard-point:
+      name: "<red><bold>Hazard: block under my feet</bold></red>"
+      lore: ["<gray>Marks only that block as dangerous.", "<gray>Marked: <white><count>", "<yellow>Click: mark   <red>Right click: clear"]
+    hazard-material:
+      name: "<red><bold>Hazard: material under my feet</bold></red>"
+      lore: ["<gray>Every block of that type in the arena.", "<gray>Materials: <white><count>", "<yellow>Click: add   <red>Right click: clear"]
+    hazard-hand:
+      name: "<red><bold>Hazard: block in hand</bold></red>"
+      lore: ["<gray>Uses the block you are holding.", "<gray>Materials: <white><count>", "<yellow>Click: add   <red>Right click: clear"]
+    hazard-inventory:
+      name: "<red><bold>Hazard: blocks in inventory</bold></red>"
+      lore: ["<gray>Adds every block you carry.", "<gray>Materials: <white><count>", "<yellow>Click: add   <red>Right click: clear"]
+    save-map:
+      name: "<aqua><bold>Save map</bold></aqua>"
+      lore: ["<gray>Saves the map so it can be regenerated after each match.", "<gray>Status: <white><state>", "<yellow>Click to save"]
+    warp-from:
+      name: "<light_purple><bold>Teleport: origin</bold></light_purple>"
+      lore: ["<gray>Stand on the plate or origin zone.", "<status>", "<yellow>Click: mark the origin here", "<red>Right click: cancel origin"]
+    warp-to:
+      name: "<light_purple><bold>Teleport: destination</bold></light_purple>"
+      lore: ["<gray>Stand at the arrival point (it can be higher up).", "<gray>Created: <white><count>", "<yellow>Click: create the teleport", "<red>Right click: remove all"]
+    title: "<gradient:#ff8a00:#ffd000><bold>Arena</bold></gradient> <white><arena></white>"
+    info:
+      name: "<aqua><bold><arena></bold></aqua>"
+    lobby:
+      name: "<yellow><bold>Lobby</bold></yellow>"
+      lore: ["<gray>Where players wait before the match.", "<gray>Optional.", "<status>", "<yellow>Click: set here"]
+    spawns:
+      name: "<aqua><bold>Spawns</bold></aqua>"
+      lore: ["<gray>Where players appear. At least one.", "<gray>Count: <white><count>", "<yellow>Left click: add here", "<red>Right click: remove all"]
+    exit:
+      name: "<gold><bold>Finish / landing</bold></gold>"
+      lore: ["<gray>Required for Parkour and Dropper.", "<status>", "<yellow>Click: set here"]
+    checkpoints:
+      name: "<green><bold>Checkpoints</bold></green>"
+      lore: ["<gray>Parkour only. Falling returns you to the last one.", "<gray>Count: <white><count>", "<yellow>Left click: add here", "<red>Right click: remove all"]
+    pos1:
+      name: "<white><bold>Boundary 1</bold></white>"
+      lore: ["<gray>Stand at one corner of the play area.", "<status>", "<yellow>Click: save my position"]
+    pos2:
+      name: "<white><bold>Boundary 2</bold></white>"
+      lore: ["<gray>Stand at the opposite corner.", "<status>", "<yellow>Click: save my position"]
+    apply:
+      name: "<green><bold>Apply boundaries</bold></green>"
+      lore: ["<gray>Uses Boundary 1 and Boundary 2.", "<yellow>Click to apply"]
+    toggle:
+      name: "<green><bold>Enabled</bold></green>"
+      lore: ["<gray>Disabled arenas are not used in events.", "<yellow>Click to switch"]
+    game:
+      name: "<light_purple><bold>Change game</bold></light_purple>"
+      lore: ["<gray>Current game: <white><game>", "<yellow>Click to change"]
+    start:
+      name: "<gold><bold>Start this arena</bold></gold>"
+      lore: ["<gray>Opens sign-ups here right now."]
+    delete:
+      name: "<red><bold>Delete arena</bold></red>"
+      lore: ["<gray>Deletes the arena (not what you built).", "<yellow>Click twice to confirm."]
+    delete-confirm:
+      name: "<red><bold>Sure? Click again</bold></red>"
+      lore: ["<red>Click again to delete."]
+    line:
+      exit-required: "<red>Required in this game"
+      pos-saved: "<green>✔ Saved"
+      pos-missing: "<gray>Not saved"
+      set: "<green>✔ Set"
+      unset: "<gray>Not set"
+  line:
+    game: "<gray>Game: <white><game>"
+    ready: "<green>✔ Ready to play"
+    missing: "<red>✖ Missing: <missing>"
+    enabled: "<green>Enabled"
+    disabled: "<red>Disabled"
+    busy: "<yellow>In use now"
+    free: "<gray>Free"
+    open: "<yellow>Click to configure"
+    desc: "<gray><desc>"
+    state-on: "<green>✔ Enabled"
+    state-off: "<red>✖ Disabled"
+    action-on: "<yellow>Click to enable"
+    action-off: "<yellow>Click to disable"
+
+game:
+  sumo:
+    desc: "Push opponents off the platform."
+  knockback:
+    desc: "Free-for-all with knockback sticks."
+  boxing:
+    desc: "1 vs 1: the one who lands more hits wins."
+    progress: "<gold>Hits: <white><hits><gray>/<white><target>"
+  parkour:
+    desc: "Obstacle race to the finish line."
+  dropper:
+    desc: "Fall through obstacles to the landing zone."
+  tntrun:
+    desc: "The floor vanishes under your feet. Last one standing wins."
+  spleef:
+    desc: "Break the floor so your opponents fall."
+  blockparty:
+    desc: "Find the right colour before the floor disappears."
