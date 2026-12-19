@@ -257,6 +257,7 @@ public final class PermissionsModule implements Module {
                         }));
                         return;
                     }
+                    if (args.length != 4) { usage(sender); return; }
                     if (!args[3].equalsIgnoreCase("add") && !args[3].equalsIgnoreCase("remove")) {
                         usage(sender); return;
                     }
