@@ -1399,3 +1399,9 @@ Primary continuation point: Source-Core PR #21, branch integration/unified-platf
 - On the existing Source-Chat PR #48 branch `feature/chatbots-discord-hardening`, replaced two stale `GLOBAL_COMMAND_ALIASES` references with the already-built `commandAliases` snapshot in Filters.java.
 - Renamed the inner route permission local in ChatBotFlows.loadFlow to `rawRoutePermission`, removing the duplicate local declaration.
 - No PR was created. New build check for head `9696c6c1a87959a1e1c786ad82fdbcf03dd4726f` was queued at audit time; do not treat it as passing until completed. PRs #49 and #50 are stacked above this branch.
+
+## Follow-up — 2026-12-19 — SourceChat PR #48 test-failure fixes
+
+- The first compile repair exposed three existing unit-test failures on PR #48: command-spy helper incorrectly inherited command-log exclusions when no explicit ignore set was supplied; webhook route validation rejected the test's bounded sample route; Retry-After accepted up to 900 seconds while the safety contract expects a 60-second cap.
+- Updated the helper to apply only its configured ignored roots, retained exact official Discord host allowlisting while validating bounded webhook path segments, and capped numeric/date Retry-After values at 60 seconds.
+- Existing branch only; no new PR. Current PR #48 build for head `761d9356ae4348202ab134ef7ef7ef94e381d62d` was queued/in progress at checkpoint time. The build result is still required before considering #48 ready.
