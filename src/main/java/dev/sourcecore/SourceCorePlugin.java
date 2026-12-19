@@ -42,6 +42,7 @@ import dev.sourcecore.module.economy.BankModule;
 import dev.sourcecore.module.economy.AuctionModule;
 import dev.sourcecore.module.economy.BazaarModule;
 import dev.sourcecore.module.economy.TradeModule;
+import dev.sourcecore.module.economy.ShowcaseModule;
 import dev.sourcecore.module.economy.EconomyAnalyticsModule;
 import dev.sourcecore.module.economy.EconomySinksModule;
 import dev.sourcecore.module.economy.StocksModule;
@@ -250,6 +251,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules.register(new AuctionModule(this));
         modules.register(new BazaarModule(this));
         modules.register(new TradeModule(this));
+        modules.register(new ShowcaseModule(this));
         modules.register(new EconomyAnalyticsModule(this));
         modules.register(new EconomySinksModule(this));
         modules.register(new StocksModule(this));
