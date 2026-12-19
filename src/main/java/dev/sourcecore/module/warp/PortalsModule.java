@@ -491,7 +491,9 @@ public final class PortalsModule implements Module {
                         }
                     }
                 }
-                return null;
+                String fallbackWorld = portal.destWorld() == null || portal.destWorld().isBlank()
+                        ? portal.world() : portal.destWorld();
+                return new Destination(fallbackWorld, 0, 0, 0, 0, 0, "spawn-fallback", null);
             });
         }
         if ("WARP".equals(type)) {
