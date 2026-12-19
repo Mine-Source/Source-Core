@@ -81,16 +81,26 @@ public final class MinionService {
                 plugin.configs().get("minions.yml").getInt("production.amount-per-cycle", 1)));
         String currency = plugin.configs().get("minions.yml").getString("costs.currency",
                 plugin.api().economy().defaultCurrency());
-        java.math.BigDecimal cost;
+        java.math.BigDecimal rawCost;
         try {
-            cost = new java.math.BigDecimal(plugin.configs().get("minions.yml")
+            rawCost = new java.math.BigDecimal(plugin.configs().get("minions.yml")
                     .getString("costs." + type.name().toLowerCase(Locale.ROOT), "1000"));
-            if (cost.signum() <= 0) throw new NumberFormatException("cost must be positive");
+            if (rawCost.signum() <= 0 || rawCost.compareTo(new java.math.BigDecimal("1000000000000")) > 0
+                    || currency == null || !currency.matches("[a-z0-9_-]{1,32}")) {
+                throw new NumberFormatException("cost or currency outside supported bounds");
+            }
         } catch (RuntimeException invalid) {
-            return CompletableFuture.failedFuture(new IllegalStateException("Minion purchase price is invalid."));
+            return CompletableFuture.failedFuture(new IllegalStateException("Minion purchase price or currency is invalid."));
         }
-        if (plugin.api().economy().currency(currency).isEmpty()) {
+        var currencyInfo = plugin.api().economy().currency(currency);
+        if (currencyInfo.isEmpty()) {
             return CompletableFuture.failedFuture(new IllegalStateException("Minion currency is not registered."));
+        }
+        final java.math.BigDecimal cost;
+        try {
+            cost = rawCost.setScale(currencyInfo.get().decimals(), java.math.RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException invalidPrecision) {
+            return CompletableFuture.failedFuture(new IllegalStateException("Minion purchase price exceeds currency precision."));
         }
 
         long now = System.currentTimeMillis();
@@ -682,20 +692,31 @@ public final class MinionService {
                     plugin.api().economy().defaultCurrency());
             java.math.BigDecimal base;
             java.math.BigDecimal multiplier;
+            var currencyInfo = currency == null || !currency.matches("[a-z0-9_-]{1,32}")
+                    ? java.util.Optional.<dev.sourcecore.api.SourceCoreApi.CurrencyInfo>empty()
+                    : plugin.api().economy().currency(currency);
             try {
                 var config = plugin.configs().get("minions.yml");
                 base = new java.math.BigDecimal(config.getString("upgrades.base-cost", "500"));
                 multiplier = new java.math.BigDecimal(config.getString("upgrades.cost-multiplier", "2"));
                 if (base.signum() <= 0 || base.compareTo(new java.math.BigDecimal("1000000000")) > 0
                         || multiplier.compareTo(java.math.BigDecimal.ONE) < 0
-                        || multiplier.compareTo(new java.math.BigDecimal("10")) > 0
-                        || plugin.api().economy().currency(currency).isEmpty()) {
+                        || multiplier.compareTo(new java.math.BigDecimal("10")) > 0 || currencyInfo.isEmpty()) {
                     throw new NumberFormatException("invalid upgrade price or currency");
                 }
             } catch (RuntimeException invalid) {
                 return CompletableFuture.failedFuture(new IllegalStateException("El precio o moneda de mejora está mal configurado."));
             }
-            java.math.BigDecimal cost = base.multiply(multiplier.pow(targetLevel - 1));
+            java.math.BigDecimal cost;
+            try {
+                cost = base.multiply(multiplier.pow(targetLevel - 1))
+                        .setScale(currencyInfo.get().decimals(), java.math.RoundingMode.UNNECESSARY);
+                if (cost.signum() <= 0 || cost.compareTo(new java.math.BigDecimal("1000000000000")) > 0) {
+                    throw new ArithmeticException("upgrade cost exceeds supported range");
+                }
+            } catch (ArithmeticException invalidCost) {
+                return CompletableFuture.failedFuture(new IllegalStateException("El coste de mejora supera el rango o precisión permitidos."));
+            }
             int nextAmount = Math.min(64, minion.amountPerCycle() * 2);
             int nextInterval = Math.max(30, minion.intervalSeconds() - 15);
             int storageIncrease = Math.max(64, Math.min(100_000,
