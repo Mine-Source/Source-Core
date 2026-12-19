@@ -724,11 +724,11 @@ public final class TreasuryModule implements Module, Listener {
                         .name(Component.text("Recompensas automáticas", NamedTextColor.GREEN))
                         .lore(Component.text("Configurar recompensas por actividad.", NamedTextColor.GRAY)).build(),
                         click -> openRewards(viewer));
-                set(46, ItemBuilder.of(Material.WRITABLE_BOOK)
-                        .name(Component.text("Proyectos comunitarios", NamedTextColor.AQUA))
-                        .lore(Component.text("Proponer y votar el uso de fondos.", NamedTextColor.GRAY)).build(),
-                        click -> openProjects(viewer));
             }
+            set(46, ItemBuilder.of(Material.WRITABLE_BOOK)
+                    .name(Component.text("Proyectos comunitarios", NamedTextColor.AQUA))
+                    .lore(Component.text("Proponer y votar el uso de fondos.", NamedTextColor.GRAY)).build(),
+                    click -> openProjects(viewer));
             closeButton(49);
             fillEmpty();
         }
