@@ -72,6 +72,7 @@ public final class PortalsModule implements Module {
                     || Math.abs((long) minX) > 30_000_000L || Math.abs((long) maxX) > 30_000_000L
                     || Math.abs((long) minZ) > 30_000_000L || Math.abs((long) maxZ) > 30_000_000L
                     || cooldown < 0 || cooldown > 86400 || permission == null || permission.length() > 128
+                    || (!permission.isBlank() && !permission.matches("[A-Za-z0-9_.*:-]{1,128}"))
                     || costCurrency == null || !costCurrency.matches("[a-z0-9_-]{1,32}")
                     || (destRef != null && destRef.length() > 128)
                     || (destWorld != null && destWorld.length() > 64)
