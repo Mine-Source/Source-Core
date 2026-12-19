@@ -56,6 +56,9 @@ commands:
   tpdeny:
     description: "Deny the pending teleport request."
     usage: "/tpdeny"
+  punish:
+    description: "Manage persistent moderation cases."
+    usage: "/punish [ban|tempban|mute|tempmute|warn|kick|history|gui|pardon|unban|unmute]"
   ah:
     description: "Browse the auction house and manage your favorites."
     usage: "/ah [list|gui|view|bid|favorite|favorites [gui]|review]"
