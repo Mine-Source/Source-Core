@@ -1405,3 +1405,13 @@ Primary continuation point: Source-Core PR #21, branch integration/unified-platf
 - The first compile repair exposed three existing unit-test failures on PR #48: command-spy helper incorrectly inherited command-log exclusions when no explicit ignore set was supplied; webhook route validation rejected the test's bounded sample route; Retry-After accepted up to 900 seconds while the safety contract expects a 60-second cap.
 - Updated the helper to apply only its configured ignored roots, retained exact official Discord host allowlisting while validating bounded webhook path segments, and capped numeric/date Retry-After values at 60 seconds.
 - Existing branch only; no new PR. Current PR #48 build for head `761d9356ae4348202ab134ef7ef7ef94e381d62d` was queued/in progress at checkpoint time. The build result is still required before considering #48 ready.
+
+
+## Resume checkpoint — 2026-12-19 — SourceWarp spawn/back/top slice
+
+- Existing branch/PR only: `integration/unified-platform-foundation` / Source-Core #21. No PR created and no merge performed.
+- Added `SpawnBackModule` (`spawn-back`) and registered it in `SourceCorePlugin` and `modules.yml`. Commands: `/spawn` (configured per-world spawn, falls back to Bukkit world spawn), `/setspawn`, `/back` (persists most recent teleport/death location), `/top` (current loaded chunk only, safe two-block clearance).
+- Reuses the pre-existing `sourcecore_warp_spawns` and `sourcecore_warp_back` tables from migrations 30 and 29. Do not add duplicate tables. Legacy SourceWarp importer already migrates `sw_spawns` into `sourcecore_warp_spawns`; it also imports multi-entry back history separately.
+- Async boundaries: Bukkit player/world access is captured before DB work and world resolution occurs on main thread. No tests/builds/simulations run.
+- Audit correction: SourceCore `StaffModeModule` already persists sessions and recovers `ACTIVE`, `PENDING_ENABLE`, `RESTORING`, and `MANUAL_REVIEW` states on player join; it also has `/staffmode recover`. The earlier continuity note saying staff-mode recovery itself was missing was stale. Remaining Admin integration gaps include importing SourceAdmin's distinct `staff_mode` recovery rows safely (different portable serialization/schema) and integrating the three optional external punishment providers.
+- Major not-yet-migrated domain: SourceGames. Existing SourceCore modules already cover substantial but partial Economy, Warp, Admin, Chat and Cosmetics. Continue domain-by-domain toward full parity; no final QA until all programming is complete.
