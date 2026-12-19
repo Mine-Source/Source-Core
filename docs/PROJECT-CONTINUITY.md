@@ -1163,3 +1163,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Each reward transfer and cooldown update are atomic. Concurrent duplicate reward transactions per player are suppressed; insufficient treasury balance does not consume cooldown.
 - GUI and staff commands list/toggle/create rewards. Unknown currencies and corrupt records are excluded from the active cache.
 - Treasury parity still pending: wealth tax and voting projects. No builds/tests/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-19 — Treasury voting projects
+
+- Migration 62 indexes project status/voting-end resolution and vote tallies.
+- Players can create Treasury proposals (max 2 open each), vote yes/no with one mutable UUID vote, and inspect projects in GUI/command. Admins can approve/reject.
+- Voting closes automatically; projects pass only with a yes majority and minimum one vote. Passed projects become APPROVED and are retried by the scheduler until Treasury funds are available.
+- Funding uses treasury-project:<id> as an idempotent ledger operation and commits FUNDED state atomically. Corrupt payee/currency/cost records are preserved as MANUAL_REVIEW; failed vote outcomes become REJECTED.
+- Scheduler now handles recurring subsidies and project resolution in one bounded asynchronous run each minute.
+- Treasury remaining parity: wealth tax and external provider integrations; no builds/tests/simulations/merge performed.
