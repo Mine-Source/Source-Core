@@ -300,6 +300,14 @@ public final class TraderService {
                         costs.set(existing, combined);
                     } else costs.add(new ItemStack(second, amount));
                 }
+                String resultPayload = null;
+                if (resultItem != null) {
+                    Material resultMaterial = requireItemMaterial(resultItem);
+                    resultPayload = java.util.Base64.getEncoder().encodeToString(
+                            new ItemStack(resultMaterial).serializeAsBytes());
+                }
+                final String payload = resultPayload;
+                final int resultAmount = resultItem == null ? 0 : boundedItemAmount(offer.resultItemAmount());
                 ItemCustodyService custody = plugin.services().require(ItemCustodyService.class);
                 final List<ItemOperation> reservations;
                 try {
@@ -308,15 +316,6 @@ public final class TraderService {
                 } catch (RuntimeException | LinkageError failure) {
                     return CompletableFuture.failedFuture(failure);
                 }
-                String resultPayload = null;
-                Material resultMaterial = null;
-                if (resultItem != null) {
-                    resultMaterial = requireItemMaterial(resultItem);
-                    resultPayload = java.util.Base64.getEncoder().encodeToString(
-                            new ItemStack(resultMaterial).serializeAsBytes());
-                }
-                final String payload = resultPayload;
-                final int resultAmount = resultItem == null ? 0 : boundedItemAmount(offer.resultItemAmount());
                 final String costCurrency = offer.costMoney().signum() > 0 ? offer.costCurrency() : "";
                 final String rewardCurrency = offer.resultMoney().signum() > 0 ? offer.resultCurrency() : "";
                 final long now = System.currentTimeMillis();
