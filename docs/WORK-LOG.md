@@ -1050,3 +1050,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Pardon uses a compare-and-set update and reports concurrent revocation instead of claiming success when another action already changed the row.
 - Creating a new BAN/TEMPBAN or MUTE/TEMPMUTE expires stale records inside the same transaction and rejects a second effective sanction of that family. Repeated staff clicks cannot create duplicate active punishments.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Punishment history GUI
+
+- Added /punish gui <player>, a searchable paginated read-only view of persistent moderation cases, with case IDs and revoke command guidance for active records. Existing command history remains available.
+- Added Spanish/English command help and localized GUI title.
+- No builds/tests/simulations run.
