@@ -19,6 +19,7 @@ import org.bukkit.scheduler.BukkitTask;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -138,12 +139,29 @@ public final class CompanyModule implements Module {
     private void promptAddProduct(Player player, String companyId) {
         plugin.menus().input().prompt(player, "Nombre del producto", name ->
                 plugin.menus().input().prompt(player, "Material de Minecraft (ej. DIAMOND)", materialName -> {
-                    Material material = Material.matchMaterial(materialName.trim());
+                    org.bukkit.inventory.ItemStack template = null;
+                    String serializedItem = "";
+                    Material material;
+                    if (materialName.trim().equalsIgnoreCase("mano")) {
+                        org.bukkit.inventory.ItemStack hand = player.getInventory().getItemInMainHand();
+                        if (hand == null || hand.getType().isAir()) {
+                            player.sendMessage(Component.text("Debes sostener un objeto en la mano principal.", NamedTextColor.RED));
+                            openProducts(player, companyId);
+                            return;
+                        }
+                        template = hand.clone();
+                        template.setAmount(1);
+                        material = template.getType();
+                        serializedItem = Base64.getEncoder().encodeToString(template.serializeAsBytes());
+                    } else {
+                        material = Material.matchMaterial(materialName.trim());
+                    }
                     if (material == null || !material.isItem() || material.isAir()) {
                         player.sendMessage(Component.text("Material inválido.", NamedTextColor.RED));
                         openProducts(player, companyId);
                         return;
                     }
+                    final String productData = serializedItem;
                     plugin.menus().input().prompt(player, "Precio unitario", rawPrice -> {
                         BigDecimal price;
                         try { price = new BigDecimal(rawPrice); if (price.signum() <= 0) throw new NumberFormatException(); }
@@ -160,7 +178,7 @@ public final class CompanyModule implements Module {
                                 openProducts(player, companyId);
                                 return;
                             }
-                            service.addProduct(player.getUniqueId(), companyId, name, material.name(),
+                            service.addProduct(player.getUniqueId(), companyId, name, material.name(), productData,
                                     price, stock, player.hasPermission("sourcecore.economy.company.admin"))
                                     .whenComplete((productId, failure) -> plugin.runSync(() -> {
                                         if (!active || !player.isOnline()) return;

@@ -362,13 +362,29 @@ public final class CompanyService {
 
     public CompletableFuture<Long> addProduct(UUID actor, String rawCompanyId, String rawName,
             String material, BigDecimal rawPrice, int stock, boolean admin) {
+        return addProduct(actor, rawCompanyId, rawName, material, "", rawPrice, stock, admin);
+    }
+
+    public CompletableFuture<Long> addProduct(UUID actor, String rawCompanyId, String rawName,
+            String material, String itemData, BigDecimal rawPrice, int stock, boolean admin) {
         String id = companyId(rawCompanyId);
         String name = safeText(rawName, 64);
         String item = material == null ? "" : material.trim().toUpperCase(Locale.ROOT);
+        String serialized = itemData == null ? "" : itemData.trim();
         if (actor == null || name.isBlank() || !item.matches("[A-Z0-9_]{1,64}")
+                || serialized.length() > 1_400_000
                 || rawPrice == null || rawPrice.signum() <= 0 || rawPrice.compareTo(new BigDecimal("1000000000000")) > 0
                 || stock < 0 || stock > 1_000_000_000) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid company product."));
+        }
+        if (!serialized.isEmpty()) {
+            try {
+                byte[] payload = java.util.Base64.getDecoder().decode(serialized);
+                if (payload.length == 0 || payload.length > 1_048_576)
+                    throw new IllegalArgumentException("Company product item data is too large.");
+            } catch (IllegalArgumentException invalid) {
+                return CompletableFuture.failedFuture(new IllegalArgumentException("Company product item data is invalid.", invalid));
+            }
         }
         return plugin.database().transaction(connection -> {
             Company company = requireCompany(connection, id);
@@ -378,14 +394,15 @@ public final class CompanyService {
                     "INSERT INTO sourcecore_economy_company_products"
                     + "(company,kind,name,item_data,material,price,stock,description,command,"
                     + "produce_amount,produce_interval_min,produce_cap,last_produce,active)"
-                    + " VALUES(?,'PRODUCT',?,'',?,?,?,'','',0,0,0,?,1)",
+                    + " VALUES(?,'PRODUCT',?,?,?,?,?,'','',0,0,0,?,1)",
                     java.sql.Statement.RETURN_GENERATED_KEYS)) {
                 insert.setString(1, id);
                 insert.setString(2, name);
-                insert.setString(3, item);
-                insert.setString(4, price.toPlainString());
-                insert.setInt(5, stock);
-                insert.setLong(6, System.currentTimeMillis());
+                insert.setString(3, serialized);
+                insert.setString(4, item);
+                insert.setString(5, price.toPlainString());
+                insert.setInt(6, stock);
+                insert.setLong(7, System.currentTimeMillis());
                 if (insert.executeUpdate() != 1) throw new SQLException("Company product was not created.");
                 try (ResultSet keys = insert.getGeneratedKeys()) {
                     if (keys.next()) return keys.getLong(1);
