@@ -1,6 +1,8 @@
 package dev.sourcecore.admin;
 
 import dev.sourcecore.SourceCorePlugin;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -8,7 +10,6 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.sql.Connection;
 import java.sql.Driver;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -20,12 +21,10 @@ import java.util.Map;
 import java.util.HashMap;
 import java.util.Properties;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.logging.Level;
 
 /**
- * Read-only importer for the SourceAdmin SQLite database. It migrates moderation history,
- * notes and audit records without changing or deleting the original database.
+ * Read-only importer for the SourceAdmin SQLite database. It migrates moderation,
+ * community history, notes and audit records without changing the original database.
  */
 public final class AdminLegacyImporter {
     private static final int MAX_ROWS_PER_TABLE = 500_000;
@@ -64,10 +63,30 @@ public final class AdminLegacyImporter {
         Path plugins = plugin.getDataFolder().toPath().toAbsolutePath().normalize().getParent();
         if (plugins == null || !Files.isDirectory(plugins, LinkOption.NOFOLLOW_LINKS)) return;
         Path root = plugins.resolve("SourceAdmin").normalize();
-        Path source = root.resolve("sourceadmin.db").normalize();
         if (!root.startsWith(plugins) || Files.isSymbolicLink(root)
-                || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)
-                || !source.startsWith(root) || !Files.exists(source, LinkOption.NOFOLLOW_LINKS)) return;
+                || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) return;
+        String databaseFile = "sourceadmin.db";
+        Path databaseConfig = root.resolve("database.yml").normalize();
+        if (Files.exists(databaseConfig, LinkOption.NOFOLLOW_LINKS)) {
+            if (Files.isSymbolicLink(databaseConfig) || !Files.isRegularFile(databaseConfig, LinkOption.NOFOLLOW_LINKS)
+                    || Files.size(databaseConfig) > 1_048_576L) {
+                throw new IllegalStateException("SourceAdmin database.yml is not safe to read.");
+            }
+            YamlConfiguration config = new YamlConfiguration();
+            try {
+                config.load(databaseConfig.toFile());
+                String configured = config.getString("sqlite.file", "sourceadmin.db");
+                Path fileName = Path.of(configured == null ? "" : configured).getFileName();
+                if (fileName == null || fileName.toString().isBlank() || fileName.toString().length() > 128) {
+                    throw new IllegalStateException("SourceAdmin sqlite.file is invalid.");
+                }
+                databaseFile = fileName.toString();
+            } catch (InvalidConfigurationException invalid) {
+                throw new IllegalStateException("SourceAdmin database.yml is malformed; migration was refused.", invalid);
+            }
+        }
+        Path source = root.resolve(databaseFile).normalize();
+        if (!source.startsWith(root) || !Files.exists(source, LinkOption.NOFOLLOW_LINKS)) return;
         if (Files.isSymbolicLink(source) || !Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) {
             throw new IllegalStateException("SourceAdmin database is not a regular non-symlink file.");
         }
