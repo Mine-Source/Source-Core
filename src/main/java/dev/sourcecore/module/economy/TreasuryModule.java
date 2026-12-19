@@ -231,7 +231,9 @@ public final class TreasuryModule implements Module {
                 service.deposit(player.getUniqueId(), currency, amount, operationId)
                         .whenComplete((result, failure) -> plugin.runSync(() -> {
                             if (failure != null) error(player, failure);
-                            else {
+                            else if (result == dev.sourcecore.api.SourceCoreApi.EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                                player.sendMessage(Component.text("No tienes saldo suficiente para depositar.", NamedTextColor.RED));
+                            } else {
                                 player.sendMessage(Component.text("Depósito procesado (" + result + "). ID: "
                                         + operationId, NamedTextColor.GREEN));
                                 if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
