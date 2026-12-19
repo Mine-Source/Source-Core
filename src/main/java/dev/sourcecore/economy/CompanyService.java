@@ -153,14 +153,14 @@ public final class CompanyService {
             }
             if (creationCost.signum() > 0) {
                 EconomyOperationResult payment = ledger.transferInTransaction(connection,
-                        EconomyAccounts.player(owner), EconomyAccounts.company(id), currency, creationCost,
+                        EconomyAccounts.player(owner), EconomyAccounts.treasury(), currency, creationCost,
                         operationId, "company creation: " + safeName);
                 if (payment == EconomyOperationResult.INSUFFICIENT_FUNDS) throw new InsufficientFundsException();
             }
             try (PreparedStatement member = connection.prepareStatement(
-                    "INSERT INTO " + MEMBERS + "(company,uuid,name,role,salary,flags,hired) VALUES(?,?,?,'CEO','0','',?)")) {
+                    "INSERT INTO " + MEMBERS + "(company,uuid,name,role,salary,flags,hired) VALUES(?,?,?,'CEO','0',?,?)")) {
                 member.setString(1, id); member.setString(2, owner.toString()); member.setString(3, ownerName);
-                member.setLong(4, now); member.executeUpdate();
+                member.setString(4, defaultFlags("CEO")); member.setLong(5, now); member.executeUpdate();
             }
             try (PreparedStatement holding = connection.prepareStatement(
                     "INSERT INTO " + HOLDINGS + "(owner,company,shares,avg_cost) VALUES(?,?,?,?)")) {
@@ -224,10 +224,10 @@ public final class CompanyService {
             if (count(connection, "SELECT COUNT(*) FROM " + MEMBERS + " WHERE company=?", id) >= maxMembers)
                 throw new IllegalArgumentException("Company member limit reached.");
             try (PreparedStatement insert = connection.prepareStatement(
-                    "INSERT INTO " + MEMBERS + "(company,uuid,name,role,salary,flags,hired) VALUES(?,?,?,?,?,'',?)")) {
+                    "INSERT INTO " + MEMBERS + "(company,uuid,name,role,salary,flags,hired) VALUES(?,?,?,?,?,?,?)")) {
                 insert.setString(1, id); insert.setString(2, target.toString()); insert.setString(3, safeText(targetName, 32));
                 insert.setString(4, normalizedRole); insert.setString(5, normalize(company.currency(), salary).toPlainString());
-                insert.setLong(6, System.currentTimeMillis()); insert.executeUpdate();
+                insert.setString(6, defaultFlags(normalizedRole)); insert.setLong(7, System.currentTimeMillis()); insert.executeUpdate();
             }
             return null;
         });
@@ -265,20 +265,21 @@ public final class CompanyService {
             if (target.toString().equals(company.ceo())) throw new IllegalArgumentException("Current CEO must be transferred explicitly.");
             if ("CEO".equals(normalizedRole)) {
                 try (PreparedStatement old = connection.prepareStatement(
-                        "UPDATE " + MEMBERS + " SET role='DIRECTOR' WHERE company=? AND uuid=?")) {
-                    old.setString(1, key); old.setString(2, company.ceo()); old.executeUpdate();
+                        "UPDATE " + MEMBERS + " SET role='DIRECTOR',flags=? WHERE company=? AND uuid=?")) {
+                    old.setString(1, defaultFlags("DIRECTOR")); old.setString(2, key); old.setString(3, company.ceo()); old.executeUpdate();
                 }
                 try (PreparedStatement update = connection.prepareStatement(
-                        "UPDATE " + MEMBERS + " SET role='CEO',flags='' WHERE company=? AND uuid=?")) {
-                    update.setString(1, key); update.setString(2, target.toString()); update.executeUpdate();
+                        "UPDATE " + MEMBERS + " SET role='CEO',flags=? WHERE company=? AND uuid=?")) {
+                    update.setString(1, defaultFlags("CEO")); update.setString(2, key); update.setString(3, target.toString()); update.executeUpdate();
                 }
                 try (PreparedStatement update = connection.prepareStatement("UPDATE " + COMPANIES + " SET ceo=? WHERE id=?")) {
                     update.setString(1, target.toString()); update.setString(2, key); update.executeUpdate();
                 }
             } else {
                 try (PreparedStatement update = connection.prepareStatement(
-                        "UPDATE " + MEMBERS + " SET role=?,flags='' WHERE company=? AND uuid=?")) {
-                    update.setString(1, normalizedRole); update.setString(2, key); update.setString(3, target.toString());
+                        "UPDATE " + MEMBERS + " SET role=?,flags=? WHERE company=? AND uuid=?")) {
+                    update.setString(1, normalizedRole); update.setString(2, defaultFlags(normalizedRole));
+                    update.setString(3, key); update.setString(4, target.toString());
                     update.executeUpdate();
                 }
             }
@@ -411,6 +412,14 @@ public final class CompanyService {
         if (amount == null || amount.signum() < 0) throw new IllegalArgumentException("Invalid amount.");
         try { return amount.setScale(currency.decimals(), RoundingMode.UNNECESSARY); }
         catch (ArithmeticException ex) { throw new IllegalArgumentException("Amount exceeds currency precision.", ex); }
+    }
+
+    private static String defaultFlags(String role) {
+        return switch (role) {
+            case "CEO" -> "HIRE,FIRE,SALARY,PRODUCTS,FINANCE,DIVIDENDS,ACCOUNTING,SELL";
+            case "DIRECTOR" -> "HIRE,FIRE,SALARY,PRODUCTS,ACCOUNTING,SELL";
+            default -> "SELL";
+        };
     }
 
     private static String companyId(String raw) {
