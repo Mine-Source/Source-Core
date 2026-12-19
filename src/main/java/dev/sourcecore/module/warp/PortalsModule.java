@@ -388,6 +388,41 @@ public final class PortalsModule implements Module {
     }
 
     /** Small, bounded cosmetic effects only; imported commands and block fills are never executed. */
+    private void recordDestinationVisit(Portal portal, UUID playerId) {
+        String type = portal.destType() == null ? "" : portal.destType().toUpperCase(Locale.ROOT);
+        String destinationKey = key(portal.destRef());
+        if (!"WARP".equals(type) && !"PLAYER_WARP".equals(type)) return;
+        plugin.database().transaction(connection -> {
+            if ("WARP".equals(type)) {
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE sourcecore_warp_server_warps SET visits=visits+1 "
+                                + "WHERE name_key=? AND visibility='PUBLIC' AND cooldown=0 AND max_uses=0")) {
+                    update.setString(1, destinationKey);
+                    if (update.executeUpdate() != 1) return false;
+                }
+                try (PreparedStatement usage = connection.prepareStatement(
+                        "INSERT INTO sourcecore_warp_server_uses(warp_name,player_uuid,uses) VALUES(?,?,1) "
+                                + "ON CONFLICT(warp_name,player_uuid) DO UPDATE SET uses=uses+1")) {
+                    usage.setString(1, destinationKey);
+                    usage.setString(2, playerId.toString());
+                    usage.executeUpdate();
+                }
+                return true;
+            }
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_warp_player_warps SET visits=visits+1 "
+                            + "WHERE name_key=? AND is_public=1 AND active=1 AND suspended=0 AND cooldown=0 AND max_uses=0")) {
+                update.setString(1, destinationKey);
+                return update.executeUpdate() == 1;
+            }
+        }).whenComplete((recorded, failure) -> {
+            if (failure != null || !Boolean.TRUE.equals(recorded)) {
+                plugin.getLogger().warning("Could not record a successful portal-routed warp visit for "
+                        + portal.name() + " -> " + destinationKey + "; destination statistics may be stale.");
+            }
+        });
+    }
+
     private void playPortalEffects(Portal portal, Location location, String soundName) {
         if (location == null || location.getWorld() == null) return;
         if (soundName != null && !soundName.isBlank()) {
@@ -517,11 +552,12 @@ public final class PortalsModule implements Module {
         if ("PLAYER_WARP".equals(type)) {
             return plugin.database().supply(connection -> {
                 try (PreparedStatement query = connection.prepareStatement(
-                        "SELECT name,world,x,y,z,yaw,pitch,price,is_public,active,suspended "
+                        "SELECT name,world,x,y,z,yaw,pitch,price,is_public,active,suspended,cooldown,max_uses "
                                 + "FROM sourcecore_warp_player_warps WHERE name_key=?")) {
                     query.setString(1, key(portal.destRef()));
                     try (ResultSet row = query.executeQuery()) {
-                        if (!row.next() || row.getInt(9) != 1 || row.getInt(10) != 1 || row.getInt(11) != 0) return null;
+                        if (!row.next() || row.getInt(9) != 1 || row.getInt(10) != 1 || row.getInt(11) != 0
+                                || row.getInt(12) > 0 || row.getInt(13) > 0) return null;
                         BigDecimal destinationCost = new BigDecimal(row.getString(8) == null ? "0" : row.getString(8));
                         if (destinationCost.signum() != 0) return null;
                         return new Destination(row.getString(2), row.getDouble(3), row.getDouble(4), row.getDouble(5),
@@ -545,6 +581,7 @@ public final class PortalsModule implements Module {
                 "sourcecore.warp.portal.use", "portal.teleport", destination.label())
                 .whenComplete((moved, failure) -> {
                     if (Boolean.TRUE.equals(moved) && failure == null) {
+                        recordDestinationVisit(portal, player.getUniqueId());
                         if (operationId != null && payments != null) {
                             payments.markTeleported(operationId).thenCompose(ignored -> payments.settle(operationId))
                                     .whenComplete((ignored, settleFailure) -> {
