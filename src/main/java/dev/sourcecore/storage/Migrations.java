@@ -578,7 +578,13 @@ public final class Migrations {
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_punishments_active_expiry "
                             + "ON sourcecore_punishments(active,expires_at,type)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_punishments_actor_time "
-                            + "ON sourcecore_punishments(actor_uuid,created_at DESC)"))
+                            + "ON sourcecore_punishments(actor_uuid,created_at DESC)")),
+            new Migration(58, List.of(
+                    "ALTER TABLE sourcecore_minion_operations ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_minion_operations ADD COLUMN last_error TEXT",
+                    "UPDATE sourcecore_minion_operations SET updated_at=created_at WHERE updated_at=0",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_minion_operations_recovery "
+                            + "ON sourcecore_minion_operations(state,updated_at,operation_id)"))
     );
 
     private Migrations() {
