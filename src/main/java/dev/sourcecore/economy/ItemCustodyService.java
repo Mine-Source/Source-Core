@@ -216,7 +216,8 @@ public final class ItemCustodyService implements Listener {
         List<ItemOperation> copy = List.copyOf(operations);
         return onMain(() -> {
             UUID owner = copy.get(0).owner();
-            if (player != null && player.isOnline()) {
+            boolean inventoryCleaned = player != null && player.isOnline();
+            if (inventoryCleaned) {
                 for (ItemOperation operation : copy) {
                     if (!owner.equals(operation.owner())) throw new IllegalArgumentException("Mixed owners in item-operation batch.");
                     stripToken(player, operation.operationId());
@@ -226,7 +227,10 @@ public final class ItemCustodyService implements Listener {
                             "Could not persist committed item operation cleanup; join recovery will retry."));
                 locked.remove(owner);
             }
-            for (ItemOperation operation : copy) deleteJournal(journalFile(operation.operationId()));
+            if (inventoryCleaned) {
+                for (ItemOperation operation : copy) deleteJournal(journalFile(operation.operationId()));
+            }
+            // Keep sidecars while offline. Join recovery sees COMMITTED in SQLite and strips stale markers.
             return CompletableFuture.completedFuture(null);
         });
     }
@@ -255,14 +259,18 @@ public final class ItemCustodyService implements Listener {
             return null;
         }).thenCompose(ignored -> onMain(() -> {
             Player player = Bukkit.getPlayer(owner);
-            if (player != null && player.isOnline()) {
+            boolean inventoryCleaned = player != null && player.isOnline();
+            if (inventoryCleaned) {
                 for (ItemOperation operation : copy) stripToken(player, operation.operationId());
                 if (!savePlayer(player, "refunded item operation batch cleanup"))
                     return CompletableFuture.failedFuture(new IllegalStateException(
                             "Could not save refunded item operation batch cleanup."));
                 locked.remove(owner);
             }
-            for (ItemOperation operation : copy) deleteJournal(journalFile(operation.operationId()));
+            if (inventoryCleaned) {
+                for (ItemOperation operation : copy) deleteJournal(journalFile(operation.operationId()));
+            }
+            // Keep sidecars while offline. Join recovery sees REFUNDED and clears inventory markers.
             return CompletableFuture.completedFuture(null);
         }));
     }
@@ -312,7 +320,7 @@ public final class ItemCustodyService implements Listener {
                 }
                 locked.remove(operation.owner());
             }
-            deleteJournal(journalFile(operation.operationId()));
+            if (player != null && player.isOnline()) deleteJournal(journalFile(operation.operationId()));
             return CompletableFuture.completedFuture(null);
         });
     }
@@ -330,14 +338,14 @@ public final class ItemCustodyService implements Listener {
             return true;
         }).thenCompose(refunded -> onMain(() -> {
             Player player = Bukkit.getPlayer(operation.owner());
-            if (player != null) {
+            if (player != null && player.isOnline()) {
                 stripToken(player, operation.operationId());
                 if (!savePlayer(player, "refunded item operation cleanup")) {
                     return CompletableFuture.failedFuture(new IllegalStateException("Could not save the refunded inventory marker cleanup."));
                 }
                 locked.remove(operation.owner());
             }
-            deleteJournal(journalFile(operation.operationId()));
+            if (player != null && player.isOnline()) deleteJournal(journalFile(operation.operationId()));
             return CompletableFuture.completedFuture(null);
         }));
     }
