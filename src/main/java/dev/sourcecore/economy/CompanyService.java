@@ -55,6 +55,11 @@ public final class CompanyService {
     }
 
     public record LedgerEntry(long timestamp, String kind, BigDecimal amount, String note) { }
+    public record Product(long id, String companyId, String kind, String name, String itemData,
+                          String material, BigDecimal price, int stock, String description, String command,
+                          int produceAmount, int produceIntervalMinutes, int produceCap,
+                          long lastProduce, boolean active) { }
+
 
     public CompletableFuture<List<Company>> list() {
         return plugin.database().supply(connection -> {
@@ -335,6 +340,141 @@ public final class CompanyService {
         });
     }
 
+
+
+    public CompletableFuture<List<Product>> products(String rawCompanyId, boolean includeInactive) {
+        String id = companyId(rawCompanyId);
+        return plugin.database().supply(connection -> {
+            List<Product> result = new ArrayList<>();
+            String sql = "SELECT id,company,kind,name,item_data,material,price,stock,description,command,"
+                    + "produce_amount,produce_interval_min,produce_cap,last_produce,active "
+                    + "FROM sourcecore_economy_company_products WHERE company=?"
+                    + (includeInactive ? "" : " AND active=1") + " ORDER BY kind,name,id LIMIT 500";
+            try (PreparedStatement query = connection.prepareStatement(sql)) {
+                query.setString(1, id);
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) result.add(mapProduct(rows));
+                }
+            }
+            return List.copyOf(result);
+        });
+    }
+
+    public CompletableFuture<Long> addProduct(UUID actor, String rawCompanyId, String rawName,
+            String material, BigDecimal rawPrice, int stock, boolean admin) {
+        String id = companyId(rawCompanyId);
+        String name = safeText(rawName, 64);
+        String item = material == null ? "" : material.trim().toUpperCase(Locale.ROOT);
+        if (actor == null || name.isBlank() || !item.matches("[A-Z0-9_]{1,64}")
+                || rawPrice == null || rawPrice.signum() <= 0 || rawPrice.compareTo(new BigDecimal("1000000000000")) > 0
+                || stock < 0 || stock > 1_000_000_000) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid company product."));
+        }
+        return plugin.database().transaction(connection -> {
+            Company company = requireCompany(connection, id);
+            requireMember(connection, id, actor, "PRODUCTS", admin);
+            BigDecimal price = normalize(company.currency(), rawPrice);
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_economy_company_products"
+                    + "(company,kind,name,item_data,material,price,stock,description,command,"
+                    + "produce_amount,produce_interval_min,produce_cap,last_produce,active)"
+                    + " VALUES(?,'PRODUCT',?,'',?,?,?,'','',0,0,0,?,1)",
+                    java.sql.Statement.RETURN_GENERATED_KEYS)) {
+                insert.setString(1, id);
+                insert.setString(2, name);
+                insert.setString(3, item);
+                insert.setString(4, price.toPlainString());
+                insert.setInt(5, stock);
+                insert.setLong(6, System.currentTimeMillis());
+                if (insert.executeUpdate() != 1) throw new SQLException("Company product was not created.");
+                try (ResultSet keys = insert.getGeneratedKeys()) {
+                    if (keys.next()) return keys.getLong(1);
+                }
+            }
+            try (PreparedStatement query = connection.prepareStatement("SELECT last_insert_rowid()")) {
+                try (ResultSet row = query.executeQuery()) {
+                    if (!row.next()) throw new SQLException("Could not obtain company product ID.");
+                    return row.getLong(1);
+                }
+            }
+        });
+    }
+
+    public CompletableFuture<Void> setProductPrice(UUID actor, long productId,
+            BigDecimal rawPrice, boolean admin) {
+        if (actor == null || productId <= 0 || rawPrice == null || rawPrice.signum() <= 0
+                || rawPrice.compareTo(new BigDecimal("1000000000000")) > 0) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid company product price."));
+        }
+        return plugin.database().transaction(connection -> {
+            Product product = loadProduct(connection, productId);
+            requireMember(connection, product.companyId(), actor, "PRODUCTS", admin);
+            Company company = requireCompany(connection, product.companyId());
+            BigDecimal price = normalize(company.currency(), rawPrice);
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_economy_company_products SET price=? WHERE id=? AND active=1")) {
+                update.setString(1, price.toPlainString());
+                update.setLong(2, productId);
+                if (update.executeUpdate() != 1) throw new SQLException("Company product price was not updated.");
+            }
+            return null;
+        });
+    }
+
+    public CompletableFuture<Void> setProductStock(UUID actor, long productId, int stock, boolean admin) {
+        if (actor == null || productId <= 0 || stock < 0 || stock > 1_000_000_000) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid company product stock."));
+        }
+        return plugin.database().transaction(connection -> {
+            Product product = loadProduct(connection, productId);
+            requireMember(connection, product.companyId(), actor, "PRODUCTS", admin);
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_economy_company_products SET stock=? WHERE id=? AND active=1")) {
+                update.setInt(1, stock);
+                update.setLong(2, productId);
+                if (update.executeUpdate() != 1) throw new SQLException("Company product stock was not updated.");
+            }
+            return null;
+        });
+    }
+
+    public CompletableFuture<Void> removeProduct(UUID actor, long productId, boolean admin) {
+        if (actor == null || productId <= 0) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid company product."));
+        }
+        return plugin.database().transaction(connection -> {
+            Product product = loadProduct(connection, productId);
+            requireMember(connection, product.companyId(), actor, "PRODUCTS", admin);
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_economy_company_products SET active=0 WHERE id=? AND active=1")) {
+                update.setLong(1, productId);
+                if (update.executeUpdate() != 1) throw new IllegalArgumentException("Company product is already inactive.");
+            }
+            return null;
+        });
+    }
+
+    private static Product loadProduct(Connection connection, long id) throws SQLException {
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT id,company,kind,name,item_data,material,price,stock,description,command,"
+                + "produce_amount,produce_interval_min,produce_cap,last_produce,active "
+                + "FROM sourcecore_economy_company_products WHERE id=?")) {
+            query.setLong(1, id);
+            try (ResultSet row = query.executeQuery()) {
+                if (!row.next()) throw new IllegalArgumentException("Company product does not exist.");
+                return mapProduct(row);
+            }
+        }
+    }
+
+    private static Product mapProduct(ResultSet row) throws SQLException {
+        return new Product(row.getLong("id"), row.getString("company"), row.getString("kind"),
+                row.getString("name"), row.getString("item_data"), row.getString("material"),
+                decimalOr(row.getString("price"), BigDecimal.ZERO), row.getInt("stock"),
+                row.getString("description"), row.getString("command"), row.getInt("produce_amount"),
+                row.getInt("produce_interval_min"), row.getInt("produce_cap"), row.getLong("last_produce"),
+                row.getInt("active") == 1);
+    }
 
     /** Periodically advances configured company production without loading chunks or touching Bukkit state. */
     public CompletableFuture<Integer> produce() {
