@@ -529,6 +529,23 @@ The minimum increment is applied to the current bid and rounded up to the curren
 
 
 
+
+### Server market
+
+The optional server market module is enabled by default. Create a market and add material-based products:
+
+```text
+/market create <id> <name> <currency>
+/market product add <marketId> <MATERIAL> <buyPrice> <stock|-1> <name...>
+/market product remove <productId>
+/market [marketId]
+/market buy <productId> <quantity> [operationId]
+```
+
+A stock value of `-1` means unlimited stock. Purchases validate market hours/days, permissions, stock/restock and per-player limits. The ledger transfer, SALES tax, stock decrement, purchase receipt and mailbox item delivery are committed in one SQLite transaction. Sales tax combines the market's configured percentage with progressive SALES brackets; exemptions are respected.
+
+Current scope is safe material-based buying. The module does not yet implement selling items back to markets, player-owned shop payouts, rotations, or safe conversion of legacy Java-serialized custom item payloads. Products with unsupported legacy custom item data fail closed without charging the buyer.
+
 ### Progressive and wealth taxes
 
 The optional wealth-tax scheduler is disabled by default. Configure it in `economy.yml`:
