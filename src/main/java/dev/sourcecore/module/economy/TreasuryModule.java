@@ -293,7 +293,7 @@ public final class TreasuryModule implements Module, Listener {
                 return;
             }
             if (args[0].equalsIgnoreCase("project") && args.length >= 3) {
-                if (args[1].equalsIgnoreCase("create")) {
+                if (args[2].equalsIgnoreCase("create")) {
                     if (!(sender instanceof Player player) || args.length < 8) {
                         sender.sendMessage(Component.text("Uso: /treasury project create <nombre> <moneda> <coste> <horas> <descripción...>",
                                 NamedTextColor.YELLOW));
@@ -324,20 +324,20 @@ public final class TreasuryModule implements Module, Listener {
                             }));
                     return;
                 }
-                if (args[1].equalsIgnoreCase("vote") && args.length == 5) {
+                if (args[2].equalsIgnoreCase("vote") && args.length == 5) {
                     if (!(sender instanceof Player player)) {
                         sender.sendMessage(Component.text("Solo jugadores pueden votar.", NamedTextColor.RED));
                         return;
                     }
                     long id;
-                    try { id = Long.parseLong(args[2]); }
+                    try { id = Long.parseLong(args[3]); }
                     catch (NumberFormatException invalid) {
                         sender.sendMessage(Component.text("ID de proyecto inválido.", NamedTextColor.RED));
                         return;
                     }
                     boolean yes;
-                    if (args[3].equalsIgnoreCase("yes") || args[3].equalsIgnoreCase("si")) yes = true;
-                    else if (args[3].equalsIgnoreCase("no")) yes = false;
+                    if (args[4].equalsIgnoreCase("yes") || args[4].equalsIgnoreCase("si")) yes = true;
+                    else if (args[4].equalsIgnoreCase("no")) yes = false;
                     else {
                         sender.sendMessage(Component.text("Voto válido: yes o no.", NamedTextColor.RED));
                         return;
@@ -350,19 +350,19 @@ public final class TreasuryModule implements Module, Listener {
                     }));
                     return;
                 }
-                if (args[1].equalsIgnoreCase("decide") && args.length == 4) {
+                if (args[2].equalsIgnoreCase("decide") && args.length == 5) {
                     if (!sender.hasPermission("sourcecore.economy.treasury.admin")) {
                         sender.sendMessage(Component.text("No tienes permiso.", NamedTextColor.RED));
                         return;
                     }
                     long id;
-                    try { id = Long.parseLong(args[2]); }
+                    try { id = Long.parseLong(args[3]); }
                     catch (NumberFormatException invalid) {
                         sender.sendMessage(Component.text("ID de proyecto inválido.", NamedTextColor.RED));
                         return;
                     }
-                    boolean approve = args[3].equalsIgnoreCase("approve");
-                    if (!approve && !args[3].equalsIgnoreCase("reject")) {
+                    boolean approve = args[4].equalsIgnoreCase("approve");
+                    if (!approve && !args[4].equalsIgnoreCase("reject")) {
                         sender.sendMessage(Component.text("Decisión válida: approve o reject.", NamedTextColor.RED));
                         return;
                     }
