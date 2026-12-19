@@ -101,8 +101,9 @@ public final class MarketService {
     public CompletableFuture<Market> createMarket(String id, String name, String currency) {
         String key = id == null ? "" : id.trim().toLowerCase(Locale.ROOT);
         String title = safeText(name, 48);
+        String currencyId = currency == null ? "" : currency.trim().toLowerCase(Locale.ROOT);
         if (!key.matches("[a-z0-9_-]{1,32}") || title.isBlank()
-                || plugin.api().economy().currency(currency).isEmpty()) {
+                || plugin.api().economy().currency(currencyId).isEmpty()) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid market configuration."));
         }
         return plugin.database().transaction(connection -> {
@@ -112,10 +113,10 @@ public final class MarketService {
                             + "VALUES(?,?,'CHEST',?,'0','0','',-1,-1,'',0,10,60,0,1,'0',0)")) {
                 insert.setString(1, key);
                 insert.setString(2, title);
-                insert.setString(3, currency);
+                insert.setString(3, currencyId);
                 insert.executeUpdate();
             }
-            return new Market(key, title, currency, BigDecimal.ZERO, BigDecimal.ZERO, "", -1, -1, "", true);
+            return new Market(key, title, currencyId, BigDecimal.ZERO, BigDecimal.ZERO, "", -1, -1, "", true);
         });
     }
 
