@@ -1073,3 +1073,8 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Minion purchase/upgrade/fuel prices are currency-precision bounded; settled child journals are cleaned atomically on removal. SQLite performs a best-effort WAL checkpoint on orderly shutdown.
 - Do not run builds/tests/simulations until programming freeze, per user direction. No build/test/soak/compatibility QA has been run on this checkpoint.
 - Still outstanding: full Source-Games and Source-Cosmetics parity, Discord transport, moderation/punishment provider adapters, full auction item custody/listing lifecycle, world-interactive minions, then final static/build/test/fuzz/performance/Paper+Spigot QA. Do not merge main without explicit approval.
+
+## 2026-12-19 — Warp payment recovery index
+
+- Migration 56 adds a composite index matching the stale warp-payment keyset recovery predicate and ordering, complementing the existing state/updated_at index.
+- No builds/tests/simulations run.
