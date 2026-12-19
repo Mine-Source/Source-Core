@@ -1263,3 +1263,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Uses INSERT OR IGNORE so existing SourceCore player profiles and preferences are never overwritten.
 - Migration 73 records the imported preference count in the same atomic SourceAdmin import marker.
 - No build/tests/simulations run.
+
+## 2026-12-19 — SourceAdmin inventory snapshot migration
+
+- Migration 74 adds inventory snapshot/item counts to the SourceAdmin import journal.
+- AdminLegacyImporter migrates only un-restored inventory snapshots into SourceCore's normalized snapshot/item tables. Already-restored legacy snapshots remain consumed and are not re-exposed as restorable.
+- Portable SourceAdmin YAML inventory payloads are converted to version-aware Bukkit item bytes; legacy Paper NBT is converted through Paper's decoder when available. On Spigot, unsupported legacy NBT aborts the import before any writes and instructs operators to convert once on Paper.
+- Enforces row, blob, per-item and total-byte caps; hashes raw payloads into the source fingerprint; writes parent/items/import marker in one SourceCore transaction. Original SourceAdmin DB is read-only and untouched.
+- No build/tests/simulations run.
