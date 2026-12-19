@@ -1,0 +1,59 @@
+# ============================================================
+#  Minijuego: blockparty
+#  Ajustes, recompensas y bloques peligrosos de este modo.
+# ============================================================
+
+enabled: true
+name: "<gradient:#f9f586:#f5b400><bold>Block Party</bold></gradient>"
+
+min-players: 2
+max-players: 16
+# Duración máxima de la partida en segundos. Cada arena puede tener la suya.
+max-duration-seconds: 300
+rewards-enabled: true
+
+# Regenerar el mapa desde el guardado al terminar (ver Guardar mapa en la arena).
+reset-map: true
+
+# Qué pasa al pisar un bloque peligroso (arena -> Bloques peligrosos):
+#   none | checkpoint | spawn | eliminate
+on-hazard: none
+
+# Ajustes propios del minijuego
+round-seconds: 10
+rounds-min-seconds-floor: 3
+colors: [RED_WOOL, BLUE_WOOL, GREEN_WOOL, YELLOW_WOOL, PURPLE_WOOL]
+
+rewards:
+  # Premio por participar (todos los jugadores que jugaron).
+  participation:
+    money: 25
+    points: 1
+    items: []
+    commands: []
+  # Premios por puesto. Un jugador con puesto sin configurar recibe el de participación.
+  positions:
+    1:
+      money: 400
+      points: 8
+      items:
+        - { material: DIAMOND, amount: 2 }
+      commands: []
+    2:
+      money: 200
+      points: 4
+      items: []
+      commands: []
+    3:
+      money: 80
+      points: 2
+      items: []
+      commands: []
+  # Premio aleatorio opcional.
+  random-bonus:
+    enabled: false
+    chance: 0.10
+    commands:
+      - { run: "give {player} minecraft:emerald 1", as: console }
+
+# Comandos de recompensa. as: console (como operador, sin dar OP) o player (como el jugador).
