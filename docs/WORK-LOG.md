@@ -1096,3 +1096,13 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - TreasuryModule adds proposal creation, project listing, yes/no voting and staff decisions, plus a GUI to review and vote. Project access is visible to all players.
 - Automatic resolution is included in the bounded once-per-minute Treasury scheduler.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Progressive tax engine and optional wealth tax
+
+- Added migration 63 for durable per-player/currency wealth-tax assessment timestamps and an indexed due-work cursor.
+- TreasuryService now manages marginal progressive tax brackets for SALES, INCOME, TRANSFER and WEALTH, exact-currency overrides with wildcard fallback, UUID/global exemptions, tax previews and staff CRUD.
+- Added optional wealth tax processing against player account balances. Each assessment calculates progressive tax on the configured currency, then commits the ledger transfer and last-assessed record in one SQLite transaction.
+- Wealth-tax work is UUID-based, bounded to a configurable batch per minute, interval-gated per player/currency and audited. The scheduler can resume after restart without charging the same interval twice.
+- Added disabled-by-default economy.yml settings: currency, interval-hours, minimum-balance and batch-size. Added /treasury tax commands for brackets, exemptions and preview.
+- Only WEALTH is currently automatically assessed. SALES/INCOME/TRANSFER bracket computation and integration into their respective transaction paths remain pending; do not assume those tax kinds are currently charged.
+- No builds/tests/simulations run.
