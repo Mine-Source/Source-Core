@@ -52,11 +52,14 @@ public final class AdminLegacyImporter {
                               boolean notified) { }
     private record SuggestionVote(long sourceId, UUID voter, long createdAt) { }
     private record SuggestionComment(long sourceId, UUID author, String authorName, String text, long createdAt) { }
+    private record Preference(UUID uuid, String name, String language, boolean soundsEnabled,
+                              long firstJoin, long lastSeen) { }
     private record Snapshot(String sourceKey, String fingerprint, List<Punishment> punishments,
                             List<Note> notes, List<Audit> audit, List<Report> reports,
                             List<ReportComment> reportComments, List<Ticket> tickets,
                             List<TicketMessage> ticketMessages, List<Suggestion> suggestions,
-                            List<SuggestionVote> suggestionVotes, List<SuggestionComment> suggestionComments) { }
+                            List<SuggestionVote> suggestionVotes, List<SuggestionComment> suggestionComments,
+                            List<Preference> preferences) { }
 
     private AdminLegacyImporter() { }
 
@@ -116,7 +119,7 @@ public final class AdminLegacyImporter {
                     && snapshot.reports().isEmpty() && snapshot.reportComments().isEmpty()
                     && snapshot.tickets().isEmpty() && snapshot.ticketMessages().isEmpty()
                     && snapshot.suggestions().isEmpty() && snapshot.suggestionVotes().isEmpty()
-                    && snapshot.suggestionComments().isEmpty()) {
+                    && snapshot.suggestionComments().isEmpty() && snapshot.preferences().isEmpty()) {
                 return null; // Do not freeze an empty legacy database; a later first-time install may add data.
             }
             int punishmentCount = importPunishments(connection, snapshot.punishments());
@@ -129,10 +132,11 @@ public final class AdminLegacyImporter {
             Map<Long, Long> suggestionIds = importSuggestions(connection, snapshot.suggestions());
             int suggestionVoteCount = importSuggestionVotes(connection, suggestionIds, snapshot.suggestionVotes());
             int suggestionCommentCount = importSuggestionComments(connection, suggestionIds, snapshot.suggestionComments());
+            int preferenceCount = importPreferences(connection, snapshot.preferences());
             try (PreparedStatement marker = connection.prepareStatement(
                     "INSERT INTO sourcecore_admin_imports(source_key,fingerprint,imported_at,punishments,notes,audit_entries,"
-                            + "reports,report_comments,helpop_tickets,helpop_messages,suggestions,suggestion_votes,suggestion_comments) "
-                            + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
+                            + "reports,report_comments,helpop_tickets,helpop_messages,suggestions,suggestion_votes,suggestion_comments,preferences) "
+                            + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
                 marker.setString(1, snapshot.sourceKey());
                 marker.setString(2, snapshot.fingerprint());
                 marker.setLong(3, System.currentTimeMillis());
@@ -146,6 +150,7 @@ public final class AdminLegacyImporter {
                 marker.setInt(11, suggestionIds.size());
                 marker.setInt(12, suggestionVoteCount);
                 marker.setInt(13, suggestionCommentCount);
+                marker.setInt(14, preferenceCount);
                 marker.executeUpdate();
             }
             plugin.getLogger().info("Imported SourceAdmin records: punishments=" + punishmentCount
@@ -153,6 +158,7 @@ public final class AdminLegacyImporter {
                     + ", report-comments=" + reportCommentCount + ", HelpOP=" + ticketIds.size()
                     + ", HelpOP-messages=" + ticketMessageCount + ", suggestions=" + suggestionIds.size()
                     + ", votes=" + suggestionVoteCount + ", suggestion-comments=" + suggestionCommentCount
+                    + ", preferences=" + preferenceCount
                     + ". The original SourceAdmin database was left untouched.");
             return null;
         }).join();
@@ -162,7 +168,8 @@ public final class AdminLegacyImporter {
         String sourceKey = source.toRealPath().toString();
         long totalRows = 0L;
         for (String table : List.of("punishments", "player_notes", "audit_logs", "reports", "report_comments",
-                "helpop_tickets", "helpop_messages", "suggestions", "suggestion_votes", "suggestion_comments")) {
+                "helpop_tickets", "helpop_messages", "suggestions", "suggestion_votes", "suggestion_comments",
+                "player_preferences")) {
             if (tableExists(legacy, table)) {
                 long rows = countRows(legacy, table);
                 if (rows > MAX_ROWS_PER_TABLE || totalRows + rows > MAX_TOTAL_ROWS) {
@@ -182,6 +189,7 @@ public final class AdminLegacyImporter {
         List<Suggestion> suggestions = new ArrayList<>();
         List<SuggestionVote> suggestionVotes = new ArrayList<>();
         List<SuggestionComment> suggestionComments = new ArrayList<>();
+        List<Preference> preferences = new ArrayList<>();
 
         if (tableExists(legacy, "punishments")) {
             requireBoundedCount(legacy, "punishments");
@@ -420,12 +428,65 @@ public final class AdminLegacyImporter {
             }
         }
 
+        if (tableExists(legacy, "player_preferences")) {
+            requireBoundedCount(legacy, "player_preferences");
+            String querySql = tableExists(legacy, "players")
+                    ? "SELECT p.uuid,p.language,p.sounds_enabled,pl.name,pl.first_seen,pl.last_seen "
+                        + "FROM player_preferences p LEFT JOIN players pl ON pl.uuid=p.uuid ORDER BY p.uuid"
+                    : "SELECT uuid,language,sounds_enabled,NULL,0,0 FROM player_preferences ORDER BY uuid";
+            try (PreparedStatement query = legacy.prepareStatement(querySql); ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    try {
+                        UUID uuid = UUID.fromString(rows.getString(1));
+                        String language = boundedNullable(rows.getString(2), 16);
+                        if (language != null && !language.matches("[a-z]{2}_[A-Z]{2}")) language = null;
+                        int sounds = rows.getInt(3);
+                        if (rows.wasNull() || (sounds != 0 && sounds != 1)) continue;
+                        String name = bounded(rows.getString(4), 64, uuid.toString());
+                        long firstJoin = rows.getLong(5), lastSeen = rows.getLong(6);
+                        if (firstJoin < 0 || lastSeen < 0) continue;
+                        preferences.add(new Preference(uuid, name, language, sounds == 1, firstJoin, lastSeen));
+                    } catch (RuntimeException invalid) {
+                        // Invalid preferences remain in the untouched legacy database.
+                    }
+                }
+            }
+        }
+
         String fingerprint = fingerprint(sourceKey, punishments, notes, audit, reports, reportComments,
-                tickets, ticketMessages, suggestions, suggestionVotes, suggestionComments);
+                tickets, ticketMessages, suggestions, suggestionVotes, suggestionComments, preferences);
         return new Snapshot(sourceKey, fingerprint, List.copyOf(punishments), List.copyOf(notes),
                 List.copyOf(audit), List.copyOf(reports), List.copyOf(reportComments), List.copyOf(tickets),
                 List.copyOf(ticketMessages), List.copyOf(suggestions), List.copyOf(suggestionVotes),
-                List.copyOf(suggestionComments));
+                List.copyOf(suggestionComments), List.copyOf(preferences));
+    }
+
+    private static int importPreferences(Connection connection, List<Preference> rows) throws SQLException {
+        int count = 0;
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT OR IGNORE INTO player_data(uuid,name,name_lower,language,ptime,ptime_relative,pweather,"
+                        + "hide_players,sounds,notifications,actionbar,first_join,last_seen,playtime_ticks) "
+                        + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
+            for (Preference row : rows) {
+                insert.setString(1, row.uuid().toString());
+                insert.setString(2, row.name());
+                insert.setString(3, row.name().toLowerCase(java.util.Locale.ROOT));
+                if (row.language() == null) insert.setNull(4, java.sql.Types.VARCHAR);
+                else insert.setString(4, row.language());
+                insert.setLong(5, -1L);
+                insert.setInt(6, 0);
+                insert.setNull(7, java.sql.Types.VARCHAR);
+                insert.setInt(8, 0);
+                insert.setInt(9, row.soundsEnabled() ? 1 : 0);
+                insert.setInt(10, 1);
+                insert.setInt(11, 1);
+                insert.setLong(12, row.firstJoin());
+                insert.setLong(13, row.lastSeen());
+                insert.setLong(14, 0L);
+                count += insert.executeUpdate();
+            }
+        }
+        return count;
     }
 
     private static int importPunishments(Connection connection, List<Punishment> rows) throws SQLException {
@@ -771,7 +832,8 @@ public final class AdminLegacyImporter {
                                       List<Audit> audit, List<Report> reports,
                                       List<ReportComment> reportComments, List<Ticket> tickets,
                                       List<TicketMessage> ticketMessages, List<Suggestion> suggestions,
-                                      List<SuggestionVote> suggestionVotes, List<SuggestionComment> suggestionComments) throws Exception {
+                                      List<SuggestionVote> suggestionVotes, List<SuggestionComment> suggestionComments,
+                                      List<Preference> preferences) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         digest.update(sourceKey.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         for (Punishment row : punishments) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -784,6 +846,7 @@ public final class AdminLegacyImporter {
         for (Suggestion row : suggestions) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         for (SuggestionVote row : suggestionVotes) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         for (SuggestionComment row : suggestionComments) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        for (Preference row : preferences) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         return HexFormat.of().formatHex(digest.digest());
     }
 
