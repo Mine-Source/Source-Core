@@ -1731,6 +1731,8 @@ gui:
     add-permission: "<green>Añadir permiso"
     add-permission-lore: "<gray>Escribe un nodo de permiso"
     group-label: "<aqua>Grupo: <group>"
+    group-name: "nombre del grupo"
+    permission-node: "nodo de permiso"
 guide:
   open-hint: "<yellow>Clic para abrir"
   page:
@@ -2123,6 +2125,3 @@ cosmetics:
     previous: "<yellow>Página anterior"
     next: "<yellow>Página siguiente"
     unequip: "<red>Retirar cosmético equipado"
-permissions:
-  group-name: "nombre del grupo"
-  permission-node: "nodo de permiso"
