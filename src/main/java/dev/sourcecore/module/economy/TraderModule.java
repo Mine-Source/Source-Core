@@ -186,6 +186,29 @@ public final class TraderModule implements Module {
                 manageOffer(sender, args);
                 return;
             }
+            if (args[0].equalsIgnoreCase("bind") && args.length == 3) {
+                if (!sender.hasPermission("sourcecore.economy.trader.admin")) {
+                    sender.sendMessage(Component.text("No tienes permiso.", NamedTextColor.RED));
+                    return;
+                }
+                service.bindNpc(args[1], args[2]).whenComplete((changed, failure) -> plugin.runSync(() -> {
+                    if (failure != null) error(sender, failure);
+                    else sender.sendMessage(Component.text("NPC vinculado al comerciante.", NamedTextColor.GREEN));
+                }));
+                return;
+            }
+            if (args[0].equalsIgnoreCase("unbind") && args.length == 2) {
+                if (!sender.hasPermission("sourcecore.economy.trader.admin")) {
+                    sender.sendMessage(Component.text("No tienes permiso.", NamedTextColor.RED));
+                    return;
+                }
+                service.unbindNpc(args[1]).whenComplete((changed, failure) -> plugin.runSync(() -> {
+                    if (failure != null) error(sender, failure);
+                    else sender.sendMessage(Component.text(changed ? "Vinculación retirada." : "Vinculación no encontrada.",
+                            changed ? NamedTextColor.GREEN : NamedTextColor.RED));
+                }));
+                return;
+            }
             if (args[0].equalsIgnoreCase("enable") || args[0].equalsIgnoreCase("disable")) {
                 if (!sender.hasPermission("sourcecore.economy.trader.admin") || args.length != 2) {
                     sender.sendMessage(Component.text("No tienes permiso o la sintaxis es inválida.", NamedTextColor.RED));
@@ -271,7 +294,7 @@ public final class TraderModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("trade", "create", "offer", "enable", "disable"));
+            if (args.length == 1) return filter(args[0], List.of("trade", "create", "offer", "bind", "unbind", "enable", "disable"));
             if (args.length == 2 && args[0].equalsIgnoreCase("offer")) return filter(args[1], List.of("add", "enable", "disable"));
             return List.of();
         }
