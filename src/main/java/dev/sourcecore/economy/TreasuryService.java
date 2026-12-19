@@ -457,7 +457,10 @@ public final class TreasuryService {
                 return new Reward(row.getLong(1), normalizedName, type, key, currency,
                         normalizedAmount, origin, cooldownSeconds, true);
             }
-        }).thenCompose(reward -> refreshRewards().thenApply(ignored -> reward));
+        }).thenApply(reward -> {
+            refreshRewards();
+            return reward;
+        });
     }
 
     public CompletableFuture<List<Reward>> rewards() {
@@ -487,9 +490,10 @@ public final class TreasuryService {
                 update.setLong(2, id);
                 return update.executeUpdate() == 1;
             }
-        }).thenCompose(changed -> changed
-                ? refreshRewards().thenApply(ignored -> true)
-                : CompletableFuture.completedFuture(false));
+        }).thenApply(changed -> {
+            if (changed) refreshRewards();
+            return changed;
+        });
     }
 
     public synchronized CompletableFuture<Void> refreshRewards() {
