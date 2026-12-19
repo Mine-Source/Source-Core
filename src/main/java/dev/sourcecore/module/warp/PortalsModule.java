@@ -633,6 +633,13 @@ public final class PortalsModule implements Module {
             return List.copyOf(portals.values());
         }
 
+        @Override protected boolean searchable() { return true; }
+
+        @Override protected String searchText(Portal portal) {
+            return portal.name() + " " + portal.world() + " " + portal.destType() + " "
+                    + (portal.destRef() == null ? "" : portal.destRef());
+        }
+
         @Override protected ItemStack icon(Portal portal) {
             String destination = portal.destType() == null ? "NONE" : portal.destType();
             return ItemBuilder.of(portal.enabled() ? org.bukkit.Material.END_PORTAL_FRAME : org.bukkit.Material.BARRIER)
