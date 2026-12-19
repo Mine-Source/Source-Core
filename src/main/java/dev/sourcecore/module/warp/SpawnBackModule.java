@@ -88,8 +88,10 @@ public final class SpawnBackModule extends AbstractModule implements Listener {
             String worldName = player.getWorld().getName();
             plugin.database().supply(connection -> {
                 try (PreparedStatement query = connection.prepareStatement(
-                        "SELECT world,x,y,z,yaw,pitch FROM sourcecore_warp_spawns WHERE spawn_key=?")) {
+                        "SELECT world,x,y,z,yaw,pitch FROM sourcecore_warp_spawns WHERE spawn_key IN (?, 'global') "
+                                + "ORDER BY CASE WHEN spawn_key=? THEN 0 ELSE 1 END LIMIT 1")) {
                     query.setString(1, "world:" + worldName);
+                    query.setString(2, "world:" + worldName);
                     try (ResultSet row = query.executeQuery()) {
                         if (!row.next()) return null;
                         return new SavedLocation(row.getString(1), row.getDouble(2), row.getDouble(3),
