@@ -14,6 +14,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -311,7 +312,9 @@ public final class TreasuryModule implements Module {
             set(49, ItemBuilder.of(Material.EMERALD)
                     .name(Component.text("Crear presupuesto", NamedTextColor.GREEN))
                     .build(), click -> createBudget(viewer));
-            backButton(45, () -> open(viewer));
+            set(45, ItemBuilder.of(Material.ARROW)
+                    .name(Component.text("Volver", NamedTextColor.YELLOW)).build(),
+                    click -> TreasuryModule.this.open(viewer));
             closeButton(53);
             fillEmpty();
         }
