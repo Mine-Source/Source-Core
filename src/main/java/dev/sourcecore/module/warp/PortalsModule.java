@@ -11,6 +11,7 @@ import dev.sourcecore.warp.HomeService;
 import dev.sourcecore.warp.WarpPaymentCoordinator;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Particle;
@@ -432,6 +433,50 @@ public final class PortalsModule implements Module {
         });
     }
 
+    /**
+     * Executes only the non-escalating legacy portal command types. Imported CONSOLE/OP commands remain
+     * inert by design: they require a separately configurable allowlist and cannot inherit console privileges.
+     */
+    private void runPortalCommands(Player player, Portal portal) {
+        String raw = portal.commands();
+        if (raw == null || raw.isBlank() || !player.isOnline()) return;
+        String[] lines = raw.split("\\R", 11);
+        int executed = 0;
+        for (String line : lines) {
+            if (executed >= 10 || line == null || line.isBlank()) break;
+            int separator = line.indexOf('|');
+            if (separator <= 0 || separator == line.length() - 1) continue;
+            String type = line.substring(0, separator).trim().toUpperCase(Locale.ROOT);
+            String command = line.substring(separator + 1).trim();
+            if (command.startsWith("/")) command = command.substring(1).trim();
+            if (command.isEmpty() || command.length() > 256
+                    || command.chars().anyMatch(ch -> Character.isISOControl(ch))) continue;
+            if (!"PLAYER".equals(type) && !"MESSAGE".equals(type)) continue;
+            String worldName = player.getWorld().getName();
+            if (!player.getName().matches("[A-Za-z0-9_.-]{1,24}")
+                    || !worldName.matches("[A-Za-z0-9_.-]{1,64}")
+                    || !portal.name().matches("[a-z0-9_-]{2,32}")) continue;
+            command = command.replace("<player>", player.getName())
+                    .replace("<uuid>", player.getUniqueId().toString())
+                    .replace("<world>", worldName)
+                    .replace("<portal>", portal.name())
+                    .replace("<x>", Integer.toString(player.getLocation().getBlockX()))
+                    .replace("<y>", Integer.toString(player.getLocation().getBlockY()))
+                    .replace("<z>", Integer.toString(player.getLocation().getBlockZ()));
+            if (command.matches("(?s).*<[^>]{1,64}>.*")) continue;
+            try {
+                if ("MESSAGE".equals(type)) {
+                    player.sendMessage(LegacyComponentSerializer.legacyAmpersand().deserialize(command));
+                } else {
+                    Bukkit.dispatchCommand(player, command);
+                }
+                executed++;
+            } catch (RuntimeException failure) {
+                plugin.getLogger().log(Level.WARNING, "Player-scoped portal command failed for '" + portal.name() + "'.", failure);
+            }
+        }
+    }
+
     private void playPortalEffects(Portal portal, Location location, String soundName) {
         if (location == null || location.getWorld() == null) return;
         if (soundName != null && !soundName.isBlank()) {
@@ -617,6 +662,7 @@ public final class PortalsModule implements Module {
                                     System.currentTimeMillis() + portal.cooldown() * 1000L);
                             playPortalEffects(portal, new Location(world, destination.x(), destination.y(),
                                     destination.z(), destination.yaw(), destination.pitch()), portal.soundArrive());
+                            runPortalCommands(player, portal);
                             inFlight.remove(player.getUniqueId() + ":" + key(portal.name()));
                         });
                     } else if (operationId != null && payments != null) {
