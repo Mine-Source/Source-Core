@@ -56,7 +56,9 @@ public final class EconomySinksService {
                 : onlinePlayers.stream().map(UUID::toString).map(String::toLowerCase).collect(java.util.stream.Collectors.toUnmodifiableSet());
         long cutoff = System.currentTimeMillis() - inactiveDays * 86_400_000L;
 
-        CompletableFuture<List<Shop>> shops = plugin.database().supply(connection -> {
+        CompletableFuture<List<Shop>> shops = shopPerDay.signum() <= 0
+                ? CompletableFuture.completedFuture(List.of())
+                : plugin.database().supply(connection -> {
             List<Shop> rows = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT id,owner,name,currency FROM sourcecore_economy_pshops WHERE open=1 ORDER BY id")) {
@@ -67,7 +69,9 @@ public final class EconomySinksService {
             }
             return rows;
         });
-        CompletableFuture<List<Company>> companies = plugin.database().supply(connection -> {
+        CompletableFuture<List<Company>> companies = companyPerDay.signum() <= 0
+                ? CompletableFuture.completedFuture(List.of())
+                : plugin.database().supply(connection -> {
             List<Company> rows = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT id,name,currency FROM sourcecore_economy_companies WHERE kind='PLAYER' AND active=1 ORDER BY id")) {
