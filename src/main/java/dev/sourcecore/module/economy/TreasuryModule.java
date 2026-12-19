@@ -1,7 +1,6 @@
 package dev.sourcecore.module.economy;
 
 import dev.sourcecore.SourceCorePlugin;
-import dev.sourcecore.api.EconomyAccounts;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
 import dev.sourcecore.core.ServiceRegistry;
@@ -17,7 +16,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -89,7 +87,7 @@ public final class TreasuryModule implements Module {
                         if (failure != null) error(player, failure);
                         else {
                             player.sendMessage(Component.text("Depósito realizado: "
-                                    + plugin.api().economy().format(currency, amount), NamedTextColor.GREEN));
+                                    + plugin.api().economy().format(currency, amount) + " | ID: " + operationId, NamedTextColor.GREEN));
                             if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
                                     "treasury.deposit", currency, "SUCCESS", amount.toPlainString());
                         }
@@ -149,6 +147,31 @@ public final class TreasuryModule implements Module {
                 open(player);
                 return;
             }
+            if (args[0].equalsIgnoreCase("deposit") && (args.length == 3 || args.length == 4)) {
+                if (!(sender instanceof Player player)) {
+                    sender.sendMessage(Component.text("Solo un jugador puede depositar fondos.", NamedTextColor.RED));
+                    return;
+                }
+                BigDecimal amount;
+                try { amount = new BigDecimal(args[2]); }
+                catch (NumberFormatException invalid) {
+                    sender.sendMessage(Component.text("Cantidad inválida.", NamedTextColor.RED));
+                    return;
+                }
+                String currency = args[1].toLowerCase(java.util.Locale.ROOT);
+                String operationId = args.length == 4 ? args[3] : "treasury-deposit:" + UUID.randomUUID();
+                service.deposit(player.getUniqueId(), currency, amount, operationId)
+                        .whenComplete((result, failure) -> plugin.runSync(() -> {
+                            if (failure != null) error(player, failure);
+                            else {
+                                player.sendMessage(Component.text("Depósito procesado (" + result + "). ID: "
+                                        + operationId, NamedTextColor.GREEN));
+                                if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                                        "treasury.deposit", currency, "SUCCESS", amount.toPlainString() + " | " + operationId);
+                            }
+                        }));
+                return;
+            }
             if (args[0].equalsIgnoreCase("budgets")) {
                 if (!sender.hasPermission("sourcecore.economy.treasury.admin")) {
                     sender.sendMessage(Component.text("No tienes permiso.", NamedTextColor.RED));
@@ -206,13 +229,20 @@ public final class TreasuryModule implements Module {
                 }
                 String note = args.length > noteIndex ? String.join(" ", java.util.Arrays.copyOfRange(args, noteIndex, args.length))
                         : "admin payout";
-                UUID actor = sender instanceof Player p ? p.getUniqueId() : UUID.nameUUIDFromBytes("SourceCoreConsole".getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 String operationId = "treasury-payout:" + UUID.randomUUID();
+                if (args.length > noteIndex && args[args.length - 1].startsWith("id:")) {
+                    operationId = args[args.length - 1].substring(3);
+                    note = args.length - 1 > noteIndex
+                            ? String.join(" ", java.util.Arrays.copyOfRange(args, noteIndex, args.length - 1))
+                            : "admin payout";
+                }
+                UUID actor = sender instanceof Player p ? p.getUniqueId()
+                        : UUID.nameUUIDFromBytes("SourceCoreConsole".getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 service.payout(actor, args[1], args[2].toLowerCase(java.util.Locale.ROOT), amount, budgetId, note, operationId)
                         .whenComplete((result, failure) -> plugin.runSync(() -> {
                             if (failure != null) error(sender, failure);
                             else {
-                                sender.sendMessage(Component.text("Pago de tesorería realizado.", NamedTextColor.GREEN));
+                                sender.sendMessage(Component.text("Pago de tesorería procesado (" + result + "). ID: " + operationId, NamedTextColor.GREEN));
                                 if (plugin.audit() != null) plugin.audit().record(sender instanceof Player p ? p.getUniqueId() : null,
                                         sender.getName(), "treasury.payout", args[1], "SUCCESS",
                                         amount.toPlainString() + " " + args[2] + " | " + note + " | budget=" + budgetId);
@@ -235,12 +265,12 @@ public final class TreasuryModule implements Module {
                 return;
             }
             sender.sendMessage(Component.text("Uso: /treasury | budgets | budget create <nombre> <moneda> <asignación> "
-                    + "| payout <jugador> <moneda> <cantidad> [budgetId] [nota] | collected <moneda>", NamedTextColor.YELLOW));
+                    + "| deposit <moneda> <cantidad> [operationId] | payout <jugador> <moneda> <cantidad> [budgetId] [nota] [id:operationId] | collected <moneda>", NamedTextColor.YELLOW));
         }
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("balance", "budgets", "budget", "payout", "collected"));
+            if (args.length == 1) return filter(args[0], List.of("balance", "deposit", "budgets", "budget", "payout", "collected"));
             if (args.length == 2 && args[0].equalsIgnoreCase("collected")) {
                 return filter(args[1], plugin.api().economy().currencies().stream().map(info -> info.id()).toList());
             }
