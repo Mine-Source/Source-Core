@@ -94,17 +94,29 @@ public final class PShopService {
         String operationId = "pshop-list:" + UUID.randomUUID();
         int quantity = hand.getAmount();
         String material = hand.getType().name();
-        ItemStack clean = hand.clone();
-        clean.setAmount(1);
-        removeListingToken(clean);
-        String itemData = Base64.getEncoder().encodeToString(clean.serializeAsBytes());
-        String itemName = clean.hasItemMeta() && clean.getItemMeta().hasDisplayName()
-                ? PlainTextComponentSerializer.plainText().serialize(clean.getItemMeta().displayName())
-                : material;
-        itemName = safeText(itemName, 64);
-        ItemStack tagged = hand.clone();
-        setListingToken(tagged, token);
-        owner.getInventory().setItemInMainHand(tagged);
+        String itemData;
+        String itemName;
+        try {
+            ItemStack clean = hand.clone();
+            clean.setAmount(1);
+            removeListingToken(clean);
+            byte[] serialized = clean.serializeAsBytes();
+            if (serialized.length == 0 || serialized.length > 1_048_576) {
+                throw new IllegalArgumentException("Shop item metadata exceeds the 1 MiB safe limit.");
+            }
+            itemData = Base64.getEncoder().encodeToString(serialized);
+            itemName = clean.hasItemMeta() && clean.getItemMeta().hasDisplayName()
+                    ? PlainTextComponentSerializer.plainText().serialize(clean.getItemMeta().displayName())
+                    : material;
+            itemName = safeText(itemName, 64);
+            if (itemName.isBlank()) itemName = material;
+            ItemStack tagged = hand.clone();
+            setListingToken(tagged, token);
+            owner.getInventory().setItemInMainHand(tagged);
+        } catch (RuntimeException invalidItem) {
+            inventoryLocks.remove(ownerId);
+            return CompletableFuture.failedFuture(invalidItem);
+        }
         long now = System.currentTimeMillis();
         String finalItemName = itemName;
         return plugin.database().transaction(connection -> {
