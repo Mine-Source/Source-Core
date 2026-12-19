@@ -251,7 +251,12 @@ public final class TraderService {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid trader operation."));
         }
         UUID owner = player.getUniqueId();
-        return offer(offerId).thenCompose(offer -> {
+        return offer(offerId).thenCompose(offer ->
+                runOnMain(() -> tradeResolved(player, offerId, operationId, permissionAllowed, offer)));
+    }
+
+    private CompletableFuture<TradeResult> tradeResolved(Player player, int offerId, String operationId,
+                                                         boolean permissionAllowed, Offer offer) {
             if (!permissionAllowed) return CompletableFuture.failedFuture(
                     new IllegalArgumentException("You do not have permission to use this offer."));
             if (!offer.enabled()) return CompletableFuture.failedFuture(
@@ -436,10 +441,28 @@ public final class TraderService {
                 });
                 return transaction;
             });
-        });
     }
 
-    private String approvedTraderCommand(String raw) {
+    private <T> CompletableFuture<T> runOnMain(java.util.function.Supplier<CompletableFuture<T>> action) {
+        CompletableFuture<T> result = new CompletableFuture<>();
+        plugin.runSync(() -> {
+            try {
+                CompletableFuture<T> work = action.get();
+                if (work == null) {
+                    result.completeExceptionally(new IllegalStateException("Trader operation returned no future."));
+                    return;
+                }
+                work.whenComplete((value, failure) -> {
+                    if (failure != null) result.completeExceptionally(failure);
+                    else result.complete(value);
+                });
+            } catch (Throwable failure) {
+                result.completeExceptionally(failure);
+            }
+        });
+        return result;
+    }
+(String raw) {
         String clean = cleanCommandKey(raw);
         if (clean == null) return null;
         if (clean.length() > 256 || clean.chars().anyMatch(Character::isISOControl)
