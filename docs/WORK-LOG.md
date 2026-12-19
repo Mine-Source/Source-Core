@@ -894,3 +894,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added /warps gui with a searchable paginated catalog. Left-click visits through the normal paid/cooldown/usage-safe /warp command; right-click toggles a favorite.
 - Server-warp deletion now removes its favorite rows in the same transaction.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Warp GUI and validation hardening
+
+- Portal admin GUI supports paginated search. Portal cache rejects malformed flags, oversized metadata, invalid destination types/prices and excessive region volumes; overlapping imported regions are preserved in SQLite but disabled at runtime to avoid ambiguous routing.
+- Portal entry/arrival effects are bounded and enum-validated. Portal region height is checked against the loaded world when creating new regions.
+- Server-warp favorites and player-warp rating/favorite operations capture UUIDs before asynchronous database work; server-warp permission checks are evaluated on the main thread.
+- No builds/tests/simulations run.
