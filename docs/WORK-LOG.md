@@ -1019,3 +1019,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Minion purchase, upgrade, fuel, production-delivery and collection recovery now scans only stale journal rows. Failed operations update their retry timestamp/error and are deferred for a bounded backoff window, preventing one broken row from starving later recovery work.
 - Journal rows remain durable; repeated failures are not silently deleted or marked complete.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Native moderation and persistent punishments
+
+- Added migration 57 for UUID-based punishment records, revocation metadata and indexed active/expiry/history lookups.
+- Added PunishmentModule with /punish ban, tempban, mute, tempmute, warn, kick, history, pardon, unban and unmute.
+- Ban and mute enforcement is persisted by UUID and restored on join; temporary sanctions use absolute expiry timestamps and a bounded asynchronous expiry sweep.
+- Chat is held while a player's punishment state is being loaded, avoiding a reconnect window where an active mute could be bypassed. Mutes are enforced through Spigot-compatible AsyncPlayerChatEvent; kicks use the Bukkit/Spigot kickPlayer API.
+- All staff actions are audited. Warn/kick entries remain in history but are not active enforcement records. Provider-specific LiteBans/AdvancedBan/LibertyBans adapters remain a separate integration task; this module is the native fallback.
+- No build/tests/simulations run.
