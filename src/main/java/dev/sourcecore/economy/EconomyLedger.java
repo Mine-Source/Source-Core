@@ -206,6 +206,29 @@ public final class EconomyLedger implements EconomyService {
                 safeReason, "TRANSFER", BigDecimal.ZERO, tax);
     }
 
+    /**
+     * Applies a domain-specific tax (for example SALES) in the same ledger transaction.
+     * The caller owns the idempotency receipt for the domain operation.
+     */
+    EconomyOperationResult transferWithTaxInTransaction(Connection connection, String rawFrom, String rawTo,
+                                                           String currencyId, BigDecimal rawAmount,
+                                                           String operationId, String rawReason,
+                                                           BigDecimal rawTax) throws SQLException {
+        String from = account(rawFrom);
+        String to = account(rawTo);
+        if (managedEscrowAccount(from) || managedEscrowAccount(to)
+                || SYSTEM_ACCOUNT.equals(from) || SYSTEM_ACCOUNT.equals(to) || from.equals(to)) {
+            throw new IllegalArgumentException("Invalid account transfer.");
+        }
+        CurrencyInfo currency = currencies.require(currencyId);
+        if (!currency.transferable()) throw new IllegalArgumentException("Currency is not transferable.");
+        BigDecimal amount = EconomyCurrencyRegistry.normalizeAmount(currency, rawAmount);
+        BigDecimal tax = rawTax == null || rawTax.signum() <= 0
+                ? BigDecimal.ZERO : EconomyCurrencyRegistry.normalizeAmount(currency, rawTax);
+        return applyInTransaction(connection, from, to, currency, amount, operation(operationId),
+                reason(rawReason), "TRANSFER", BigDecimal.ZERO, tax);
+    }
+
     @Override
     public CompletableFuture<EconomyOperationResult> deposit(String accountId, String currencyId,
             BigDecimal amount, String operationId, String reason) {
