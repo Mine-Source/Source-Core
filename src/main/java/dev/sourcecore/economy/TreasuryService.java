@@ -13,7 +13,6 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -138,16 +137,18 @@ public final class TreasuryService {
 
     public CompletableFuture<BigDecimal> collected(String currency, long since) {
         return plugin.database().supply(connection -> {
+            BigDecimal total = BigDecimal.ZERO;
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT COALESCE(SUM(CAST(amount AS NUMERIC)),0) FROM sourcecore_economy_transactions "
+                    "SELECT amount FROM sourcecore_economy_transactions "
                             + "WHERE currency_id=? AND to_account=? AND created_at>=?")) {
                 query.setString(1, currency);
                 query.setString(2, EconomyAccounts.treasury());
                 query.setLong(3, Math.max(0L, since));
-                try (ResultSet row = query.executeQuery()) {
-                    return row.next() ? row.getBigDecimal(1) : BigDecimal.ZERO;
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) total = total.add(new BigDecimal(rows.getString(1)));
                 }
             }
+            return total;
         });
     }
 
