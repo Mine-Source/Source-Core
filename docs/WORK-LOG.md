@@ -998,3 +998,8 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 
 - Added /pwarps favorites to open a searchable, paginated catalog limited to the player's public, active and unsuspended favorites. Existing text favorite listing remains available through /pwarp favorites.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Server-warp favorites GUI
+
+- Added /warps favorites gui as a searchable paginated catalog of the player's currently visible favorites; /warps favorites remains available as a text listing.
+- No builds/tests/simulations run.
