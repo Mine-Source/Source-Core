@@ -966,3 +966,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 
 - Auction bid validation now rejects corrupt start/current/buy-now prices and submitted bids above the bounded monetary ceiling before any escrow is reserved.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Auction manual-review visibility
+
+- Added /ah review, gated by sourcecore.economy.auction.admin, to inspect quarantined bid operations and their durable error/state metadata. It is read-only; it does not guess whether funds should be settled or refunded.
+- Added an operator-only permission and localized command help in Spanish and English.
+- No builds/tests/simulations run.
