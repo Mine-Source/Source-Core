@@ -1,24 +1,28 @@
 package dev.sourcecore.permissions;
 
-import net.luckperms.api.LuckPerms;
-import net.luckperms.api.LuckPermsProvider;
-import net.luckperms.api.model.group.Group;
-import net.luckperms.api.node.Node;
-import net.luckperms.api.node.types.InheritanceNode;
-import net.luckperms.api.node.types.PermissionNode;
 import org.bukkit.Bukkit;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.function.Consumer;
 
-/** Optional, non-blocking LuckPerms adapter. No LuckPerms classes are shaded into SourceCore. */
+/**
+ * Optional LuckPerms adapter isolated behind reflection so SourceCore remains loadable when
+ * LuckPerms is not installed. The adapter never shades or links LuckPerms classes at startup.
+ */
 public final class LuckPermsBridge {
-    private final LuckPerms api;
+    private final Object api;
 
-    private LuckPermsBridge(LuckPerms api) {
+    private LuckPermsBridge(Object api) {
         this.api = api;
     }
 
@@ -26,8 +30,11 @@ public final class LuckPermsBridge {
         var plugin = Bukkit.getPluginManager().getPlugin("LuckPerms");
         if (plugin == null || !plugin.isEnabled()) return Optional.empty();
         try {
-            return Optional.of(new LuckPermsBridge(LuckPermsProvider.get()));
-        } catch (IllegalStateException unavailable) {
+            Class<?> provider = Class.forName("net.luckperms.api.LuckPermsProvider", true,
+                    plugin.getClass().getClassLoader());
+            Object api = provider.getMethod("get").invoke(null);
+            return Optional.of(new LuckPermsBridge(api));
+        } catch (ReflectiveOperationException | LinkageError unavailable) {
             return Optional.empty();
         }
     }
@@ -38,82 +45,182 @@ public final class LuckPermsBridge {
     }
 
     public List<String> groups() {
-        return api.getGroupManager().getLoadedGroups().stream()
-                .map(Group::getName).sorted(String.CASE_INSENSITIVE_ORDER).toList();
+        Object manager = invoke(api, "getGroupManager");
+        Object loaded = invoke(manager, "getLoadedGroups");
+        if (!(loaded instanceof Collection<?> groups)) return List.of();
+        List<String> names = new ArrayList<>();
+        for (Object group : groups) names.add(String.valueOf(invoke(group, "getName")));
+        names.sort(String.CASE_INSENSITIVE_ORDER);
+        return List.copyOf(names);
     }
 
     public CompletableFuture<String> createGroup(String rawName) {
         String name = validateGroup(rawName);
-        return api.getGroupManager().createAndLoadGroup(name).thenCompose(group ->
-                api.getGroupManager().saveGroup(group).thenApply(ignored -> group.getName()));
+        Object manager = invoke(api, "getGroupManager");
+        return future(invoke(manager, "createAndLoadGroup", name)).thenCompose(group ->
+                future(invoke(manager, "saveGroup", group)).thenApply(ignored ->
+                        String.valueOf(invoke(group, "getName"))));
     }
 
     public CompletableFuture<Void> deleteGroup(String rawName) {
         String name = validateGroup(rawName);
-        return api.getGroupManager().loadGroup(name).thenCompose(found -> {
-            if (found.isEmpty()) return CompletableFuture.failedFuture(new IllegalArgumentException("Ese grupo no existe."));
-            return api.getGroupManager().deleteGroup(found.get());
+        Object manager = invoke(api, "getGroupManager");
+        return future(invoke(manager, "loadGroup", name)).thenCompose(found -> {
+            Object group = optionalValue(found);
+            if (group == null) return CompletableFuture.failedFuture(
+                    new IllegalArgumentException("Ese grupo no existe."));
+            return future(invoke(manager, "deleteGroup", group)).thenApply(ignored -> null);
         });
     }
 
     public CompletableFuture<List<PermissionEntry>> permissions(String rawGroup) {
         String name = validateGroup(rawGroup);
-        return api.getGroupManager().loadGroup(name).thenApply(found -> {
-            Group group = found.orElseThrow(() -> new IllegalArgumentException("Ese grupo no existe."));
-            return group.getNodes().stream()
-                    .filter(PermissionNode.class::isInstance)
-                    .map(PermissionNode.class::cast)
-                    .map(node -> new PermissionEntry(node.getPermission(), node.getValue()))
-                    .sorted((left, right) -> left.permission().compareToIgnoreCase(right.permission()))
-                    .toList();
+        Object manager = invoke(api, "getGroupManager");
+        return future(invoke(manager, "loadGroup", name)).thenApply(found -> {
+            Object group = optionalValue(found);
+            if (group == null) throw new IllegalArgumentException("Ese grupo no existe.");
+            Object rawNodes = invoke(group, "getNodes");
+            if (!(rawNodes instanceof Collection<?> nodes)) return List.of();
+            List<PermissionEntry> result = new ArrayList<>();
+            for (Object node : nodes) {
+                if (!node.getClass().getName().endsWith(".PermissionNode")) continue;
+                result.add(new PermissionEntry(String.valueOf(invoke(node, "getPermission")),
+                        Boolean.TRUE.equals(invoke(node, "getValue"))));
+            }
+            result.sort(Comparator.comparing(PermissionEntry::permission, String.CASE_INSENSITIVE_ORDER));
+            return List.copyOf(result);
         });
     }
 
     public CompletableFuture<Void> setPermission(String rawGroup, String rawPermission, boolean value) {
         String groupName = validateGroup(rawGroup);
         String permission = validatePermission(rawPermission);
-        return api.getGroupManager().loadGroup(groupName).thenCompose(found -> {
-            Group group = found.orElseThrow(() -> new IllegalArgumentException("Ese grupo no existe."));
-            Node node = PermissionNode.builder(permission).value(value).build();
-            group.data().add(node);
-            return api.getGroupManager().saveGroup(group);
+        Object manager = invoke(api, "getGroupManager");
+        return future(invoke(manager, "loadGroup", groupName)).thenCompose(found -> {
+            Object group = optionalValue(found);
+            if (group == null) return CompletableFuture.failedFuture(new IllegalArgumentException("Ese grupo no existe."));
+            Object node = buildNode("net.luckperms.api.node.types.PermissionNode", permission, value);
+            Object data = invoke(group, "data");
+            invoke(data, "add", node);
+            return future(invoke(manager, "saveGroup", group)).thenApply(ignored -> null);
         });
     }
 
     public CompletableFuture<Void> removePermission(String rawGroup, String rawPermission) {
         String groupName = validateGroup(rawGroup);
         String permission = validatePermission(rawPermission);
-        return api.getGroupManager().loadGroup(groupName).thenCompose(found -> {
-            Group group = found.orElseThrow(() -> new IllegalArgumentException("Ese grupo no existe."));
-            group.data().remove(PermissionNode.builder(permission).build());
-            group.data().remove(PermissionNode.builder(permission).value(false).build());
-            return api.getGroupManager().saveGroup(group);
+        Object manager = invoke(api, "getGroupManager");
+        return future(invoke(manager, "loadGroup", groupName)).thenCompose(found -> {
+            Object group = optionalValue(found);
+            if (group == null) return CompletableFuture.failedFuture(new IllegalArgumentException("Ese grupo no existe."));
+            Object data = invoke(group, "data");
+            invoke(data, "remove", buildNode("net.luckperms.api.node.types.PermissionNode", permission, true));
+            invoke(data, "remove", buildNode("net.luckperms.api.node.types.PermissionNode", permission, false));
+            return future(invoke(manager, "saveGroup", group)).thenApply(ignored -> null);
         });
     }
 
     public CompletableFuture<Void> setUserGroup(UUID player, String rawGroup, boolean add) {
         if (player == null) return CompletableFuture.failedFuture(new IllegalArgumentException("Jugador inválido."));
         String group = validateGroup(rawGroup);
-        return api.getGroupManager().loadGroup(group).thenCompose(found -> {
-            if (found.isEmpty()) return CompletableFuture.failedFuture(new IllegalArgumentException("Ese grupo no existe."));
-            InheritanceNode node = InheritanceNode.builder(group).build();
-            return api.getUserManager().modifyUser(player, user -> {
-                if (add) user.data().add(node);
-                else user.data().remove(node);
-            });
+        Object groupManager = invoke(api, "getGroupManager");
+        return future(invoke(groupManager, "loadGroup", group)).thenCompose(found -> {
+            if (optionalValue(found) == null) {
+                return CompletableFuture.failedFuture(new IllegalArgumentException("Ese grupo no existe."));
+            }
+            Object userManager = invoke(api, "getUserManager");
+            Consumer<Object> update = user -> {
+                Object data = invoke(user, "data");
+                Object node = buildNode("net.luckperms.api.node.types.InheritanceNode", group);
+                invoke(data, add ? "add" : "remove", node);
+            };
+            return future(invoke(userManager, "modifyUser", player, update)).thenApply(ignored -> null);
         });
     }
 
     public CompletableFuture<List<String>> userGroups(UUID player) {
         if (player == null) return CompletableFuture.failedFuture(new IllegalArgumentException("Jugador inválido."));
-        return api.getUserManager().loadUser(player).thenApply(user -> user.getNodes().stream()
-                .filter(InheritanceNode.class::isInstance)
-                .map(InheritanceNode.class::cast)
-                .map(InheritanceNode::getGroupName)
-                .distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList());
+        Object manager = invoke(api, "getUserManager");
+        return future(invoke(manager, "loadUser", player)).thenApply(user -> {
+            Object rawNodes = invoke(user, "getNodes");
+            if (!(rawNodes instanceof Collection<?> nodes)) return List.of();
+            List<String> groups = new ArrayList<>();
+            for (Object node : nodes) {
+                if (node.getClass().getName().endsWith(".InheritanceNode")) {
+                    groups.add(String.valueOf(invoke(node, "getGroupName")));
+                }
+            }
+            return groups.stream().distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+        });
     }
 
     public record PermissionEntry(String permission, boolean value) { }
+
+    private static Object buildNode(String className, String value, Boolean flag) {
+        try {
+            ClassLoader loader = LuckPermsBridge.class.getClassLoader();
+            Class<?> type = Class.forName(className, true, loader);
+            Object builder = type.getMethod("builder", String.class).invoke(null, value);
+            if (flag != null) builder = invoke(builder, "value", flag);
+            return invoke(builder, "build");
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("LuckPerms node builder is unavailable.", failure);
+        }
+    }
+
+    private static Object optionalValue(Object value) {
+        if (!(value instanceof Optional<?> optional)) {
+            throw new IllegalStateException("LuckPerms returned an unexpected optional value.");
+        }
+        return optional.orElse(null);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> CompletableFuture<T> future(Object value) {
+        if (value instanceof CompletableFuture<?> future) return (CompletableFuture<T>) future;
+        return CompletableFuture.failedFuture(new IllegalStateException("LuckPerms returned a non-future result."));
+    }
+
+    private static Object invoke(Object target, String methodName, Object... args) {
+        if (target == null) throw new IllegalStateException("LuckPerms API object is unavailable.");
+        Method selected = null;
+        for (Method method : target.getClass().getMethods()) {
+            if (!method.getName().equals(methodName) || method.getParameterCount() != args.length) continue;
+            Class<?>[] parameters = method.getParameterTypes();
+            boolean compatible = true;
+            for (int i = 0; i < parameters.length; i++) {
+                if (args[i] == null) continue;
+                Class<?> parameter = wrap(parameters[i]);
+                if (!parameter.isAssignableFrom(args[i].getClass())) {
+                    compatible = false;
+                    break;
+                }
+            }
+            if (compatible) { selected = method; break; }
+        }
+        if (selected == null) throw new IllegalStateException("LuckPerms API method is unavailable: " + methodName);
+        try {
+            return selected.invoke(target, args);
+        } catch (IllegalAccessException failure) {
+            throw new IllegalStateException("Cannot access LuckPerms API method: " + methodName, failure);
+        } catch (InvocationTargetException failure) {
+            Throwable cause = failure.getCause() == null ? failure : failure.getCause();
+            throw new CompletionException(cause);
+        }
+    }
+
+    private static Class<?> wrap(Class<?> type) {
+        if (!type.isPrimitive()) return type;
+        if (type == boolean.class) return Boolean.class;
+        if (type == int.class) return Integer.class;
+        if (type == long.class) return Long.class;
+        if (type == double.class) return Double.class;
+        if (type == float.class) return Float.class;
+        if (type == short.class) return Short.class;
+        if (type == byte.class) return Byte.class;
+        if (type == char.class) return Character.class;
+        return type;
+    }
 
     private static String validateGroup(String raw) {
         String name = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
