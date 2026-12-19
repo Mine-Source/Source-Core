@@ -528,6 +528,25 @@ auction-house:
 The minimum increment is applied to the current bid and rounded up to the currency's smallest unit. Anti-sniping extends an auction only while it is inside the configured window and has not reached the extension cap. These settings reload with the auction module. Buy-now, listing creation, cancellation and expiry settlement remain disabled until their item/funds recovery workflows are implemented.
 
 
+
+### Progressive and wealth taxes
+
+The optional wealth-tax scheduler is disabled by default. Configure it in `economy.yml`:
+
+```yaml
+taxes:
+  wealth:
+    enabled: false
+    currency: coins
+    interval-hours: 24
+    minimum-balance: "10000"
+    batch-size: 100
+```
+
+Tax brackets are marginal/progressive and stored in SQLite. Use `/treasury tax set <SALES|INCOME|TRANSFER|WEALTH> <currency|*> <minimum> <ratePercent>` to add a bracket; `/treasury tax brackets <kind> <currency>` lists matching exact and wildcard brackets. Use `/treasury tax exempt <uuid|*> <kind|*> <note>` and `/treasury tax unexempt <id>` to manage exemptions. `/treasury tax calculate <player> <kind> <currency>` previews a player's estimated tax.
+
+Wealth tax assessments are UUID-based, bounded per scheduler pass, and recorded with the ledger transfer in one SQLite transaction. A successful assessment cannot be charged twice for the same interval. Configure brackets before enabling the scheduler.
+
 ### Virtual minions
 
 `minions.yml` configura trabajadores virtuales persistidos en SQLite. No generan entidades, no fuerzan cargas de chunks y no simulan actividad del mundo mientras el servidor está apagado.
