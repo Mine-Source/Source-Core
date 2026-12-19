@@ -1189,3 +1189,13 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Idempotent replay checks the committed transfer before recalculating tax, so later bracket changes cannot change a retried operation.
 - Wealth tax remains optional/disabled by default. SALES and INCOME tax application points and non-player transaction tax policies remain pending.
 - No builds/tests/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-19 — server market purchases
+
+- Migration 64 creates durable market purchase receipts with subtotal/tax/total fields.
+- MarketService and MarketModule are registered; market is enabled by default and depends on Economy. Player GUI lists products; admins can create markets/products.
+- Purchases validate product snapshot, market state/hours/days/permissions, stock/restock and per-player limits. SALES tax combines market tax_pct and progressive SALES brackets.
+- Ledger charge, tax, stock decrement, per-player limit, purchase receipt and MailboxService item delivery are one SQLite transaction. Operation ID replay returns the prior receipt.
+- Item data uses version-aware ItemStack bytes. Material products work; unsupported legacy Java-serialized custom items fail closed without charge.
+- Pending market work: item sell-back, player-owned shop/commission payouts, rotation/categories, and safe migration of legacy custom item serialization.
+- No builds/tests/simulations/merge performed.
