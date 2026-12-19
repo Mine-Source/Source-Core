@@ -155,7 +155,12 @@ public final class TreasuryService {
                 query.setString(2, EconomyAccounts.treasury());
                 query.setLong(3, Math.max(0L, since));
                 try (ResultSet rows = query.executeQuery()) {
-                    while (rows.next()) total = total.add(new BigDecimal(rows.getString(1)));
+                    while (rows.next()) {
+                        try { total = total.add(decimal(rows.getString(1))); }
+                        catch (NumberFormatException corrupt) {
+                            plugin.getLogger().warning("Skipping corrupt treasury ledger amount while calculating collection totals.");
+                        }
+                    }
                 }
             }
             return total;
@@ -196,7 +201,7 @@ public final class TreasuryService {
                     try (ResultSet row = query.executeQuery()) {
                         if (!row.next()) throw new IllegalArgumentException("Subsidy budget not found.");
                         if (!currency.equals(row.getString(1))) throw new IllegalArgumentException("Subsidy budget currency mismatch.");
-                        BigDecimal remaining = new BigDecimal(row.getString(2)).subtract(new BigDecimal(row.getString(3)));
+                        BigDecimal remaining = decimal(row.getString(2)).subtract(decimal(row.getString(3)));
                         if (remaining.compareTo(normalizedAmount) < 0) {
                             throw new IllegalArgumentException("Budget does not have enough remaining allocation for one subsidy cycle.");
                         }
@@ -369,7 +374,7 @@ public final class TreasuryService {
 
     private static Subsidy mapSubsidy(ResultSet row) throws SQLException {
         return new Subsidy(row.getLong(1), row.getString(2), row.getString(3), row.getString(4),
-                row.getString(5), new BigDecimal(row.getString(6)), row.getInt(7), row.getLong(8),
+                row.getString(5), decimal(row.getString(6)), row.getInt(7), row.getLong(8),
                 row.getInt(9) == 1, row.getLong(10), row.getLong(11), row.getString(12));
     }
 
@@ -386,9 +391,13 @@ public final class TreasuryService {
         }
     }
 
+    private static BigDecimal decimal(String raw) {
+        return raw == null || raw.isBlank() ? BigDecimal.ZERO : new BigDecimal(raw);
+    }
+
     private static Budget map(ResultSet row) throws SQLException {
         return new Budget(row.getLong(1), row.getString(2), row.getString(3),
-                new BigDecimal(row.getString(4)), new BigDecimal(row.getString(5)), row.getLong(6));
+                decimal(row.getString(4)), decimal(row.getString(5)), row.getLong(6));
     }
 
     private static String operationId(String value) {
