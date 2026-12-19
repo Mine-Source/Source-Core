@@ -4,7 +4,7 @@ main: dev.sourcecore.SourceCorePlugin
 api-version: '1.21'
 description: Utilidades modulares para Paper, Spigot y Purpur con rendimiento, protección y GUI de configuración.
 author: SourceCore
-softdepend: [PlaceholderAPI, spark]
+softdepend: [PlaceholderAPI, spark, LuckPerms]
 
 permissions:
   sourcecore.report:
@@ -24,6 +24,9 @@ permissions:
     default: true
   sourcecore.suggestions.manage:
     description: Cambiar el estado y responder sugerencias
+    default: op
+  sourcecore.admin.permissions:
+    description: Administrar grupos y permisos mediante LuckPerms
     default: op
   sourcecore.admin.notes:
     description: Crear, consultar y eliminar notas privadas de jugadores
