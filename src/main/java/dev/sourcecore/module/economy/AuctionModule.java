@@ -3,11 +3,17 @@ package dev.sourcecore.module.economy;
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
+import dev.sourcecore.gui.ItemBuilder;
+import dev.sourcecore.gui.Menu;
+import dev.sourcecore.gui.MenuItem;
+import dev.sourcecore.gui.PagedMenu;
 import dev.sourcecore.economy.AuctionService;
 import dev.sourcecore.economy.AuctionBidCoordinator;
 import net.kyori.adventure.text.Component;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.Material;
+import org.bukkit.inventory.ItemStack;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -64,6 +70,21 @@ public final class AuctionModule implements Module {
 
         @Override
         protected void run(CommandSender sender, String label, String[] args) {
+            if (args.length >= 1 && args[0].equalsIgnoreCase("gui")) {
+                Player player = requirePlayer(sender);
+                if (player == null) return;
+                String category = args.length > 1 ? args[1] : null;
+                String sort = args.length > 2 ? args[2] : "ending";
+                if (args.length > 3) {
+                    sender.sendMessage(Component.text("Uso: /ah gui [categoría] [ending|newest|price_asc|price_desc]"));
+                    return;
+                }
+                auctions.browse(category, sort, 50).whenComplete((list, failure) -> plugin.runSync(() -> {
+                    if (failure != null) sender.sendMessage(Component.text("No se pudo cargar el catálogo de subastas."));
+                    else new AuctionMenu(plugin, player, list).open();
+                }));
+                return;
+            }
             if (args.length == 0 || args[0].equalsIgnoreCase("list")) {
                 String category = args.length > 1 ? args[1] : null;
                 auctions.browse(category, "ending", 10).whenComplete((list, failure) ->
@@ -178,6 +199,54 @@ public final class AuctionModule implements Module {
             sender.sendMessage(Component.text("Uso: /ah [list [categoría]|view <id>|bid <id> <cantidad>|favorite <id>|favorites]"));
         }
 
+        private static final class AuctionMenu extends PagedMenu<AuctionService.Listing> {
+            private final List<AuctionService.Listing> entries;
+
+            private AuctionMenu(SourceCorePlugin plugin, Player viewer, List<AuctionService.Listing> entries) {
+                super(plugin, viewer);
+                this.entries = List.copyOf(entries);
+            }
+
+            @Override protected Component title() {
+                return Component.text("SourceCore - Subastas");
+            }
+
+            @Override protected List<AuctionService.Listing> entries() { return entries; }
+            @Override protected boolean searchable() { return true; }
+            @Override protected String searchText(AuctionService.Listing item) {
+                return item.itemName() + " " + item.material() + " " + item.sellerName() + " " + item.category();
+            }
+
+            @Override protected ItemStack icon(AuctionService.Listing item) {
+                Material material = Material.matchMaterial(item.material());
+                if (material == null || !material.isItem() || material.isAir()) material = Material.CHEST;
+                BigDecimal shown = item.currentBid() == null ? item.startPrice() : item.currentBid();
+                return ItemBuilder.of(material)
+                        .name(Component.text("#" + item.id() + " " + item.itemName()))
+                        .amount(Math.max(1, Math.min(64, item.amount())))
+                        .lore(List.of(
+                                Component.text("Vendedor: " + item.sellerName()),
+                                Component.text("Cantidad: " + item.amount()),
+                                Component.text("Precio: " + shown + " " + item.currency()),
+                                Component.text("Pujas: " + item.bidCount()),
+                                Component.text("Categoría: " + item.category()),
+                                Component.text("Clic izquierdo: ver detalles"),
+                                Component.text("Clic derecho: favorito")))
+                        .build();
+            }
+
+            @Override protected void onSelect(AuctionService.Listing item, MenuItem.MenuClick click) {
+                if (click.isLeft()) {
+                    viewer.closeInventory();
+                    viewer.performCommand("ah view " + item.id());
+                } else if (click.isRight()) {
+                    viewer.performCommand("ah favorite " + item.id());
+                }
+            }
+
+            @Override protected java.util.function.Supplier<Menu> parent() { return () -> null; }
+        }
+
         private long parseListingId(String value) {
             try {
                 long parsed = Long.parseLong(value);
@@ -189,7 +258,7 @@ public final class AuctionModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("list", "view", "bid", "favorite", "favorites"));
+            if (args.length == 1) return filter(args[0], List.of("list", "gui", "view", "bid", "favorite", "favorites"));
             if (args.length == 2 && args[0].equalsIgnoreCase("list"))
                 return filter(args[1], List.of("all", "blocks", "weapons", "armor", "tools", "food", "misc"));
             return List.of();
