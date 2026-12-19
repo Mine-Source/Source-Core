@@ -292,7 +292,9 @@ public final class ChatLegacyImporter {
                 }
             }
             try (PreparedStatement marker = connection.prepareStatement(
-                    "INSERT INTO sourcecore_chat_imports(source_key,fingerprint,imported_at,records) VALUES(?,?,?,?)")) {
+                    "INSERT INTO sourcecore_chat_imports(source_key,fingerprint,imported_at,records) VALUES(?,?,?,?) "
+                            + "ON CONFLICT(source_key) DO UPDATE SET fingerprint=excluded.fingerprint,"
+                            + "imported_at=excluded.imported_at,records=sourcecore_chat_imports.records+excluded.records")) {
                 marker.setString(1, sourceKey);
                 marker.setString(2, fingerprint);
                 marker.setLong(3, System.currentTimeMillis());
