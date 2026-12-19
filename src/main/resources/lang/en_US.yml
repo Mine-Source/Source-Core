@@ -2104,3 +2104,6 @@ cosmetics:
     previous: "<yellow>Previous page"
     next: "<yellow>Next page"
     unequip: "<red>Unequip selected category"
+permissions:
+  group-name: "group name"
+  permission-node: "permission node"
