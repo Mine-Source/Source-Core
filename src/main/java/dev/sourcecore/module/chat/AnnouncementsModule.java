@@ -51,6 +51,8 @@ public final class AnnouncementsModule extends AbstractModule {
         private String permission;
         private List<String> worlds;
         private List<Announcement> messages;
+        private int index;
+        private String category;
     }
 
     private final List<BukkitTask> groupTasks = new ArrayList<>();
@@ -89,6 +91,13 @@ public final class AnnouncementsModule extends AbstractModule {
         if (!directory.exists() && !directory.mkdirs()) {
             plugin.getLogger().warning("No se pudo crear la carpeta announcements/.");
             return;
+        }
+        File defaultFile = new File(directory, "server.yml");
+        if (!defaultFile.exists()) {
+            try { plugin.saveResource("announcements/server.yml", false); }
+            catch (IllegalArgumentException missingResource) {
+                plugin.getLogger().warning("No existe el recurso announcements/server.yml.");
+            }
         }
         if (Files.isSymbolicLink(directory.toPath()) || !directory.isDirectory()) {
             plugin.getLogger().warning("La carpeta announcements/ no es segura; el módulo no cargará archivos.");
@@ -136,6 +145,7 @@ public final class AnnouncementsModule extends AbstractModule {
         group.random = config != null && config.getBoolean("random", false);
         group.minPlayers = bounded(config == null ? 1 : config.getInt("min-players", 1), 0, 1_000);
         group.permission = safePermission(config == null ? "" : config.getString("permission", ""));
+        group.category = bounded(config == null ? "general" : config.getString("category", "general"), 32);
         group.worlds = boundedList(config == null ? List.of() : config.getStringList("worlds"), 32, 64);
         group.messages = new ArrayList<>();
         ConfigurationSection messages = yaml.getConfigurationSection("messages");
@@ -149,11 +159,16 @@ public final class AnnouncementsModule extends AbstractModule {
             }
         }
         group.messages.sort(Comparator.comparingInt(Announcement::priority).reversed());
-        if (yaml.getConfigurationSection("messages") != null
-                && !yaml.getMapList("commands").isEmpty()) {
-            plugin.getLogger().warning("Los comandos configurados en " + file.getName()
-                    + " no se ejecutan en SourceCore; usa acciones de anuncios permitidas.");
+        boolean hasCommands = false;
+        if (messages != null) {
+            for (String id : messages.getKeys(false)) {
+                ConfigurationSection row = messages.getConfigurationSection(id);
+                if (row != null && !row.getStringList("commands").isEmpty()) { hasCommands = true; break; }
+            }
         }
+        if (hasCommands) plugin.getLogger().warning("Los comandos configurados en " + file.getName()
+                + " se conservan pero no se ejecutan en SourceCore.");
+
         return group;
     }
 
@@ -193,10 +208,11 @@ public final class AnnouncementsModule extends AbstractModule {
                 .toList();
         if (eligible.isEmpty()) return;
         Announcement selected = group.random ? weighted(eligible) : eligible.get(
-                Math.floorMod((int) (System.currentTimeMillis() / (group.interval * 1_000L)), eligible.size()));
+                Math.floorMod(group.index++, eligible.size()));
         List<Player> recipients = new ArrayList<>();
         for (Player player : Bukkit.getOnlinePlayers()) {
-            if (allowed(player, group.permission, group.worlds)
+            if (plugin.api().players().notifications(player)
+                    && allowed(player, group.permission, group.worlds)
                     && allowed(player, selected.permission(), selected.worlds())
                     && !selected.exclude().contains(player.getName().toLowerCase(Locale.ROOT))) {
                 recipients.add(player);
