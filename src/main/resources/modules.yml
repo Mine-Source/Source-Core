@@ -15,6 +15,7 @@ modules:
   cosmetics: true
   games: true
   chat: true
+  announcements: true
   chat-filters: true
   homes: true
   spawn-back: true
