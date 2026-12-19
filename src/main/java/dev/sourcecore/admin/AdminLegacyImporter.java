@@ -526,10 +526,12 @@ public final class AdminLegacyImporter {
             boolean hasVanished = columnExists(legacy, "staff_mode", "vanished_before");
             boolean hasArmor = columnExists(legacy, "staff_mode", "armor_data");
             boolean hasExtra = columnExists(legacy, "staff_mode", "extra_data");
-            String querySql = "SELECT uuid,data,gamemode,world,x,y,z,yaw,pitch,allow_flight,"
-                    + (hasFlying ? "flying" : "0") + "," + (hasVanished ? "vanished_before" : "0") + ","
-                    + (hasArmor ? "armor_data" : "NULL") + "," + (hasExtra ? "extra_data" : "NULL")
-                    + ",created_at FROM staff_mode ORDER BY uuid";
+            boolean hasPlayers = tableExists(legacy, "players");
+            String querySql = "SELECT s.uuid,s.data,s.gamemode,s.world,s.x,s.y,s.z,s.yaw,s.pitch,s.allow_flight,"
+                    + (hasFlying ? "s.flying" : "0") + "," + (hasVanished ? "s.vanished_before" : "0") + ","
+                    + (hasArmor ? "s.armor_data" : "NULL") + "," + (hasExtra ? "s.extra_data" : "NULL")
+                    + ",s.created_at," + (hasPlayers ? "p.name" : "NULL") + " FROM staff_mode s"
+                    + (hasPlayers ? " LEFT JOIN players p ON p.uuid=s.uuid" : "") + " ORDER BY s.uuid";
             try (PreparedStatement query = legacy.prepareStatement(querySql); ResultSet rows = query.executeQuery()) {
                 while (rows.next()) {
                     UUID uuid;
@@ -567,15 +569,7 @@ public final class AdminLegacyImporter {
                     byte[] converted = encodeCoreStaffSnapshot(storageData, armorData, extraData, uuid);
                     String dataFingerprint = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(
                             concat(storageData, armorData, extraData)));
-                    String playerName = uuid.toString();
-                    if (tableExists(legacy, "players")) {
-                        try (PreparedStatement nameQuery = legacy.prepareStatement("SELECT name FROM players WHERE uuid=?")) {
-                            nameQuery.setString(1, uuid.toString());
-                            try (ResultSet nameRow = nameQuery.executeQuery()) {
-                                if (nameRow.next()) playerName = bounded(nameRow.getString(1), 64, uuid.toString());
-                            }
-                        }
-                    }
+                    String playerName = bounded(rows.getString(16), 64, uuid.toString());
                     staffMode.add(new StaffModeSnapshot(uuid, playerName, converted,
                             mode.toUpperCase(java.util.Locale.ROOT), world, x, y, z, yaw, pitch,
                             allowFlight == 1, flying == 1, vanished == 1, created, dataFingerprint));
@@ -594,10 +588,10 @@ public final class AdminLegacyImporter {
     private static List<SnapshotItem> decodeInventorySnapshot(byte[] raw, long snapshotId) throws Exception {
         ItemStack[] contents;
         String encoded = new String(raw, java.nio.charset.StandardCharsets.UTF_8);
-        if (encoded.startsWith("SOURCEADMIN-ITEMS-V1\\n")) {
+        if (encoded.startsWith(SOURCE_ADMIN_ITEMS_HEADER)) {
             YamlConfiguration yaml = new YamlConfiguration();
             try {
-                yaml.loadFromString(encoded.substring("SOURCEADMIN-ITEMS-V1\\n".length()));
+                yaml.loadFromString(encoded.substring(SOURCE_ADMIN_ITEMS_HEADER.length()));
             } catch (InvalidConfigurationException invalid) {
                 throw new SQLException("SourceAdmin snapshot #" + snapshotId + " contains malformed inventory YAML.", invalid);
             }
@@ -1100,10 +1094,10 @@ public final class AdminLegacyImporter {
             throw new SQLException("SourceAdmin staff-mode inventory payload is empty or oversized for " + uuid);
         }
         String encoded = new String(data, java.nio.charset.StandardCharsets.UTF_8);
-        if (encoded.startsWith("SOURCEADMIN-ITEMS-V1\\n")) {
+        if (encoded.startsWith(SOURCE_ADMIN_ITEMS_HEADER)) {
             YamlConfiguration yaml = new YamlConfiguration();
             try {
-                yaml.loadFromString(encoded.substring("SOURCEADMIN-ITEMS-V1\\n".length()));
+                yaml.loadFromString(encoded.substring(SOURCE_ADMIN_ITEMS_HEADER.length()));
             } catch (InvalidConfigurationException invalid) {
                 throw new SQLException("SourceAdmin staff-mode inventory YAML is malformed for " + uuid, invalid);
             }
