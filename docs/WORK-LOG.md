@@ -982,3 +982,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 
 - Portal per-player throttle, per-player/per-portal cooldown and in-flight trigger maps now have hard entry ceilings in addition to expiry cleanup. At capacity, new keys fail closed rather than allowing unbounded memory growth.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Portal-routed warp accounting
+
+- Portal destinations that route through server/player warps now reject paid destinations and any destination with its own cooldown or max-use restriction; those policies cannot be bypassed by entering a portal.
+- Successful routes increment the destination warp's visit statistics; server-warp per-player usage is recorded as well. Player-warp cooldown/max-use columns are checked before allowing the route.
+- No builds/tests/simulations run.
