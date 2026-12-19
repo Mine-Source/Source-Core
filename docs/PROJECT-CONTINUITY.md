@@ -1181,3 +1181,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Wealth-tax transfer and assessment state commit atomically; due players are processed in bounded batches and cannot be charged twice in the same interval after restart.
 - /treasury tax commands manage brackets/exemptions and preview a player's tax. Sales/income/transfer tax application points remain pending.
 - No builds/tests/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-19 — automatic player transfer tax
+
+- EconomyLedger public transfer now applies progressive TRANSFER tax only when both endpoints are player accounts.
+- Sender debit = transfer amount + tax; recipient receives full amount; Treasury receives tax atomically. Exemptions and wildcard brackets are applied.
+- Idempotent replay checks the committed transfer before recalculating tax, so later bracket changes cannot change a retried operation.
+- Wealth tax remains optional/disabled by default. SALES and INCOME tax application points and non-player transaction tax policies remain pending.
+- No builds/tests/simulations/merge performed.
