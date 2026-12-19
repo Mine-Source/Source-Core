@@ -161,7 +161,7 @@ public final class PermissionsModule implements Module {
         @Override protected void extraButtons() {
             set(46, ItemBuilder.of(Material.ANVIL).name(plugin.messenger().component(viewer, "gui.permissions.create-group"))
                     .lore(List.of(plugin.messenger().component(viewer, "gui.permissions.create-group-lore"))).build(), click ->
-                    plugin.menus().input().prompt(viewer, "permissions.group-name",
+                    plugin.menus().input().prompt(viewer, "gui.permissions.group-name",
                             input -> createFromGui(viewer, input), this::open));
         }
 
@@ -220,7 +220,7 @@ public final class PermissionsModule implements Module {
         @Override protected void extraButtons() {
             set(46, ItemBuilder.of(Material.WRITABLE_BOOK).name(plugin.messenger().component(viewer, "gui.permissions.add-permission"))
                     .lore(List.of(plugin.messenger().component(viewer, "gui.permissions.add-permission-lore"))).build(), click ->
-                    plugin.menus().input().prompt(viewer, "permissions.permission-node",
+                    plugin.menus().input().prompt(viewer, "gui.permissions.permission-node",
                             input -> addPermissionFromGui(viewer, group, groups, input), () -> openGroup(viewer, group, groups)));
             set(52, ItemBuilder.of(Material.PAPER).name(plugin.messenger().component(viewer,
                     "gui.permissions.group-label", dev.sourcecore.lang.Messenger.p("group", group))).build());
