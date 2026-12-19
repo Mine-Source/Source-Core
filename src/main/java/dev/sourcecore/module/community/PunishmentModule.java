@@ -160,6 +160,11 @@ public final class PunishmentModule implements Module, Listener {
             }
             if (failure != null) {
                 plugin.getLogger().log(Level.SEVERE, "Could not load active punishments for " + player.getUniqueId(), failure);
+                // Keep chat fail-closed until the persisted punishment state can be verified.
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (active && player.isOnline()) loadPlayer(player);
+                    else loadingPlayers.remove(id);
+                }, 100L);
                 return;
             }
             loadingPlayers.remove(id);
