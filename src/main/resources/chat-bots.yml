@@ -1,0 +1,30 @@
+# Respuestas privadas por coincidencia literal. No se evalúan expresiones regulares ni comandos.
+enabled: true
+
+triggers:
+  help:
+    enabled: true
+    mode: exact
+    match: ["ayuda", "help", "comandos"]
+    permission: ""
+    cooldown-seconds: 20
+    response:
+      - "<gradient:#8B5CF6:#22D3EE><bold>ASISTENTE · AYUDA</bold></gradient>"
+      - "<gray>Menú: <aqua>/sourcecore</aqua> · Reglas: <aqua>/rules</aqua>"
+      - "<gray>Si necesitas al equipo, usa <aqua>/helpop <mensaje></aqua>."
+  rules:
+    enabled: true
+    mode: contains
+    match: ["reglas", "normas"]
+    permission: ""
+    cooldown-seconds: 25
+    response:
+      - "<dark_gray>[<aqua>Asistente</aqua>] <gray>Consulta las reglas con <aqua>/rules</aqua>."
+  mail:
+    enabled: true
+    mode: contains
+    match: ["correo", "mail", "buzon", "buzón"]
+    permission: ""
+    cooldown-seconds: 20
+    response:
+      - "<dark_gray>[<aqua>Asistente</aqua>] <gray>Abre tu buzón con <aqua>/mail inbox</aqua>."
