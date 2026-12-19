@@ -64,11 +64,13 @@ public final class StaffModeModule implements Module, Listener {
 
     private record Session(UUID playerId, String playerName, byte[] snapshot, String gameMode,
                            boolean allowFlight, boolean flying, boolean invulnerable,
-                           boolean collidable, boolean canPickup, String state) { }
+                           boolean collidable, boolean canPickup, String world, double x, double y, double z,
+                           float yaw, float pitch, boolean vanishedBefore, String state) { }
     private record InventoryState(ItemStack[] storage, ItemStack[] armor, ItemStack offhand, ItemStack cursor) { }
 
     private final SourceCorePlugin plugin;
     private final NamespacedKey toolKey;
+    private final NamespacedKey sourceAdminToolKey = new NamespacedKey("sourceadmin", "staff_tool");
     private final Set<UUID> activeStaff = ConcurrentHashMap.newKeySet();
     private final Set<UUID> loading = ConcurrentHashMap.newKeySet();
     private final ConcurrentHashMap<UUID, Session> sessions = new ConcurrentHashMap<>();
@@ -195,18 +197,26 @@ public final class StaffModeModule implements Module, Listener {
                 : item.getItemMeta().getPersistentDataContainer().get(toolKey, PersistentDataType.STRING);
     }
 
+    private boolean isStaffTool(ItemStack item) {
+        if (toolId(item) != null) return true;
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) return false;
+        String legacy = item.getItemMeta().getPersistentDataContainer()
+                .get(sourceAdminToolKey, PersistentDataType.STRING);
+        return legacy != null && Set.of("players", "freeze", "inspect", "vanish", "menu", "exit").contains(legacy);
+    }
+
     private boolean isStaffInventory(Player player) {
         PlayerInventory inventory = player.getInventory();
         for (ItemStack item : inventory.getStorageContents()) {
-            if (item != null && !item.getType().isAir() && toolId(item) == null) return false;
+            if (item != null && !item.getType().isAir() && !isStaffTool(item)) return false;
         }
         for (ItemStack item : inventory.getArmorContents()) {
-            if (item != null && !item.getType().isAir() && toolId(item) == null) return false;
+            if (item != null && !item.getType().isAir() && !isStaffTool(item)) return false;
         }
         ItemStack offhand = inventory.getItemInOffHand();
         if (offhand != null && !offhand.getType().isAir() && toolId(offhand) == null) return false;
         ItemStack cursor = player.getItemOnCursor();
-        return cursor == null || cursor.getType().isAir() || toolId(cursor) != null;
+        return cursor == null || cursor.getType().isAir() || isStaffTool(cursor);
     }
 
     private void applyStaffMode(Player player, Session session) {
@@ -268,15 +278,19 @@ public final class StaffModeModule implements Module, Listener {
             player.sendMessage(Component.text("No se pudo proteger tu inventario: " + failure.getMessage(), NamedTextColor.RED));
             return;
         }
+        var originalLocation = player.getLocation();
         Session session = new Session(id, player.getName(), snapshot, player.getGameMode().name(),
                 player.getAllowFlight(), player.isFlying(), player.isInvulnerable(),
-                player.isCollidable(), player.getCanPickupItems(), "PENDING_ENABLE");
+                player.isCollidable(), player.getCanPickupItems(), originalLocation.getWorld().getName(),
+                originalLocation.getX(), originalLocation.getY(), originalLocation.getZ(),
+                originalLocation.getYaw(), originalLocation.getPitch(), false, "PENDING_ENABLE");
         loading.add(id);
         plugin.database().transaction(connection -> {
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT OR IGNORE INTO sourcecore_staff_mode_sessions(player_uuid,player_name,snapshot_data,game_mode,"
-                            + "allow_flight,flying,invulnerable,collidable,can_pickup,state,created_at,updated_at) "
-                            + "VALUES(?,?,?,?,?,?,?,?,?,'PENDING_ENABLE',?,?)")) {
+                            + "allow_flight,flying,invulnerable,collidable,can_pickup,state,created_at,updated_at,"
+                            + "world,x,y,z,yaw,pitch,vanished_before) "
+                            + "VALUES(?,?,?,?,?,?,?,?,?,'PENDING_ENABLE',?,?,?,?,?,?,?,?)")) {
                 insert.setString(1, id.toString());
                 insert.setString(2, session.playerName());
                 insert.setBytes(3, snapshot);
@@ -289,6 +303,13 @@ public final class StaffModeModule implements Module, Listener {
                 long now = System.currentTimeMillis();
                 insert.setLong(10, now);
                 insert.setLong(11, now);
+                insert.setString(12, session.world());
+                insert.setDouble(13, session.x());
+                insert.setDouble(14, session.y());
+                insert.setDouble(15, session.z());
+                insert.setFloat(16, session.yaw());
+                insert.setFloat(17, session.pitch());
+                insert.setInt(18, session.vanishedBefore() ? 1 : 0);
                 return insert.executeUpdate() == 1;
             }
         }).whenComplete((created, failure) -> plugin.runSync(() -> {
@@ -331,7 +352,8 @@ public final class StaffModeModule implements Module, Listener {
             }
             restoreSession(player, new Session(session.playerId(), session.playerName(), session.snapshot(),
                     session.gameMode(), session.allowFlight(), session.flying(), session.invulnerable(),
-                    session.collidable(), session.canPickup(), "RESTORING"), true);
+                    session.collidable(), session.canPickup(), session.world(), session.x(), session.y(), session.z(),
+                    session.yaw(), session.pitch(), session.vanishedBefore(), "RESTORING"), true);
         }));
     }
 
@@ -364,9 +386,27 @@ public final class StaffModeModule implements Module, Listener {
         player.setInvulnerable(session.invulnerable());
         player.setCollidable(session.collidable());
         player.setCanPickupItems(session.canPickup());
+        if (session.world() != null && !session.world().isBlank()
+                && Double.isFinite(session.x()) && Double.isFinite(session.y()) && Double.isFinite(session.z())
+                && Float.isFinite(session.yaw()) && Float.isFinite(session.pitch())) {
+            org.bukkit.World originalWorld = Bukkit.getWorld(session.world());
+            if (originalWorld != null) {
+                player.teleport(new org.bukkit.Location(originalWorld, session.x(), session.y(), session.z(),
+                        session.yaw(), session.pitch()), org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN);
+            } else {
+                plugin.getLogger().warning("Original staff-mode world '" + session.world()
+                        + "' is unavailable; restored inventory without teleporting " + player.getUniqueId() + ".");
+            }
+        }
         activeStaff.remove(player.getUniqueId());
         sessions.remove(player.getUniqueId());
-        showStaff(player);
+        if (session.vanishedBefore()) {
+            player.setSleepingIgnored(true);
+            hideStaffFromPlayers(player);
+        } else {
+            player.setSleepingIgnored(false);
+            showStaff(player);
+        }
         deleteSession(player.getUniqueId()).whenComplete((ignored, failure) -> {
             if (failure != null) plugin.getLogger().log(Level.SEVERE,
                     "Staff inventory restored but the session row remains; manual review is required.", failure);
@@ -446,13 +486,16 @@ public final class StaffModeModule implements Module, Listener {
     private Session readSession(java.sql.Connection connection, UUID id) throws java.sql.SQLException {
         try (PreparedStatement query = connection.prepareStatement(
                 "SELECT player_uuid,player_name,snapshot_data,game_mode,allow_flight,flying,invulnerable,"
-                        + "collidable,can_pickup,state FROM sourcecore_staff_mode_sessions WHERE player_uuid=?")) {
+                        + "collidable,can_pickup,state,world,x,y,z,yaw,pitch,vanished_before "
+                        + "FROM sourcecore_staff_mode_sessions WHERE player_uuid=?")) {
             query.setString(1, id.toString());
             try (ResultSet row = query.executeQuery()) {
                 if (!row.next()) return null;
                 return new Session(UUID.fromString(row.getString(1)), row.getString(2), row.getBytes(3),
                         row.getString(4), row.getInt(5) == 1, row.getInt(6) == 1,
-                        row.getInt(7) == 1, row.getInt(8) == 1, row.getInt(9) == 1, row.getString(10));
+                        row.getInt(7) == 1, row.getInt(8) == 1, row.getInt(9) == 1,
+                        row.getString(11), row.getDouble(12), row.getDouble(13), row.getDouble(14),
+                        (float) row.getDouble(15), (float) row.getDouble(16), row.getInt(17) == 1, row.getString(10));
             }
         }
     }
