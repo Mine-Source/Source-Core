@@ -97,6 +97,7 @@ public final class PortalsModule implements Module {
             }
             String type = destType == null ? "" : destType.toUpperCase(Locale.ROOT);
             if (!List.of("NONE", "SPAWN", "WORLD_SPAWN", "LOCATION", "WARP", "PLAYER_WARP").contains(type)) return false;
+            if (("WARP".equals(type) || "PLAYER_WARP".equals(type)) && (destRef == null || destRef.isBlank())) return false;
             if ("LOCATION".equals(type) && (destWorld == null || destWorld.isBlank()
                     || destX == null || destY == null || destZ == null || destYaw == null || destPitch == null
                     || !Double.isFinite(destX) || !Double.isFinite(destY) || !Double.isFinite(destZ)
