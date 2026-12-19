@@ -193,7 +193,7 @@ public final class PShopModule implements Module {
                 Material icon = shop.icon() == null ? null : Material.matchMaterial(shop.icon());
                 if (icon == null || !icon.isItem() || icon.isAir()) icon = Material.CHEST;
                 set(slot++, ItemBuilder.of(icon)
-                        .name(Component.text(shop.name(), NamedTextColor.YELLOW))
+                        .name(Component.text(shop.name() == null ? "Tienda" : shop.name(), NamedTextColor.YELLOW))
                         .lore(List.of(
                                 Component.text("Propietario: " + (shop.ownerName() == null ? "Desconocido" : shop.ownerName()), NamedTextColor.GRAY),
                                 Component.text(shop.description() == null ? "" : shop.description(), NamedTextColor.DARK_GRAY),
@@ -228,7 +228,7 @@ public final class PShopModule implements Module {
                 set(slot++, ItemBuilder.of(material)
                         .name(Component.text(listing.itemName() == null ? "Producto" : listing.itemName(), NamedTextColor.YELLOW))
                         .lore(List.of(
-                                Component.text("Precio: " + plugin.api().economy().format(listing.currency(), listing.price()), NamedTextColor.GOLD),
+                                Component.text("Precio: " + (listing.currency() == null ? listing.price() : plugin.api().economy().format(listing.currency(), listing.price())), NamedTextColor.GOLD),
                                 Component.text("Stock: " + listing.stock(), NamedTextColor.GRAY),
                                 Component.text("Vendidos: " + listing.sold(), NamedTextColor.GRAY),
                                 Component.text("Propietario: " + (listing.ownerName() == null ? "Desconocido" : listing.ownerName()), NamedTextColor.DARK_GRAY),
