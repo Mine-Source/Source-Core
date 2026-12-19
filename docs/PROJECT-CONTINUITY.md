@@ -1001,3 +1001,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Added /ah gui [category] [sort] as a searchable paginated catalog. Left-click opens the existing listing detail command; right-click toggles the persistent favorite.
 - The GUI remains read/favorite-only; listing creation, buy-now, cancellation and expiry settlement remain disabled until durable item custody and delivery recovery are implemented.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Optional LuckPerms permission administration
+
+- Added a permissions module with optional runtime LuckPerms detection. The adapter uses reflection and LuckPerms' own classloader, so SourceCore remains loadable when LuckPerms is absent; no LuckPerms classes are shaded or required at compile/runtime unless the plugin is installed.
+- Added /permissions GUI, group create/delete, permission grant/deny/remove, user group add/remove/list commands, searchable group and permission menus, and localized GUI input prompts.
+- Access is gated by sourcecore.admin.permissions (operator by default). The module degrades cleanly when LuckPerms is not installed.
+- No builds/tests/simulations run; the reflection adapter still requires integration verification against the supported LuckPerms release during final QA.
