@@ -57,6 +57,10 @@ public final class TraderModule implements Module {
             if (failure != null) error(player, failure);
             else {
                 Trader trader = (Trader) result[0];
+                if (!trader.enabled()) {
+                    player.sendMessage(Component.text("Este comerciante está deshabilitado.", NamedTextColor.RED));
+                    return;
+                }
                 if (trader.permission() != null && !trader.permission().isBlank()
                         && !player.hasPermission(trader.permission())) {
                     player.sendMessage(Component.text("No tienes permiso para usar este comerciante.", NamedTextColor.RED));
