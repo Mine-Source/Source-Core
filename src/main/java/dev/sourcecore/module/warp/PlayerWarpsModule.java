@@ -75,6 +75,7 @@ public final class PlayerWarpsModule implements Module {
                 case "favorite", "fav" -> toggleFavorite(player, args);
                 case "favorites" -> listFavorites(player);
                 case "rate" -> rateWarp(player, args);
+                case "description", "category", "icon" -> updateMetadata(player, args, args[0].toLowerCase(Locale.ROOT));
                 default -> visit(player, args[0]);
             }
         }
@@ -224,6 +225,60 @@ public final class PlayerWarpsModule implements Module {
                             ? "Player warp añadido a favoritos." : "Player warp eliminado de favoritos.", NamedTextColor.GREEN));
                     if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
                             "playerwarp.favorite", key, "SUCCESS", Boolean.TRUE.equals(added) ? "added" : "removed");
+                }
+            }));
+        }
+
+        private void updateMetadata(Player player, String[] args, String field) {
+            int minimum = field.equals("description") ? 3 : 3;
+            if (args.length < minimum || (field.equals("category") || field.equals("icon")) && args.length != 3) {
+                player.sendMessage(Component.text("Uso: /pwarp " + field + " <nombre> <valor>", NamedTextColor.YELLOW));
+                return;
+            }
+            String key = normalize(args[1]);
+            String value = field.equals("description") ? String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length)).trim()
+                    : args[2].trim();
+            if (value.length() > (field.equals("description") ? 256 : 32)
+                    || value.chars().anyMatch(Character::isISOControl)) {
+                player.sendMessage(Component.text("El valor supera el límite permitido o contiene caracteres de control.", NamedTextColor.RED));
+                return;
+            }
+            if (field.equals("category") && !value.matches("[A-Za-z0-9_-]{1,24}")) {
+                player.sendMessage(Component.text("Categoría inválida: usa letras, números, _ o - (máximo 24).", NamedTextColor.RED));
+                return;
+            }
+            if (field.equals("icon")) {
+                org.bukkit.Material material = org.bukkit.Material.matchMaterial(value);
+                if (material == null || !material.isItem() || material.isAir()) {
+                    player.sendMessage(Component.text("Material de icono inválido.", NamedTextColor.RED));
+                    return;
+                }
+                value = material.name();
+            }
+            String stored = value;
+            String column = switch (field) {
+                case "description" -> "description";
+                case "category" -> "category";
+                case "icon" -> "icon";
+                default -> throw new IllegalArgumentException("Unsupported player-warp metadata field");
+            };
+            plugin.database().transaction(connection -> {
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE sourcecore_warp_player_warps SET " + column + "=?,updated_at=? "
+                                + "WHERE name_key=? AND owner_uuid=?")) {
+                    update.setString(1, stored);
+                    update.setLong(2, System.currentTimeMillis());
+                    update.setString(3, key);
+                    update.setString(4, player.getUniqueId().toString());
+                    return update.executeUpdate();
+                }
+            }).whenComplete((updated, failure) -> plugin.runSync(() -> {
+                if (failure != null) player.sendMessage(Component.text("No se pudo actualizar el player warp.", NamedTextColor.RED));
+                else if (updated == 0) player.sendMessage(Component.text("Warp inexistente o no eres su propietario.", NamedTextColor.RED));
+                else {
+                    player.sendMessage(Component.text("Player warp actualizado: " + field + ".", NamedTextColor.GREEN));
+                    if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                            "playerwarp." + field, key, "SUCCESS", "value=" + stored);
                 }
             }));
         }
@@ -673,7 +728,7 @@ public final class PlayerWarpsModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return List.of("set", "delete", "private", "public", "price", "favorite", "favorites", "rate", "list").stream()
+            if (args.length == 1) return List.of("set", "delete", "private", "public", "price", "favorite", "favorites", "rate", "description", "category", "icon", "list").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
             return List.of();
         }
@@ -731,7 +786,8 @@ public final class PlayerWarpsModule implements Module {
         }
     }
 
-    private record CatalogEntry(String name, String owner, long visits, int favorites, double rating, int votes) { }
+    private record CatalogEntry(String name, String owner, String description, String category, String icon,
+                                long visits, int favorites, double rating, int votes) { }
 
     private void openCatalog(Player viewer, String sort) {
         String order = switch (sort) {
@@ -741,14 +797,15 @@ public final class PlayerWarpsModule implements Module {
         };
         plugin.database().supply(connection -> {
             List<CatalogEntry> entries = new ArrayList<>();
-            String sql = "SELECT w.name,w.owner_name,w.visits,w.favorites,"
+            String sql = "SELECT w.name,w.owner_name,w.description,w.category,w.icon,w.visits,w.favorites,"
                     + "COALESCE(w.rating_sum*1.0/NULLIF(w.rating_count,0),0) AS rating,w.rating_count "
                     + "FROM sourcecore_warp_player_warps w WHERE w.is_public=1 AND w.active=1 AND w.suspended=0 "
                     + "ORDER BY " + order + " LIMIT 200";
             try (PreparedStatement query = connection.prepareStatement(sql);
                  ResultSet rows = query.executeQuery()) {
-                while (rows.next()) entries.add(new CatalogEntry(rows.getString(1), rows.getString(2),
-                        rows.getLong(3), rows.getInt(4), rows.getDouble(5), rows.getInt(6)));
+                while (rows.next()) entries.add(new CatalogEntry(rows.getString(1), rows.getString(2), rows.getString(3),
+                        rows.getString(4), rows.getString(5), rows.getLong(6), rows.getInt(7),
+                        rows.getDouble(8), rows.getInt(9)));
             }
             return List.copyOf(entries);
         }).whenComplete((entries, failure) -> plugin.runSync(() -> {
@@ -775,10 +832,14 @@ public final class PlayerWarpsModule implements Module {
         @Override protected List<CatalogEntry> entries() { return entries; }
 
         @Override protected ItemStack icon(CatalogEntry entry) {
-            return ItemBuilder.of(org.bukkit.Material.ENDER_PEARL)
+            org.bukkit.Material material = org.bukkit.Material.matchMaterial(entry.icon());
+            if (material == null || !material.isItem() || material.isAir()) material = org.bukkit.Material.ENDER_PEARL;
+            return ItemBuilder.of(material)
                     .name(Component.text(entry.name(), NamedTextColor.GREEN))
                     .lore(List.of(
                             Component.text("Propietario: " + entry.owner(), NamedTextColor.GRAY),
+                            Component.text("Categoría: " + entry.category(), NamedTextColor.GRAY),
+                            Component.text(entry.description() == null ? "" : entry.description(), NamedTextColor.GRAY),
                             Component.text("Visitas: " + entry.visits(), NamedTextColor.GRAY),
                             Component.text("Favoritos: " + entry.favorites(), NamedTextColor.GRAY),
                             Component.text("Valoración: " + String.format(Locale.ROOT, "%.1f", entry.rating())
