@@ -1,10 +1,16 @@
 package dev.sourcecore.games.stats;
 
 import dev.sourcecore.games.SourceGamesRuntime;
+import dev.sourcecore.storage.Database;
 import dev.sourcecore.games.core.SafetyRules;
 
-import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -17,22 +23,15 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.function.Supplier;
+import java.util.logging.Level;
 
-/**
- * Estadísticas en SQLite.
- * - Toda operación JDBC pasa por el mismo bloqueo (dbLock): nunca hay dos hilos usando la conexión a la vez.
- * - stats.async = true: las operaciones se ejecutan en un hilo dedicado (el hilo principal no espera).
- * - stats.async = false: se ejecutan en el hilo que llama, bajo el mismo bloqueo.
- * - Una lectura que falla no se confunde con un jugador nuevo: al guardar una partida se aborta si no se
- *   pudo leer el perfil, para no sobrescribir estadísticas reales con valores vacíos.
- * - Al cerrar se espera a que terminen los registros pendientes antes de cerrar la conexión.
- */
+/** Game statistics in SourceCore's canonical SQLite database. */
 public final class StatsDatabase {
+
+    private static final long MAX_LEGACY_FILE_BYTES = 256L * 1024L * 1024L;
+    private static final int MAX_LEGACY_PLAYERS = 250_000;
+    private static final int MAX_LEGACY_GAME_ROWS = 1_000_000;
+    private static final String IMPORT_KEY = "sourcegames.stats.v1";
 
     public record Profile(int played, int wins, int losses, int score, int gamePoints, int streak, int bestStreak) {
         public static final Profile EMPTY = new Profile(0, 0, 0, 0, 0, 0, 0);
@@ -41,179 +40,258 @@ public final class StatsDatabase {
     public record TopEntry(String name, int value) {}
 
     private final SourceGamesRuntime plugin;
-    private final ExecutorService executor;
-    private final Object dbLock = new Object();
+    private final Database database;
     private final Map<UUID, Profile> cache = new ConcurrentHashMap<>();
-    private Connection connection;
-    private volatile boolean closed;
 
     public StatsDatabase(SourceGamesRuntime plugin) {
         this.plugin = plugin;
-        this.executor = Executors.newSingleThreadExecutor(r -> {
-            Thread t = new Thread(r, "SourceGames-Stats");
-            t.setDaemon(true);
-            return t;
-        });
-        Path databasePath;
+        this.database = plugin.core().database();
+        importLegacyIfPresent();
+    }
+
+    private void importLegacyIfPresent() {
+        Path path;
         try {
-            databasePath = SafetyRules.resolveDataFile(plugin.getDataFolder().toPath(),
+            path = SafetyRules.resolveDataFile(plugin.getDataFolder().toPath(),
                     plugin.getConfig().getString("stats.database-file", "data/stats.db"));
-        } catch (IllegalArgumentException ex) {
-            plugin.getLogger().severe("Ruta SQLite rechazada por seguridad: " + ex.getMessage());
+        } catch (IllegalArgumentException invalid) {
+            plugin.getLogger().log(Level.SEVERE, "Legacy SourceGames statistics path was rejected; the original file remains untouched.", invalid);
+            return;
+        }
+        if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) return;
+        if (Files.isSymbolicLink(path) || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
+            plugin.getLogger().severe("Legacy SourceGames statistics file is not a regular file; import was refused.");
             return;
         }
         try {
-            Class.forName("org.sqlite.JDBC");
-            File file = databasePath.toFile();
-            File parent = file.getParentFile();
-            if (parent != null) parent.mkdirs();
-            synchronized (dbLock) {
-                connection = DriverManager.getConnection("jdbc:sqlite:" + file.getAbsolutePath());
-                try (Statement st = connection.createStatement()) {
-                    st.executeUpdate("CREATE TABLE IF NOT EXISTS players (uuid TEXT PRIMARY KEY, name TEXT, "
-                            + "played INTEGER DEFAULT 0, wins INTEGER DEFAULT 0, losses INTEGER DEFAULT 0, "
-                            + "score INTEGER DEFAULT 0, game_points INTEGER DEFAULT 0, "
-                            + "streak INTEGER DEFAULT 0, best_streak INTEGER DEFAULT 0)");
-                    st.executeUpdate("CREATE TABLE IF NOT EXISTS game_stats (uuid TEXT, game TEXT, "
-                            + "played INTEGER DEFAULT 0, wins INTEGER DEFAULT 0, score INTEGER DEFAULT 0, "
-                            + "PRIMARY KEY (uuid, game))");
+            long size = Files.size(path);
+            if (size <= 0 || size > MAX_LEGACY_FILE_BYTES) {
+                plugin.getLogger().severe("Legacy SourceGames statistics file is empty or exceeds the 256 MiB import limit; it was retained.");
+                return;
+            }
+        } catch (IOException ex) {
+            plugin.getLogger().log(Level.WARNING, "Could not inspect legacy SourceGames statistics file.", ex);
+            return;
+        }
+
+        database.transaction(connection -> {
+            String existing = importedFingerprint(connection);
+            String fingerprint = fingerprint(path);
+            if (existing != null) {
+                if (!existing.equals(fingerprint)) {
+                    plugin.getLogger().warning("The legacy SourceGames statistics file changed after its first import. "
+                            + "It remains untouched; manual reconciliation is required to avoid duplicate totals.");
+                }
+                return 0;
+            }
+
+            try {
+                Class.forName("org.sqlite.JDBC", true, Database.class.getClassLoader());
+            } catch (ClassNotFoundException ex) {
+                throw new SQLException("SQLite driver is not available for the bounded legacy import.", ex);
+            }
+            int players = 0;
+            int gameRows = 0;
+            try (Connection legacy = DriverManager.getConnection("jdbc:sqlite:" + path.toAbsolutePath());
+                 Statement readOnly = legacy.createStatement()) {
+                readOnly.execute("PRAGMA query_only=ON");
+                if (!tableExists(legacy, "players") || !tableExists(legacy, "game_stats")) {
+                    throw new SQLException("Legacy SourceGames statistics schema is incomplete.");
+                }
+
+                try (Statement statement = legacy.createStatement();
+                     ResultSet rows = statement.executeQuery("SELECT uuid,name,played,wins,losses,score,game_points,streak,best_streak FROM players");
+                     PreparedStatement insert = connection.prepareStatement(
+                             "INSERT OR IGNORE INTO sourcecore_games_players "
+                                     + "(uuid,name,played,wins,losses,score,game_points,streak,best_streak) VALUES (?,?,?,?,?,?,?,?,?)")) {
+                    while (rows.next()) {
+                        if (++players > MAX_LEGACY_PLAYERS) {
+                            throw new SQLException("Legacy SourceGames player rows exceed the bounded import limit.");
+                        }
+                        UUID.fromString(rows.getString("uuid"));
+                        insert.setString(1, rows.getString("uuid"));
+                        insert.setString(2, boundedName(rows.getString("name")));
+                        insert.setInt(3, Math.max(0, rows.getInt("played")));
+                        insert.setInt(4, Math.max(0, rows.getInt("wins")));
+                        insert.setInt(5, Math.max(0, rows.getInt("losses")));
+                        insert.setInt(6, rows.getInt("score"));
+                        insert.setInt(7, rows.getInt("game_points"));
+                        insert.setInt(8, Math.max(0, rows.getInt("streak")));
+                        insert.setInt(9, Math.max(0, rows.getInt("best_streak")));
+                        insert.executeUpdate();
+                    }
+                } catch (IllegalArgumentException invalidUuid) {
+                    throw new SQLException("Legacy SourceGames statistics contain an invalid player UUID.", invalidUuid);
+                }
+
+                try (Statement statement = legacy.createStatement();
+                     ResultSet rows = statement.executeQuery("SELECT uuid,game,played,wins,score FROM game_stats");
+                     PreparedStatement insert = connection.prepareStatement(
+                             "INSERT OR IGNORE INTO sourcecore_games_game_stats (uuid,game,played,wins,score) VALUES (?,?,?,?,?)")) {
+                    while (rows.next()) {
+                        if (++gameRows > MAX_LEGACY_GAME_ROWS) {
+                            throw new SQLException("Legacy SourceGames game-stat rows exceed the bounded import limit.");
+                        }
+                        UUID.fromString(rows.getString("uuid"));
+                        String game = rows.getString("game");
+                        if (game == null || !game.matches("[a-z0-9_-]{1,32}")) {
+                            throw new SQLException("Legacy SourceGames statistics contain an invalid game ID.");
+                        }
+                        insert.setString(1, rows.getString("uuid"));
+                        insert.setString(2, game);
+                        insert.setInt(3, Math.max(0, rows.getInt("played")));
+                        insert.setInt(4, Math.max(0, rows.getInt("wins")));
+                        insert.setInt(5, rows.getInt("score"));
+                        insert.executeUpdate();
+                    }
+                } catch (IllegalArgumentException invalidUuid) {
+                    throw new SQLException("Legacy SourceGames statistics contain an invalid player UUID.", invalidUuid);
                 }
             }
-        } catch (ClassNotFoundException ex) {
-            plugin.getLogger().severe("Driver SQLite no encontrado: las estadísticas estarán desactivadas.");
-        } catch (SQLException ex) {
-            plugin.getLogger().severe("No se pudo abrir la base de datos de estadísticas: " + ex.getMessage());
-        }
-    }
 
-    private boolean async() {
-        return plugin.getConfig().getBoolean("stats.async", true);
-    }
-
-    /** Registra una partida. Si no se puede leer el perfil del jugador, no se guarda nada. */
-    public void recordMatch(UUID id, String name, String gameId, boolean won, int score, int points) {
-        write(() -> {
-            if (connection == null) return;
-            try {
-                connection.setAutoCommit(false);
-                Profile before = fetch(id);
-                int streak = won ? before.streak() + 1 : 0;
-                Profile after = new Profile(
-                        before.played() + 1,
-                        before.wins() + (won ? 1 : 0),
-                        before.losses() + (won ? 0 : 1),
-                        before.score() + score,
-                        before.gamePoints() + points,
-                        streak,
-                        Math.max(before.bestStreak(), streak));
-
-                try (PreparedStatement ps = connection.prepareStatement(
-                        "INSERT INTO players (uuid, name, played, wins, losses, score, game_points, streak, best_streak) "
-                                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
-                                + "ON CONFLICT(uuid) DO UPDATE SET name = excluded.name, played = excluded.played, "
-                                + "wins = excluded.wins, losses = excluded.losses, score = excluded.score, "
-                                + "game_points = excluded.game_points, streak = excluded.streak, "
-                                + "best_streak = excluded.best_streak")) {
-                    ps.setString(1, id.toString());
-                    ps.setString(2, name);
-                    ps.setInt(3, after.played());
-                    ps.setInt(4, after.wins());
-                    ps.setInt(5, after.losses());
-                    ps.setInt(6, after.score());
-                    ps.setInt(7, after.gamePoints());
-                    ps.setInt(8, after.streak());
-                    ps.setInt(9, after.bestStreak());
-                    ps.executeUpdate();
-                }
-                try (PreparedStatement ps = connection.prepareStatement(
-                        "INSERT INTO game_stats (uuid, game, played, wins, score) VALUES (?, ?, 1, ?, ?) "
-                                + "ON CONFLICT(uuid, game) DO UPDATE SET played = played + 1, "
-                                + "wins = wins + excluded.wins, score = score + excluded.score")) {
-                    ps.setString(1, id.toString());
-                    ps.setString(2, gameId);
-                    ps.setInt(3, won ? 1 : 0);
-                    ps.setInt(4, score);
-                    ps.executeUpdate();
-                }
-                connection.commit();
-                cache.put(id, after);
-            } catch (SQLException ex) {
-                rollbackQuietly();
-                plugin.getLogger().warning("Error guardando estadísticas de " + name + ": " + ex.getMessage());
-            } finally {
-                restoreAutoCommit();
+            try (PreparedStatement marker = connection.prepareStatement(
+                    "INSERT INTO sourcecore_games_imports(source_key,fingerprint,imported_at,players,game_stats) VALUES (?,?,?,?,?)")) {
+                marker.setString(1, IMPORT_KEY);
+                marker.setString(2, fingerprint);
+                marker.setLong(3, System.currentTimeMillis());
+                marker.setInt(4, players);
+                marker.setInt(5, gameRows);
+                marker.executeUpdate();
+            }
+            plugin.getLogger().info("Imported legacy SourceGames statistics: " + players + " players and " + gameRows + " game-stat rows. The original database was read-only.");
+            return players + gameRows;
+        }).whenComplete((count, failure) -> {
+            if (failure != null) {
+                plugin.getLogger().log(Level.SEVERE, "Legacy SourceGames statistics import failed. The original database was retained and no import marker was committed.", failure);
             }
         });
     }
 
-    private void rollbackQuietly() {
-        try {
-            connection.rollback();
-        } catch (SQLException ex) {
-            plugin.getLogger().severe("No se pudo deshacer la transacción de estadísticas: " + ex.getMessage());
+    private static String boundedName(String raw) throws SQLException {
+        if (raw == null || raw.isBlank()) return "Unknown";
+        String value = raw.replaceAll("[\\p{Cntrl}]", "");
+        if (value.isBlank()) return "Unknown";
+        return value.substring(0, Math.min(64, value.length()));
+    }
+
+    private static boolean tableExists(Connection connection, String name) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")) {
+            statement.setString(1, name);
+            try (ResultSet rows = statement.executeQuery()) {
+                return rows.next();
+            }
         }
     }
 
-    private void restoreAutoCommit() {
-        try {
-            connection.setAutoCommit(true);
-        } catch (SQLException ex) {
-            plugin.getLogger().severe("No se pudo restaurar el modo automático de la base de datos: " + ex.getMessage());
+    private static String importedFingerprint(Connection connection) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT fingerprint FROM sourcecore_games_imports WHERE source_key=?")) {
+            statement.setString(1, IMPORT_KEY);
+            try (ResultSet rows = statement.executeQuery()) {
+                return rows.next() ? rows.getString(1) : null;
+            }
         }
     }
 
-    /** Ejecuta una escritura según stats.async, siempre bajo el bloqueo de la base de datos. */
-    private void write(Runnable task) {
-        if (closed) {
-            plugin.getLogger().warning("Estadísticas ya cerradas: un registro de partida no se pudo guardar.");
+    private static String fingerprint(Path path) throws SQLException {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            try (InputStream input = Files.newInputStream(path)) {
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = input.read(buffer)) != -1) digest.update(buffer, 0, read);
+            }
+            return java.util.HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException | IOException ex) {
+            throw new SQLException("Could not fingerprint the legacy SourceGames database.", ex);
+        }
+    }
+
+    /** Register one player's match result exactly once. */
+    public void recordMatch(UUID id, String name, String gameId, String matchId, boolean won, int score, int points) {
+        if (id == null || matchId == null || !matchId.matches("[A-Za-z0-9._:-]{1,128}")
+                || gameId == null || !gameId.matches("[a-z0-9_-]{1,32}")) {
+            plugin.getLogger().warning("Ignored a SourceGames result with invalid match/player identity.");
             return;
         }
-        if (async()) {
-            try {
-                executor.execute(() -> locked(task));
-            } catch (RejectedExecutionException ex) {
-                locked(task);
+        database.transaction(connection -> {
+            try (PreparedStatement once = connection.prepareStatement(
+                    "INSERT OR IGNORE INTO sourcecore_games_match_results(match_id,uuid,game,recorded_at) VALUES (?,?,?,?)")) {
+                once.setString(1, matchId);
+                once.setString(2, id.toString());
+                once.setString(3, gameId);
+                once.setLong(4, System.currentTimeMillis());
+                if (once.executeUpdate() == 0) return fetch(connection, id);
             }
-        } else {
-            locked(task);
-        }
+
+            Profile before = fetch(connection, id);
+            int streak = won ? safeIncrement(before.streak()) : 0;
+            Profile after = new Profile(
+                    safeIncrement(before.played()),
+                    won ? safeIncrement(before.wins()) : before.wins(),
+                    won ? before.losses() : safeIncrement(before.losses()),
+                    safeAdd(before.score(), score),
+                    safeAdd(before.gamePoints(), points),
+                    streak,
+                    Math.max(before.bestStreak(), streak));
+
+            try (PreparedStatement update = connection.prepareStatement(
+                    "INSERT INTO sourcecore_games_players(uuid,name,played,wins,losses,score,game_points,streak,best_streak) "
+                            + "VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(uuid) DO UPDATE SET "
+                            + "name=excluded.name,played=excluded.played,wins=excluded.wins,losses=excluded.losses,"
+                            + "score=excluded.score,game_points=excluded.game_points,streak=excluded.streak,best_streak=excluded.best_streak")) {
+                update.setString(1, id.toString());
+                update.setString(2, boundedName(name));
+                update.setInt(3, after.played());
+                update.setInt(4, after.wins());
+                update.setInt(5, after.losses());
+                update.setInt(6, after.score());
+                update.setInt(7, after.gamePoints());
+                update.setInt(8, after.streak());
+                update.setInt(9, after.bestStreak());
+                update.executeUpdate();
+            }
+            try (PreparedStatement update = connection.prepareStatement(
+                    "INSERT INTO sourcecore_games_game_stats(uuid,game,played,wins,score) VALUES(?,?,1,?,?) "
+                            + "ON CONFLICT(uuid,game) DO UPDATE SET played=played+1,wins=wins+excluded.wins,score=score+excluded.score")) {
+                update.setString(1, id.toString());
+                update.setString(2, gameId);
+                update.setInt(3, won ? 1 : 0);
+                update.setInt(4, score);
+                update.executeUpdate();
+            }
+            return after;
+        }).whenComplete((profile, failure) -> {
+            if (failure != null) {
+                plugin.getLogger().log(Level.WARNING, "Could not record SourceGames result for " + id + ".", failure);
+            } else if (profile != null) cache.put(id, profile);
+        });
     }
 
-    private void locked(Runnable task) {
-        synchronized (dbLock) {
-            task.run();
-        }
+    private static int safeIncrement(int value) {
+        return value == Integer.MAX_VALUE ? value : value + 1;
     }
 
-    /** Ejecuta una lectura según stats.async. Si la base de datos está cerrada, devuelve el valor por defecto. */
-    private <T> CompletableFuture<T> read(Supplier<T> query, T fallback) {
-        if (closed) return CompletableFuture.completedFuture(fallback);
-        if (!async()) {
-            synchronized (dbLock) {
-                return CompletableFuture.completedFuture(query.get());
-            }
-        }
-        try {
-            return CompletableFuture.supplyAsync(() -> {
-                synchronized (dbLock) {
-                    return query.get();
-                }
-            }, executor);
-        } catch (RejectedExecutionException ex) {
-            return CompletableFuture.completedFuture(fallback);
-        }
+    private static int safeAdd(int value, int amount) {
+        long result = (long) value + amount;
+        return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, result));
     }
 
     public CompletableFuture<Profile> profile(UUID id) {
-        return read(() -> loadOrEmpty(id), Profile.EMPTY);
+        return database.supply(connection -> fetch(connection, id))
+                .thenApply(profile -> {
+                    cache.put(id, profile);
+                    return profile;
+                })
+                .exceptionally(failure -> {
+                    plugin.getLogger().log(Level.WARNING, "Could not read SourceGames profile for " + id + ".", failure);
+                    return Profile.EMPTY;
+                });
     }
 
-    /** Precarga el perfil en memoria (para PlaceholderAPI). */
     public void warm(UUID id) {
-        read(() -> {
-            cache.put(id, loadOrEmpty(id));
-            return null;
-        }, null);
+        profile(id);
     }
 
     public Profile cached(UUID id) {
@@ -222,103 +300,58 @@ public final class StatsDatabase {
 
     /** Ranking. gameId null = global. metric: wins, score, points, played. */
     public CompletableFuture<List<TopEntry>> top(String gameId, String metric, int limit) {
-        return read(() -> {
-            try {
-                return queryTop(gameId, metric, limit);
-            } catch (SQLException ex) {
-                plugin.getLogger().warning("Error consultando el ranking: " + ex.getMessage());
-                return new ArrayList<TopEntry>();
+        int boundedLimit = Math.max(1, Math.min(100, limit));
+        String column = switch (metric == null ? "wins" : metric.toLowerCase(java.util.Locale.ROOT)) {
+            case "score" -> "score";
+            case "played" -> "played";
+            case "points" -> "game_points";
+            default -> "wins";
+        };
+        String game = gameId == null ? null : gameId.toLowerCase(java.util.Locale.ROOT);
+        return database.supply(connection -> queryTop(connection, game, column, boundedLimit))
+                .exceptionally(failure -> {
+                    plugin.getLogger().log(Level.WARNING, "Could not query SourceGames ranking.", failure);
+                    return List.of();
+                });
+    }
+
+    private static Profile fetch(Connection connection, UUID id) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT played,wins,losses,score,game_points,streak,best_streak "
+                        + "FROM sourcecore_games_players WHERE uuid=?")) {
+            statement.setString(1, id.toString());
+            try (ResultSet rows = statement.executeQuery()) {
+                if (!rows.next()) return Profile.EMPTY;
+                return new Profile(Math.max(0, rows.getInt(1)), Math.max(0, rows.getInt(2)),
+                        Math.max(0, rows.getInt(3)), rows.getInt(4), rows.getInt(5),
+                        Math.max(0, rows.getInt(6)), Math.max(0, rows.getInt(7)));
             }
-        }, List.of());
-    }
-
-    /** Lectura estricta: lanza excepción si falla (usada al guardar partidas). Bajo dbLock. */
-    private Profile fetch(UUID id) throws SQLException {
-        if (connection == null) throw new SQLException("base de datos no disponible");
-        try (PreparedStatement ps = connection.prepareStatement(
-                "SELECT played, wins, losses, score, game_points, streak, best_streak FROM players WHERE uuid = ?")) {
-            ps.setString(1, id.toString());
-            try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) return Profile.EMPTY;
-                return new Profile(rs.getInt(1), rs.getInt(2), rs.getInt(3), rs.getInt(4),
-                        rs.getInt(5), rs.getInt(6), rs.getInt(7));
-            }
         }
     }
 
-    /** Lectura tolerante para mostrar datos: ante un error devuelve vacío y lo registra. */
-    private Profile loadOrEmpty(UUID id) {
-        if (connection == null) return Profile.EMPTY;
-        try {
-            return fetch(id);
-        } catch (SQLException ex) {
-            plugin.getLogger().warning("Error leyendo estadísticas: " + ex.getMessage());
-            return Profile.EMPTY;
-        }
-    }
-
-    private List<TopEntry> queryTop(String gameId, String metric, int limit) throws SQLException {
-        List<TopEntry> out = new ArrayList<>();
-        if (connection == null) return out;
-        String sql;
-        if (gameId == null) {
-            String column = switch (metric) {
-                case "score" -> "score";
-                case "played" -> "played";
-                case "points" -> "game_points";
-                default -> "wins";
-            };
-            sql = "SELECT name, " + column + " AS v FROM players ORDER BY v DESC, name ASC LIMIT ?";
-        } else {
-            String column = switch (metric) {
-                case "score" -> "score";
-                case "played" -> "played";
-                default -> "wins";
-            };
-            sql = "SELECT p.name AS name, g." + column + " AS v FROM game_stats g "
-                    + "JOIN players p ON p.uuid = g.uuid WHERE g.game = ? ORDER BY v DESC, name ASC LIMIT ?";
-        }
-        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+    private static List<TopEntry> queryTop(Connection connection, String gameId, String column, int limit) throws SQLException {
+        List<TopEntry> entries = new ArrayList<>();
+        String sql = gameId == null
+                ? "SELECT name," + column + " AS value FROM sourcecore_games_players ORDER BY value DESC,name ASC LIMIT ?"
+                : "SELECT p.name AS name,g." + (column.equals("game_points") ? "score" : column)
+                        + " AS value FROM sourcecore_games_game_stats g JOIN sourcecore_games_players p ON p.uuid=g.uuid "
+                        + "WHERE g.game=? ORDER BY value DESC,name ASC LIMIT ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
             if (gameId == null) {
-                ps.setInt(1, limit);
+                statement.setInt(1, limit);
             } else {
-                ps.setString(1, gameId);
-                ps.setInt(2, limit);
+                statement.setString(1, gameId);
+                statement.setInt(2, limit);
             }
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) out.add(new TopEntry(rs.getString("name"), rs.getInt("v")));
+            try (ResultSet rows = statement.executeQuery()) {
+                while (rows.next()) entries.add(new TopEntry(rows.getString("name"), rows.getInt("value")));
             }
         }
-        return out;
+        return List.copyOf(entries);
     }
 
-    /** Cierre normal: no acepta nuevos registros, espera a los pendientes y cierra la conexión. */
+    /** The shared SQLite connection is owned and closed by SourceCore. */
     public void close() {
-        closed = true;
-        executor.shutdown();
-        try {
-            if (!executor.awaitTermination(15, TimeUnit.SECONDS)) {
-                plugin.getLogger().severe("Estadísticas: la cola no terminó en 15 s; se cancelarán las tareas aún no iniciadas.");
-                List<Runnable> dropped = executor.shutdownNow();
-                if (!dropped.isEmpty()) {
-                    plugin.getLogger().severe("Estadísticas: " + dropped.size()
-                            + " operaciones quedaron sin ejecutar durante el apagado.");
-                }
-                // Espera breve a la tarea activa. El cierre de la conexión también adquiere dbLock,
-                // por lo que nunca se cierra mientras un hilo la está utilizando.
-                executor.awaitTermination(5, TimeUnit.SECONDS);
-            }
-        } catch (InterruptedException ie) {
-            executor.shutdownNow();
-            Thread.currentThread().interrupt();
-        }
-        synchronized (dbLock) {
-            try {
-                if (connection != null) connection.close();
-            } catch (SQLException ex) {
-                plugin.getLogger().warning("Error cerrando la base de datos de estadísticas: " + ex.getMessage());
-            }
-            connection = null;
-        }
+        cache.clear();
     }
 }
