@@ -181,10 +181,10 @@ public final class StaffModeModule implements Module, Listener {
         return new InventoryState(storage, armor, offhand, cursor);
     }
 
-    private ItemStack tool(Material material, String name, String id) {
+    private ItemStack tool(Material material, Component name, String id) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(Component.text(name, NamedTextColor.AQUA));
+        meta.displayName(name);
         meta.getPersistentDataContainer().set(toolKey, PersistentDataType.STRING, id);
         item.setItemMeta(meta);
         return item;
@@ -221,8 +221,10 @@ public final class StaffModeModule implements Module, Listener {
         inventory.setArmorContents(new ItemStack[4]);
         inventory.setItemInOffHand(new ItemStack(Material.AIR));
         player.setItemOnCursor(new ItemStack(Material.AIR));
-        inventory.setItem(0, tool(Material.COMPASS, "Staff Teleport", "teleport"));
-        inventory.setItem(8, tool(Material.BOOK, "Inspect Player", "inspect"));
+        inventory.setItem(0, tool(Material.COMPASS,
+                plugin.messenger().component(player, "gui.staff-mode.teleport-tool"), "teleport"));
+        inventory.setItem(8, tool(Material.BOOK,
+                plugin.messenger().component(player, "gui.staff-mode.inspect-tool"), "inspect"));
         player.setAllowFlight(true);
         player.setFlying(true);
         player.setInvulnerable(true);
@@ -513,7 +515,7 @@ public final class StaffModeModule implements Module, Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player) || !activeStaff.contains(player.getUniqueId())) return;
-        boolean staffMenu = "Staff - Teletransporte".equals(event.getView().getTitle());
+        boolean staffMenu = event.getView().getTitle().contains("Teletransporte");
         if (!staffMenu || event.isShiftClick() || event.getClickedInventory() == null
                 || event.getClickedInventory() == player.getInventory()) event.setCancelled(true);
     }
@@ -592,7 +594,9 @@ public final class StaffModeModule implements Module, Listener {
 
     private final class StaffTargetMenu extends PagedMenu<Player> {
         private StaffTargetMenu(Player viewer, List<Player> targets) { super(viewer, targets, 45); }
-        @Override protected Component title(Player viewer) { return Component.text("Staff - Teletransporte", NamedTextColor.DARK_AQUA); }
+        @Override protected Component title(Player viewer) {
+            return plugin.messenger().component(viewer, "gui.staff-mode.teleport-title");
+        }
         @Override protected ItemStack icon(Player viewer, Player target) {
             return ItemBuilder.of(Material.PLAYER_HEAD).name(Component.text(target.getName(), NamedTextColor.AQUA))
                     .lore(List.of(Component.text("Mundo: " + (target.isOnline() ? target.getWorld().getName() : "offline"), NamedTextColor.GRAY),
@@ -619,7 +623,7 @@ public final class StaffModeModule implements Module, Listener {
                 recover(sender, args[1]);
                 return;
             }
-            sender.sendMessage(Component.text("Uso: /staffmode [recover <jugador>]", NamedTextColor.YELLOW));
+            sender.sendMessage(plugin.messenger().component(sender, "commands.staffmode.usage"));
         }
         @Override protected List<String> complete(CommandSender sender, String[] args) {
             if (args.length == 1) return filter(args[0], List.of("recover"));
