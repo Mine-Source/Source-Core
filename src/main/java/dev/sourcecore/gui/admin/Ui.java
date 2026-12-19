@@ -49,7 +49,6 @@ public final class Ui {
             case "redstone-limiter" -> "redstone";
             case "block-limiter" -> "blocks";
             case "protection" -> "protection";
-            case "permissions" -> "permissions";
             default -> "general";
         };
     }
