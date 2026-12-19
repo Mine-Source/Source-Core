@@ -1028,3 +1028,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Chat is held while a player's punishment state is being loaded, avoiding a reconnect window where an active mute could be bypassed. Mutes are enforced through Spigot-compatible AsyncPlayerChatEvent; kicks use the Bukkit/Spigot kickPlayer API.
 - All staff actions are audited. Warn/kick entries remain in history but are not active enforcement records. Provider-specific LiteBans/AdvancedBan/LibertyBans adapters remain a separate integration task; this module is the native fallback.
 - No build/tests/simulations run.
+
+## 2026-12-19 — Public moderation API and lifecycle hardening
+
+- Added SourceCoreApi.moderation() with UUID-based isMuted and asynchronous bounded punishment history. API calls return neutral results while the module is disabled.
+- Hardened module shutdown so asynchronous join checks cannot enforce sanctions after the module is disabled.
+- Join/chat checks fail closed while the punishment state is loading; failed loads remain blocked and are retried on the bounded minute sweep. Expired overlapping mutes trigger a reload before chat resumes.
+- Switched kick enforcement to the Bukkit/Spigot-compatible kickPlayer API and strips all control characters from stored reasons.
+- LiteBans/AdvancedBan/LibertyBans are explicitly documented as not yet connected to SourceCore's native fallback.
+- No builds/tests/simulations run.
