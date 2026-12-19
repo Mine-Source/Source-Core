@@ -301,16 +301,22 @@ public final class MarketModule implements Module {
                 if (material == null || !material.isItem() || material.isAir()) material = Material.BARRIER;
                 String stock = product.stock() < 0 ? "Ilimitado" : Integer.toString(product.stock());
                 BigDecimal discount = product.discountPercent().add(product.marketDiscountPercent());
-                int decimals = plugin.api().economy().currency(product.marketCurrency()).map(info -> info.decimals()).orElse(2);
+                String currencyId = product.marketCurrency();
+                var currencyInfo = currencyId == null ? java.util.Optional.<dev.sourcecore.api.SourceCoreApi.CurrencyInfo>empty()
+                        : plugin.api().economy().currency(currencyId);
+                int decimals = currencyInfo.map(info -> info.decimals()).orElse(2);
                 BigDecimal finalPrice = discount.signum() < 0 || discount.compareTo(BigDecimal.valueOf(100)) > 0
                         ? BigDecimal.ZERO
                         : product.buyPrice().multiply(BigDecimal.valueOf(100).subtract(discount))
                                 .divide(BigDecimal.valueOf(100), decimals, java.math.RoundingMode.HALF_UP);
+                String priceText = currencyInfo.isPresent()
+                        ? plugin.api().economy().format(currencyId, finalPrice)
+                        : finalPrice.toPlainString() + " " + (currencyId == null ? "?" : currencyId);
                 ItemStack icon = ItemBuilder.of(material)
-                        .name(Component.text(product.name(), NamedTextColor.YELLOW))
+                        .name(Component.text(product.name() == null ? "Producto" : product.name(), NamedTextColor.YELLOW))
                         .lore(List.of(
                                 Component.text(finalPrice.signum() <= 0 ? "Precio no válido"
-                                        : "Precio: " + plugin.api().economy().format(product.marketCurrency(), finalPrice), NamedTextColor.GOLD),
+                                        : "Precio: " + priceText, NamedTextColor.GOLD),
                                 Component.text("Stock: " + stock, NamedTextColor.GRAY),
                                 Component.text("Impuesto adicional: " + product.marketTaxPercent() + "%", NamedTextColor.GRAY),
                                 Component.text("Clic para comprar.", NamedTextColor.GREEN)))
