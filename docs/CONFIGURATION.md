@@ -607,6 +607,8 @@ costs:
   currency: coins
   miner: "1000"
   farmer: "1500"
+  lumberjack: "2000"
+  fisher: "2500"
 upgrades:
   max-level: 5
   base-cost: "500"
