@@ -88,6 +88,9 @@ permissions:
   sourcecore.chat.announcements.manage:
     description: Recargar la configuración de anuncios del servidor
     default: op
+  sourcecore.chatbots.manage:
+    description: Recargar las respuestas automáticas del chat
+    default: op
   sourcecore.use:
     description: Acceso a /sourcecore help e info
     default: true
