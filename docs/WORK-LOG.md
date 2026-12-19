@@ -1167,3 +1167,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added staff commands `/trader bind <npcKey> <traderId>` and `/trader unbind <npcKey>`.
 - External NPC plugins can resolve a stable NPC key to a trader ID and invoke the trader command/service without a hard dependency on a specific NPC plugin.
 - No NPC provider adapter or live NPC interaction was added.
+
+## 2026-12-19 — Expanded virtual minion roles
+
+- Added LUMBERJACK (OAK_LOG) and FISHER (COD) virtual production types alongside MINER and FARMER.
+- Added independent purchase prices in minions.yml, GUI creation entries and English/Spanish localization.
+- Updated /minion place completion/help and invalid-type messages.
+- Production continues through the same bounded offline-cycle/storage/mailbox pipeline; no entities or chunk tickets are introduced.
+- No builds/tests/simulations run.
