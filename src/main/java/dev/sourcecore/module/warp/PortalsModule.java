@@ -720,6 +720,10 @@ public final class PortalsModule implements Module {
                 updatePrice(sender, args[1], args[2]);
                 return;
             }
+            if (args.length >= 4 && args[0].equalsIgnoreCase("commands")) {
+                updatePortalCommands(sender, args);
+                return;
+            }
             if (args.length >= 3 && args.length <= 9 && args[0].equalsIgnoreCase("destination")) {
                 setDestination(sender, args);
                 return;
@@ -730,7 +734,11 @@ public final class PortalsModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("gui", "list", "create", "delete", "destination", "permission", "cooldown", "price", "enable", "disable"));
+            if (args.length == 1) return filter(args[0], List.of("gui", "list", "create", "delete", "destination", "permission", "cooldown", "price", "commands", "enable", "disable"));
+            if (args.length == 3 && args[0].equalsIgnoreCase("commands"))
+                return filter(args[2], List.of("add", "remove", "clear"));
+            if (args.length == 4 && args[0].equalsIgnoreCase("commands") && args[2].equalsIgnoreCase("add"))
+                return filter(args[3], List.of("PLAYER", "MESSAGE"));
             if (args.length == 2 && !args[0].equalsIgnoreCase("create")) {
                 return filter(args[1], portals.values().stream().map(Portal::name).toList());
             }
@@ -912,6 +920,79 @@ public final class PortalsModule implements Module {
                 currency, old.particles(), old.insecure(), old.fillType(), old.fillMaterial(), old.particle(),
                 old.particleMode(), old.particleCount(), old.soundEnter(), old.soundArrive(), old.soundVolume(),
                 old.soundPitch(), old.commands());
+        save(sender, updated, true);
+    }
+
+    private void updatePortalCommands(CommandSender sender, String[] args) {
+        Portal old = portals.get(key(args[1]));
+        if (old == null) {
+            sender.sendMessage(Component.text("Portal inexistente.", NamedTextColor.RED));
+            return;
+        }
+        String action = args[2].toLowerCase(Locale.ROOT);
+        List<String> commands = new ArrayList<>();
+        if (old.commands() != null && !old.commands().isBlank())
+            commands.addAll(List.of(old.commands().split("\\R")));
+        switch (action) {
+            case "add" -> {
+                if (args.length < 5) {
+                    sender.sendMessage(Component.text("Uso: /portal commands <portal> add <PLAYER|MESSAGE> <texto/comando>", NamedTextColor.YELLOW));
+                    return;
+                }
+                String type = args[3].toUpperCase(Locale.ROOT);
+                if (!"PLAYER".equals(type) && !"MESSAGE".equals(type)) {
+                    sender.sendMessage(Component.text("Solo se permiten comandos PLAYER y mensajes MESSAGE; CONSOLE/OP permanecen bloqueados.", NamedTextColor.RED));
+                    return;
+                }
+                String value = String.join(" ", java.util.Arrays.copyOfRange(args, 4, args.length)).trim();
+                if (value.startsWith("/")) value = value.substring(1).trim();
+                if (value.isEmpty() || value.length() > 256 || value.chars().anyMatch(Character::isISOControl)) {
+                    sender.sendMessage(Component.text("El comando o mensaje está vacío o supera los límites.", NamedTextColor.RED));
+                    return;
+                }
+                if (commands.size() >= 10) {
+                    sender.sendMessage(Component.text("Cada portal admite un máximo de 10 comandos.", NamedTextColor.RED));
+                    return;
+                }
+                commands.add(type + "|" + value);
+            }
+            case "remove" -> {
+                if (args.length != 4) {
+                    sender.sendMessage(Component.text("Uso: /portal commands <portal> remove <índice>", NamedTextColor.YELLOW));
+                    return;
+                }
+                int index;
+                try { index = Integer.parseInt(args[3]) - 1; }
+                catch (NumberFormatException invalid) {
+                    sender.sendMessage(Component.text("Índice inválido.", NamedTextColor.RED));
+                    return;
+                }
+                if (index < 0 || index >= commands.size()) {
+                    sender.sendMessage(Component.text("Índice fuera de rango.", NamedTextColor.RED));
+                    return;
+                }
+                commands.remove(index);
+            }
+            case "clear" -> {
+                if (args.length != 3) {
+                    sender.sendMessage(Component.text("Uso: /portal commands <portal> clear", NamedTextColor.YELLOW));
+                    return;
+                }
+                commands.clear();
+            }
+            default -> {
+                sender.sendMessage(Component.text("Acciones: add, remove, clear.", NamedTextColor.YELLOW));
+                return;
+            }
+        }
+        String serialized = String.join("\n", commands);
+        Portal updated = new Portal(old.name(), old.world(), old.minX(), old.minY(), old.minZ(),
+                old.maxX(), old.maxY(), old.maxZ(), old.destType(), old.destRef(), old.destWorld(),
+                old.destX(), old.destY(), old.destZ(), old.destYaw(), old.destPitch(), old.enabled(),
+                old.cooldown(), old.permission(), old.cost(), old.costCurrency(), old.particles(),
+                old.insecure(), old.fillType(), old.fillMaterial(), old.particle(), old.particleMode(),
+                old.particleCount(), old.soundEnter(), old.soundArrive(), old.soundVolume(),
+                old.soundPitch(), serialized);
         save(sender, updated, true);
     }
 
