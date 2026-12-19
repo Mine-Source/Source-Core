@@ -59,6 +59,12 @@ public final class PermissionsModule implements Module {
         return current;
     }
 
+    private void audit(CommandSender actor, String action, String target, String outcome, String details) {
+        if (plugin.audit() == null) return;
+        UUID actorId = actor instanceof Player player ? player.getUniqueId() : null;
+        plugin.audit().record(actorId, actor.getName(), "permissions." + action, target, outcome, details);
+    }
+
     private void openGroups(Player player) {
         LuckPermsBridge current = bridge;
         if (current == null || !current.available()) {
@@ -100,8 +106,11 @@ public final class PermissionsModule implements Module {
         try {
             current.createGroup(raw).whenComplete((name, failure) -> plugin.runSync(() -> {
                 if (!player.isOnline()) return;
-                if (failure != null) player.sendMessage(Component.text("No se pudo crear el grupo: " + safeFailure(failure), NamedTextColor.RED));
-                else {
+                if (failure != null) {
+                    audit(player, "group.create", raw, "FAILURE", safeFailure(failure));
+                    player.sendMessage(Component.text("No se pudo crear el grupo: " + safeFailure(failure), NamedTextColor.RED));
+                } else {
+                    audit(player, "group.create", name, "SUCCESS", "created via GUI");
                     player.sendMessage(Component.text("Grupo creado: " + name, NamedTextColor.GREEN));
                     openGroups(player);
                 }
@@ -126,8 +135,13 @@ public final class PermissionsModule implements Module {
         try {
             current.setUserGroup(targetId, group, add).whenComplete((ignored, failure) -> plugin.runSync(() -> {
                 if (!viewer.isOnline()) return;
-                if (failure != null) viewer.sendMessage(Component.text("No se pudo actualizar el grupo: " + safeFailure(failure), NamedTextColor.RED));
-                else {
+                if (failure != null) {
+                    audit(viewer, add ? "user-group.add" : "user-group.remove", targetId.toString(), "FAILURE",
+                            "group=" + group + "; " + safeFailure(failure));
+                    viewer.sendMessage(Component.text("No se pudo actualizar el grupo: " + safeFailure(failure), NamedTextColor.RED));
+                } else {
+                    audit(viewer, add ? "user-group.add" : "user-group.remove", targetId.toString(), "SUCCESS",
+                            "group=" + group + "; target=" + targetName);
                     viewer.sendMessage(Component.text((add ? "Grupo asignado a " : "Grupo retirado de ")
                             + targetName + ".", NamedTextColor.GREEN));
                     openGroup(viewer, group, groups);
@@ -144,8 +158,13 @@ public final class PermissionsModule implements Module {
         try {
             current.setPermission(group, permission, true).whenComplete((ignored, failure) -> plugin.runSync(() -> {
                 if (!player.isOnline()) return;
-                if (failure != null) player.sendMessage(Component.text("No se pudo añadir el permiso: " + safeFailure(failure), NamedTextColor.RED));
-                else openGroup(player, group, groups);
+                if (failure != null) {
+                    audit(player, "permission.grant", group, "FAILURE", permission + "; " + safeFailure(failure));
+                    player.sendMessage(Component.text("No se pudo añadir el permiso: " + safeFailure(failure), NamedTextColor.RED));
+                } else {
+                    audit(player, "permission.grant", group, "SUCCESS", permission);
+                    openGroup(player, group, groups);
+                }
             }));
         } catch (RuntimeException invalid) {
             player.sendMessage(Component.text("Nodo de permiso inválido: " + safeFailure(invalid), NamedTextColor.RED));
@@ -237,8 +256,15 @@ public final class PermissionsModule implements Module {
                         : current.removePermission(group, entry.permission());
                 action.whenComplete((ignored, failure) -> plugin.runSync(() -> {
                     if (!viewer.isOnline()) return;
-                    if (failure != null) viewer.sendMessage(Component.text("No se pudo actualizar el nodo: " + safeFailure(failure), NamedTextColor.RED));
-                    else openGroup(viewer, group, groups);
+                    if (failure != null) {
+                        audit(viewer, click.isRight() ? "permission.toggle" : "permission.remove",
+                                group, "FAILURE", entry.permission() + "; " + safeFailure(failure));
+                        viewer.sendMessage(Component.text("No se pudo actualizar el nodo: " + safeFailure(failure), NamedTextColor.RED));
+                    } else {
+                        audit(viewer, click.isRight() ? "permission.toggle" : "permission.remove",
+                                group, "SUCCESS", entry.permission());
+                        openGroup(viewer, group, groups);
+                    }
                 }));
             } catch (RuntimeException invalid) {
                 viewer.sendMessage(Component.text("El nodo no se puede modificar: " + safeFailure(invalid), NamedTextColor.RED));
