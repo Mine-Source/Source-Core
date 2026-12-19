@@ -880,6 +880,10 @@ public final class PortalsModule implements Module {
     }
 
     private void save(CommandSender sender, Portal portal, boolean update, Runnable afterSave) {
+        if (!portal.valid()) {
+            sender.sendMessage(Component.text("La configuración del portal contiene valores inválidos.", NamedTextColor.RED));
+            return;
+        }
         String portalKey = key(portal.name());
         if (update && inFlight.stream().anyMatch(value -> value.endsWith(":" + portalKey))) {
             sender.sendMessage(Component.text("No se puede editar mientras hay un teletransporte en proceso.", NamedTextColor.RED));
