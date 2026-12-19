@@ -196,14 +196,18 @@ public final class PermissionsModule implements Module {
         @Override protected void onSelect(LuckPermsBridge.PermissionEntry entry, MenuItem.MenuClick click) {
             LuckPermsBridge current = bridge;
             if (current == null || !current.available()) return;
-            var action = click.isRight()
-                    ? current.setPermission(group, entry.permission(), !entry.value())
-                    : current.removePermission(group, entry.permission());
-            action.whenComplete((ignored, failure) -> plugin.runSync(() -> {
-                if (!viewer.isOnline()) return;
-                if (failure != null) viewer.sendMessage(Component.text("No se pudo actualizar el nodo: " + safeFailure(failure), NamedTextColor.RED));
-                else openGroup(viewer, group, groups);
-            }));
+            try {
+                var action = click.isRight()
+                        ? current.setPermission(group, entry.permission(), !entry.value())
+                        : current.removePermission(group, entry.permission());
+                action.whenComplete((ignored, failure) -> plugin.runSync(() -> {
+                    if (!viewer.isOnline()) return;
+                    if (failure != null) viewer.sendMessage(Component.text("No se pudo actualizar el nodo: " + safeFailure(failure), NamedTextColor.RED));
+                    else openGroup(viewer, group, groups);
+                }));
+            } catch (RuntimeException invalid) {
+                viewer.sendMessage(Component.text("El nodo no se puede modificar: " + safeFailure(invalid), NamedTextColor.RED));
+            }
         }
 
         @Override protected void extraButtons() {
