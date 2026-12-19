@@ -405,6 +405,17 @@ public final class PShopService {
 
     private record ListingRecovery(String operationId, String token) { }
 
+    public CompletableFuture<Boolean> closeOwnerShop(UUID owner) {
+        if (owner == null) return CompletableFuture.completedFuture(false);
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_economy_pshops SET open=0 WHERE owner=? AND open=1")) {
+                update.setString(1, owner.toString());
+                return update.executeUpdate() > 0;
+            }
+        });
+    }
+
     public CompletableFuture<List<Shop>> shops() {
         return plugin.database().supply(connection -> {
             List<Shop> result = new ArrayList<>();
