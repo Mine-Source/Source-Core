@@ -563,7 +563,10 @@ public final class Migrations {
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_auction_review "
                             + "ON sourcecore_economy_auction_operations(state,updated_at,operation_id)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_auction_recovery "
-                            + "ON sourcecore_economy_auction_operations(kind,created_at,operation_id,state)"))
+                            + "ON sourcecore_economy_auction_operations(kind,created_at,operation_id,state)")),
+            new Migration(56, List.of(
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_warp_payment_recovery_cursor "
+                            + "ON sourcecore_warp_payment_operations(state,updated_at,operation_id)"))
     );
 
     private Migrations() {
