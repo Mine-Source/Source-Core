@@ -205,6 +205,10 @@ public final class StaffModeModule implements Module, Listener {
     }
 
     private void applyStaffMode(Player player, Session session) {
+        applyStaffMode(player, session, true);
+    }
+
+    private void applyStaffMode(Player player, Session session, boolean persistActiveState) {
         if (!active || !player.isOnline()) return;
         PlayerInventory inventory = player.getInventory();
         inventory.clear();
@@ -220,7 +224,7 @@ public final class StaffModeModule implements Module, Listener {
         activeStaff.add(player.getUniqueId());
         sessions.put(player.getUniqueId(), session);
         hideStaffFromPlayers(player);
-        setState(player.getUniqueId(), "ACTIVE", null);
+        if (persistActiveState) setState(player.getUniqueId(), "ACTIVE", null);
         player.sendMessage(Component.text("Modo staff activado. Tu inventario original está protegido.", NamedTextColor.GREEN));
     }
 
@@ -334,6 +338,7 @@ public final class StaffModeModule implements Module, Listener {
             player.sendMessage(Component.text("El respaldo está dañado; se conservó para revisión y no se modificó tu inventario.", NamedTextColor.RED));
             return;
         }
+        player.closeInventory();
         PlayerInventory inventory = player.getInventory();
         inventory.clear();
         inventory.setStorageContents(restored.storage());
@@ -418,7 +423,8 @@ public final class StaffModeModule implements Module, Listener {
                     if ("ACTIVE".equals(session.state()) || "PENDING_ENABLE".equals(session.state())) applyStaffMode(player, session);
                     else if ("RESTORING".equals(session.state())) restoreSession(player, session, true);
                     else if ("MANUAL_REVIEW".equals(session.state())) {
-                        player.sendMessage(Component.text("Tu respaldo staff está en revisión manual; no se modificó tu inventario.", NamedTextColor.RED));
+                        if (isStaffInventory(player)) applyStaffMode(player, session, false);
+                        else player.sendMessage(Component.text("Tu respaldo staff está en revisión manual; no se modificó tu inventario.", NamedTextColor.RED));
                     }
                 }));
     }
@@ -494,7 +500,7 @@ public final class StaffModeModule implements Module, Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
         if (event.getWhoClicked() instanceof Player player && activeStaff.contains(player.getUniqueId())
-                && event.getClickedInventory() == player.getInventory()) event.setCancelled(true);
+                && (event.getClickedInventory() == null || event.getClickedInventory() == player.getInventory())) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -563,6 +569,7 @@ public final class StaffModeModule implements Module, Listener {
         if (!activeStaff.contains(staff.getUniqueId())) return;
         event.setCancelled(true);
         String tool = toolId(staff.getInventory().getItemInMainHand());
+        if (tool == null) tool = toolId(staff.getInventory().getItemInOffHand());
         if (!"inspect".equals(tool) || !(event.getRightClicked() instanceof Player target)) return;
         staff.sendMessage(Component.text("Jugador: " + target.getName() + " | UUID: " + target.getUniqueId()
                 + " | Mundo: " + target.getWorld().getName() + " | Modo: " + target.getGameMode(), NamedTextColor.AQUA));
