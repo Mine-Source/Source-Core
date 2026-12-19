@@ -233,9 +233,14 @@ public final class EconomyLedger implements EconomyService {
         }
         CurrencyInfo currency = currencies.require(currencyId);
         if (!currency.transferable()) throw new IllegalArgumentException("Currency is not transferable.");
-        BigDecimal amount = EconomyCurrencyRegistry.normalizeAmount(currency, rawAmount);
+        BigDecimal amount = rawAmount != null && rawAmount.signum() == 0
+                ? BigDecimal.ZERO.setScale(currency.decimals())
+                : EconomyCurrencyRegistry.normalizeAmount(currency, rawAmount);
         BigDecimal tax = rawTax == null || rawTax.signum() <= 0
                 ? BigDecimal.ZERO : EconomyCurrencyRegistry.normalizeAmount(currency, rawTax);
+        if (amount.signum() <= 0 && tax.signum() <= 0) {
+            throw new IllegalArgumentException("A taxed transfer must move value or tax.");
+        }
         return applyInTransaction(connection, from, to, currency, amount, operation(operationId),
                 reason(rawReason), "TRANSFER", BigDecimal.ZERO, tax);
     }
