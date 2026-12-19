@@ -53,3 +53,11 @@ auction-house:
     window-seconds: 120
     extend-seconds: 120
     max-extensions: 10
+
+taxes:
+  wealth:
+    enabled: false
+    currency: coins
+    interval-hours: 24
+    minimum-balance: "10000"
+    batch-size: 100
