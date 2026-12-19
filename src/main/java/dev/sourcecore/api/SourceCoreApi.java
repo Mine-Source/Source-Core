@@ -49,6 +49,9 @@ public interface SourceCoreApi {
 
     EconomyService economy();
 
+    /** UUID-based SourceMail bridge backed by the shared SQLite mailbox. */
+    ChatMailService chatMail();
+
     /** Progressive tax preview bridge; returns a failed future while Treasury is disabled. */
     TaxService taxes();
 
@@ -106,6 +109,24 @@ public interface SourceCoreApi {
         CompletableFuture<Void> enqueue(UUID owner, ItemStack item, int amount, String source, String operationId);
 
         CompletableFuture<Integer> pendingCount(UUID owner);
+    }
+
+    record ChatMailMessage(long id, UUID senderId, String senderName, UUID recipientId,
+                           String recipientName, String message, long createdAt,
+                           boolean read, boolean hasAttachment) { }
+
+    interface ChatMailService {
+        CompletableFuture<Boolean> send(UUID senderId, String senderName, UUID recipientId,
+                                        String recipientName, String subject, String body);
+
+        CompletableFuture<Boolean> sendAttachment(Player sender, String recipientName,
+                                                  String subject, String body, ItemStack item);
+
+        CompletableFuture<Boolean> claimAttachment(Player recipient, long messageId);
+
+        CompletableFuture<Long> unreadCount(UUID recipientId);
+
+        CompletableFuture<List<ChatMailMessage>> inbox(UUID recipientId, int limit);
     }
 
     interface ModuleService {

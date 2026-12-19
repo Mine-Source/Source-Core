@@ -2,6 +2,8 @@ package dev.sourcecore.api;
 
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.cosmetics.CosmeticService;
+import dev.sourcecore.chat.ChatAttachmentService;
+import dev.sourcecore.api.event.ChatMailReceivedEvent;
 import dev.sourcecore.economy.EconomyLedger;
 import dev.sourcecore.economy.EconomyCurrencyRegistry;
 import dev.sourcecore.economy.MailboxService;
@@ -17,11 +19,14 @@ import dev.sourcecore.storage.PlayerData;
 import dev.sourcecore.util.Chunks;
 import dev.sourcecore.util.Durations;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.math.BigDecimal;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -119,6 +124,129 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
                     .map(entry -> new PunishmentInfo(entry.id(), entry.target(), entry.targetName(), entry.type(),
                             entry.reason(), entry.createdAt(), entry.expiresAt(), entry.active()))
                     .toList());
+        }
+    };
+
+    private final ChatMailService chatMail = new ChatMailService() {
+        @Override
+        public CompletableFuture<Boolean> send(UUID senderId, String senderName, UUID recipientId,
+                                               String recipientName, String subject, String body) {
+            if (!plugin.modules().isActive("chat")) return CompletableFuture.completedFuture(false);
+            if (senderId == null || recipientId == null || senderId.equals(recipientId)
+                    || !safePlayerName(senderName) || !safePlayerName(recipientName)
+                    || subject == null || body == null || subject.isBlank() || body.isBlank()
+                    || subject.length() > 64 || body.length() > 500
+                    || hasControls(subject) || hasControls(body)) {
+                return CompletableFuture.completedFuture(false);
+            }
+            long now = System.currentTimeMillis();
+            String message = "[" + subject.trim() + "] " + body.trim();
+            return plugin.database().transaction(connection -> {
+                try (PreparedStatement blocked = connection.prepareStatement(
+                        "SELECT 1 FROM sourcecore_chat_ignores WHERE owner_uuid=? AND ignored_uuid=?")) {
+                    blocked.setString(1, recipientId.toString());
+                    blocked.setString(2, senderId.toString());
+                    try (ResultSet row = blocked.executeQuery()) { if (row.next()) return false; }
+                }
+                try (PreparedStatement count = connection.prepareStatement(
+                        "SELECT COUNT(*) FROM sourcecore_chat_mail WHERE sender_uuid=? AND created_at>=?")) {
+                    count.setString(1, senderId.toString());
+                    count.setLong(2, now - 86_400_000L);
+                    try (ResultSet row = count.executeQuery()) { if (row.next() && row.getInt(1) >= 100) return false; }
+                }
+                try (PreparedStatement count = connection.prepareStatement(
+                        "SELECT COUNT(*) FROM sourcecore_chat_mail WHERE recipient_uuid=? "
+                                + "AND deleted_by_recipient=0 AND read_at IS NULL")) {
+                    count.setString(1, recipientId.toString());
+                    try (ResultSet row = count.executeQuery()) { if (row.next() && row.getInt(1) >= 100) return false; }
+                }
+                try (PreparedStatement insert = connection.prepareStatement(
+                        "INSERT INTO sourcecore_chat_mail(sender_uuid,sender_name,recipient_uuid,recipient_name,message,created_at) "
+                                + "VALUES(?,?,?,?,?,?)")) {
+                    insert.setString(1, senderId.toString());
+                    insert.setString(2, senderName);
+                    insert.setString(3, recipientId.toString());
+                    insert.setString(4, recipientName);
+                    insert.setString(5, message);
+                    insert.setLong(6, now);
+                    return insert.executeUpdate() == 1;
+                }
+            }).thenApply(sent -> {
+                if (sent) plugin.runSync(() -> {
+                    Player online = Bukkit.getPlayer(recipientId);
+                    if (online != null) online.sendMessage(Component.text(
+                            "Tienes un nuevo correo de " + senderName + ". Usa /mail inbox.",
+                            net.kyori.adventure.text.format.NamedTextColor.GOLD));
+                    Bukkit.getPluginManager().callEvent(new ChatMailReceivedEvent(
+                            senderId, senderName, recipientId, recipientName, subject, false));
+                });
+                return sent;
+            });
+        }
+
+        @Override
+        public CompletableFuture<Boolean> sendAttachment(Player sender, String recipientName,
+                                                         String subject, String body, ItemStack item) {
+            if (!plugin.modules().isActive("chat")) return CompletableFuture.completedFuture(false);
+            ChatAttachmentService service = plugin.services().find(ChatAttachmentService.class).orElse(null);
+            if (service == null) return CompletableFuture.failedFuture(
+                    new IllegalStateException("The SourceMail attachment service is not active."));
+            return service.send(sender, recipientName, subject, body, item);
+        }
+
+        @Override
+        public CompletableFuture<Boolean> claimAttachment(Player recipient, long messageId) {
+            if (!plugin.modules().isActive("chat")) return CompletableFuture.completedFuture(false);
+            ChatAttachmentService service = plugin.services().find(ChatAttachmentService.class).orElse(null);
+            if (service == null) return CompletableFuture.failedFuture(
+                    new IllegalStateException("The SourceMail attachment service is not active."));
+            return service.claim(recipient, messageId);
+        }
+
+        @Override
+        public CompletableFuture<Long> unreadCount(UUID recipientId) {
+            if (recipientId == null || !plugin.modules().isActive("chat")) return CompletableFuture.completedFuture(0L);
+            return plugin.database().supply(connection -> {
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT COUNT(*) FROM sourcecore_chat_mail WHERE recipient_uuid=? "
+                                + "AND deleted_by_recipient=0 AND read_at IS NULL")) {
+                    query.setString(1, recipientId.toString());
+                    try (ResultSet row = query.executeQuery()) { return row.next() ? row.getLong(1) : 0L; }
+                }
+            });
+        }
+
+        @Override
+        public CompletableFuture<List<ChatMailMessage>> inbox(UUID recipientId, int requestedLimit) {
+            if (recipientId == null || !plugin.modules().isActive("chat")) return CompletableFuture.completedFuture(List.of());
+            int limit = Math.max(1, Math.min(100, requestedLimit));
+            return plugin.database().supply(connection -> {
+                java.util.ArrayList<ChatMailMessage> result = new java.util.ArrayList<>();
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT m.id,m.sender_uuid,m.sender_name,m.recipient_uuid,m.recipient_name,m.message,m.created_at,"
+                                + "(m.read_at IS NOT NULL),EXISTS(SELECT 1 FROM sourcecore_chat_mail_attachments a "
+                                + "WHERE a.mail_id=m.id AND a.state IN ('AVAILABLE','CLAIM_PREPARED','CLAIM_ADDED')) "
+                                + "FROM sourcecore_chat_mail m WHERE m.recipient_uuid=? AND m.deleted_by_recipient=0 "
+                                + "ORDER BY m.created_at DESC,m.id DESC LIMIT ?")) {
+                    query.setString(1, recipientId.toString());
+                    query.setInt(2, limit);
+                    try (ResultSet rows = query.executeQuery()) {
+                        while (rows.next()) result.add(new ChatMailMessage(rows.getLong(1),
+                                UUID.fromString(rows.getString(2)), rows.getString(3),
+                                UUID.fromString(rows.getString(4)), rows.getString(5), rows.getString(6),
+                                rows.getLong(7), rows.getInt(8) == 1, rows.getInt(9) == 1));
+                    }
+                }
+                return List.copyOf(result);
+            });
+        }
+
+        private boolean safePlayerName(String value) {
+            return value != null && value.matches("[A-Za-z0-9_]{3,16}");
+        }
+
+        private boolean hasControls(String value) {
+            return value.chars().anyMatch(Character::isISOControl);
         }
     };
 
@@ -413,6 +541,11 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
     @Override
     public EconomyService economy() {
         return economy;
+    }
+
+    @Override
+    public ChatMailService chatMail() {
+        return chatMail;
     }
 
     @Override

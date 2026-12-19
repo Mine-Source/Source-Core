@@ -5,6 +5,7 @@ import dev.sourcecore.chat.ChatLegacyImporter;
 import dev.sourcecore.chat.ChatAttachmentService;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
+import dev.sourcecore.core.ServiceRegistry;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -37,6 +38,7 @@ public final class SocialChatModule implements Module, Listener {
     private final Map<UUID, String> selectedChannels = new ConcurrentHashMap<>();
     private BukkitTask mailPruneTask;
     private ChatAttachmentService mailAttachments;
+    private ServiceRegistry.RegistrationHandle mailAttachmentRegistration;
 
     public SocialChatModule(SourceCorePlugin plugin) { this.plugin = plugin; }
 
@@ -51,6 +53,7 @@ public final class SocialChatModule implements Module, Listener {
         ChatLegacyImporter.importMailIfPresent(plugin);
         ChatLegacyImporter.importMailAttachmentsIfPresent(plugin);
         mailAttachments = new ChatAttachmentService(plugin);
+        mailAttachmentRegistration = plugin.services().register(ChatAttachmentService.class, mailAttachments, id());
         Bukkit.getPluginManager().registerEvents(mailAttachments, plugin);
         plugin.commands().register(id(), new MessageCommand(), new ReplyCommand(),
                 new IgnoreCommand(), new StaffChatCommand(), new MailCommand(),
@@ -63,6 +66,7 @@ public final class SocialChatModule implements Module, Listener {
     @Override
     public void disable() {
         if (mailAttachments != null) { HandlerList.unregisterAll(mailAttachments); mailAttachments = null; }
+        if (mailAttachmentRegistration != null) { mailAttachmentRegistration.close(); mailAttachmentRegistration = null; }
         if (mailPruneTask != null) {
             mailPruneTask.cancel();
             mailPruneTask = null;

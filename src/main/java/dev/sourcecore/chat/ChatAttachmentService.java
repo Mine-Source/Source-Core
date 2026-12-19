@@ -2,6 +2,7 @@ package dev.sourcecore.chat;
 
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.storage.PlayerData;
+import dev.sourcecore.api.event.ChatMailReceivedEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
@@ -66,6 +67,13 @@ public final class ChatAttachmentService implements Listener {
     }
 
     public CompletableFuture<Boolean> send(Player sender, String recipientName, String subject, String body) {
+        if (!Bukkit.isPrimaryThread()) return CompletableFuture.failedFuture(
+                new IllegalStateException("Mail attachment send must start on the server thread."));
+        ItemStack held = sender == null ? null : sender.getInventory().getItemInMainHand();
+        return send(sender, recipientName, subject, body, held);
+    }
+
+    public CompletableFuture<Boolean> send(Player sender, String recipientName, String subject, String body, ItemStack requestedItem) {
         if (!Bukkit.isPrimaryThread()) {
             return CompletableFuture.failedFuture(new IllegalStateException("Mail attachment send must start on the server thread."));
         }
@@ -73,11 +81,13 @@ public final class ChatAttachmentService implements Listener {
             return CompletableFuture.completedFuture(false);
         }
         ItemStack hand = sender.getInventory().getItemInMainHand();
-        if (hand == null || hand.getType().isAir() || hand.getAmount() < 1
-                || hand.getAmount() > 127 || isMarked(hand)) {
+        if (hand == null || requestedItem == null || requestedItem.getType().isAir()
+                || hand.getType().isAir() || hand.getAmount() < 1 || hand.getAmount() > 127
+                || requestedItem.getAmount() != hand.getAmount() || !hand.isSimilar(requestedItem)
+                || isMarked(hand) || isMarked(requestedItem)) {
             return CompletableFuture.completedFuture(false);
         }
-        ItemStack original = hand.clone();
+        ItemStack original = requestedItem.clone();
         byte[] payload;
         try {
             payload = original.serializeAsBytes();
@@ -168,12 +178,14 @@ public final class ChatAttachmentService implements Listener {
                                 }
                                 return setState(mailId, "SEND_MARKED", "AVAILABLE", token)
                                         .thenCompose(committed -> onMain(() -> {
-                                            if (committed && sender.isOnline()) {
-                                                sender.sendMessage(net.kyori.adventure.text.Component.text(
+                                            if (committed) {
+                                                if (sender.isOnline()) sender.sendMessage(net.kyori.adventure.text.Component.text(
                                                         "Correo con adjunto enviado a " + recipient.name() + ".", net.kyori.adventure.text.format.NamedTextColor.GREEN));
                                                 Player online = Bukkit.getPlayer(recipient.uuid());
                                                 if (online != null) online.sendMessage(net.kyori.adventure.text.Component.text(
                                                         "Tienes un nuevo correo con adjunto. Usa /mail inbox.", net.kyori.adventure.text.format.NamedTextColor.GOLD));
+                                                Bukkit.getPluginManager().callEvent(new ChatMailReceivedEvent(
+                                                        senderId, senderName, recipient.uuid(), recipient.name(), safeSubject, true));
                                             }
                                             return CompletableFuture.completedFuture(committed);
                                         }));
