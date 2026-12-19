@@ -687,6 +687,22 @@ public final class Migrations {
             new Migration(74, List.of(
                     "ALTER TABLE sourcecore_admin_imports ADD COLUMN inventory_snapshots INTEGER NOT NULL DEFAULT 0",
                     "ALTER TABLE sourcecore_admin_imports ADD COLUMN snapshot_items INTEGER NOT NULL DEFAULT 0")),
+            new Migration(75, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_games_players ("
+                            + "uuid TEXT PRIMARY KEY,name TEXT NOT NULL,played INTEGER NOT NULL DEFAULT 0,"
+                            + "wins INTEGER NOT NULL DEFAULT 0,losses INTEGER NOT NULL DEFAULT 0,score INTEGER NOT NULL DEFAULT 0,"
+                            + "game_points INTEGER NOT NULL DEFAULT 0,streak INTEGER NOT NULL DEFAULT 0,best_streak INTEGER NOT NULL DEFAULT 0)",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_games_game_stats ("
+                            + "uuid TEXT NOT NULL,game TEXT NOT NULL,played INTEGER NOT NULL DEFAULT 0,"
+                            + "wins INTEGER NOT NULL DEFAULT 0,score INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(uuid,game))",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_games_stats_game "
+                            + "ON sourcecore_games_game_stats(game,wins DESC,score DESC)",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_games_match_results ("
+                            + "match_id TEXT NOT NULL,uuid TEXT NOT NULL,game TEXT NOT NULL,recorded_at INTEGER NOT NULL,"
+                            + "PRIMARY KEY(match_id,uuid))",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_games_imports ("
+                            + "source_key TEXT PRIMARY KEY,fingerprint TEXT NOT NULL,imported_at INTEGER NOT NULL,"
+                            + "players INTEGER NOT NULL,game_stats INTEGER NOT NULL)")),
     );
 
     private Migrations() {

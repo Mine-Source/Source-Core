@@ -385,9 +385,10 @@ public final class EventManager {
             int position = won ? r.winners().indexOf(id) + 1 : 0;
             boolean rewardable = !r.cancelled() && plugin.games().config(r.gameId()).getBoolean("rewards-enabled", true);
 
-            RewardService.Reward reward = rewardable ? plugin.rewards().grant(r.gameId(), id, nameOf(id), position) : null;
+            RewardService.Reward reward = rewardable
+                    ? plugin.rewards().grant(r.matchId(), r.gameId(), id, nameOf(id), position) : null;
             if (!r.cancelled()) {
-                plugin.stats().recordMatch(id, nameOf(id), r.gameId(), won,
+                plugin.stats().recordMatch(id, nameOf(id), r.gameId(), r.matchId(), won,
                         r.scores().getOrDefault(id, 0), reward == null ? 0 : reward.points());
             }
             if (p == null) continue;

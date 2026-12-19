@@ -25,6 +25,7 @@ import java.util.UUID;
 public final class GameSession {
 
     private final SourceGamesRuntime plugin;
+    private final String matchId = UUID.randomUUID().toString();
     private final Arena arena;
     private final MiniGame game;
     private final Map<UUID, PlayerSnapshot> snapshots = new LinkedHashMap<>();
@@ -172,7 +173,7 @@ public final class GameSession {
             arena.setResetting(true);
         }
         plugin.events().onSessionClosed(new MatchResult(
-                game.id(), game.plainName(), List.copyOf(winners), List.copyOf(participants),
+                matchId, game.id(), game.plainName(), List.copyOf(winners), List.copyOf(participants),
                 finalScores, cancelled, reason, elapsed, elapsedMillis()));
     }
 
