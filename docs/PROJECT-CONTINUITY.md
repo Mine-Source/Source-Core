@@ -1267,3 +1267,9 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - SourceCoreApi exposes TraderIntegrationService.resolveNpc(npcKey), backed by TraderService.traderForNpc.
 - The resolver is provider-neutral and returns Optional.empty when no binding exists or Traders is disabled.
 - Registered as a core-owned service; third-party NPC providers can resolve traders without a Citizens dependency.
+
+## Resume checkpoint — 2026-12-19 — minion storage conservation
+
+- Branch: integration/unified-platform-foundation. Latest code change: preserve due production cycles when virtual storage is full.
+- Minion cycle processing now reads current storage/capacity, only journals and advances a production cycle when the full cycle output fits. Full storage leaves the cycle due for retry after collection; no generated resources are silently truncated.
+- QA remains deferred until programming freeze; no builds/tests/simulations run.
