@@ -731,8 +731,21 @@ public final class EconomyLedger implements EconomyService {
                 return EconomyOperationResult.ALREADY_APPLIED;
             }
             if (!"HELD".equals(state)) throw new SQLException("Only held escrows can be settled.");
-            EconomyOperationResult transfer = transferWithin(connection, "escrow:" + id, beneficiary,
-                    currency, amount, "escrow-settle:" + id, transactionReason, "ESCROW_SETTLE");
+            EconomyOperationResult transfer;
+            if (beneficiary.startsWith("player:")) {
+                UUID subject;
+                try { subject = UUID.fromString(beneficiary.substring("player:".length())); }
+                catch (IllegalArgumentException invalid) { throw new IllegalArgumentException("Invalid escrow beneficiary player account.", invalid); }
+                CurrencyInfo currencyInfo = currencies.require(currency);
+                BigDecimal tax = TreasuryService.computeTaxInTransaction(plugin, connection,
+                        "INCOME", currency, amount, subject);
+                BigDecimal net = amount.subtract(tax).setScale(currencyInfo.decimals(), java.math.RoundingMode.UNNECESSARY);
+                transfer = applyInTransaction(connection, "escrow:" + id, beneficiary, currencyInfo, net,
+                        "escrow-settle:" + id, transactionReason, "ESCROW_SETTLE", BigDecimal.ZERO, tax);
+            } else {
+                transfer = transferWithin(connection, "escrow:" + id, beneficiary,
+                        currency, amount, "escrow-settle:" + id, transactionReason, "ESCROW_SETTLE");
+            }
             if (transfer == EconomyOperationResult.INSUFFICIENT_FUNDS)
                 throw new SQLException("Escrow account is underfunded; settlement was cancelled.");
             try (PreparedStatement update = connection.prepareStatement(
