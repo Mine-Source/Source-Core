@@ -440,11 +440,24 @@ public final class TreasuryModule implements Module, Listener {
                     }));
                     return;
                 }
-                if (args.length == 5 && args[2].equalsIgnoreCase("calculate")) {
+                if (args.length == 6 && args[2].equalsIgnoreCase("calculate")) {
                     String playerName = args[3];
                     String kind = args[4];
                     String currency = args[5].toLowerCase(java.util.Locale.ROOT);
-                    sender.sendMessage(Component.text("Uso: /treasury tax calculate <jugador> <kind> <moneda>", NamedTextColor.YELLOW));
+                    plugin.api().economy().player(playerName).thenCompose(target -> {
+                        if (target.isEmpty()) return java.util.concurrent.CompletableFuture.failedFuture(
+                                new IllegalArgumentException("Jugador no encontrado."));
+                        UUID targetId = target.get().uuid();
+                        return plugin.api().economy().balance(EconomyAccounts.player(targetId), currency)
+                                .thenCompose(balance -> service.computeTax(kind, currency, balance, targetId)
+                                        .thenApply(tax -> new Object[]{balance, tax}));
+                    }).whenComplete((result, failure) -> plugin.runSync(() -> {
+                        if (failure != null) error(sender, failure);
+                        else sender.sendMessage(Component.text("Impuesto " + kind.toUpperCase(java.util.Locale.ROOT)
+                                + " estimado: " + plugin.api().economy().format(currency, (BigDecimal) result[1])
+                                + " sobre saldo " + plugin.api().economy().format(currency, (BigDecimal) result[0]),
+                                NamedTextColor.GOLD));
+                    }));
                     return;
                 }
                 sender.sendMessage(Component.text("Uso: /treasury tax brackets <kind> <moneda> | set <kind> <moneda> <umbral> <porcentaje> "
