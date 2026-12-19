@@ -187,6 +187,12 @@ Third-party plugins can obtain `SourceCoreApi` through Bukkit's ServicesManager 
 
 The bridge is module-aware and returns neutral values while Cosmetics is disabled. It does not expose mutable internal catalog/config objects or allow callers to bypass purchases and staff permissions.
 
+
+## Public moderation bridge
+
+The public `SourceCoreApi.moderation()` bridge exposes UUID-based mute status and asynchronous punishment history. It returns neutral values when the Punishments module is disabled. History entries include the stable punishment ID, target UUID/name, type, reason, creation time, optional expiry and active state.
+
+The native Punishments module is the current fallback authority. Provider-specific LiteBans, AdvancedBan and LibertyBans adapters are not yet connected in SourceCore; do not treat the presence of those plugins as provider integration.
 ## Rules for every migration PR
 
 - One domain or one shared foundation per PR.
