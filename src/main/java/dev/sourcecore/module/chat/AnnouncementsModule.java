@@ -186,6 +186,11 @@ public final class AnnouncementsModule extends AbstractModule {
         group.random = config != null && config.getBoolean("random", false);
         group.minPlayers = bounded(config == null ? 1 : config.getInt("min-players", 1), 0, 1_000);
         group.permission = safePermission(config == null ? "" : config.getString("permission", ""));
+        if (group.permission == null) {
+            group.enabled = false;
+            plugin.getLogger().warning("Grupo de anuncios desactivado por permiso inválido: " + file.getName());
+            return group;
+        }
         group.category = bounded(config == null ? "general" : config.getString("category", "general"), 32);
         group.worlds = boundedList(config == null ? List.of() : config.getStringList("worlds"), 32, 64);
         group.messages = new ArrayList<>();
@@ -221,13 +226,25 @@ public final class AnnouncementsModule extends AbstractModule {
         String bossbar = bounded(row.getString("bossbar.text", ""), 256);
         if (chat.isEmpty() && title.isBlank() && subtitle.isBlank() && actionbar.isBlank() && bossbar.isBlank()) return null;
         String sound = bounded(row.getString("sound", ""), 64);
+        if (!sound.isBlank()) {
+            try { Sound.valueOf(sound.toUpperCase(Locale.ROOT)); }
+            catch (IllegalArgumentException invalid) {
+                plugin.getLogger().warning("Sonido de anuncio desconocido en " + id + ": " + sound);
+                sound = "";
+            }
+        }
+        String permission = safePermission(row.getString("permission", ""));
+        if (permission == null) {
+            plugin.getLogger().warning("Anuncio desactivado por permiso inválido: " + id);
+            return null;
+        }
         float volume = boundedFloat(row.getDouble("sound-volume", 1.0), 0f, 2f, 1f);
         float pitch = boundedFloat(row.getDouble("sound-pitch", 1.0), 0.5f, 2f, 1f);
         return new Announcement(id, row.getBoolean("enabled", true), chat, title, subtitle, actionbar,
                 bossbar, bounded(row.getString("bossbar.color", "PURPLE"), 16),
                 bounded(row.getString("bossbar.overlay", "PROGRESS"), 16),
                 bounded(row.getInt("bossbar.seconds", 8), 1, 120), sound, volume, pitch,
-                safePermission(row.getString("permission", "")),
+                permission,
                 boundedList(row.getStringList("worlds"), 32, 64),
                 Set.copyOf(boundedList(row.getStringList("exclude"), 100, 16).stream()
                         .map(value -> value.toLowerCase(Locale.ROOT)).toList()),
@@ -331,7 +348,7 @@ public final class AnnouncementsModule extends AbstractModule {
     private static String safePermission(String raw) {
         String value = raw == null ? "" : raw.trim();
         if (value.startsWith("!")) value = value.substring(1);
-        if (!value.isEmpty() && !value.matches("[A-Za-z0-9._:-]{1,128}")) return "";
+        if (!value.isEmpty() && !value.matches("[A-Za-z0-9._:-]{1,128}")) return null;
         return raw != null && raw.trim().startsWith("!") ? "!" + value : value;
     }
 
