@@ -1321,3 +1321,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Migrates legacy SourceChat announcements/*.yml files once into SourceCore without modifying the originals or overwriting existing SourceCore configuration. Import is bounded by file count/size and retries after partial copy failures.
 - Configured legacy console commands are retained as metadata but never executed. Invalid permission expressions disable the affected group/message; invalid sounds are discarded at load time. Player notification preferences are respected.
 - Bossbars and scheduled tasks are removed on reload/disable. No tests, builds, simulations or runtime checks were run.
+
+
+## 2026-12-19 — SourceEconomy optional money sinks
+
+- Added the economy-sinks module and EconomySinksService for prorated player-shop upkeep, player-company upkeep and optional inactivity decay.
+- All sinks are disabled by default; each configured amount defaults to zero. Destination is explicitly Treasury or system burn. The admin command only reloads settings; it never triggers a manual charge.
+- Charges use the shared economy ledger and stable idempotency operation IDs per interval bucket. Shop upkeep failure closes the affected shop; company and inactivity operations fail without direct balance edits.
+- Online players are excluded from inactivity decay. Inactivity processing is bounded per pass, and all configured percentages/amounts/intervals are clamped. No separate sink ledger or migration was added.
+- No tests, builds, simulations or runtime checks were run.
