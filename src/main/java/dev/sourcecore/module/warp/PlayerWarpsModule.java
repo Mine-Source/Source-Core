@@ -679,24 +679,45 @@ public final class PlayerWarpsModule implements Module {
 
         @Override
         protected void run(CommandSender sender, String label, String[] args) {
+            String sort = args.length == 0 ? "popular" : args[0].toLowerCase(Locale.ROOT);
+            if (args.length > 1 || !Set.of("popular", "rated", "new").contains(sort)) {
+                sender.sendMessage(Component.text("Uso: /pwarps [popular|rated|new]", NamedTextColor.YELLOW));
+                return;
+            }
+            String order = switch (sort) {
+                case "rated" -> "rating DESC, w.rating_count DESC, w.visits DESC";
+                case "new" -> "w.created_at DESC, w.name_key ASC";
+                default -> "w.visits DESC, rating DESC, w.created_at DESC";
+            };
             plugin.database().supply(connection -> {
                 List<String> names = new ArrayList<>();
-                try (PreparedStatement query = connection.prepareStatement(
-                        "SELECT name,owner_name,visits FROM sourcecore_warp_player_warps "
-                                + "WHERE is_public=1 AND active=1 AND suspended=0 ORDER BY visits DESC,created_at DESC LIMIT 100");
+                String sql = "SELECT w.name,w.owner_name,w.visits,w.favorites,"
+                        + "COALESCE(w.rating_sum*1.0/NULLIF(w.rating_count,0),0) AS rating,w.rating_count "
+                        + "FROM sourcecore_warp_player_warps w WHERE w.is_public=1 AND w.active=1 AND w.suspended=0 "
+                        + "ORDER BY " + order + " LIMIT 100";
+                try (PreparedStatement query = connection.prepareStatement(sql);
                      ResultSet rows = query.executeQuery()) {
                     while (rows.next()) names.add(rows.getString(1) + " — " + rows.getString(2)
-                            + " (visitas: " + rows.getLong(3) + ")");
+                            + " (visitas: " + rows.getLong(3) + ", favoritos: " + rows.getInt(4)
+                            + ", valoración: " + String.format(Locale.ROOT, "%.1f", rows.getDouble(5))
+                            + "/5 en " + rows.getInt(6) + " votos)");
                 }
                 return List.copyOf(names);
             }).whenComplete((names, failure) -> plugin.runSync(() -> {
                 if (failure != null) sender.sendMessage(Component.text("No se pudo cargar el catálogo.", NamedTextColor.RED));
                 else if (names.isEmpty()) sender.sendMessage(Component.text("No hay player warps públicos.", NamedTextColor.GRAY));
                 else {
-                    sender.sendMessage(Component.text("Player warps públicos:", NamedTextColor.GOLD));
+                    sender.sendMessage(Component.text("Player warps públicos — " + sort + ":", NamedTextColor.GOLD));
                     names.forEach(name -> sender.sendMessage(Component.text(name, NamedTextColor.YELLOW)));
                 }
             }));
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            if (args.length == 1) return List.of("popular", "rated", "new").stream()
+                    .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+            return List.of();
         }
     }
 
