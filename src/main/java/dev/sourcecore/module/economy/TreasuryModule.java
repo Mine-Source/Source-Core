@@ -385,7 +385,9 @@ public final class TreasuryModule implements Module {
                 service.payout(actor, args[1], args[2].toLowerCase(java.util.Locale.ROOT), amount, payoutBudgetId, note, operationId)
                         .whenComplete((result, failure) -> plugin.runSync(() -> {
                             if (failure != null) error(sender, failure);
-                            else {
+                            else if (result == dev.sourcecore.api.SourceCoreApi.EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                                sender.sendMessage(Component.text("La tesorería no tiene fondos suficientes para el pago.", NamedTextColor.RED));
+                            } else {
                                 sender.sendMessage(Component.text("Pago de tesorería procesado (" + result + "). ID: " + operationId, NamedTextColor.GREEN));
                                 if (plugin.audit() != null) plugin.audit().record(sender instanceof Player p ? p.getUniqueId() : null,
                                         sender.getName(), "treasury.payout", args[1], "SUCCESS",
