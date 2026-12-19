@@ -6,14 +6,19 @@ import dev.sourcecore.core.Module;
 import dev.sourcecore.core.ServiceRegistry;
 import dev.sourcecore.economy.CompanyService;
 import dev.sourcecore.economy.CompanyService.Company;
-import dev.sourcecore.economy.EconomyLedger;
+import dev.sourcecore.gui.ItemBuilder;
+import dev.sourcecore.gui.Menu;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 
 /** Company management migrated onto the unified SourceCore economy and database. */
 public final class CompanyModule implements Module {
@@ -43,40 +48,85 @@ public final class CompanyModule implements Module {
         service = null;
     }
 
-    private void list(CommandSender sender) {
+    private void openMain(Player player) {
         service.list().whenComplete((companies, failure) -> plugin.runSync(() -> {
-            if (!active) return;
-            if (failure != null) { error(sender, failure); return; }
-            if (companies.isEmpty()) { sender.sendMessage("No hay empresas registradas."); return; }
-            sender.sendMessage("§6Empresas disponibles:");
-            for (Company company : companies) {
-                sender.sendMessage("§e" + company.ticker() + " §7- §f" + company.name()
-                        + " §8[" + company.id() + "] §7" + company.industry());
-            }
+            if (!active || !player.isOnline()) return;
+            if (failure != null) { error(player, failure); return; }
+            new CompanyMainMenu(player, companies).open();
         }));
     }
 
-    private void info(CommandSender sender, String id) {
-        service.get(id).thenCombine(service.balance(id), (company, balance) -> new Object[]{company, balance})
-                .whenComplete((data, failure) -> plugin.runSync(() -> {
-                    if (!active) return;
-                    if (failure != null) { error(sender, failure); return; }
-                    Company company = (Company) data[0];
-                    BigDecimal balance = (BigDecimal) data[1];
-                    if (company == null) { sender.sendMessage("§cEmpresa no encontrada."); return; }
-                    sender.sendMessage("§6" + company.name() + " §7(" + company.ticker() + ")");
-                    sender.sendMessage("§7Industria: §f" + company.industry());
-                    sender.sendMessage("§7Moneda: §f" + company.currency() + " §7| Saldo: §a"
-                            + plugin.api().economy().format(company.currency(), balance));
-                    sender.sendMessage("§7Acciones: §f" + company.totalShares() + " §7| Precio: §f" + company.price());
-                }));
+    private void openDetail(Player player, String id) {
+        service.get(id).thenCompose(company -> {
+            if (company == null) return java.util.concurrent.CompletableFuture.failedFuture(
+                    new IllegalArgumentException("Empresa no encontrada."));
+            return service.balance(id).thenApply(balance -> new Object[]{company, balance});
+        }).whenComplete((data, failure) -> plugin.runSync(() -> {
+            if (!active || !player.isOnline()) return;
+            if (failure != null) { error(player, failure); openMain(player); return; }
+            new CompanyDetailMenu(player, (Company) data[0], (BigDecimal) data[1]).open();
+        }));
+    }
+
+    private void openMembers(Player player, String id) {
+        service.members(id).whenComplete((members, failure) -> plugin.runSync(() -> {
+            if (!active || !player.isOnline()) return;
+            if (failure != null) { error(player, failure); return; }
+            new CompanyMembersMenu(player, id, members.stream()
+                    .map(member -> member.name() + " — " + member.role()).toList()).open();
+        }));
+    }
+
+    private void promptCreate(Player player) {
+        if (!player.hasPermission("sourcecore.economy.company.create")) {
+            plugin.messenger().error(player, "errors.no-permission");
+            return;
+        }
+        plugin.menus().input().prompt(player, "Nombre de la empresa", name ->
+                plugin.menus().input().prompt(player, "Ticker de 2 a 5 letras", ticker ->
+                        service.create(player.getUniqueId(), player.getName(), name, ticker)
+                                .whenComplete((id, failure) -> plugin.runSync(() -> {
+                                    if (!active || !player.isOnline()) return;
+                                    if (failure != null) error(player, failure);
+                                    else openDetail(player, id);
+                                })), () -> openMain(player)), () -> openMain(player));
+    }
+
+    private void promptMoney(Player player, Company company, boolean withdrawal) {
+        String permission = withdrawal ? "sourcecore.economy.company.finance" : "sourcecore.economy.company.use";
+        if (withdrawal && !player.hasPermission(permission)) {
+            plugin.messenger().error(player, "errors.no-permission");
+            return;
+        }
+        plugin.menus().input().prompt(player, "Cantidad en " + company.currency(), raw -> {
+            BigDecimal amount;
+            try {
+                amount = new BigDecimal(raw);
+                if (amount.signum() <= 0) throw new NumberFormatException();
+            } catch (NumberFormatException invalid) {
+                player.sendMessage(Component.text("Cantidad inválida.", NamedTextColor.RED));
+                openDetail(player, company.id());
+                return;
+            }
+            var operation = withdrawal
+                    ? service.withdraw(player.getUniqueId(), player.getName(), company.id(), amount, false)
+                    : service.deposit(player.getUniqueId(), player.getName(), company.id(), amount, false);
+            operation.whenComplete((result, failure) -> plugin.runSync(() -> {
+                if (!active || !player.isOnline()) return;
+                if (failure != null) error(player, failure);
+                else if (result == dev.sourcecore.api.SourceCoreApi.EconomyOperationResult.INSUFFICIENT_FUNDS)
+                    player.sendMessage(Component.text("Saldo insuficiente.", NamedTextColor.RED));
+                else player.sendMessage(Component.text("Operación completada: " + result, NamedTextColor.GREEN));
+                openDetail(player, company.id());
+            }));
+        }, () -> openDetail(player, company.id()));
     }
 
     private void error(CommandSender sender, Throwable failure) {
         Throwable cause = failure;
         while (cause.getCause() != null && cause.getCause() != cause) cause = cause.getCause();
         plugin.getLogger().warning("Company operation failed: " + cause.getMessage());
-        sender.sendMessage("§cNo se pudo completar la operación: " + cause.getMessage());
+        sender.sendMessage(Component.text("No se pudo completar la operación: " + cause.getMessage(), NamedTextColor.RED));
     }
 
     private final class CompanyCommand extends SimpleCommand {
@@ -84,74 +134,135 @@ public final class CompanyModule implements Module {
 
         @Override
         protected void run(CommandSender sender, String label, String[] args) {
-            if (args.length == 0 || args[0].equalsIgnoreCase("list")) { list(sender); return; }
-            if (args[0].equalsIgnoreCase("create")) {
+            if (args.length == 0) {
                 Player player = requirePlayer(sender);
-                if (player == null) return;
-                if (args.length < 3) { sender.sendMessage("§eUso: /company create <nombre> <ticker>"); return; }
-                String name = String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length - 1));
-                service.create(player.getUniqueId(), player.getName(), name, args[args.length - 1])
-                        .whenComplete((id, failure) -> plugin.runSync(() -> {
-                            if (!active) return;
-                            if (failure != null) error(player, failure);
-                            else {
-                                player.sendMessage("§aEmpresa creada: §e" + id);
-                                info(player, id);
-                            }
-                        }));
+                if (player != null) openMain(player);
                 return;
             }
-            if (args[0].equalsIgnoreCase("info") && args.length == 2) { info(sender, args[1]); return; }
+            if (args[0].equalsIgnoreCase("list")) {
+                service.list().whenComplete((companies, failure) -> plugin.runSync(() -> {
+                    if (failure != null) error(sender, failure);
+                    else if (companies.isEmpty()) sender.sendMessage("No hay empresas registradas.");
+                    else {
+                        sender.sendMessage("§6Empresas disponibles:");
+                        for (Company company : companies) sender.sendMessage("§e" + company.ticker()
+                                + " §7- §f" + company.name() + " §8[" + company.id() + "]");
+                    }
+                }));
+                return;
+            }
+            if (args[0].equalsIgnoreCase("create")) {
+                Player player = requirePlayer(sender);
+                if (player != null) promptCreate(player);
+                return;
+            }
             if (args[0].equalsIgnoreCase("mine")) {
                 Player player = requirePlayer(sender);
                 if (player == null) return;
                 service.mine(player.getUniqueId()).whenComplete((companies, failure) -> plugin.runSync(() -> {
                     if (!active) return;
                     if (failure != null) error(player, failure);
-                    else for (Company company : companies) player.sendMessage("§e" + company.ticker() + " §7- §f" + company.name());
+                    else for (Company company : companies) player.sendMessage("§e" + company.ticker()
+                            + " §7- §f" + company.name());
                 }));
                 return;
             }
-            if ((args[0].equalsIgnoreCase("deposit") || args[0].equalsIgnoreCase("withdraw")) && args.length == 3) {
+            if (args[0].equalsIgnoreCase("info") && args.length == 2) {
                 Player player = requirePlayer(sender);
-                if (player == null) return;
-                BigDecimal amount;
-                try { amount = new BigDecimal(args[2]); }
-                catch (NumberFormatException invalid) { sender.sendMessage("§cCantidad inválida."); return; }
-                boolean withdrawal = args[0].equalsIgnoreCase("withdraw");
-                var operation = withdrawal
-                        ? service.withdraw(player.getUniqueId(), player.getName(), args[1], amount, false)
-                        : service.deposit(player.getUniqueId(), player.getName(), args[1], amount, false);
-                operation.whenComplete((result, failure) -> plugin.runSync(() -> {
-                    if (!active) return;
-                    if (failure != null) error(player, failure);
-                    else if (result == dev.sourcecore.api.SourceCoreApi.EconomyOperationResult.INSUFFICIENT_FUNDS)
-                        player.sendMessage("§cSaldo insuficiente.");
-                    else player.sendMessage("§aOperación completada: " + result);
-                }));
+                if (player != null) openDetail(player, args[1]);
                 return;
             }
-            if (args[0].equalsIgnoreCase("members") && args.length == 2) {
-                service.members(args[1]).whenComplete((members, failure) -> plugin.runSync(() -> {
-                    if (!active) return;
-                    if (failure != null) error(sender, failure);
-                    else {
-                        sender.sendMessage("§6Miembros de " + args[1] + ":");
-                        for (var member : members) sender.sendMessage("§e" + member.name() + " §7- §f" + member.role());
-                    }
-                }));
-                return;
-            }
-            sender.sendMessage("§eUso: /company [list|mine|create|info|members|deposit|withdraw]");
+            sender.sendMessage("§eUso: /company [list|mine|create|info <empresa>]");
         }
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("list", "mine", "create", "info", "members", "deposit", "withdraw"));
-            if (args.length == 2 && List.of("info", "members", "deposit", "withdraw").contains(args[0].toLowerCase(java.util.Locale.ROOT))) {
-                return List.of();
-            }
+            if (args.length == 1) return filter(args[0], List.of("list", "mine", "create", "info"));
             return List.of();
+        }
+    }
+
+    private final class CompanyMainMenu extends Menu {
+        private final List<Company> companies;
+        private CompanyMainMenu(Player viewer, List<Company> companies) {
+            super(plugin, viewer, 6);
+            this.companies = companies;
+        }
+        @Override protected Component title() { return Component.text("Empresas", NamedTextColor.GOLD); }
+        @Override protected void build() {
+            set(4, ItemBuilder.of(Material.GOLD_BLOCK)
+                    .name(Component.text("Directorio de empresas", NamedTextColor.GOLD))
+                    .lore(List.of(Component.text("Empresas registradas: " + companies.size(), NamedTextColor.GRAY))).build(), null);
+            int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34};
+            for (int i=0;i<Math.min(slots.length,companies.size());i++) {
+                Company company=companies.get(i);
+                Material icon=Material.matchMaterial(company.icon());
+                if(icon==null||!icon.isItem()||icon.isAir()) icon=Material.GOLD_BLOCK;
+                set(slots[i], ItemBuilder.of(icon)
+                        .name(Component.text(company.name(),NamedTextColor.YELLOW))
+                        .lore(List.of(Component.text("Ticker: "+company.ticker(),NamedTextColor.GRAY),
+                                Component.text("Industria: "+company.industry(),NamedTextColor.GRAY),
+                                Component.text("ID: "+company.id(),NamedTextColor.DARK_GRAY),
+                                Component.text("Pulsa para abrir",NamedTextColor.GREEN))).build(),
+                        click -> openDetail(viewer,company.id()));
+            }
+            if(viewer.hasPermission("sourcecore.economy.company.create")) {
+                set(49,ItemBuilder.of(Material.EMERALD).name(Component.text("Crear empresa",NamedTextColor.GREEN))
+                        .lore(Component.text("Registra una nueva empresa",NamedTextColor.GRAY)).build(),
+                        click -> promptCreate(viewer));
+            }
+            closeButton(53);
+            fillEmpty();
+        }
+    }
+
+    private final class CompanyDetailMenu extends Menu {
+        private final Company company;
+        private final BigDecimal balance;
+        private CompanyDetailMenu(Player viewer, Company company, BigDecimal balance) {
+            super(plugin,viewer,3);
+            this.company=company; this.balance=balance;
+        }
+        @Override protected Component title() { return Component.text(company.name(),NamedTextColor.GOLD); }
+        @Override protected void build() {
+            set(4,ItemBuilder.of(Material.GOLD_BLOCK).name(Component.text(company.name(),NamedTextColor.YELLOW))
+                    .lore(List.of(Component.text("Ticker: "+company.ticker(),NamedTextColor.GRAY),
+                            Component.text("Industria: "+company.industry(),NamedTextColor.GRAY),
+                            Component.text("Saldo: "+plugin.api().economy().format(company.currency(),balance),NamedTextColor.GREEN),
+                            Component.text("Acciones: "+company.totalShares()+" | Precio: "+company.price(),NamedTextColor.GRAY))).build(),null);
+            set(10,ItemBuilder.of(Material.PLAYER_HEAD).name(Component.text("Miembros",NamedTextColor.AQUA))
+                    .lore(Component.text("Consultar la plantilla de la empresa",NamedTextColor.GRAY)).build(),
+                    click -> openMembers(viewer,company.id()));
+            set(12,ItemBuilder.of(Material.CHEST).name(Component.text("Depositar",NamedTextColor.GREEN))
+                    .lore(Component.text("Añadir fondos a la empresa",NamedTextColor.GRAY)).build(),
+                    click -> promptMoney(viewer,company,false));
+            if(viewer.hasPermission("sourcecore.economy.company.finance")) {
+                set(14,ItemBuilder.of(Material.HOPPER).name(Component.text("Retirar",NamedTextColor.YELLOW))
+                        .lore(Component.text("Retirar fondos de la empresa",NamedTextColor.GRAY)).build(),
+                        click -> promptMoney(viewer,company,true));
+            }
+            set(18,ItemBuilder.of(Material.ARROW).name(Component.text("Volver",NamedTextColor.YELLOW)).build(),
+                    click -> openMain(viewer));
+            closeButton(26);
+        }
+    }
+
+    private final class CompanyMembersMenu extends Menu {
+        private final String companyId;
+        private final List<String> members;
+        private CompanyMembersMenu(Player viewer,String companyId,List<String> members) {
+            super(plugin,viewer,3); this.companyId=companyId; this.members=members;
+        }
+        @Override protected Component title() { return Component.text("Miembros · "+companyId,NamedTextColor.GOLD); }
+        @Override protected void build() {
+            int[] slots={10,11,12,13,14,15,16,19,20,21,22,23,24,25};
+            for(int i=0;i<Math.min(slots.length,members.size());i++) {
+                set(slots[i],ItemBuilder.of(Material.PLAYER_HEAD)
+                        .name(Component.text(members.get(i),NamedTextColor.YELLOW)).build(),null);
+            }
+            set(18,ItemBuilder.of(Material.ARROW).name(Component.text("Volver",NamedTextColor.YELLOW)).build(),
+                    click -> openDetail(viewer,companyId));
+            closeButton(26);
         }
     }
 }
