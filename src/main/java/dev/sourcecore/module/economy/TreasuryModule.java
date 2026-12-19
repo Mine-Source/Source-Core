@@ -337,13 +337,13 @@ public final class TreasuryModule implements Module, Listener {
             }
             if (args[0].equalsIgnoreCase("projects")) {
                 if (!(sender instanceof Player player)) {
-                    service.projects().whenComplete((projects, failure) -> {
+                    service.projects().whenComplete((projects, failure) -> plugin.runSync(() -> {
                         if (failure != null) error(sender, failure);
                         else projects.forEach(project -> sender.sendMessage(Component.text(
                                 "#" + project.id() + " " + project.name() + " | " + project.status()
                                         + " | " + project.yesVotes() + " sí / " + project.noVotes() + " no"
                                         + " | " + project.cost() + " " + project.currency(), NamedTextColor.YELLOW)));
-                    });
+                    }));
                 } else openProjects(player);
                 return;
             }
@@ -578,12 +578,12 @@ public final class TreasuryModule implements Module, Listener {
                     return;
                 }
                 if (sender instanceof Player player) openBudgets(player);
-                else service.budgets().whenComplete((budgets, failure) -> {
+                else service.budgets().whenComplete((budgets, failure) -> plugin.runSync(() -> {
                     if (failure != null) error(sender, failure);
                     else budgets.forEach(budget -> sender.sendMessage(Component.text(
                             "#" + budget.id() + " " + budget.name() + " | " + budget.remaining()
                                     + "/" + budget.allocated() + " " + budget.currency(), NamedTextColor.YELLOW)));
-                });
+                }));
                 return;
             }
             if (args[0].equalsIgnoreCase("budget") && args.length == 5
