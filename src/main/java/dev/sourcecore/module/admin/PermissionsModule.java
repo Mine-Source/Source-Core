@@ -309,24 +309,35 @@ public final class PermissionsModule implements Module {
                 case "groups" -> sender.sendMessage(Component.text("Grupos: " + String.join(", ", current.groups()), NamedTextColor.YELLOW));
                 case "create" -> {
                     if (args.length != 2) { usage(sender); return; }
-                    current.createGroup(args[1]).whenComplete((name, failure) -> plugin.runSync(() ->
-                            sender.sendMessage(failure == null ? Component.text("Grupo creado: " + name, NamedTextColor.GREEN)
-                                    : Component.text("No se pudo crear: " + safeFailure(failure), NamedTextColor.RED))));
+                    current.createGroup(args[1]).whenComplete((name, failure) -> plugin.runSync(() -> {
+                        audit(sender, "group.create", failure == null ? name : args[1],
+                                failure == null ? "SUCCESS" : "FAILURE",
+                                failure == null ? "created via command" : safeFailure(failure));
+                        sender.sendMessage(failure == null ? Component.text("Grupo creado: " + name, NamedTextColor.GREEN)
+                                : Component.text("No se pudo crear: " + safeFailure(failure), NamedTextColor.RED));
+                    }));
                 }
                 case "delete" -> {
                     if (args.length != 2) { usage(sender); return; }
-                    current.deleteGroup(args[1]).whenComplete((ignored, failure) -> plugin.runSync(() ->
-                            sender.sendMessage(failure == null ? Component.text("Grupo eliminado.", NamedTextColor.GREEN)
-                                    : Component.text("No se pudo eliminar: " + safeFailure(failure), NamedTextColor.RED))));
+                    current.deleteGroup(args[1]).whenComplete((ignored, failure) -> plugin.runSync(() -> {
+                        audit(sender, "group.delete", args[1], failure == null ? "SUCCESS" : "FAILURE",
+                                failure == null ? "deleted via command" : safeFailure(failure));
+                        sender.sendMessage(failure == null ? Component.text("Grupo eliminado.", NamedTextColor.GREEN)
+                                : Component.text("No se pudo eliminar: " + safeFailure(failure), NamedTextColor.RED));
+                    }));
                 }
                 case "grant", "deny", "remove" -> {
                     if (args.length != 3) { usage(sender); return; }
                     java.util.concurrent.CompletableFuture<Void> operation = args[0].equalsIgnoreCase("remove")
                             ? current.removePermission(args[1], args[2])
                             : current.setPermission(args[1], args[2], args[0].equalsIgnoreCase("grant"));
-                    operation.whenComplete((ignored, failure) -> plugin.runSync(() ->
-                            sender.sendMessage(failure == null ? Component.text("Permiso actualizado.", NamedTextColor.GREEN)
-                                    : Component.text("No se pudo actualizar: " + safeFailure(failure), NamedTextColor.RED))));
+                    operation.whenComplete((ignored, failure) -> plugin.runSync(() -> {
+                        audit(sender, args[0].toLowerCase(Locale.ROOT), args[1],
+                                failure == null ? "SUCCESS" : "FAILURE",
+                                args[2] + (failure == null ? "" : "; " + safeFailure(failure)));
+                        sender.sendMessage(failure == null ? Component.text("Permiso actualizado.", NamedTextColor.GREEN)
+                                : Component.text("No se pudo actualizar: " + safeFailure(failure), NamedTextColor.RED));
+                    }));
                 }
                 case "user" -> {
                     if (args.length != 3 && args.length != 4) { usage(sender); return; }
@@ -346,9 +357,14 @@ public final class PermissionsModule implements Module {
                         usage(sender); return;
                     }
                     boolean add = args[3].equalsIgnoreCase("add");
-                    current.setUserGroup(targetId, args[2], add).whenComplete((ignored, failure) -> plugin.runSync(() ->
-                            sender.sendMessage(failure == null ? Component.text("Grupo actualizado para " + target.getName() + ".", NamedTextColor.GREEN)
-                                    : Component.text("No se pudo actualizar el grupo: " + safeFailure(failure), NamedTextColor.RED))));
+                    current.setUserGroup(targetId, args[2], add).whenComplete((ignored, failure) -> plugin.runSync(() -> {
+                        audit(sender, add ? "user-group.add" : "user-group.remove", targetId.toString(),
+                                failure == null ? "SUCCESS" : "FAILURE",
+                                "group=" + args[2] + "; target=" + target.getName()
+                                        + (failure == null ? "" : "; " + safeFailure(failure)));
+                        sender.sendMessage(failure == null ? Component.text("Grupo actualizado para " + target.getName() + ".", NamedTextColor.GREEN)
+                                : Component.text("No se pudo actualizar el grupo: " + safeFailure(failure), NamedTextColor.RED));
+                    }));
                 }
                 default -> usage(sender);
             }
