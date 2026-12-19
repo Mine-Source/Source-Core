@@ -405,9 +405,20 @@ public final class EventManager {
             plugin.sounds().play(p, won ? "victory" : "defeat");
 
             if (reward != null && (reward.money() > 0 || reward.points() > 0)) {
-                plugin.messages().send(p, "rewards.received",
-                        "amount", Math.round(reward.money()), "points", reward.points());
-                plugin.sounds().play(p, "reward");
+                reward.moneyPayment().whenComplete((paid, failure) -> plugin.core().runSync(() -> {
+                    Player online = Bukkit.getPlayer(id);
+                    if (online == null) return;
+                    if (failure != null) {
+                        plugin.getLogger().warning("Could not confirm the SourceGames reward payment for " + id
+                                + ": " + failure.getMessage());
+                    }
+                    int credited = Boolean.TRUE.equals(paid) ? (int) Math.min(Integer.MAX_VALUE, Math.round(reward.money())) : 0;
+                    if (credited > 0 || reward.points() > 0) {
+                        plugin.messages().send(online, "rewards.received",
+                                "amount", credited, "points", reward.points());
+                        plugin.sounds().play(online, "reward");
+                    }
+                }));
             }
         }
 
