@@ -119,7 +119,9 @@ public final class PShopService {
         }
         long now = System.currentTimeMillis();
         String finalItemName = itemName;
-        return plugin.database().transaction(connection -> {
+        CompletableFuture<Integer> journal;
+        try {
+            journal = plugin.database().transaction(connection -> {
             int shopId;
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT id,currency FROM sourcecore_economy_pshops WHERE owner=? AND open=1 ORDER BY id LIMIT 1")) {
@@ -168,7 +170,15 @@ public final class PShopService {
                 insert.executeUpdate();
             }
             return shopId;
-        }).thenCompose(shopId -> {
+            });
+        } catch (RuntimeException schedulingFailure) {
+            plugin.runSync(() -> {
+                if (owner.isOnline()) stripListingTokenFromInventory(owner, token);
+                inventoryLocks.remove(ownerId);
+            });
+            return CompletableFuture.failedFuture(schedulingFailure);
+        }
+        return journal.thenCompose(shopId -> {
             CompletableFuture<Integer> completion = new CompletableFuture<>();
             plugin.runSync(() -> {
                 if (!owner.isOnline()) {
