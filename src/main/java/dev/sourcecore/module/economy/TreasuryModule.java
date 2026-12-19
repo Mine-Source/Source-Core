@@ -280,6 +280,104 @@ public final class TreasuryModule implements Module, Listener {
                         }));
                 return;
             }
+            if (args[0].equalsIgnoreCase("projects")) {
+                if (!(sender instanceof Player player)) {
+                    service.projects().whenComplete((projects, failure) -> {
+                        if (failure != null) error(sender, failure);
+                        else projects.forEach(project -> sender.sendMessage(Component.text(
+                                "#" + project.id() + " " + project.name() + " | " + project.status()
+                                        + " | " + project.yesVotes() + " sí / " + project.noVotes() + " no"
+                                        + " | " + project.cost() + " " + project.currency(), NamedTextColor.YELLOW)));
+                    });
+                } else openProjects(player);
+                return;
+            }
+            if (args[0].equalsIgnoreCase("project") && args.length >= 3) {
+                if (args[1].equalsIgnoreCase("create")) {
+                    if (!(sender instanceof Player player) || args.length < 8) {
+                        sender.sendMessage(Component.text("Uso: /treasury project create <nombre> <moneda> <coste> <horas> <descripción...>",
+                                NamedTextColor.YELLOW));
+                        return;
+                    }
+                    BigDecimal cost;
+                    int hours;
+                    try {
+                        cost = new BigDecimal(args[5]);
+                        hours = Integer.parseInt(args[6]);
+                    } catch (NumberFormatException invalid) {
+                        sender.sendMessage(Component.text("Coste u horas inválidos.", NamedTextColor.RED));
+                        return;
+                    }
+                    String description = String.join(" ", java.util.Arrays.copyOfRange(args, 7, args.length));
+                    service.createProject(player.getUniqueId(), player.getName(),
+                            player.hasPermission("sourcecore.economy.treasury.admin"), args[3],
+                            description, args[4].toLowerCase(java.util.Locale.ROOT), cost, null, hours, 2)
+                            .whenComplete((project, failure) -> plugin.runSync(() -> {
+                                if (failure != null) error(player, failure);
+                                else {
+                                    player.sendMessage(Component.text("Propuesta creada #" + project.id()
+                                            + ". Votación abierta por " + hours + " horas.", NamedTextColor.GREEN));
+                                    if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                                            "treasury.project.create", Long.toString(project.id()), "SUCCESS", project.name());
+                                    openProjects(player);
+                                }
+                            }));
+                    return;
+                }
+                if (args[1].equalsIgnoreCase("vote") && args.length == 5) {
+                    if (!(sender instanceof Player player)) {
+                        sender.sendMessage(Component.text("Solo jugadores pueden votar.", NamedTextColor.RED));
+                        return;
+                    }
+                    long id;
+                    try { id = Long.parseLong(args[2]); }
+                    catch (NumberFormatException invalid) {
+                        sender.sendMessage(Component.text("ID de proyecto inválido.", NamedTextColor.RED));
+                        return;
+                    }
+                    boolean yes;
+                    if (args[3].equalsIgnoreCase("yes") || args[3].equalsIgnoreCase("si")) yes = true;
+                    else if (args[3].equalsIgnoreCase("no")) yes = false;
+                    else {
+                        sender.sendMessage(Component.text("Voto válido: yes o no.", NamedTextColor.RED));
+                        return;
+                    }
+                    service.voteProject(player.getUniqueId(), id, yes).whenComplete((changed, failure) -> plugin.runSync(() -> {
+                        if (failure != null) error(player, failure);
+                        else player.sendMessage(Component.text(changed ? "Voto registrado." : "Proyecto cerrado o no encontrado.",
+                                changed ? NamedTextColor.GREEN : NamedTextColor.RED));
+                        openProjects(player);
+                    }));
+                    return;
+                }
+                if (args[1].equalsIgnoreCase("decide") && args.length == 4) {
+                    if (!sender.hasPermission("sourcecore.economy.treasury.admin")) {
+                        sender.sendMessage(Component.text("No tienes permiso.", NamedTextColor.RED));
+                        return;
+                    }
+                    long id;
+                    try { id = Long.parseLong(args[2]); }
+                    catch (NumberFormatException invalid) {
+                        sender.sendMessage(Component.text("ID de proyecto inválido.", NamedTextColor.RED));
+                        return;
+                    }
+                    boolean approve = args[3].equalsIgnoreCase("approve");
+                    if (!approve && !args[3].equalsIgnoreCase("reject")) {
+                        sender.sendMessage(Component.text("Decisión válida: approve o reject.", NamedTextColor.RED));
+                        return;
+                    }
+                    UUID actor = sender instanceof Player p ? p.getUniqueId() : null;
+                    service.decideProject(id, approve, actor, sender.getName()).whenComplete((changed, failure) -> plugin.runSync(() -> {
+                        if (failure != null) error(sender, failure);
+                        else sender.sendMessage(Component.text(changed ? "Decisión registrada." : "El proyecto ya está cerrado o no existe.",
+                                changed ? NamedTextColor.GREEN : NamedTextColor.RED));
+                    }));
+                    return;
+                }
+                sender.sendMessage(Component.text("Uso: /treasury project create <nombre> <moneda> <coste> <horas> <descripción...> | vote <id> <yes|no> | decide <id> <approve|reject>",
+                        NamedTextColor.YELLOW));
+                return;
+            }
             if (args[0].equalsIgnoreCase("rewards")) {
                 if (!sender.hasPermission("sourcecore.economy.treasury.admin")) {
                     sender.sendMessage(Component.text("No tienes permiso.", NamedTextColor.RED));
@@ -523,7 +621,7 @@ public final class TreasuryModule implements Module, Listener {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("balance", "deposit", "budgets", "budget", "payout", "collected", "subsidies", "subsidy", "rewards", "reward"));
+            if (args.length == 1) return filter(args[0], List.of("balance", "deposit", "budgets", "budget", "payout", "collected", "subsidies", "subsidy", "rewards", "reward", "projects", "project"));
             if (args.length == 2 && args[0].equalsIgnoreCase("collected")) {
                 return filter(args[1], plugin.api().economy().currencies().stream().map(info -> info.id()).toList());
             }
