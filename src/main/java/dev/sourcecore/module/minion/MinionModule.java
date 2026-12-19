@@ -61,7 +61,7 @@ public final class MinionModule extends AbstractModule {
             if (player == null) return;
             if (args.length == 0) { openMenu(player); return; }
             if (args[0].equalsIgnoreCase("help")) {
-                sender.sendMessage("§e/minion place <miner|farmer> §7- colocar un minion virtual");
+                sender.sendMessage("§e/minion place <miner|farmer|lumberjack|fisher> §7- colocar un minion virtual");
                 sender.sendMessage("§e/minion list §7- ver tus minions");
                 sender.sendMessage("§e/minion pause <id> §7- pausar producción");
                 sender.sendMessage("§e/minion resume <id> §7- reanudar producción");
@@ -283,6 +283,30 @@ public final class MinionModule extends AbstractModule {
                                     else plugin.messenger().sendRaw(viewer, "minions.farmer-created", dev.sourcecore.lang.Messenger.p("id", created.id()));
                                     refreshMenu(viewer, page);
                                 })); });
+                set(46, ItemBuilder.of(Material.OAK_LOG)
+                        .name(plugin.messenger().item(viewer, "minions.gui.create-lumberjack"))
+                        .lore(List.of(plugin.messenger().item(viewer, "minions.gui.lumberjack-description"))).build(),
+                        click -> { if (service == null) return; service.create(viewer, MinionService.Type.LUMBERJACK)
+                                .whenComplete((created, error) -> plugin.runSync(() -> {
+                                    audit(viewer, "create", "LUMBERJACK", error != null ? "FAILURE" : "SUCCESS",
+                                            error == null ? "minion=" + created.id() + ", source=gui" : "failureType=" + error.getClass().getSimpleName());
+                                    if (error != null) plugin.messenger().sendRaw(viewer, "minions.purchase-failed", dev.sourcecore.lang.Messenger.p("detail", message(error)));
+                                    else plugin.messenger().sendRaw(viewer, "minions.created", dev.sourcecore.lang.Messenger.p("type", "lumberjack"),
+                                            dev.sourcecore.lang.Messenger.p("id", created.id()));
+                                    refreshMenu(viewer, page);
+                                })); });
+                set(50, ItemBuilder.of(Material.FISHING_ROD)
+                        .name(plugin.messenger().item(viewer, "minions.gui.create-fisher"))
+                        .lore(List.of(plugin.messenger().item(viewer, "minions.gui.fisher-description"))).build(),
+                        click -> { if (service == null) return; service.create(viewer, MinionService.Type.FISHER)
+                                .whenComplete((created, error) -> plugin.runSync(() -> {
+                                    audit(viewer, "create", "FISHER", error != null ? "FAILURE" : "SUCCESS",
+                                            error == null ? "minion=" + created.id() + ", source=gui" : "failureType=" + error.getClass().getSimpleName());
+                                    if (error != null) plugin.messenger().sendRaw(viewer, "minions.purchase-failed", dev.sourcecore.lang.Messenger.p("detail", message(error)));
+                                    else plugin.messenger().sendRaw(viewer, "minions.created", dev.sourcecore.lang.Messenger.p("type", "fisher"),
+                                            dev.sourcecore.lang.Messenger.p("id", created.id()));
+                                    refreshMenu(viewer, page);
+                                })); });
                 int pages = Math.max(1, (minions.size() + slots.length - 1) / slots.length);
                 if (page > 0) {
                     set(45, ItemBuilder.of(Material.ARROW).name(plugin.messenger().item(viewer, "minions.gui.previous-page")).build(),
@@ -320,7 +344,7 @@ public final class MinionModule extends AbstractModule {
         protected List<String> complete(CommandSender sender, String[] args) {
             if (args.length == 1) return filter(args[0], List.of("place", "list", "pause", "resume", "collect", "refuel", "upgrade", "remove", "help"));
             if (args.length == 2 && args[0].equalsIgnoreCase("place")) {
-                return filter(args[1], List.of("miner", "farmer"));
+                return filter(args[1], List.of("miner", "farmer", "lumberjack", "fisher"));
             }
             return List.of();
         }
