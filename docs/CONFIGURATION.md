@@ -607,3 +607,10 @@ Cosmetic effect controls are also in `cosmetics.yml`:
 - `effects.arrow-trails.max-tracked-projectiles`: cap tracked arrows (1-4096).
 
 Particle and arrow-trail item values must be Bukkit particle enum names that do not require extra particle data. Invalid or unsupported values are ignored. The shared effect task runs on the server thread at a fixed interval; it does not create one task per player/projectile and never loads chunks.
+
+## Optional LuckPerms administration
+
+- Install LuckPerms to activate the SourceCore `/permissions` group/rank management command and searchable GUI.
+- SourceCore treats LuckPerms as an optional soft dependency. Without it, the rest of SourceCore continues normally and permission administration reports that the provider is unavailable.
+- Grant staff the `sourcecore.admin.permissions` permission (operator by default). The GUI supports group creation, permission-node add/remove/allow/deny; commands also support user group add/remove/list.
+- SourceCore does not store a second copy of LuckPerms groups or permissions. LuckPerms remains the source of truth.
