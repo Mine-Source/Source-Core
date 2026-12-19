@@ -71,8 +71,11 @@ public final class TreasuryService {
             if (target.isEmpty()) return CompletableFuture.failedFuture(new IllegalArgumentException("Player has not joined this server."));
             String targetAccount = EconomyAccounts.player(target.get().uuid());
             return plugin.database().transaction(connection -> {
-                Budget budget = null;
-                if (budgetId > 0) {
+                EconomyOperationResult result = ledger.transferInTransaction(connection,
+                        EconomyAccounts.treasury(), targetAccount, currency, amount, op,
+                        "treasury payout by " + actor + ": " + reason);
+                if (result == EconomyOperationResult.APPLIED && budgetId > 0) {
+                    Budget budget;
                     try (PreparedStatement query = connection.prepareStatement(
                             "SELECT id,name,currency,allocated,spent,created FROM sourcecore_economy_treasury_budgets WHERE id=?")) {
                         query.setLong(1, budgetId);
@@ -86,12 +89,7 @@ public final class TreasuryService {
                     if (budget.remaining().compareTo(normalized) < 0) {
                         throw new IllegalArgumentException("Treasury budget has insufficient remaining allocation.");
                     }
-                }
-                EconomyOperationResult result = ledger.transferInTransaction(connection,
-                        EconomyAccounts.treasury(), targetAccount, currency, amount, op,
-                        "treasury payout by " + actor + ": " + reason);
-                if (result == EconomyOperationResult.APPLIED && budget != null) {
-                    BigDecimal spent = budget.spent().add(normalize(currency, amount));
+                    BigDecimal spent = budget.spent().add(normalized);
                     try (PreparedStatement update = connection.prepareStatement(
                             "UPDATE sourcecore_economy_treasury_budgets SET spent=? WHERE id=?")) {
                         update.setString(1, spent.toPlainString());
