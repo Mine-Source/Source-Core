@@ -728,6 +728,11 @@ public final class ServerWarpsModule implements Module {
                         favorites.setString(1, key);
                         favorites.executeUpdate();
                     }
+                    try (PreparedStatement usage = connection.prepareStatement(
+                            "DELETE FROM sourcecore_warp_server_uses WHERE warp_name=?")) {
+                        usage.setString(1, key);
+                        usage.executeUpdate();
+                    }
                 }
                 return removed;
             }).whenComplete((deleted, failure) -> plugin.runSync(() -> {
