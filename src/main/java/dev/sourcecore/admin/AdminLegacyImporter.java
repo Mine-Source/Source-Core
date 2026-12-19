@@ -54,7 +54,9 @@ public final class AdminLegacyImporter {
 
         Snapshot snapshot;
         try (Connection legacy = openReadOnly(source)) {
+            legacy.setAutoCommit(false); // One stable read snapshot across all imported tables.
             snapshot = readSnapshot(source, legacy);
+            legacy.commit();
         }
         plugin.database().transaction(connection -> {
             try (PreparedStatement check = connection.prepareStatement(
@@ -93,7 +95,6 @@ public final class AdminLegacyImporter {
 
     private static Snapshot readSnapshot(Path source, Connection legacy) throws Exception {
         String sourceKey = source.toRealPath().toString();
-        String fingerprint = fingerprint(source);
         List<Punishment> punishments = new ArrayList<>();
         List<Note> notes = new ArrayList<>();
         List<Audit> audit = new ArrayList<>();
@@ -174,6 +175,7 @@ public final class AdminLegacyImporter {
                 }
             }
         }
+        String fingerprint = fingerprint(sourceKey, punishments, notes, audit);
         return new Snapshot(sourceKey, fingerprint, List.copyOf(punishments), List.copyOf(notes), List.copyOf(audit));
     }
 
@@ -289,19 +291,14 @@ public final class AdminLegacyImporter {
         }
     }
 
-    private static String fingerprint(Path source) throws Exception {
+    private static String fingerprint(String sourceKey, List<Punishment> punishments,
+                                      List<Note> notes, List<Audit> audit) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        updateFingerprint(digest, source);
-        Path wal = source.resolveSibling(source.getFileName() + "-wal");
-        if (Files.exists(wal, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(wal)) updateFingerprint(digest, wal);
+        digest.update(sourceKey.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        for (Punishment row : punishments) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        for (Note row : notes) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        for (Audit row : audit) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         return HexFormat.of().formatHex(digest.digest());
-    }
-
-    private static void updateFingerprint(MessageDigest digest, Path file) throws Exception {
-        digest.update(file.getFileName().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        digest.update(Long.toString(Files.size(file)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        digest.update(Long.toString(Files.getLastModifiedTime(file, LinkOption.NOFOLLOW_LINKS).toMillis())
-                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     private static UUID parseUuid(String raw) {
