@@ -133,6 +133,140 @@ public final class ItemCustodyService implements Listener {
         }
     }
 
+    /**
+     * Reserves up to twenty different item stacks for one domain operation while acquiring
+     * the owner's inventory lock only once. All per-stack sidecars are durable before any
+     * stack is removed, allowing exact recovery of partially completed batch reservations.
+     */
+    public List<ItemOperation> prepareRemovalBatch(Player player, List<ItemStack> requested, String source) {
+        if (!Bukkit.isPrimaryThread()) throw new IllegalStateException("Item reservations must start on the server thread.");
+        if (player == null || !player.isOnline() || requested == null || requested.isEmpty()
+                || requested.size() > 20 || source == null || source.isBlank() || source.length() > 128) {
+            throw new IllegalArgumentException("Invalid inventory item reservation batch.");
+        }
+        UUID owner = player.getUniqueId();
+        if (locked.contains(owner) || recovering.contains(owner))
+            throw new IllegalStateException("Inventory is busy with another durable item operation.");
+
+        List<ItemOperation> operations = new ArrayList<>();
+        List<File> journals = new ArrayList<>();
+        for (ItemStack requestedItem : requested) {
+            if (requestedItem == null || requestedItem.getType().isAir()
+                    || requestedItem.getAmount() <= 0 || requestedItem.getAmount() > 127) {
+                throw new IllegalArgumentException("Invalid item in inventory reservation batch.");
+            }
+            ItemStack canonical = requestedItem.clone();
+            int amount = canonical.getAmount();
+            canonical.setAmount(1);
+            int baseline = countSimilar(player, canonical);
+            if (baseline < amount) throw new IllegalArgumentException("Not enough matching items in the inventory.");
+            ItemOperation operation = new ItemOperation(UUID.randomUUID().toString(), owner,
+                    encode(canonical), amount, baseline, source);
+            File journal = journalFile(operation.operationId());
+            try {
+                writeJournal(journal, new Journal(operation, false));
+            } catch (IOException failure) {
+                for (File created : journals) deleteJournal(created);
+                throw new IllegalStateException("Could not persist inventory reservation batch.", failure);
+            }
+            operations.add(operation);
+            journals.add(journal);
+        }
+
+        locked.add(owner);
+        boolean baselineSaved = false;
+        try {
+            for (ItemOperation operation : operations) {
+                ItemStack template = decode(operation.itemData());
+                if (template == null) throw new IllegalStateException("Reserved item could not be decoded.");
+                tagSimilar(player, template, operation.operationId());
+            }
+            if (!savePlayer(player, "item reservation batch baseline"))
+                throw new IllegalStateException("Could not persist the tagged inventory baseline.");
+            baselineSaved = true;
+            for (int i = 0; i < operations.size(); i++)
+                writeJournal(journals.get(i), new Journal(operations.get(i), true));
+            for (ItemOperation operation : operations) {
+                int removed = removeTagged(player, operation.operationId(), operation.amount());
+                if (removed != operation.amount())
+                    throw new IllegalStateException("Could not remove the full reserved item stack.");
+            }
+            if (!savePlayer(player, "item reservation batch removal"))
+                throw new IllegalStateException("Could not persist the reserved inventory removal.");
+            return List.copyOf(operations);
+        } catch (RuntimeException | LinkageError failure) {
+            if (!baselineSaved) {
+                for (ItemOperation operation : operations) stripToken(player, operation.operationId());
+                if (savePlayer(player, "item reservation batch rollback")) {
+                    for (File journal : journals) deleteJournal(journal);
+                    locked.remove(owner);
+                } else {
+                    plugin.getLogger().severe("Item reservation batch rollback remains journaled for recovery: " + owner);
+                }
+            }
+            // Once the tagged baseline is durable, leave every journal and marker untouched.
+            // Join recovery will compare each token count with its saved baseline independently.
+            throw failure;
+        }
+    }
+
+    /** Commits and clears a complete inventory reservation batch. */
+    public CompletableFuture<Void> completeBatch(Player player, List<ItemOperation> operations) {
+        if (operations == null || operations.isEmpty()) return CompletableFuture.completedFuture(null);
+        List<ItemOperation> copy = List.copyOf(operations);
+        return onMain(() -> {
+            UUID owner = copy.get(0).owner();
+            if (player != null && player.isOnline()) {
+                for (ItemOperation operation : copy) {
+                    if (!owner.equals(operation.owner())) throw new IllegalArgumentException("Mixed owners in item-operation batch.");
+                    stripToken(player, operation.operationId());
+                }
+                if (!savePlayer(player, "committed item operation batch cleanup"))
+                    return CompletableFuture.failedFuture(new IllegalStateException(
+                            "Could not persist committed item operation cleanup; join recovery will retry."));
+                locked.remove(owner);
+            }
+            for (ItemOperation operation : copy) deleteJournal(journalFile(operation.operationId()));
+            return CompletableFuture.completedFuture(null);
+        });
+    }
+
+    /** Refunds an uncommitted batch into the shared mailbox in one durable transaction. */
+    public CompletableFuture<Void> refundBatch(List<ItemOperation> operations) {
+        if (operations == null || operations.isEmpty()) return CompletableFuture.completedFuture(null);
+        List<ItemOperation> copy = List.copyOf(operations);
+        UUID owner = copy.get(0).owner();
+        for (ItemOperation operation : copy) {
+            validateOperation(operation);
+            if (!owner.equals(operation.owner())) throw new IllegalArgumentException("Mixed owners in item-operation batch.");
+        }
+        return plugin.database().transaction(connection -> {
+            for (ItemOperation operation : copy) {
+                String current = state(connection, operation.operationId());
+                if ("COMMITTED".equals(current))
+                    throw new SQLException("A committed item operation cannot be refunded.");
+                if (!"REFUNDED".equals(current) && !"ABORTED".equals(current)) {
+                    MailboxService.addWithin(connection, operation.owner(), operation.itemData(),
+                            operation.amount(), operation.source() + "-refund",
+                            "item-operation-refund:" + operation.operationId());
+                    writeState(connection, operation, "REFUNDED");
+                }
+            }
+            return null;
+        }).thenCompose(ignored -> onMain(() -> {
+            Player player = Bukkit.getPlayer(owner);
+            if (player != null && player.isOnline()) {
+                for (ItemOperation operation : copy) stripToken(player, operation.operationId());
+                if (!savePlayer(player, "refunded item operation batch cleanup"))
+                    return CompletableFuture.failedFuture(new IllegalStateException(
+                            "Could not save refunded item operation batch cleanup."));
+                locked.remove(owner);
+            }
+            for (ItemOperation operation : copy) deleteJournal(journalFile(operation.operationId()));
+            return CompletableFuture.completedFuture(null);
+        }));
+    }
+
     /** Called inside the same java.sql.Connection transaction as the listing, trade or order mutation. */
     public void commitWithin(Connection connection, ItemOperation operation) throws SQLException {
         validateOperation(operation);
