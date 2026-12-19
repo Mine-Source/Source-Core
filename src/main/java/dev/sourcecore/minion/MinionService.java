@@ -656,8 +656,9 @@ public final class MinionService {
             List<String> invalid = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT operation_id,owner,currency,cost FROM sourcecore_minion_fuel_operations "
-                            + "WHERE state='PREPARED' ORDER BY created_at ASC LIMIT ?")) {
-                query.setInt(1, MAX_BATCH);
+                            + "WHERE state='PREPARED' AND updated_at<? ORDER BY created_at ASC LIMIT ?")) {
+                query.setLong(1, staleBefore);
+                query.setInt(2, MAX_BATCH);
                 try (ResultSet rows = query.executeQuery()) {
                     while (rows.next()) {
                         String operationId = rows.getString(1);
