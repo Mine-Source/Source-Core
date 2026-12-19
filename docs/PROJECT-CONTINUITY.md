@@ -1138,3 +1138,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Existing migration 14 treasury budget schema is reused; no legacy data tables are rewritten.
 - Pending Treasury parity: recurring subsidies, automated reward triggers, tax policy/wealth tax and community voting projects.
 - No build/tests/simulations/merge performed.
+
+## Latest checkpoint — 2026-12-19 — moderation GUI
+
+- Current head: ad9f2a0d13b8d1e17d2fe76c7bc8951b97162f73. PR #21 remains open, Draft and unmerged; GitHub currently reports it mergeable. Main is untouched.
+- Native PunishmentModule now includes /punish gui <player>, a searchable paginated read-only history view, localized title/help, and online-player tab completion. Its API exposes mute state and punishment history to other SourceCore modules/plugins.
+- Migration chain remains sequential through 58. Minion recovery backoff, portal fee validation and warp-route accounting, auction manual-review GUI command, and LuckPerms group GUI changes remain on this branch.
+- No build, test, simulation, soak or Paper/Spigot QA has been run. Defer all testing until programming freeze, per user direction.
