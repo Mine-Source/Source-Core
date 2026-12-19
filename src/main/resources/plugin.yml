@@ -40,6 +40,9 @@ permissions:
   sourcecore.admin.freeze.bypass:
     description: Omitir las restricciones de inmovilización
     default: op
+  sourcecore.admin.punishments:
+    description: Aplicar, consultar y revocar sanciones de moderación
+    default: op
   sourcecore.maintenance:
     description: Activar y gestionar el modo mantenimiento
     default: op
