@@ -130,7 +130,7 @@ The integration branch now contains the first runtime primitives needed to migra
 
 The unified migration is underway but is not feature-complete. The active PR #21 now contains runtime modules from all six target domains: SourceEconomy, SourceWarp, SourceAdmin, SourceChat, SourceCosmetics and SourceGames. SourceGames has a dedicated runtime adapter with arenas, game sessions, menus/listeners, legacy statistics import and rewards routed through the shared economy API. Cosmetics supports all twelve named legacy particle animation patterns and animated arrow trails. Admin includes an optional read-only CoreProtect v13+ history adapter. Economy includes shared-ledger circulation snapshots and alerts. Existing legacy repositories and databases are preserved; no legacy source project or user data is deleted as part of this work.
 
-Full feature parity is still pending. Economy still needs durable auction listing creation/buy-now/cancel/expiry settlement, player trade sessions, Bazaar matching, company lifecycle/payroll/products/dividends, stock exchange orders/history, configurable sinks and showcase entities. Admin still needs provider-neutral LiteBans/AdvancedBan/LibertyBans adapters. Chat still needs Discord/chatbot/chat-game surfaces and remaining moderation/profile parity. Cosmetics still needs wardrobe presets/loadouts, limited-circulation serials and the full catalog editor. Warp still needs a final comparison of advanced player-warp and portal action parity. Legacy metadata that cannot yet be executed safely remains preserved rather than silently discarded.
+Full feature parity is still pending. Economy still needs durable auction listing creation/buy-now/cancel/expiry settlement, player trade sessions, Bazaar matching, company lifecycle/payroll/products/dividends, stock exchange orders/history and showcase entities. Admin still needs provider-neutral LiteBans/AdvancedBan/LibertyBans adapters. Chat still needs Discord/chatbot/chat-game surfaces and remaining moderation/profile parity. Cosmetics still needs wardrobe presets/loadouts, limited-circulation serials and the full catalog editor. Warp still needs a final comparison of advanced player-warp and portal action parity. Legacy metadata that cannot yet be executed safely remains preserved rather than silently discarded.
 
 
 
@@ -239,3 +239,9 @@ When CoreProtect v13+ is installed, SourceCore can query read-only block/entity/
 ## SourceChat announcement groups
 
 The announcements module reads independent YAML groups from the SourceCore data folder and supports bounded sequential or weighted-random delivery through chat, title, actionbar, sound and bossbar. Group/message filters include online-player counts, permissions, worlds and exclusions. Player notification preferences are respected. Legacy SourceChat announcement files are copied once without modifying the originals or overwriting existing SourceCore files. Arbitrary console commands from legacy announcement entries are preserved as data but never executed by this module.
+
+
+
+## Optional economy money sinks
+
+The economy-sinks module supports prorated upkeep for player shops and player-owned companies plus optional offline inactivity decay. It is enabled as a module but its sink policy is inert by default: economy.yml sets sinks.enabled=false and every fee/decay value to zero. When explicitly configured, charges use the shared idempotent ledger; shop upkeep failure closes the shop, online players are excluded from inactivity decay, and work is bounded per pass. The default destination is the Treasury; system burn requires explicit BURN configuration. /sinks reload only reloads settings and never triggers an immediate charge.
