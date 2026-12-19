@@ -111,6 +111,13 @@ public final class AdminLegacyImporter {
                 }
             }
 
+            if (snapshot.punishments().isEmpty() && snapshot.notes().isEmpty() && snapshot.audit().isEmpty()
+                    && snapshot.reports().isEmpty() && snapshot.reportComments().isEmpty()
+                    && snapshot.tickets().isEmpty() && snapshot.ticketMessages().isEmpty()
+                    && snapshot.suggestions().isEmpty() && snapshot.suggestionVotes().isEmpty()
+                    && snapshot.suggestionComments().isEmpty()) {
+                return null; // Do not freeze an empty legacy database; a later first-time install may add data.
+            }
             int punishmentCount = importPunishments(connection, snapshot.punishments());
             int noteCount = importNotes(connection, snapshot.notes());
             int auditCount = importAudit(connection, snapshot.audit());
