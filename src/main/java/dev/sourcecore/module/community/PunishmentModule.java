@@ -48,6 +48,9 @@ public final class PunishmentModule implements Module, Listener {
     public record PunishmentEntry(String id, UUID target, String targetName, String type, String reason,
                                   long createdAt, Long expiresAt, boolean active) { }
 
+    private record HistoryRow(String id, String type, String reason, long createdAt, Long expiresAt,
+                               boolean active, String actorName, Long revokedAt, String revokedBy, String revokeReason) { }
+
     private final SourceCorePlugin plugin;
     private final ConcurrentHashMap<UUID, Punishment> activeMutes = new ConcurrentHashMap<>();
     private final Set<UUID> loadingPlayers = ConcurrentHashMap.newKeySet();
@@ -453,18 +456,21 @@ public final class PunishmentModule implements Module, Listener {
         private void history(CommandSender sender, String[] args) {
             if (args.length != 2) { usage(sender); return; }
             resolveTarget(args[1]).thenCompose(target -> plugin.database().supply(connection -> {
-                List<Punishment> history = new ArrayList<>();
+                List<HistoryRow> history = new ArrayList<>();
                 try (PreparedStatement query = connection.prepareStatement(
-                        "SELECT id,target_uuid,target_name,type,reason,created_at,expires_at,active "
+                        "SELECT id,type,reason,created_at,expires_at,active,actor_name,revoked_at,revoked_by_name,revoke_reason "
                                 + "FROM sourcecore_punishments WHERE target_uuid=? ORDER BY created_at DESC LIMIT ?")) {
                     query.setString(1, target.uuid().toString());
                     query.setInt(2, HISTORY_LIMIT);
                     try (ResultSet rows = query.executeQuery()) {
                         while (rows.next()) {
-                            long rawExpiry = rows.getLong(7);
+                            long rawExpiry = rows.getLong(5);
                             Long expiry = rows.wasNull() ? null : rawExpiry;
-                            history.add(new Punishment(rows.getString(1), target.uuid(), rows.getString(3),
-                                    rows.getString(4), rows.getString(5), rows.getLong(6), expiry, rows.getInt(8) == 1));
+                            long rawRevoked = rows.getLong(8);
+                            Long revoked = rows.wasNull() ? null : rawRevoked;
+                            history.add(new HistoryRow(rows.getString(1), rows.getString(2), rows.getString(3),
+                                    rows.getLong(4), expiry, rows.getInt(6) == 1, rows.getString(7),
+                                    revoked, rows.getString(9), rows.getString(10)));
                         }
                     }
                 }
@@ -476,14 +482,17 @@ public final class PunishmentModule implements Module, Listener {
                 }
                 PlayerData target = (PlayerData) result[0];
                 @SuppressWarnings("unchecked")
-                List<Punishment> history = (List<Punishment>) result[1];
+                List<HistoryRow> history = (List<HistoryRow>) result[1];
                 sender.sendMessage(Component.text("Historial de sanciones de " + target.name() + ":", NamedTextColor.GOLD));
                 if (history.isEmpty()) sender.sendMessage(Component.text("Sin sanciones registradas.", NamedTextColor.GRAY));
-                for (Punishment entry : history) {
+                for (HistoryRow entry : history) {
                     String expiry = entry.expiresAt() == null ? "permanente"
                             : java.time.Instant.ofEpochMilli(entry.expiresAt()).toString();
-                    sender.sendMessage(Component.text(entry.id() + " | " + entry.type() + " | "
-                            + (entry.active() ? "ACTIVA" : "cerrada") + " | " + expiry + " | " + entry.reason(),
+                    String status = entry.active() ? "ACTIVA" : "cerrada";
+                    String revoked = entry.revokedAt() == null ? ""
+                            : " | revocada por " + entry.revokedBy() + " (" + entry.revokeReason() + ")";
+                    sender.sendMessage(Component.text(entry.id() + " | " + entry.type() + " | " + status
+                            + " | " + expiry + " | por " + entry.actorName() + " | " + entry.reason() + revoked,
                             NamedTextColor.YELLOW));
                 }
             }));
