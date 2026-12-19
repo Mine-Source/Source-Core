@@ -210,6 +210,7 @@ public final class StaffModeModule implements Module, Listener {
 
     private void applyStaffMode(Player player, Session session, boolean persistActiveState) {
         if (!active || !player.isOnline()) return;
+        player.closeInventory();
         PlayerInventory inventory = player.getInventory();
         inventory.clear();
         inventory.setArmorContents(new ItemStack[4]);
@@ -248,7 +249,11 @@ public final class StaffModeModule implements Module, Listener {
 
     private void enableStaffMode(Player player) {
         UUID id = player.getUniqueId();
-        if (!active || activeStaff.contains(id) || loading.contains(id)) return;
+        if (!active || activeStaff.contains(id)) return;
+        if (loading.contains(id)) {
+            player.sendMessage(Component.text("Tu sesión staff se está verificando; espera un momento.", NamedTextColor.YELLOW));
+            return;
+        }
         final byte[] snapshot;
         try { snapshot = capture(player); }
         catch (RuntimeException | IOException failure) {
@@ -580,10 +585,10 @@ public final class StaffModeModule implements Module, Listener {
         @Override protected Component title(Player viewer) { return Component.text("Staff - Teletransporte", NamedTextColor.DARK_AQUA); }
         @Override protected ItemStack icon(Player viewer, Player target) {
             return ItemBuilder.of(Material.PLAYER_HEAD).name(Component.text(target.getName(), NamedTextColor.AQUA))
-                    .lore(List.of(Component.text("Mundo: " + target.getWorld().getName(), NamedTextColor.GRAY),
+                    .lore(List.of(Component.text("Mundo: " + (target.isOnline() ? target.getWorld().getName() : "offline"), NamedTextColor.GRAY),
                             Component.text("Clic para teletransportarte", NamedTextColor.YELLOW))).build();
         }
-        @Override protected String searchText(Player target) { return target.getName() + " " + target.getWorld().getName(); }
+        @Override protected String searchText(Player target) { return target.getName(); }
         @Override protected void onSelect(Player viewer, Player target, MenuItem.MenuClick click) {
             if (!target.isOnline() || !viewer.isOnline()) return;
             viewer.teleport(target.getLocation(), PlayerTeleportEvent.TeleportCause.PLUGIN);
