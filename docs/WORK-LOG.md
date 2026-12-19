@@ -1215,3 +1215,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Import rejects symlinks, oversized/invalid YAML, oversized collections and ambiguous/name-derived identity modes. The original data.yml is never changed.
 - The importer is queued before SocialChat commands register, so subsequent ignore-list database operations follow it on the serialized SQLite executor. Re-import is idempotent; source changes after import require manual reconciliation rather than restoring stale state.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — SourceChat text-mail migration
+
+- Extended the UUID-only legacy chat importer to migrate text-only messages from Source-Chat/mail.yml into sourcecore_chat_mail, preserving sender/recipient identity, message timestamps, read state and sender-deleted state.
+- Messages with item attachments or incomplete attachment transactions are deliberately skipped and reported; the original mail.yml is never changed, so attachments remain recoverable from the legacy plugin.
+- Import uses a separate SHA-256 marker in sourcecore_chat_imports, strict file/row bounds and the same name-identity refusal as profile ignore migration.
+- No builds/tests/simulations run.
