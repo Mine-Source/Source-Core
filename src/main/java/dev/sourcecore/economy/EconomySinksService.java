@@ -97,57 +97,77 @@ public final class EconomySinksService {
                     return rows;
                 });
 
-        return shops.thenCombine(companies, Pair::new).thenCombine(inactive,
-                (pair, inactiveRows) -> process(pair.shops(), pair.companies(), inactiveRows, online,
+        return shops.thenCombine(companies, Pair::new)
+                .thenCombine(inactive, (pair, inactiveRows) -> new CycleData(pair.shops(), pair.companies(), inactiveRows))
+                .thenCompose(data -> process(data.shops(), data.companies(), data.inactive(), online,
                         interval, bucket, fraction, shopPerDay, companyPerDay, inactivityPercent,
                         exemptBelow, burn));
     }
 
     private record Pair(List<Shop> shops, List<Company> companies) { }
+    private record CycleData(List<Shop> shops, List<Company> companies, List<Inactive> inactive) { }
 
-    private Result process(List<Shop> shops, List<Company> companies, List<Inactive> inactive,
-                           Set<String> online, int interval, long bucket, BigDecimal fraction,
-                           BigDecimal shopPerDay, BigDecimal companyPerDay, BigDecimal inactivityPercent,
-                           BigDecimal exemptBelow, boolean burn) {
+    private CompletableFuture<Result> process(List<Shop> shops, List<Company> companies, List<Inactive> inactive,
+                                               Set<String> online, int interval, long bucket, BigDecimal fraction,
+                                               BigDecimal shopPerDay, BigDecimal companyPerDay,
+                                               BigDecimal inactivityPercent, BigDecimal exemptBelow, boolean burn) {
         CompletableFuture<int[]> chain = CompletableFuture.completedFuture(new int[5]);
         for (Shop shop : shops) {
-            BigDecimal fee = scaled(shopPerDay.multiply(fraction), shop.currency());
+            BigDecimal fee = scaledAmount(shopPerDay.multiply(fraction), shop.currency());
             if (fee.signum() <= 0) continue;
-            chain = chain.thenCompose(counts -> charge(EconomyAccounts.player(parseUuid(shop.owner())),
-                    shop.currency(), fee, operation("shop", String.valueOf(shop.id()), shop.currency(), interval, bucket),
-                    "shop-upkeep:" + shop.name(), burn).handle((result, failure) -> {
-                if (failure != null) {
-                    counts[4]++;
-                    plugin.getLogger().warning("Shop upkeep failed for " + shop.id() + ": " + failure.getMessage());
-                } else if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) {
-                    counts[1]++;
-                    closeShop(shop.id());
-                } else if (result == EconomyOperationResult.APPLIED || result == EconomyOperationResult.ALREADY_APPLIED) {
-                    counts[0]++;
-                }
-                return counts;
-            }));
+            chain = chain.thenCompose(counts -> {
+                UUID ownerId = parseUuid(shop.owner());
+                if (ownerId == null) { counts[4]++; return CompletableFuture.completedFuture(counts); }
+                return charge(EconomyAccounts.player(ownerId), shop.currency(), fee,
+                        operation("shop", String.valueOf(shop.id()), shop.currency(), interval, bucket),
+                        "shop-upkeep:" + shop.name(), burn).handle((result, failure) ->
+                        new Object[]{result, failure}).thenCompose(outcome -> {
+                    EconomyOperationResult result = (EconomyOperationResult) outcome[0];
+                    Throwable failure = (Throwable) outcome[1];
+                    if (failure != null) {
+                        counts[4]++;
+                        plugin.getLogger().warning("Shop upkeep failed for " + shop.id() + ": " + failure.getMessage());
+                        return CompletableFuture.completedFuture(counts);
+                    }
+                    if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                        return closeShop(shop.id()).handle((ignored, closeFailure) -> {
+                            if (closeFailure == null) counts[1]++;
+                            else {
+                                counts[4]++;
+                                plugin.getLogger().warning("Could not close shop after failed upkeep " + shop.id()
+                                        + ": " + closeFailure.getMessage());
+                            }
+                            return counts;
+                        });
+                    }
+                    if (result == EconomyOperationResult.APPLIED || result == EconomyOperationResult.ALREADY_APPLIED) counts[0]++;
+                    return CompletableFuture.completedFuture(counts);
+                });
+            });
         }
         for (Company company : companies) {
-            BigDecimal fee = scaled(companyPerDay.multiply(fraction), company.currency());
+            BigDecimal fee = scaledAmount(companyPerDay.multiply(fraction), company.currency());
             if (fee.signum() <= 0) continue;
-            chain = chain.thenCompose(counts -> charge(EconomyAccounts.company(company.id()),
-                    company.currency(), fee, operation("company", company.id(), company.currency(), interval, bucket),
-                    "company-upkeep:" + company.name(), burn).handle((result, failure) -> {
-                if (failure != null) {
-                    counts[4]++;
-                    plugin.getLogger().warning("Company upkeep failed for " + company.id() + ": " + failure.getMessage());
-                } else if (result == EconomyOperationResult.APPLIED || result == EconomyOperationResult.ALREADY_APPLIED) {
-                    counts[2]++;
-                }
-                return counts;
-            }));
+            chain = chain.thenCompose(counts -> {
+                if (company.id() == null || company.id().isBlank()) { counts[4]++; return CompletableFuture.completedFuture(counts); }
+                return charge(EconomyAccounts.company(company.id()), company.currency(), fee,
+                        operation("company", company.id(), company.currency(), interval, bucket),
+                        "company-upkeep:" + company.name(), burn).handle((result, failure) -> {
+                    if (failure != null) {
+                        counts[4]++;
+                        plugin.getLogger().warning("Company upkeep failed for " + company.id() + ": " + failure.getMessage());
+                    } else if (result == EconomyOperationResult.APPLIED || result == EconomyOperationResult.ALREADY_APPLIED) {
+                        counts[2]++;
+                    }
+                    return counts;
+                });
+            });
         }
         for (Inactive account : inactive) {
             if (online.contains(account.owner().toString().toLowerCase())) continue;
             BigDecimal taxable = account.balance().subtract(exemptBelow);
             if (taxable.signum() <= 0) continue;
-            BigDecimal fee = scaled(taxable.multiply(inactivityPercent)
+            BigDecimal fee = scaledAmount(taxable.multiply(inactivityPercent)
                     .divide(BigDecimal.valueOf(100), 12, RoundingMode.DOWN).multiply(fraction), account.currency());
             if (fee.signum() <= 0) continue;
             chain = chain.thenCompose(counts -> charge(EconomyAccounts.player(account.owner()),
@@ -162,9 +182,9 @@ public final class EconomySinksService {
                 return counts;
             }));
         }
-        return chain.thenApply(counts -> new Result(counts[0], counts[1], counts[2], counts[3],
-                Math.max(0, inactive.size() - (int) inactive.stream().filter(row -> !online.contains(row.owner().toString().toLowerCase())).count()),
-                counts[4])).join();
+        int skipped = (int) inactive.stream()
+                .filter(row -> online.contains(row.owner().toString().toLowerCase())).count();
+        return chain.thenApply(counts -> new Result(counts[0], counts[1], counts[2], counts[3], skipped, counts[4]));
     }
 
     private CompletableFuture<EconomyOperationResult> charge(String owner, String currency, BigDecimal amount,
@@ -172,32 +192,29 @@ public final class EconomySinksService {
         if (owner == null || currency == null || amount.signum() <= 0) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid economy sink charge."));
         }
-        if (burn) return plugin.api().economy().withdraw(owner, currency, amount, operationId, reason);
-        return plugin.api().economy().transfer(owner, EconomyAccounts.treasury(), currency, amount, operationId, reason);
+        try {
+            if (burn) return plugin.api().economy().withdraw(owner, currency, amount, operationId, reason);
+            return plugin.api().economy().transfer(owner, EconomyAccounts.treasury(), currency, amount, operationId, reason);
+        } catch (RuntimeException failure) {
+            return CompletableFuture.failedFuture(failure);
+        }
     }
 
-    private void closeShop(long id) {
-        plugin.database().transaction(connection -> {
+    private CompletableFuture<Void> closeShop(long id) {
+        return plugin.database().transaction(connection -> {
             try (PreparedStatement update = connection.prepareStatement(
                     "UPDATE sourcecore_economy_pshops SET open=0 WHERE id=? AND open=1")) {
                 update.setLong(1, id);
                 update.executeUpdate();
             }
             return null;
-        }).exceptionally(failure -> {
-            plugin.getLogger().warning("Could not close shop after failed upkeep " + id + ": " + failure.getMessage());
-            return null;
         });
     }
 
-    private String scaled(BigDecimal amount, String currencyId) {
+    private BigDecimal scaledAmount(BigDecimal amount, String currencyId) {
         CurrencyInfo currency = plugin.api().economy().currency(currencyId).orElse(null);
-        if (currency == null) return "0";
-        return amount.max(BigDecimal.ZERO).setScale(currency.decimals(), RoundingMode.DOWN).toPlainString();
-    }
-
-    private BigDecimal scaled(BigDecimal amount, String currencyId) {
-        return new BigDecimal(scaled(amount, currencyId));
+        if (currency == null) return BigDecimal.ZERO;
+        return amount.max(BigDecimal.ZERO).setScale(currency.decimals(), RoundingMode.DOWN);
     }
 
     private static UUID parseUuid(String raw) {
