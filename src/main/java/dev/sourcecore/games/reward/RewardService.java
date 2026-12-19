@@ -106,10 +106,10 @@ public final class RewardService {
     private void deliver(String matchId, String gameId, UUID id, String name,
                          List<Map<?, ?>> items, List<Map<?, ?>> commands) {
         Player player = Bukkit.getPlayer(id);
-        boolean sharedMailbox = false;
         var delivery = plugin.core().api().itemDelivery();
+        boolean queuedItems = false;
         if (delivery != null && delivery.isAvailable() && !items.isEmpty()) {
-            sharedMailbox = true;
+            queuedItems = true;
             for (int index = 0; index < items.size(); index++) {
                 ItemStack stack = toStack(items.get(index));
                 if (stack == null) continue;
@@ -120,19 +120,174 @@ public final class RewardService {
                 delivery.enqueue(id, template, amount, "SourceGames:" + gameId, operationId)
                         .whenComplete((ignored, failure) -> {
                             if (failure != null) plugin.getLogger().log(Level.SEVERE,
-                                    "SourceGames item reward remains pending in the shared mailbox for " + id
+                                    "SourceGames item reward remains in the shared mailbox for " + id
                                             + " (operation " + operationId + ").", failure);
                         });
             }
         }
-        if (!commands.isEmpty()) {
-            if (player == null) storePending(id, List.of(), commands);
-            else runCommands(player, name, commands);
-        }
-        if (!sharedMailbox && !items.isEmpty()) {
+        if (!items.isEmpty() && !queuedItems) {
             if (player == null) storePending(id, items, List.of());
             else giveItems(player, items);
         }
+        queueCommands(matchId, gameId, id, name, commands);
+    }
+
+    private void queueCommands(String matchId, String gameId, UUID owner, String playerName,
+                               List<Map<?, ?>> commands) {
+        if (commands == null || commands.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        List<PendingCommand> accepted = new ArrayList<>();
+        for (int index = 0; index < commands.size() && index < 100; index++) {
+            Map<?, ?> entry = commands.get(index);
+            if (entry == null) continue;
+            Object raw = entry.get("run");
+            if (raw == null) continue;
+            String command = String.valueOf(raw).trim();
+            if (command.startsWith("/")) command = command.substring(1);
+            if (command.isBlank() || command.length() > 256
+                    || command.chars().anyMatch(Character::isISOControl)
+                    || command.indexOf(';') >= 0) {
+                plugin.getLogger().warning("Skipped invalid SourceGames reward command for " + owner + ".");
+                continue;
+            }
+            String mode = entry.get("as") == null ? "player"
+                    : String.valueOf(entry.get("as")).toLowerCase(Locale.ROOT);
+            if (!"player".equals(mode) && !"console".equals(mode)) {
+                plugin.getLogger().warning("Skipped SourceGames reward with unsupported execution mode: " + mode);
+                continue;
+            }
+            String operationId = "games:" + matchId + ":" + owner + ":command:" + index;
+            accepted.add(new PendingCommand(operationId, owner, playerName, gameId, command, mode, now));
+        }
+        if (accepted.isEmpty()) return;
+        plugin.core().database().transaction(connection -> {
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT OR IGNORE INTO sourcecore_games_pending_commands"
+                            + "(operation_id,owner_uuid,player_name,game_id,command,execution_mode,state,created_at,updated_at) "
+                            + "VALUES(?,?,?,?,?,?,'PENDING',?,?)")) {
+                for (PendingCommand command : accepted) {
+                    insert.setString(1, command.operationId());
+                    insert.setString(2, command.owner().toString());
+                    insert.setString(3, command.playerName());
+                    insert.setString(4, command.gameId());
+                    insert.setString(5, command.command());
+                    insert.setString(6, command.executionMode());
+                    insert.setLong(7, command.createdAt());
+                    insert.setLong(8, command.createdAt());
+                    insert.addBatch();
+                }
+                insert.executeBatch();
+            }
+            return null;
+        }).whenComplete((ignored, failure) -> {
+            if (failure != null) {
+                plugin.getLogger().log(Level.SEVERE,
+                        "SourceGames reward commands could not be journaled for " + owner + ".", failure);
+                return;
+            }
+            plugin.core().runSync(() -> {
+                Player online = Bukkit.getPlayer(owner);
+                if (online != null) deliverPendingCommands(online);
+            });
+        });
+    }
+
+    private record PendingCommand(String operationId, UUID owner, String playerName,
+                                  String gameId, String command, String executionMode, long createdAt) { }
+
+    /** Claims each command before dispatch. A crash after CLAIMED is never replayed automatically. */
+    private void deliverPendingCommands(Player player) {
+        if (player == null || !player.isOnline() || !Bukkit.isPrimaryThread()) return;
+        UUID owner = player.getUniqueId();
+        plugin.core().database().supply(connection -> {
+            List<PendingCommand> rows = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT operation_id,owner_uuid,player_name,game_id,command,execution_mode,created_at "
+                            + "FROM sourcecore_games_pending_commands WHERE owner_uuid=? AND state='PENDING' "
+                            + "ORDER BY created_at,operation_id LIMIT 100")) {
+                query.setString(1, owner.toString());
+                try (ResultSet result = query.executeQuery()) {
+                    while (result.next()) rows.add(new PendingCommand(
+                            result.getString(1), UUID.fromString(result.getString(2)), result.getString(3),
+                            result.getString(4), result.getString(5), result.getString(6), result.getLong(7)));
+                }
+            }
+            return rows;
+        }).whenComplete((rows, failure) -> plugin.core().runSync(() -> {
+            if (failure != null || rows == null || !player.isOnline()) {
+                if (failure != null) plugin.getLogger().log(Level.SEVERE,
+                        "Could not read pending SourceGames reward commands for " + owner + ".", failure);
+                return;
+            }
+            executePendingCommands(player, rows, 0);
+        }));
+    }
+
+    private void executePendingCommands(Player player, List<PendingCommand> rows, int index) {
+        if (!player.isOnline() || index >= rows.size()) return;
+        PendingCommand command = rows.get(index);
+        if (!"console".equals(command.executionMode()) && !"player".equals(command.executionMode())) {
+            updatePendingCommand(command.operationId(), "FAILED", "unsupported execution mode")
+                    .whenComplete((ignored, failure) -> plugin.core().runSync(
+                            () -> executePendingCommands(player, rows, index + 1)));
+            return;
+        }
+        plugin.core().database().transaction(connection -> {
+            try (PreparedStatement claim = connection.prepareStatement(
+                    "UPDATE sourcecore_games_pending_commands SET state='CLAIMED',updated_at=? "
+                            + "WHERE operation_id=? AND state='PENDING'")) {
+                claim.setLong(1, System.currentTimeMillis());
+                claim.setString(2, command.operationId());
+                return claim.executeUpdate() == 1;
+            }
+        }).whenComplete((claimed, failure) -> plugin.core().runSync(() -> {
+            if (failure != null) {
+                plugin.getLogger().log(Level.SEVERE, "Could not claim SourceGames reward command "
+                        + command.operationId() + ".", failure);
+                return;
+            }
+            if (!Boolean.TRUE.equals(claimed)) {
+                executePendingCommands(player, rows, index + 1);
+                return;
+            }
+            String expanded = command.command().replace("{player}", command.playerName())
+                    .replace("{game}", command.gameId());
+            boolean success = false;
+            try {
+                if ("console".equals(command.executionMode())) {
+                    success = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), expanded);
+                } else if (player.isOnline()) {
+                    success = player.performCommand(expanded);
+                }
+            } catch (RuntimeException commandFailure) {
+                plugin.getLogger().log(Level.WARNING,
+                        "SourceGames reward command failed after it was claimed: " + command.operationId(),
+                        commandFailure);
+            }
+            updatePendingCommand(command.operationId(), success ? "COMPLETED" : "FAILED",
+                    success ? null : "command dispatch did not complete")
+                    .whenComplete((ignored, updateFailure) -> plugin.core().runSync(() -> {
+                        if (updateFailure != null) plugin.getLogger().log(Level.SEVERE,
+                                "SourceGames command outcome remains CLAIMED for manual review: "
+                                        + command.operationId(), updateFailure);
+                        executePendingCommands(player, rows, index + 1);
+                    }));
+        }));
+    }
+
+    private CompletableFuture<Void> updatePendingCommand(String operationId, String state, String error) {
+        return plugin.core().database().transaction(connection -> {
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_games_pending_commands SET state=?,updated_at=?,last_error=? "
+                            + "WHERE operation_id=? AND state='CLAIMED'")) {
+                update.setString(1, state);
+                update.setLong(2, System.currentTimeMillis());
+                update.setString(3, error);
+                update.setString(4, operationId);
+                update.executeUpdate();
+            }
+            return null;
+        });
     }
 
     private void giveItems(Player p, List<Map<?, ?>> items) {
