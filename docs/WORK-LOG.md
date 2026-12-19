@@ -1222,3 +1222,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Messages with item attachments or incomplete attachment transactions are deliberately skipped and reported; the original mail.yml is never changed, so attachments remain recoverable from the legacy plugin.
 - Import uses a separate SHA-256 marker in sourcecore_chat_imports, strict file/row bounds and the same name-identity refusal as profile ignore migration.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — SourceAdmin moderation history migration
+
+- Migration 69 adds the SourceAdmin import marker and preserves legacy note edit metadata.
+- Added a read-only importer for SourceAdmin/sourceadmin.db. It imports native punishments, player notes and audit history into SourceCore's namespaced tables.
+- Source SQLite is opened read-only with query_only enabled; the importer uses one consistent read snapshot, bounded row counts, UUID validation, stable prefixed IDs and a logical SHA-256 fingerprint.
+- All imported rows and the marker commit in one SourceCore transaction. If the source changes after import, automatic replay is refused for manual reconciliation. The legacy database and its WAL are never modified.
+- Reports, HelpOP tickets/comments and suggestions/votes remain to be migrated in a later pass.
+- No builds/tests/simulations run.
