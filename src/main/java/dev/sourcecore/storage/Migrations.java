@@ -555,7 +555,10 @@ public final class Migrations {
                             + "ON sourcecore_warp_payment_operations(target_type,warp_name,state)")),
             new Migration(53, List.of(
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_warp_player_favorites_warp "
-                            + "ON sourcecore_warp_player_favorites(warp_id,player_uuid)"))
+                            + "ON sourcecore_warp_player_favorites(warp_id,player_uuid)")),
+            new Migration(54, List.of(
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_warp_server_favorites_warp "
+                            + "ON sourcecore_warp_server_favorites(warp_name,player_uuid)"))
     );
 
     private Migrations() {
