@@ -1128,3 +1128,13 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Minion recovery queries now select stale journals only; failures update retry timestamps/error text so one broken collection, fuel, upgrade, purchase or delivery row cannot starve the rest of the queue.
 - LuckPerms group GUI now supports create group, global permanent permission-node editing, and assigning/removing groups from online players. Removing a group membership removes all matching inheritance nodes; contextual/temporary permission nodes are preserved by the permission-node editor.
 - No build/test/simulation/soak/Paper-Spigot QA has run. Continue implementation and defer QA until programming freeze. No merge without explicit approval.
+
+## Resume checkpoint — 2026-12-19 — Treasury module
+
+- Added TreasuryService and TreasuryModule, registered and enabled by default with Economy dependency.
+- Treasury overview shows all currencies. Players can deposit via GUI or /treasury deposit <currency> <amount> [operationId].
+- Admin can create/list budgets, issue payouts and inspect 24h direct treasury collections. Payout syntax supports an optional budget ID and trailing id:<operationId> for safe retries.
+- EconomyLedger now exposes a package-private transferInTransaction hook so treasury ledger movement and budget spent update are atomic in one SQLite transaction.
+- Existing migration 14 treasury budget schema is reused; no legacy data tables are rewritten.
+- Pending Treasury parity: recurring subsidies, automated reward triggers, tax policy/wealth tax and community voting projects.
+- No build/tests/simulations/merge performed.
