@@ -10,6 +10,7 @@ import dev.sourcecore.gui.PagedMenu;
 import dev.sourcecore.economy.AuctionService;
 import dev.sourcecore.economy.AuctionBidCoordinator;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.Material;
@@ -180,7 +181,7 @@ public final class AuctionModule implements Module {
             }
             if (args[0].equalsIgnoreCase("review") && args.length == 1) {
                 if (!sender.hasPermission("sourcecore.economy.auction.admin")) {
-                    sender.sendMessage(Component.text("No tienes permiso para revisar operaciones de subasta.", org.bukkit.ChatColor.RED));
+                    sender.sendMessage(Component.text("No tienes permiso para revisar operaciones de subasta.", NamedTextColor.RED));
                     return;
                 }
                 bids.manualReview(50).whenComplete((operations, failure) -> plugin.runSync(() -> {
