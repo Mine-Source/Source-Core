@@ -149,8 +149,10 @@ public final class EconomySinksService {
             BigDecimal fee = scaledAmount(companyPerDay.multiply(fraction), company.currency());
             if (fee.signum() <= 0) continue;
             chain = chain.thenCompose(counts -> {
-                if (company.id() == null || company.id().isBlank()) { counts[4]++; return CompletableFuture.completedFuture(counts); }
-                return charge(EconomyAccounts.company(company.id()), company.currency(), fee,
+                String companyAccount;
+                try { companyAccount = EconomyAccounts.company(company.id()); }
+                catch (RuntimeException invalid) { counts[4]++; return CompletableFuture.completedFuture(counts); }
+                return charge(companyAccount, company.currency(), fee,
                         operation("company", company.id(), company.currency(), interval, bucket),
                         "company-upkeep:" + company.name(), burn).handle((result, failure) -> {
                     if (failure != null) {
