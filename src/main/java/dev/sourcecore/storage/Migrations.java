@@ -635,7 +635,15 @@ public final class Migrations {
                             + "cost TEXT NOT NULL,cost_currency TEXT NOT NULL,reward TEXT NOT NULL,"
                             + "reward_currency TEXT NOT NULL,created_at INTEGER NOT NULL,state TEXT NOT NULL)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_trader_receipts_player "
-                            + "ON sourcecore_economy_trader_receipts(player,created_at DESC)"))
+                            + "ON sourcecore_economy_trader_receipts(player,created_at DESC)")),
+            new Migration(67, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_economy_pshop_listing_ops ("
+                            + "operation_id TEXT PRIMARY KEY,token TEXT NOT NULL UNIQUE,owner TEXT NOT NULL,shop_id INTEGER NOT NULL,"
+                            + "item_data TEXT NOT NULL,material TEXT NOT NULL,item_name TEXT NOT NULL,price TEXT NOT NULL,"
+                            + "quantity INTEGER NOT NULL,currency TEXT NOT NULL,state TEXT NOT NULL,listing_id INTEGER,"
+                            + "created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,last_error TEXT)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_pshop_listing_recovery "
+                            + "ON sourcecore_economy_pshop_listing_ops(owner,state,created_at)"))
     );
 
     private Migrations() {
