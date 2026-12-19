@@ -410,9 +410,9 @@ public final class PShopService {
         final String name;
         final String description;
         try {
-            name = safeText(rawName, 48);
-            description = safeText(rawDescription == null ? "" : rawDescription, 128);
-            if (name.isBlank() || name.equals("-")) {
+            name = rawName == null ? null : safeText(rawName, 48);
+            description = rawDescription == null ? null : safeText(rawDescription, 128);
+            if (name != null && (name.isBlank() || name.equals("-"))) {
                 throw new IllegalArgumentException("Shop name must contain visible text.");
             }
         } catch (RuntimeException invalid) {
@@ -420,7 +420,7 @@ public final class PShopService {
         }
         return plugin.database().transaction(connection -> {
             try (PreparedStatement update = connection.prepareStatement(
-                    "UPDATE sourcecore_economy_pshops SET name=?,description=?,open=COALESCE(?,open) "
+                    "UPDATE sourcecore_economy_pshops SET name=COALESCE(?,name),description=COALESCE(?,description),open=COALESCE(?,open) "
                             + "WHERE id=(SELECT id FROM sourcecore_economy_pshops WHERE owner=? ORDER BY id DESC LIMIT 1)")) {
                 update.setString(1, name);
                 update.setString(2, description);
