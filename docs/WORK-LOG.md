@@ -1037,3 +1037,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Switched kick enforcement to the Bukkit/Spigot-compatible kickPlayer API and strips all control characters from stored reasons.
 - LiteBans/AdvancedBan/LibertyBans are explicitly documented as not yet connected to SourceCore's native fallback.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Native moderation recovery hardening
+
+- Existing native punishment module now retries failed persisted punishment loads while keeping chat fail-closed until the player's active moderation state can be verified.
+- The root admin permission now includes sourcecore.admin.punishments. Native ban/tempban, mute/tempmute, warn, kick, history, pardon, unban and unmute remain independent of third-party punishment providers.
+- No builds/tests/simulations run.
