@@ -335,6 +335,208 @@ public final class CompanyService {
         });
     }
 
+
+    /** Periodically advances configured company production without loading chunks or touching Bukkit state. */
+    public CompletableFuture<Integer> produce() {
+        return plugin.database().transaction(connection -> {
+            long now = System.currentTimeMillis();
+            int changed = 0;
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id,stock,produce_amount,produce_interval_min,produce_cap,last_produce "
+                            + "FROM " + "sourcecore_economy_company_products"
+                            + " WHERE active=1 AND produce_interval_min>0 AND produce_amount>0");
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    long interval = Math.multiplyExact(rows.getLong(4), 60_000L);
+                    long last = rows.getLong(6);
+                    long cycles = (now - last) / interval;
+                    if (cycles <= 0) continue;
+                    long produced;
+                    try { produced = Math.multiplyExact(cycles, rows.getLong(3)); }
+                    catch (ArithmeticException overflow) { produced = Long.MAX_VALUE; }
+                    long stock = rows.getLong(2);
+                    long next;
+                    try { next = Math.addExact(stock, produced); }
+                    catch (ArithmeticException overflow) { next = Integer.MAX_VALUE; }
+                    next = Math.min(Integer.MAX_VALUE, next);
+                    long cap = rows.getLong(5);
+                    if (cap > 0) next = Math.min(next, Math.max(cap, stock));
+                    try (PreparedStatement update = connection.prepareStatement(
+                            "UPDATE sourcecore_economy_company_products SET stock=?,last_produce=last_produce+? WHERE id=?")) {
+                        update.setInt(1, (int) next);
+                        update.setLong(2, Math.multiplyExact(cycles, interval));
+                        update.setLong(3, rows.getLong(1));
+                        changed += update.executeUpdate();
+                    }
+                }
+            }
+            return changed;
+        });
+    }
+
+    /** Pays all due salaries atomically per server payroll cycle; underfunded salaries remain unpaid. */
+    public CompletableFuture<Integer> payroll() {
+        return plugin.database().transaction(connection -> {
+            int paid = 0;
+            long now = System.currentTimeMillis();
+            try (PreparedStatement companies = connection.prepareStatement(
+                    "SELECT id,name,currency,ceo FROM " + COMPANIES + " WHERE active=1");
+                 ResultSet rows = companies.executeQuery()) {
+                while (rows.next()) {
+                    String id = rows.getString(1);
+                    String name = rows.getString(2);
+                    String currency = rows.getString(3);
+                    String ceo = rows.getString(4);
+                    BigDecimal totalPaid = BigDecimal.ZERO;
+                    BigDecimal totalUnpaid = BigDecimal.ZERO;
+                    int employees = 0;
+                    try (PreparedStatement members = connection.prepareStatement(
+                            "SELECT uuid,name,salary FROM " + MEMBERS
+                                    + " WHERE company=? AND CAST(salary AS REAL)>0 ORDER BY uuid")) {
+                        members.setString(1, id);
+                        try (ResultSet staff = members.executeQuery()) {
+                            while (staff.next()) {
+                                employees++;
+                                UUID employee = UUID.fromString(staff.getString(1));
+                                BigDecimal salary = normalize(currency, new BigDecimal(staff.getString(3)));
+                                BigDecimal available = balance(connection, EconomyAccounts.company(id), currency);
+                                if (available.compareTo(salary) < 0) {
+                                    totalUnpaid = totalUnpaid.add(salary);
+                                    continue;
+                                }
+                                String operation = "company-payroll:" + id + ":" + employee + ":" + now;
+                                EconomyOperationResult result = ledger.transferInTransaction(connection,
+                                        EconomyAccounts.company(id), EconomyAccounts.player(employee), currency,
+                                        salary, operation, "company salary: " + name);
+                                if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                                    totalUnpaid = totalUnpaid.add(salary);
+                                    continue;
+                                }
+                                book(connection, id, "SALARY", salary.negate(), staff.getString(2));
+                                totalPaid = totalPaid.add(salary);
+                                paid++;
+                            }
+                        }
+                    }
+                    try (PreparedStatement log = connection.prepareStatement(
+                            "INSERT INTO sourcecore_economy_payroll_log(company,ts,paid,unpaid,employees) VALUES(?,?,?,?,?)")) {
+                        log.setString(1, id); log.setLong(2, now);
+                        log.setString(3, totalPaid.toPlainString()); log.setString(4, totalUnpaid.toPlainString());
+                        log.setInt(5, employees); log.executeUpdate();
+                    }
+                    if (totalUnpaid.signum() > 0 && ceo != null && !ceo.isBlank()) {
+                        plugin.getLogger().warning("Company " + id + " could not fund all scheduled salaries.");
+                    }
+                }
+            }
+            return paid;
+        });
+    }
+
+    public CompletableFuture<BigDecimal> dividend(UUID actor, String id, BigDecimal perShare, boolean admin) {
+        String key = companyId(id);
+        if (actor == null || perShare == null || perShare.signum() <= 0) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("A positive dividend and actor are required."));
+        }
+        return plugin.database().transaction(connection -> {
+            Company company = requireCompany(connection, key);
+            requireMember(connection, key, actor, "DIVIDENDS", admin);
+            return dividendInTransaction(connection, company, perShare);
+        });
+    }
+
+    public CompletableFuture<Void> setAutoDividendPercent(UUID actor, String id, BigDecimal percent, boolean admin) {
+        String key = companyId(id);
+        if (actor == null || percent == null || percent.signum() < 0
+                || percent.compareTo(BigDecimal.valueOf(100)) > 0) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Dividend percentage must be between 0 and 100."));
+        }
+        return plugin.database().transaction(connection -> {
+            requireCompany(connection, key);
+            requireMember(connection, key, actor, "DIVIDENDS", admin);
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE " + COMPANIES + " SET auto_div_pct=? WHERE id=?")) {
+                update.setString(1, percent.stripTrailingZeros().toPlainString());
+                update.setString(2, key);
+                if (update.executeUpdate() != 1) throw new SQLException("Company dividend policy was not updated.");
+            }
+            return null;
+        });
+    }
+
+    /** Processes configured automatic dividends as all-or-nothing company transactions. */
+    public CompletableFuture<Integer> autoDividends() {
+        return plugin.database().transaction(connection -> {
+            int processed = 0;
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT * FROM " + COMPANIES + " WHERE active=1 AND CAST(auto_div_pct AS REAL)>0");
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    Company company = mapCompany(rows);
+                    long shares = 0;
+                    try (PreparedStatement total = connection.prepareStatement(
+                            "SELECT COALESCE(SUM(shares),0) FROM " + HOLDINGS + " WHERE company=? AND shares>0")) {
+                        total.setString(1, company.id());
+                        try (ResultSet result = total.executeQuery()) { if (result.next()) shares = result.getLong(1); }
+                    }
+                    if (shares <= 0) continue;
+                    BigDecimal available = balance(connection, EconomyAccounts.company(company.id()), company.currency());
+                    BigDecimal pool = available.multiply(company.autoDividendPercent())
+                            .divide(BigDecimal.valueOf(100), 8, RoundingMode.DOWN);
+                    BigDecimal perShare = pool.divide(BigDecimal.valueOf(shares), 8, RoundingMode.DOWN);
+                    if (perShare.signum() <= 0) continue;
+                    dividendInTransaction(connection, company, perShare);
+                    processed++;
+                }
+            }
+            return processed;
+        });
+    }
+
+    private BigDecimal dividendInTransaction(Connection connection, Company company,
+            BigDecimal rawPerShare) throws SQLException {
+        BigDecimal perShare = rawPerShare.setScale(8, RoundingMode.DOWN);
+        List<String[]> holders = new ArrayList<>();
+        long totalShares = 0;
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT owner,shares FROM " + HOLDINGS + " WHERE company=? AND shares>0 ORDER BY owner")) {
+            query.setString(1, company.id());
+            try (ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    holders.add(new String[]{rows.getString(1), Long.toString(rows.getLong(2))});
+                    totalShares = Math.addExact(totalShares, rows.getLong(2));
+                }
+            }
+        }
+        if (totalShares <= 0) throw new IllegalArgumentException("Company has no shareholders.");
+        BigDecimal total = normalize(company.currency(), perShare.multiply(BigDecimal.valueOf(totalShares)));
+        if (balance(connection, EconomyAccounts.company(company.id()), company.currency()).compareTo(total) < 0)
+            throw new IllegalArgumentException("Company has insufficient funds for this dividend.");
+        int recipients = 0;
+        for (String[] holder : holders) {
+            BigDecimal amount = normalize(company.currency(),
+                    perShare.multiply(new BigDecimal(holder[1])));
+            if (amount.signum() <= 0) continue;
+            UUID owner = UUID.fromString(holder[0]);
+            String operation = "company-dividend:" + company.id() + ":" + owner + ":" + UUID.randomUUID();
+            EconomyOperationResult result = ledger.transferInTransaction(connection,
+                    EconomyAccounts.company(company.id()), EconomyAccounts.player(owner),
+                    company.currency(), amount, operation, "company dividend: " + company.ticker());
+            if (result == EconomyOperationResult.INSUFFICIENT_FUNDS)
+                throw new SQLException("Company dividend became underfunded during settlement.");
+            recipients++;
+        }
+        book(connection, company.id(), "DIVIDEND", total.negate(),
+                "dividend per share " + perShare.stripTrailingZeros().toPlainString());
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT INTO sourcecore_economy_dividends(company,ts,per_share,total,holders) VALUES(?,?,?,?,?)")) {
+            insert.setString(1, company.id()); insert.setLong(2, System.currentTimeMillis());
+            insert.setString(3, perShare.toPlainString()); insert.setString(4, total.toPlainString());
+            insert.setInt(5, recipients); insert.executeUpdate();
+        }
+        return total;
+    }
+
     private static Company requireCompany(Connection connection, String id) throws SQLException {
         try (PreparedStatement query = connection.prepareStatement("SELECT * FROM " + COMPANIES + " WHERE id=? AND active=1")) {
             query.setString(1, id);
