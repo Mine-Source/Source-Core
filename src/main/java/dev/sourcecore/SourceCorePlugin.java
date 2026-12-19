@@ -26,6 +26,7 @@ import dev.sourcecore.module.community.SuggestionModule;
 import dev.sourcecore.module.community.MaintenanceModule;
 import dev.sourcecore.module.community.PlayerNotesModule;
 import dev.sourcecore.module.community.PlayerSnapshotsModule;
+import dev.sourcecore.module.community.StaffModeModule;
 import dev.sourcecore.module.community.PlayerFreezeModule;
 import dev.sourcecore.module.community.PunishmentModule;
 import dev.sourcecore.module.admin.PermissionsModule;
@@ -204,6 +205,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules.register(new MaintenanceModule(this));
         modules.register(new PlayerNotesModule(this));
         modules.register(new PlayerSnapshotsModule(this));
+        modules.register(new StaffModeModule(this));
         modules.register(new PlayerFreezeModule(this));
         modules.register(new PunishmentModule(this));
         modules.register(new PermissionsModule(this));
