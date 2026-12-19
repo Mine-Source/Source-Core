@@ -509,13 +509,20 @@ public final class CompanyService {
             }
         }
         if (totalShares <= 0) throw new IllegalArgumentException("Company has no shareholders.");
-        BigDecimal total = normalize(company.currency(), perShare.multiply(BigDecimal.valueOf(totalShares)));
+        BigDecimal total = BigDecimal.ZERO;
+        List<BigDecimal> payouts = new ArrayList<>(holders.size());
+        for (String[] holder : holders) {
+            BigDecimal amount = scaleDown(company.currency(), perShare.multiply(new BigDecimal(holder[1])));
+            payouts.add(amount);
+            total = total.add(amount);
+        }
+        if (total.signum() <= 0) throw new IllegalArgumentException("Dividend amount is below the currency precision.");
         if (balance(connection, EconomyAccounts.company(company.id()), company.currency()).compareTo(total) < 0)
             throw new IllegalArgumentException("Company has insufficient funds for this dividend.");
         int recipients = 0;
-        for (String[] holder : holders) {
-            BigDecimal amount = normalize(company.currency(),
-                    perShare.multiply(new BigDecimal(holder[1])));
+        for (int i = 0; i < holders.size(); i++) {
+            String[] holder = holders.get(i);
+            BigDecimal amount = payouts.get(i);
             if (amount.signum() <= 0) continue;
             UUID owner = UUID.fromString(holder[0]);
             String operation = "company-dividend:" + company.id() + ":" + owner + ":" + UUID.randomUUID();
@@ -606,6 +613,12 @@ public final class CompanyService {
             insert.setString(3, kind); insert.setString(4, amount.toPlainString());
             insert.setString(5, safeText(note, 200)); insert.executeUpdate();
         }
+    }
+
+    private BigDecimal scaleDown(String currencyId, BigDecimal amount) {
+        var currency = plugin.api().economy().currency(currencyId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown currency."));
+        return amount.setScale(currency.decimals(), RoundingMode.DOWN);
     }
 
     private BigDecimal normalize(String currencyId, BigDecimal amount) {
