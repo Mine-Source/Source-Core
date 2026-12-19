@@ -120,6 +120,48 @@ public final class TreasuryModule implements Module {
         }, () -> open(player));
     }
 
+    private void openSubsidies(Player player) {
+        service.subsidies().whenComplete((subsidies, failure) -> plugin.runSync(() -> {
+            if (failure != null) error(player, failure);
+            else new SubsidyMenu(player, subsidies).open();
+        }));
+    }
+
+    private void createSubsidy(Player player) {
+        plugin.menus().input().prompt(player, "Nombre del subsidio", name ->
+                plugin.menus().input().prompt(player, "Tipo de destino: PLAYER o COMPANY", rawType ->
+                        plugin.menus().input().prompt(player, "UUID del jugador o ID de empresa", target ->
+                                plugin.menus().input().prompt(player, "Moneda", currency ->
+                                        plugin.menus().input().prompt(player, "Cantidad por ciclo", rawAmount ->
+                                                plugin.menus().input().prompt(player, "Intervalo en minutos (60-43200)", rawInterval ->
+                                                        plugin.menus().input().prompt(player, "ID de presupuesto (0 = sin límite)", rawBudget -> {
+                                                            try {
+                                                                BigDecimal amount = new BigDecimal(rawAmount);
+                                                                int interval = Integer.parseInt(rawInterval);
+                                                                long budget = rawBudget.isBlank() ? 0L : Long.parseLong(rawBudget);
+                                                                service.createSubsidy(name, rawType, target,
+                                                                        currency.toLowerCase(java.util.Locale.ROOT),
+                                                                        amount, interval, budget).whenComplete((created, failure) -> plugin.runSync(() -> {
+                                                                    if (failure != null) error(player, failure);
+                                                                    else {
+                                                                        player.sendMessage(Component.text("Subsidio creado #" + created.id(), NamedTextColor.GREEN));
+                                                                        if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                                                                                "treasury.subsidy.create", Long.toString(created.id()),
+                                                                                "SUCCESS", created.name() + " " + created.amount() + " " + created.currency());
+                                                                    }
+                                                                    openSubsidies(player);
+                                                                }));
+                                                            } catch (NumberFormatException invalid) {
+                                                                player.sendMessage(Component.text("Cantidad, intervalo o presupuesto inválido.", NamedTextColor.RED));
+                                                                openSubsidies(player);
+                                                            }
+                                                        }, () -> openSubsidies(player)),
+                                                () -> openSubsidies(player)), () -> openSubsidies(player)),
+                                        () -> openSubsidies(player)), () -> openSubsidies(player)),
+                                () -> openSubsidies(player)), () -> openSubsidies(player)),
+                () -> openSubsidies(player));
+    }
+
     private void createBudget(Player player) {
         plugin.menus().input().prompt(player, "Nombre del presupuesto", name ->
                 plugin.menus().input().prompt(player, "Cantidad asignada (" + plugin.api().economy().defaultCurrency() + ")", raw -> {
@@ -409,6 +451,10 @@ public final class TreasuryModule implements Module {
                         .name(Component.text("Presupuestos", NamedTextColor.AQUA))
                         .lore(Component.text("Consultar y crear presupuestos.", NamedTextColor.GRAY)).build(),
                         click -> openBudgets(viewer));
+                set(42, ItemBuilder.of(Material.CLOCK)
+                        .name(Component.text("Subsidios recurrentes", NamedTextColor.AQUA))
+                        .lore(Component.text("Consultar y administrar pagos programados.", NamedTextColor.GRAY)).build(),
+                        click -> openSubsidies(viewer));
             }
             closeButton(49);
             fillEmpty();
@@ -441,6 +487,9 @@ public final class TreasuryModule implements Module {
             set(49, ItemBuilder.of(Material.EMERALD)
                     .name(Component.text("Crear presupuesto", NamedTextColor.GREEN))
                     .build(), click -> createBudget(viewer));
+            set(47, ItemBuilder.of(Material.CLOCK)
+                    .name(Component.text("Subsidios recurrentes", NamedTextColor.AQUA))
+                    .build(), click -> openSubsidies(viewer));
             set(45, ItemBuilder.of(Material.ARROW)
                     .name(Component.text("Volver", NamedTextColor.YELLOW)).build(),
                     click -> TreasuryModule.this.open(viewer));
@@ -448,4 +497,50 @@ public final class TreasuryModule implements Module {
             fillEmpty();
         }
     }
+    private final class SubsidyMenu extends Menu {
+        private final List<TreasuryService.Subsidy> subsidies;
+
+        private SubsidyMenu(Player viewer, List<TreasuryService.Subsidy> subsidies) {
+            super(plugin, viewer, 6);
+            this.subsidies = subsidies;
+        }
+
+        @Override protected Component title() { return Component.text("Subsidios recurrentes", NamedTextColor.GOLD); }
+
+        @Override
+        protected void build() {
+            int slot = 10;
+            for (TreasuryService.Subsidy subsidy : subsidies) {
+                if (slot > 43) break;
+                Material material = subsidy.active() ? Material.CLOCK : Material.GRAY_DYE;
+                List<Component> lore = new ArrayList<>();
+                lore.add(Component.text(subsidy.targetType() + ": " + subsidy.targetId(), NamedTextColor.GRAY));
+                lore.add(Component.text(plugin.api().economy().format(subsidy.currency(), subsidy.amount())
+                        + " cada " + subsidy.intervalMinutes() + " minutos", NamedTextColor.YELLOW));
+                lore.add(Component.text("Presupuesto: " + (subsidy.budgetId() == 0 ? "sin límite" : "#" + subsidy.budgetId()), NamedTextColor.GRAY));
+                lore.add(Component.text("Último pago: " + (subsidy.lastPaid() == 0 ? "pendiente" :
+                        java.time.Instant.ofEpochMilli(subsidy.lastPaid()).toString()), NamedTextColor.GRAY));
+                if (subsidy.lastError() != null) lore.add(Component.text("Error: " + subsidy.lastError(), NamedTextColor.RED));
+                lore.add(Component.text("Clic para " + (subsidy.active() ? "pausar" : "activar"), NamedTextColor.AQUA));
+                set(slot++, ItemBuilder.of(material)
+                        .name(Component.text("#" + subsidy.id() + " · " + subsidy.name(),
+                                subsidy.active() ? NamedTextColor.GREEN : NamedTextColor.GRAY))
+                        .lore(lore).build(), click -> service.setSubsidyActive(subsidy.id(), !subsidy.active())
+                        .whenComplete((changed, failure) -> plugin.runSync(() -> {
+                            if (failure != null) error(viewer, failure);
+                            else viewer.sendMessage(Component.text(changed ? "Estado de subsidio actualizado." : "Subsidio no encontrado.",
+                                    changed ? NamedTextColor.GREEN : NamedTextColor.RED));
+                            openSubsidies(viewer);
+                        })));
+            }
+            set(49, ItemBuilder.of(Material.EMERALD)
+                    .name(Component.text("Crear subsidio", NamedTextColor.GREEN)).build(),
+                    click -> createSubsidy(viewer));
+            set(45, ItemBuilder.of(Material.ARROW).name(Component.text("Volver", NamedTextColor.YELLOW)).build(),
+                    click -> openBudgets(viewer));
+            closeButton(53);
+            fillEmpty();
+        }
+    }
+
 }
