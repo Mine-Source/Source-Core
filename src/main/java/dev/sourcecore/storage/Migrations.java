@@ -566,7 +566,19 @@ public final class Migrations {
                             + "ON sourcecore_economy_auction_operations(kind,created_at,operation_id,state)")),
             new Migration(56, List.of(
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_warp_payment_recovery_cursor "
-                            + "ON sourcecore_warp_payment_operations(state,updated_at,operation_id)"))
+                            + "ON sourcecore_warp_payment_operations(state,updated_at,operation_id)")),
+            new Migration(57, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_punishments ("
+                            + "id TEXT PRIMARY KEY,target_uuid TEXT NOT NULL,target_name TEXT NOT NULL,"
+                            + "actor_uuid TEXT,actor_name TEXT NOT NULL,type TEXT NOT NULL,reason TEXT NOT NULL,"
+                            + "created_at INTEGER NOT NULL,expires_at INTEGER,active INTEGER NOT NULL DEFAULT 1,"
+                            + "revoked_at INTEGER,revoked_by_uuid TEXT,revoked_by_name TEXT,revoke_reason TEXT)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_punishments_target_active "
+                            + "ON sourcecore_punishments(target_uuid,active,created_at DESC)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_punishments_active_expiry "
+                            + "ON sourcecore_punishments(active,expires_at,type)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_punishments_actor_time "
+                            + "ON sourcecore_punishments(actor_uuid,created_at DESC)"))
     );
 
     private Migrations() {
