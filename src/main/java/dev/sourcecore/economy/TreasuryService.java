@@ -38,6 +38,9 @@ public final class TreasuryService {
                           BigDecimal amount, int intervalMinutes, long lastPaid, boolean active,
                           long budgetId, long nextAttemptAt, String lastError) { }
 
+    public record Reward(long id, String name, String triggerType, String triggerKey, String currency,
+                         BigDecimal amount, String source, int cooldownSeconds, boolean active) { }
+
     public CompletableFuture<Map<String, BigDecimal>> balances() {
         List<CurrencyInfo> currencies = new ArrayList<>(plugin.api().economy().currencies());
         List<CompletableFuture<BigDecimal>> reads = currencies.stream()
@@ -410,6 +413,163 @@ public final class TreasuryService {
         } catch (ArithmeticException invalidPrecision) {
             throw new IllegalArgumentException("Amount exceeds currency precision.", invalidPrecision);
         }
+    }
+
+    public CompletableFuture<Reward> createReward(String name, String triggerType, String triggerKey,
+                                                       String currency, BigDecimal amount, String source,
+                                                       int cooldownSeconds) {
+        String normalizedName = safeText(name, 48);
+        String type = triggerType == null ? "" : triggerType.trim().toUpperCase(Locale.ROOT);
+        String key = triggerKey == null ? "*" : triggerKey.trim().toUpperCase(Locale.ROOT);
+        String origin = safeText(source, 100);
+        if (normalizedName.isBlank() || !List.of("JOIN", "BLOCK_BREAK", "MOB_KILL").contains(type)
+                || key.isBlank() || key.length() > 64 || !key.matches("[A-Z0-9_*:-]{1,64}")
+                || cooldownSeconds < 0 || cooldownSeconds > 2_592_000) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid treasury reward configuration."));
+        }
+        final BigDecimal normalizedAmount;
+        try { normalizedAmount = normalize(currency, amount); }
+        catch (RuntimeException invalid) { return CompletableFuture.failedFuture(invalid); }
+        if (normalizedAmount.compareTo(new BigDecimal("1000000000000")) > 0) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Reward amount exceeds the allowed maximum."));
+        }
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_economy_rewards(name,trigger_type,trigger_key,currency,amount,source,cooldown_sec,active) "
+                            + "VALUES(?,?,?,?,?,?,?,1)")) {
+                insert.setString(1, normalizedName);
+                insert.setString(2, type);
+                insert.setString(3, key);
+                insert.setString(4, currency);
+                insert.setString(5, normalizedAmount.toPlainString());
+                insert.setString(6, origin);
+                insert.setInt(7, cooldownSeconds);
+                insert.executeUpdate();
+            }
+            try (Statement query = connection.createStatement();
+                 ResultSet row = query.executeQuery("SELECT last_insert_rowid()")) {
+                if (!row.next()) throw new SQLException("Could not obtain reward ID.");
+                return new Reward(row.getLong(1), normalizedName, type, key, currency,
+                        normalizedAmount, origin, cooldownSeconds, true);
+            }
+        });
+    }
+
+    public CompletableFuture<List<Reward>> rewards() {
+        return plugin.database().supply(connection -> {
+            List<Reward> result = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id,name,trigger_type,trigger_key,currency,amount,source,cooldown_sec,active "
+                            + "FROM sourcecore_economy_rewards ORDER BY id DESC LIMIT 100");
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    try { result.add(mapReward(rows)); }
+                    catch (RuntimeException corrupt) {
+                        plugin.getLogger().warning("Skipping corrupt treasury reward row " + rows.getLong(1) + ".");
+                    }
+                }
+            }
+            return List.copyOf(result);
+        });
+    }
+
+    public CompletableFuture<Boolean> setRewardActive(long id, boolean active) {
+        if (id <= 0) return CompletableFuture.completedFuture(false);
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_economy_rewards SET active=? WHERE id=?")) {
+                update.setInt(1, active ? 1 : 0);
+                update.setLong(2, id);
+                return update.executeUpdate() == 1;
+            }
+        });
+    }
+
+    public CompletableFuture<Integer> triggerRewards(UUID player, String triggerType, String triggerKey) {
+        if (player == null) return CompletableFuture.completedFuture(0);
+        String type = triggerType == null ? "" : triggerType.toUpperCase(Locale.ROOT);
+        String key = triggerKey == null ? "*" : triggerKey.toUpperCase(Locale.ROOT);
+        return plugin.database().supply(connection -> {
+            List<Long> ids = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id FROM sourcecore_economy_rewards WHERE active=1 AND trigger_type=? "
+                            + "AND (trigger_key=? OR trigger_key='*') ORDER BY id LIMIT 50")) {
+                query.setString(1, type);
+                query.setString(2, key);
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) ids.add(rows.getLong(1));
+                }
+            }
+            return ids;
+        }).thenCompose(ids -> {
+            CompletableFuture<Integer> processed = CompletableFuture.completedFuture(0);
+            for (long id : ids) {
+                processed = processed.thenCompose(count -> processReward(id, player).handle((paid, failure) -> {
+                    if (failure != null) {
+                        plugin.getLogger().log(java.util.logging.Level.WARNING,
+                                "Treasury reward " + id + " could not be processed.", failure);
+                        return count;
+                    }
+                    return Boolean.TRUE.equals(paid) ? count + 1 : count;
+                }));
+            }
+            return processed;
+        });
+    }
+
+    private CompletableFuture<Boolean> processReward(long id, UUID player) {
+        long now = System.currentTimeMillis();
+        return plugin.database().transaction(connection -> {
+            Reward reward;
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id,name,trigger_type,trigger_key,currency,amount,source,cooldown_sec,active "
+                            + "FROM sourcecore_economy_rewards WHERE id=?")) {
+                query.setLong(1, id);
+                try (ResultSet row = query.executeQuery()) {
+                    if (!row.next()) return false;
+                    reward = mapReward(row);
+                }
+            }
+            if (!reward.active()) return false;
+            long cooldownMillis = reward.cooldownSeconds() * 1000L;
+            if (cooldownMillis > 0) {
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT last FROM sourcecore_economy_reward_cooldowns WHERE reward_id=? AND player=?")) {
+                    query.setLong(1, id);
+                    query.setString(2, player.toString());
+                    try (ResultSet row = query.executeQuery()) {
+                        if (row.next() && row.getLong(1) > now - cooldownMillis) return false;
+                    }
+                }
+            }
+            String operationId = cooldownMillis > 0
+                    ? "treasury-reward:" + id + ":" + player + ":" + (now / cooldownMillis)
+                    : "treasury-reward:" + id + ":" + player + ":" + UUID.randomUUID();
+            EconomyOperationResult result = ledger.transferInTransaction(connection, EconomyAccounts.treasury(),
+                    EconomyAccounts.player(player), reward.currency(), reward.amount(), operationId,
+                    "treasury reward " + reward.name() + ": " + reward.source());
+            if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) return false;
+            if (cooldownMillis > 0) {
+                try (PreparedStatement update = connection.prepareStatement(
+                        "INSERT INTO sourcecore_economy_reward_cooldowns(reward_id,player,last) VALUES(?,?,?) "
+                                + "ON CONFLICT(reward_id,player) DO UPDATE SET last=excluded.last")) {
+                    update.setLong(1, id);
+                    update.setString(2, player.toString());
+                    update.setLong(3, now);
+                    update.executeUpdate();
+                }
+            }
+            return result == EconomyOperationResult.APPLIED;
+        }).thenApply(paid -> {
+            if (paid && plugin.audit() != null) plugin.audit().record(null, "SourceCore",
+                    "treasury.reward", Long.toString(id), "SUCCESS", "player=" + player);
+            return paid;
+        });
+    }
+
+    private static Reward mapReward(ResultSet row) throws SQLException {
+        return new Reward(row.getLong(1), row.getString(2), row.getString(3), row.getString(4),
+                row.getString(5), decimal(row.getString(6)), row.getString(7), row.getInt(8), row.getInt(9) == 1);
     }
 
     private static BigDecimal decimal(String raw) {
