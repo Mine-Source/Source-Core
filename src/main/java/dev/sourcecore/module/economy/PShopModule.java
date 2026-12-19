@@ -155,6 +155,10 @@ public final class PShopModule implements Module {
                 return;
             }
             if (args[0].equalsIgnoreCase("close") && args.length == 1) {
+                if (service.isInventoryLocked(player.getUniqueId())) {
+                    player.sendMessage(Component.text("Espera a que termine la operación de inventario.", NamedTextColor.RED));
+                    return;
+                }
                 if (!sender.hasPermission("sourcecore.economy.pshop.manage")) {
                     player.sendMessage(Component.text("No tienes permiso para administrar tu tienda.", NamedTextColor.RED));
                     return;
