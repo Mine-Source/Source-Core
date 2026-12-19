@@ -103,6 +103,30 @@ public final class BazaarModule implements Module {
             set(51, ItemBuilder.of(Material.BOOK).name(Component.text("Mis órdenes", NamedTextColor.YELLOW))
                     .lore(List.of(Component.text("Ver y cancelar tus órdenes abiertas.", NamedTextColor.GRAY)))
                     .build(), click -> myOrders(viewer));
+            if (viewer.hasPermission("sourcecore.economy.bazaar.admin")) {
+                set(49, ItemBuilder.of(Material.BARREL).name(Component.text("Añadir producto", NamedTextColor.GREEN))
+                        .lore(List.of(Component.text("Registrar un material en el catálogo.", NamedTextColor.GRAY)))
+                        .build(), click -> plugin.menus().input().prompt(viewer,
+                            "Material de Minecraft (por ejemplo DIAMOND)", raw -> {
+                                Material material = Material.matchMaterial(raw.trim());
+                                if (material == null || !material.isItem() || material.isAir()) {
+                                    viewer.sendMessage(Component.text("Material inválido.", NamedTextColor.RED));
+                                    openBrowser(viewer);
+                                    return;
+                                }
+                                plugin.menus().input().prompt(viewer, "Nombre visible del producto", title -> {
+                                    service.addProduct(material.name(), title, "misc",
+                                            plugin.api().economy().defaultCurrency()).whenComplete((ignored, failure) ->
+                                            plugin.runSync(() -> {
+                                                if (!viewer.isOnline()) return;
+                                                if (failure != null) viewer.sendMessage(Component.text(
+                                                        "No se pudo añadir el producto: " + failure.getMessage(), NamedTextColor.RED));
+                                                else viewer.sendMessage(Component.text("Producto añadido al Bazaar.", NamedTextColor.GREEN));
+                                                openBrowser(viewer);
+                                            }));
+                                }, () -> openBrowser(viewer));
+                            }, () -> openBrowser(viewer)));
+            }
         }
     }
 
@@ -148,6 +172,26 @@ public final class BazaarModule implements Module {
             set(25, ItemBuilder.of(Material.HOPPER).name(Component.text("Vender al instante", NamedTextColor.YELLOW))
                     .lore(List.of(Component.text("Ejecuta contra las órdenes de compra.", NamedTextColor.GRAY)))
                     .build(), click -> promptMarket("SELL"));
+            if (viewer.hasPermission("sourcecore.economy.bazaar.admin")) {
+                set(43, ItemBuilder.of(Material.BARRIER).name(Component.text("Retirar del catálogo", NamedTextColor.RED))
+                        .lore(List.of(Component.text("Desactiva el producto si no tiene órdenes abiertas.", NamedTextColor.GRAY)))
+                        .build(), click -> plugin.menus().input().prompt(viewer,
+                            "Escribe RETIRAR para confirmar la desactivación del producto", answer -> {
+                                if (!"RETIRAR".equalsIgnoreCase(answer.trim())) {
+                                    viewer.sendMessage(Component.text("Acción cancelada.", NamedTextColor.YELLOW));
+                                    return;
+                                }
+                                service.removeProduct(product.id()).whenComplete((removed, failure) ->
+                                        plugin.runSync(() -> {
+                                            if (!viewer.isOnline()) return;
+                                            if (failure != null) viewer.sendMessage(Component.text(
+                                                    "No se pudo retirar: " + failure.getMessage(), NamedTextColor.RED));
+                                            else viewer.sendMessage(Component.text(Boolean.TRUE.equals(removed)
+                                                    ? "Producto desactivado." : "Producto no encontrado.", NamedTextColor.GREEN));
+                                            openBrowser(viewer);
+                                        }));
+                            }, () -> openBrowser(viewer)));
+            }
             backButton(45, () -> new BazaarBrowser(viewer, all));
             closeButton(53);
         }
