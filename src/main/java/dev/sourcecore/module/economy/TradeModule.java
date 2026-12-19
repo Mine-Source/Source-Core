@@ -76,7 +76,12 @@ public final class TradeModule implements Module, Listener {
                 case "item" -> service.offerItem(player, args.length == 1 ? player.getInventory().getItemInMainHand().getAmount() : parseInt(args[1]));
                 case "remove" -> {
                     if (args.length > 2) { usage(sender); return; }
-                    service.removeItem(player, args.length == 1 ? 0 : parseInt(args[1]));
+                    if (args.length == 1) service.removeItem(player, 0);
+                    else {
+                        int index = parseInt(args[1]);
+                        if (index <= 0) { usage(sender); return; }
+                        service.removeItem(player, index);
+                    }
                 }
                 case "acceptoffer", "accept-offer" -> service.acceptOffer(player);
                 case "confirm" -> service.confirm(player);
