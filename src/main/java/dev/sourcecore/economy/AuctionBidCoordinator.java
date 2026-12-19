@@ -99,16 +99,30 @@ public final class AuctionBidCoordinator {
     private CompletableFuture<Integer> recoverBatch(int total) {
         return journal.recoverable(250).thenCompose(operations -> {
             if (operations.isEmpty()) return CompletableFuture.completedFuture(total);
-            CompletableFuture<Integer> batch = CompletableFuture.completedFuture(0);
+            CompletableFuture<RecoveryBatch> batch = CompletableFuture.completedFuture(new RecoveryBatch(0, 0));
             for (AuctionOperationJournal.Operation operation : operations) {
-                batch = batch.thenCompose(count -> recoverOne(operation).thenApply(recovered ->
-                        count + (recovered ? 1 : 0)));
+                batch = batch.thenCompose(result -> recoverOne(operation).handle((recovered, failure) -> {
+                    if (failure != null) {
+                        plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                "Auction operation recovery remains pending for " + operation.operationId(), failure);
+                        return new RecoveryBatch(result.recovered(), result.unresolved() + 1);
+                    }
+                    return new RecoveryBatch(result.recovered() + (Boolean.TRUE.equals(recovered) ? 1 : 0),
+                            result.unresolved() + (Boolean.TRUE.equals(recovered) ? 0 : 1));
+                }));
             }
-            return batch.thenCompose(recovered -> operations.size() < 250
-                    ? CompletableFuture.completedFuture(total + recovered)
-                    : recoverBatch(total + recovered));
+            return batch.thenCompose(result -> {
+                int recoveredTotal = total + result.recovered();
+                // Do not spin forever on the same unresolved first page; a later recovery pass can retry it.
+                if (operations.size() < 250 || result.unresolved() > 0) {
+                    return CompletableFuture.completedFuture(recoveredTotal);
+                }
+                return recoverBatch(recoveredTotal);
+            });
         });
     }
+
+    private record RecoveryBatch(int recovered, int unresolved) { }
 
     private CompletableFuture<Boolean> recoverOne(AuctionOperationJournal.Operation operation) {
         return switch (operation.state()) {
