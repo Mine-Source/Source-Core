@@ -1175,3 +1175,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Updated /minion place completion/help and invalid-type messages.
 - Production continues through the same bounded offline-cycle/storage/mailbox pipeline; no entities or chunk tickets are introduced.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Public progressive tax API
+
+- Added `SourceCoreApi.TaxService` with asynchronous `calculate(kind,currency,grossAmount,subjectUuid)`.
+- SourceCoreApiImpl resolves Treasury dynamically through ServiceRegistry; calls fail with a clear failed future while Treasury is disabled.
+- Registered the facade as a core-owned service and documented that calculation previews do not replace tax-aware transactional ledger operations.
+- No builds/tests/simulations run.
