@@ -449,6 +449,7 @@ public final class ServerWarpsModule implements Module {
 
     private void toggleFavorite(Player player, String rawName) {
         String key = normalize(rawName);
+        UUID playerId = player.getUniqueId();
         WarpName cached = cachedNames.stream().filter(warp -> warp.key().equals(key)).findFirst().orElse(null);
         if (cached == null || !visibleTo(player, cached)) {
             player.sendMessage(Component.text("Ese warp no está disponible para tus favoritos.", NamedTextColor.RED));
@@ -462,12 +463,12 @@ public final class ServerWarpsModule implements Module {
             }
             try (PreparedStatement delete = connection.prepareStatement(
                     "DELETE FROM sourcecore_warp_server_favorites WHERE player_uuid=? AND warp_name=?")) {
-                delete.setString(1, player.getUniqueId().toString()); delete.setString(2, key);
+                delete.setString(1, playerId.toString()); delete.setString(2, key);
                 if (delete.executeUpdate() > 0) return false;
             }
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT INTO sourcecore_warp_server_favorites(player_uuid,warp_name) VALUES(?,?)")) {
-                insert.setString(1, player.getUniqueId().toString()); insert.setString(2, key);
+                insert.setString(1, playerId.toString()); insert.setString(2, key);
                 insert.executeUpdate();
             }
             return true;
@@ -484,28 +485,30 @@ public final class ServerWarpsModule implements Module {
     }
 
     private void listFavorites(Player player) {
+        UUID playerId = player.getUniqueId();
         plugin.database().supply(connection -> {
-            List<String> favorites = new ArrayList<>();
+            List<WarpName> favorites = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT w.name,w.permission,w.visibility FROM sourcecore_warp_server_favorites f "
                             + "JOIN sourcecore_warp_server_warps w ON w.name_key=f.warp_name "
                             + "WHERE f.player_uuid=? ORDER BY w.name_key LIMIT 100")) {
-                query.setString(1, player.getUniqueId().toString());
+                query.setString(1, playerId.toString());
                 try (ResultSet rows = query.executeQuery()) {
-                    while (rows.next()) {
-                        WarpName warp = new WarpName(rows.getString(1), normalize(rows.getString(1)),
-                                rows.getString(2), rows.getString(3));
-                        if (visibleTo(player, warp)) favorites.add(warp.name());
-                    }
+                    while (rows.next()) favorites.add(new WarpName(rows.getString(1), normalize(rows.getString(1)),
+                            rows.getString(2), rows.getString(3)));
                 }
             }
             return List.copyOf(favorites);
         }).whenComplete((favorites, failure) -> plugin.runSync(() -> {
             if (failure != null) player.sendMessage(Component.text("No se pudieron cargar tus favoritos.", NamedTextColor.RED));
-            else if (favorites.isEmpty()) player.sendMessage(Component.text("No tienes warps favoritos disponibles.", NamedTextColor.GRAY));
             else {
-                player.sendMessage(Component.text("Tus warps favoritos:", NamedTextColor.GOLD));
-                favorites.forEach(name -> player.sendMessage(Component.text(name, NamedTextColor.YELLOW)));
+                List<String> visible = favorites.stream().filter(warp -> visibleTo(player, warp))
+                        .map(WarpName::name).toList();
+                if (visible.isEmpty()) player.sendMessage(Component.text("No tienes warps favoritos disponibles.", NamedTextColor.GRAY));
+                else {
+                    player.sendMessage(Component.text("Tus warps favoritos:", NamedTextColor.GOLD));
+                    visible.forEach(name -> player.sendMessage(Component.text(name, NamedTextColor.YELLOW)));
+                }
             }
         }));
     }
