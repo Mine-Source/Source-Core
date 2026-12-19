@@ -8,6 +8,7 @@ modules:
   player-notes: true
   player-snapshots: true
   player-freeze: true
+  punishments: true
   permissions: true
   cosmetics: true
   chat: true
