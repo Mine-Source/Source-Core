@@ -228,6 +228,12 @@ public final class ChatAttachmentService implements Listener {
                     recipient.getInventory().setItem(slot, tagged);
                     recipient.saveData();
                 } catch (RuntimeException failure) {
+                    removeToken(recipient, token);
+                    try {
+                        recipient.saveData();
+                    } catch (RuntimeException rollbackFailure) {
+                        return CompletableFuture.completedFuture(false);
+                    }
                     return setState(mailId, "CLAIM_PREPARED", "AVAILABLE", null)
                             .thenApply(changed -> false);
                 }
@@ -315,25 +321,21 @@ public final class ChatAttachmentService implements Listener {
             }
             case "CLAIM_PREPARED", "CLAIM_ADDED" -> {
                 if (marker) {
-                    yield setState(a.mailId(), a.state(), "CLAIMED", token).thenCompose(changed -> {
-                        removeToken(player, token);
-                        try { player.saveData(); } catch (RuntimeException ex) { return CompletableFuture.failedFuture(ex); }
-                        return CompletableFuture.completedFuture(null);
-                    });
+                    yield setState(a.mailId(), a.state(), "CLAIMED", token).thenCompose(changed ->
+                            onMain(() -> {
+                                removeToken(player, token);
+                                try { player.saveData(); }
+                                catch (RuntimeException ex) { return CompletableFuture.failedFuture(ex); }
+                                return clearClaimToken(a.mailId()).thenApply(cleared -> null);
+                            }));
                 }
                 yield setState(a.mailId(), a.state(), "AVAILABLE", null).thenApply(changed -> null);
             }
             case "CLAIMED" -> {
                 if (marker) {
                     removeToken(player, token);
-                    try { player.saveData(); } catch (RuntimeException ex) { yield CompletableFuture.failedFuture(ex); }
-                }
-                yield CompletableFuture.completedFuture(null);
-            }
-            case "CLAIMED" -> {
-                if (marker) {
-                    removeToken(player, token);
-                    try { player.saveData(); } catch (RuntimeException ex) { yield CompletableFuture.failedFuture(ex); }
+                    try { player.saveData(); }
+                    catch (RuntimeException ex) { yield CompletableFuture.failedFuture(ex); }
                 }
                 yield clearClaimToken(a.mailId()).thenApply(changed -> null);
             }
