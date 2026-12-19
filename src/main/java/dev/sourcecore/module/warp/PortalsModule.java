@@ -49,6 +49,9 @@ import java.util.logging.Level;
  */
 public final class PortalsModule implements Module {
     private static final int MAX_PORTALS = 1000;
+    private static final int MAX_PLAYER_THROTTLES = 16_384;
+    private static final int MAX_COOLDOWN_ENTRIES = 16_384;
+    private static final int MAX_IN_FLIGHT = 4_096;
     private record Portal(String name, String world, int minX, int minY, int minZ, int maxX, int maxY, int maxZ,
                           String destType, String destRef, String destWorld, Double destX, Double destY, Double destZ,
                           Float destYaw, Float destPitch, boolean enabled, int cooldown, String permission,
@@ -282,6 +285,9 @@ public final class PortalsModule implements Module {
         if (playerThrottle.size() > 1024) playerThrottle.entrySet().removeIf(entry -> now - entry.getValue() > 60_000L);
         if (cooldowns.size() > 4096) cooldowns.entrySet().removeIf(entry -> entry.getValue() <= now);
         String cooldownKey = player.getUniqueId() + ":" + key(portal.name());
+        if (playerThrottle.size() >= MAX_PLAYER_THROTTLES && !playerThrottle.containsKey(player.getUniqueId())) return;
+        if (cooldowns.size() >= MAX_COOLDOWN_ENTRIES && !cooldowns.containsKey(cooldownKey)) return;
+        if (inFlight.size() >= MAX_IN_FLIGHT && !inFlight.contains(cooldownKey)) return;
         if (now - playerThrottle.getOrDefault(player.getUniqueId(), 0L) < 500L) return;
         if (now < cooldowns.getOrDefault(cooldownKey, 0L)) return;
         String permission = portal.permission() == null ? "" : portal.permission().trim();
