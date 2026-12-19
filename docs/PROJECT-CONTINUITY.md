@@ -1465,3 +1465,13 @@ Primary continuation point: Source-Core PR #21, branch integration/unified-platf
 - Remaining Warp work: compare current player-warp ranking/management and portal effects against Source-Warp; portal command metadata remains preserved but not executed without a safe allowlisted action system.
 - SourceGames runtime, legacy stats import, arena/game/session services, rewards through the shared Economy API and configuration recovery/migration are present; continue checking remaining administrative and recovery workflows without reintroducing separate DB ownership.
 - The CoreProtect history command is /corehistory <player>; permission sourcecore.admin.coreprotect defaults to op. Module key is coreprotect and soft dependency is optional.
+
+
+## Resume checkpoint — 2026-12-19 — SourceChat announcements slice
+
+- Continue on the existing #21 branch only. Current branch includes the cosmetics animation, economy analytics, optional CoreProtect history and announcements work recorded in WORK-LOG.md.
+- Added AnnouncementsModule with bounded independent YAML groups and chat/title/actionbar/sound/bossbar output. It respects notification preferences and world/player/permission filters, supports sequential or weighted-random selection, and cleans up timers/bossbars on reload and shutdown.
+- Legacy SourceChat announcement YAML groups are copied once into SourceCore, with no source-file mutation, no overwrite of existing SourceCore files, bounded file count/size and a retry marker for partial failures. Configured arbitrary console commands are not executed; invalid permissions fail closed.
+- New runtime entry point: /announcements reload, permission sourcecore.chat.announcements.manage (op). Module key announcements is enabled by default. Default resource: announcements/server.yml.
+- Remaining Chat backlog: Discord bridge, chatbot provider, chat/party games, richer profile extras and remaining moderation/mail parity. Announcements are no longer a pending feature.
+- No tests, builds, simulations, runtime checks or CI runs were started.
