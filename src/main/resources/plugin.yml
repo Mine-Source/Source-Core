@@ -124,6 +124,9 @@ permissions:
   sourcecore.economy.market.admin:
     description: Crear mercados y administrar su catálogo
     default: op
+  sourcecore.economy.pshop.use:
+    description: Acceder a tiendas de jugadores y comprar productos
+    default: true
   sourcecore.economy.vault.use:
     description: Abrir y administrar la bóveda personal
     default: true
