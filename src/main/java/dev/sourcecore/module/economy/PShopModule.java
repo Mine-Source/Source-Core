@@ -154,6 +154,40 @@ public final class PShopModule implements Module {
                 openShops(player);
                 return;
             }
+            if (args[0].equalsIgnoreCase("edit") && args.length >= 3) {
+                if (!sender.hasPermission("sourcecore.economy.pshop.manage")) {
+                    player.sendMessage(Component.text("No tienes permiso para administrar tu tienda.", NamedTextColor.RED));
+                    return;
+                }
+                String name = args[1];
+                String description = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length));
+                service.updateOwnerShop(player.getUniqueId(), name, description, null)
+                        .whenComplete((updated, failure) -> plugin.runSync(() -> {
+                            if (failure != null) error(player, failure);
+                            else if (Boolean.TRUE.equals(updated)) {
+                                player.sendMessage(Component.text("Nombre y descripción de tu tienda actualizados.", NamedTextColor.GREEN));
+                                if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                                        "pshop.shop.edit", name, "SUCCESS", description);
+                            } else player.sendMessage(Component.text("No tienes una tienda que editar.", NamedTextColor.YELLOW));
+                        }));
+                return;
+            }
+            if (args[0].equalsIgnoreCase("open") && args.length == 1) {
+                if (!sender.hasPermission("sourcecore.economy.pshop.manage")) {
+                    player.sendMessage(Component.text("No tienes permiso para administrar tu tienda.", NamedTextColor.RED));
+                    return;
+                }
+                service.updateOwnerShop(player.getUniqueId(), "Tienda", "", true)
+                        .whenComplete((updated, failure) -> plugin.runSync(() -> {
+                            if (failure != null) error(player, failure);
+                            else if (Boolean.TRUE.equals(updated)) {
+                                player.sendMessage(Component.text("Tu tienda está abierta.", NamedTextColor.GREEN));
+                                if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                                        "pshop.shop.open", "own-shop", "SUCCESS", "opened");
+                            } else player.sendMessage(Component.text("Primero crea una publicación con /pshop list <precio>.", NamedTextColor.YELLOW));
+                        }));
+                return;
+            }
             if (args[0].equalsIgnoreCase("close") && args.length == 1) {
                 if (service.isInventoryLocked(player.getUniqueId())) {
                     player.sendMessage(Component.text("Espera a que termine la operación de inventario.", NamedTextColor.RED));
@@ -220,7 +254,7 @@ public final class PShopModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("buy", "list", "close"));
+            if (args.length == 1) return filter(args[0], List.of("buy", "list", "close", "open", "edit"));
             return List.of();
         }
     }
