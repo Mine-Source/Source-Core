@@ -464,7 +464,7 @@ public final class PortalsModule implements Module {
             return CompletableFuture.completedFuture(new Destination(portal.destWorld(), portal.destX(), portal.destY(),
                     portal.destZ(), portal.destYaw(), portal.destPitch(), portal.name(), null));
         }
-        if ("WORLD_SPAWN".equals(type)) {
+        if ("WORLD_SPAWN".equals(type) || "NONE".equals(type)) {
             String world = portal.destWorld() == null || portal.destWorld().isBlank() ? portal.world() : portal.destWorld();
             return CompletableFuture.completedFuture(new Destination(world, 0, 0, 0, 0, 0, "world-spawn", null));
         }
