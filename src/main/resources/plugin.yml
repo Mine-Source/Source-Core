@@ -232,6 +232,7 @@ permissions:
       sourcecore.optimize: true
       sourcecore.diagnose: true
       sourcecore.cleanup: true
+      sourcecore.stacker: true
       sourcecore.alerts: true
       sourcecore.audit: true
       sourcecore.cosmetics.admin: true
@@ -300,6 +301,9 @@ permissions:
     default: op
   sourcecore.performance:
     description: Paneles de rendimiento, entidades y chunks
+    default: op
+  sourcecore.stacker:
+    description: Consultar y administrar el apilamiento virtual de criaturas
     default: op
   sourcecore.optimize:
     description: Asesor de optimización
