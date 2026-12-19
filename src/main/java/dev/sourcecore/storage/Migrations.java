@@ -607,7 +607,14 @@ public final class Migrations {
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_projects_resolution "
                             + "ON sourcecore_economy_treasury_projects(status,voting_ends,id)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_votes_project "
-                            + "ON sourcecore_economy_treasury_votes(project_id,vote,voter)"))
+                            + "ON sourcecore_economy_treasury_votes(project_id,vote,voter)")),
+            new Migration(63, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_economy_wealth_tax_runs ("
+                            + "player_uuid TEXT NOT NULL,currency_id TEXT NOT NULL,last_assessed INTEGER NOT NULL,"
+                            + "assessed_balance TEXT NOT NULL,tax_amount TEXT NOT NULL,operation_id TEXT,"
+                            + "PRIMARY KEY(player_uuid,currency_id))",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_wealth_tax_due "
+                            + "ON sourcecore_economy_wealth_tax_runs(currency_id,last_assessed,player_uuid)"))
     );
 
     private Migrations() {
