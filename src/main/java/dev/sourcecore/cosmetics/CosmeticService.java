@@ -67,6 +67,10 @@ public final class CosmeticService implements Listener {
         public String equippedId(Type type) { return equipped.get(type); }
     }
 
+    private static final Set<String> ANIMATIONS = Set.of(
+            "aurora", "orbit", "spiral", "halo", "wings", "runes",
+            "inferno", "frost", "galaxy", "hearts", "volt", "totem"
+    );
     private static final int MAX_ITEMS_PER_TYPE = 2000;
     private static final int MAX_TOTAL_ITEMS = 10000;
     private static final BigDecimal MAX_PRICE = new BigDecimal("1000000000000");
@@ -79,10 +83,13 @@ public final class CosmeticService implements Listener {
     private volatile boolean particlesEnabled;
     private volatile boolean arrowTrailsEnabled;
     private volatile int particlesPerPlayer = 4;
+    private volatile int animationParticlesPerPlayer = 14;
+    private volatile boolean animationsEnabled = true;
+    private volatile long animationTick;
     private volatile int maxTrackedProjectiles = 512;
     private BukkitTask effectsTask;
 
-    private record ArrowTrail(AbstractArrow arrow, UUID owner, Particle particle) { }
+    private record ArrowTrail(AbstractArrow arrow, UUID owner, String effect) { }
     private record Purchase(String id, UUID owner, Type type, String cosmeticId, String currency,
                             BigDecimal amount, boolean autoEquip, boolean manualReview) { }
     private volatile boolean autoEquip;
@@ -136,6 +143,8 @@ public final class CosmeticService implements Listener {
         particlesEnabled = config.getBoolean("effects.particles.enabled", true);
         arrowTrailsEnabled = config.getBoolean("effects.arrow-trails.enabled", true);
         particlesPerPlayer = Math.max(1, Math.min(24, config.getInt("effects.particles.count-per-player", 4)));
+        animationsEnabled = config.getBoolean("effects.animations.enabled", true);
+        animationParticlesPerPlayer = Math.max(1, Math.min(24, config.getInt("effects.animations.particles-per-player", 14)));
         maxTrackedProjectiles = Math.max(1, Math.min(4096, config.getInt("effects.arrow-trails.max-tracked-projectiles", 512)));
         Map<Type, Map<String, Item>> next = new EnumMap<>(Type.class);
         int total = 0;
@@ -158,9 +167,9 @@ public final class CosmeticService implements Listener {
                     String subtitle = bounded(entry.getString("subtitle", ""), 128);
                     if (value.isBlank()) continue;
                     boolean enabled = entry.getBoolean("enabled", true);
-                    if ((type == Type.PARTICLE || type == Type.ARROWTRAIL) && parseParticle(value) == null) {
+                    if ((type == Type.PARTICLE || type == Type.ARROWTRAIL) && !validEffect(value)) {
                         plugin.getLogger().warning("Disabling cosmetic " + type + "/" + id
-                                + ": unsupported particle value (only simple Bukkit particle names are supported). Ownership is preserved.");
+                                + ": unsupported particle or animation value. Ownership is preserved.");
                         enabled = false;
                     }
                     BigDecimal price;
@@ -198,14 +207,21 @@ public final class CosmeticService implements Listener {
 
     private void tickEffects() {
         if (!running) return;
+        long phase = ++animationTick;
         if (particlesEnabled) {
             for (Player player : Bukkit.getOnlinePlayers()) {
                 Item item = equippedItem(player.getUniqueId(), Type.PARTICLE);
                 if (item == null || !visibleTo(player, item)) continue;
-                Particle particle = parseParticle(item.value());
-                if (particle == null) continue;
-                Location location = player.getLocation().add(0, 1.0, 0);
-                location.getWorld().spawnParticle(particle, location, particlesPerPlayer, 0.25, 0.35, 0.25, 0.0);
+                Location location = player.getLocation();
+                if (location.getWorld() == null) continue;
+                if (isAnimation(item.value())) {
+                    if (animationsEnabled) spawnAnimated(location.getWorld(), location, item.value(), phase, animationParticlesPerPlayer);
+                } else {
+                    Particle particle = parseParticle(item.value());
+                    if (particle == null) continue;
+                    Location at = location.clone().add(0, 1.0, 0);
+                    at.getWorld().spawnParticle(particle, at, particlesPerPlayer, 0.25, 0.35, 0.25, 0.0);
+                }
             }
         }
         if (arrowTrailsEnabled && !arrowTrails.isEmpty()) {
@@ -223,9 +239,75 @@ public final class CosmeticService implements Listener {
                     iterator.remove();
                     continue;
                 }
-                location.getWorld().spawnParticle(trail.particle(), location, 1, 0, 0, 0, 0);
+                if (isAnimation(trail.effect())) {
+                    if (animationsEnabled && (phase & 1L) == 0L) {
+                        spawnAnimated(location.getWorld(), location, trail.effect(), phase, 5);
+                    }
+                } else {
+                    Particle particle = parseParticle(trail.effect());
+                    if (particle != null) location.getWorld().spawnParticle(particle, location, 1, 0, 0, 0, 0);
+                }
             }
         }
+    }
+
+    private static boolean isAnimation(String value) {
+        return value != null && value.startsWith("anim:")
+                && ANIMATIONS.contains(value.substring(5).toLowerCase(Locale.ROOT));
+    }
+
+    private static boolean validEffect(String value) {
+        return isAnimation(value) || parseParticle(value) != null;
+    }
+
+    private void spawnAnimated(org.bukkit.World world, Location origin, String id, long phase, int budget) {
+        if (world == null || origin == null || !isAnimation(id)) return;
+        if (!world.isChunkLoaded(origin.getBlockX() >> 4, origin.getBlockZ() >> 4)) return;
+        String key = id.substring(5).toLowerCase(Locale.ROOT);
+        double t = phase * 0.22;
+        double baseY = origin.getY() + 0.15;
+        int count = Math.max(1, Math.min(24, budget));
+        switch (key) {
+            case "aurora" -> ring(world, origin, baseY + 0.25 + Math.sin(t) * 0.12, 0.72, count, Particle.END_ROD, t);
+            case "orbit" -> {
+                for (int i = 0; i < count; i++) { double a = t + Math.PI * 2 * i / count; point(world, origin, Math.cos(a) * 0.78, 0.85 + Math.sin(a * 2) * 0.28, Math.sin(a) * 0.78, Particle.PORTAL); }
+            }
+            case "spiral" -> {
+                for (int i = 0; i < count; i++) { double a = t + i * 0.48; double y = 0.12 + (i / (double) count) * 1.65; point(world, origin, Math.cos(a) * (0.18 + y * 0.24), y, Math.sin(a) * (0.18 + y * 0.24), Particle.SOUL_FIRE_FLAME); }
+            }
+            case "halo" -> ring(world, origin, baseY + 2.05, 0.58, count, Particle.END_ROD, t);
+            case "wings" -> {
+                for (int i = 0; i < count / 2; i++) { double f = i / (double) Math.max(1, count / 2); double y = 0.55 + f; double x = 0.25 + f * 0.95; point(world, origin, x, y, Math.sin(t + f * 2) * 0.12, Particle.END_ROD); point(world, origin, -x, y, Math.sin(t + f * 2) * 0.12, Particle.END_ROD); }
+            }
+            case "runes" -> {
+                for (int i = 0; i < count; i++) { double a = Math.PI * 2 * i / count + t * 0.35; double radius = i % 2 == 0 ? 0.72 : 0.48; point(world, origin, Math.cos(a) * radius, 0.45 + (i % 3) * 0.42, Math.sin(a) * radius, Particle.WITCH); }
+            }
+            case "inferno" -> {
+                for (int i = 0; i < count; i++) { double a = t * 1.5 + i * 0.62; double y = 0.12 + (i / (double) count) * 1.5; point(world, origin, Math.cos(a) * 0.38, y, Math.sin(a) * 0.38, i % 2 == 0 ? Particle.FLAME : Particle.SOUL_FIRE_FLAME); }
+            }
+            case "frost" -> {
+                for (int i = 0; i < count; i++) { double a = t + i * (Math.PI * 2 / count); point(world, origin, Math.cos(a) * 0.68, 0.35 + Math.sin(t + i) * 0.55, Math.sin(a) * 0.68, Particle.CHERRY_LEAVES); }
+            }
+            case "galaxy" -> { ring(world, origin, baseY + 0.45, 0.9, count / 2 + 1, Particle.PORTAL, -t); ring(world, origin, baseY + 1.15, 0.52, count / 2 + 1, Particle.END_ROD, t * 1.4); }
+            case "hearts" -> {
+                double pulse = 0.75 + Math.sin(t * 1.8) * 0.16;
+                for (int i = 0; i < count; i++) { double a = Math.PI * 2 * i / count; point(world, origin, Math.cos(a) * pulse, 0.85 + Math.sin(a * 2) * 0.18, Math.sin(a) * pulse, Particle.HEART); }
+            }
+            case "volt" -> {
+                for (int i = 0; i < count; i++) { double a = t * 1.7 + i * 2.4; double radius = 0.25 + (i % 3) * 0.22; point(world, origin, Math.cos(a) * radius, 0.25 + (i % 4) * 0.4, Math.sin(a) * radius, Particle.ELECTRIC_SPARK); }
+            }
+            case "totem" -> ring(world, origin, baseY + 0.9 + Math.sin(t) * 0.35, 0.65, count, Particle.TOTEM_OF_UNDYING, t);
+            default -> { }
+        }
+    }
+
+    private static void ring(org.bukkit.World world, Location origin, double y, double radius, int count, Particle particle, double phase) {
+        int n = Math.max(1, count);
+        for (int i = 0; i < n; i++) { double angle = phase + Math.PI * 2 * i / n; point(world, origin, Math.cos(angle) * radius, y - origin.getY(), Math.sin(angle) * radius, particle); }
+    }
+
+    private static void point(org.bukkit.World world, Location origin, double x, double y, double z, Particle particle) {
+        world.spawnParticle(particle, origin.clone().add(x, y, z), 1, 0, 0, 0, 0);
     }
 
     private static Particle parseParticle(String value) {
@@ -649,13 +731,22 @@ public final class CosmeticService implements Listener {
         if (arrowTrails.size() >= maxTrackedProjectiles) return;
         Item item = equippedItem(shooter.getUniqueId(), Type.ARROWTRAIL);
         if (item == null || !visibleTo(shooter, item)) return;
-        Particle particle = parseParticle(item.value());
-        if (particle != null) arrowTrails.put(arrow.getUniqueId(), new ArrowTrail(arrow, shooter.getUniqueId(), particle));
+        if (validEffect(item.value())) arrowTrails.put(arrow.getUniqueId(), new ArrowTrail(arrow, shooter.getUniqueId(), item.value()));
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onProjectileHit(ProjectileHitEvent event) {
-        arrowTrails.remove(event.getEntity().getUniqueId());
+        ArrowTrail trail = arrowTrails.remove(event.getEntity().getUniqueId());
+        if (trail == null || !particlesEnabled) return;
+        Location location = event.getEntity().getLocation();
+        if (location.getWorld() == null || !location.getWorld().isChunkLoaded(
+                location.getBlockX() >> 4, location.getBlockZ() >> 4)) return;
+        if (isAnimation(trail.effect())) {
+            if (animationsEnabled) spawnAnimated(location.getWorld(), location, trail.effect(), ++animationTick, 8);
+        } else {
+            Particle particle = parseParticle(trail.effect());
+            if (particle != null) location.getWorld().spawnParticle(particle, location, 5, 0.05, 0.05, 0.05, 0);
+        }
     }
 
     @SuppressWarnings("deprecation")
