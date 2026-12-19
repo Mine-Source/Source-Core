@@ -1056,3 +1056,14 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added /punish gui <player>, a searchable paginated read-only view of persistent moderation cases, with case IDs and revoke command guidance for active records. Existing command history remains available.
 - Added Spanish/English command help and localized GUI title.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Treasury service and budget-backed payouts
+
+- Added TreasuryService over the existing namespaced treasury budget schema and shared economy ledger.
+- Added a package-scoped atomic EconomyLedger transfer hook so budget spending and the corresponding treasury payout commit or roll back in the same SQLite transaction.
+- Treasury supports multi-currency balance overview, player deposits, admin payouts, budgets, and 24-hour direct collection totals. Budget payouts enforce currency identity and remaining allocation; treasury balance remains the final funds constraint.
+- Added GUI currency overview/deposit flow and budget listing/creation, plus /treasury payout, /treasury budget create, /treasury budgets and /treasury collected.
+- Deposit/payout commands accept operation IDs for safe retry; payout responses show the ledger operation ID. Staff operations are audited.
+- Treasury module is registered, depends on Economy, enabled by default, and has separate player/admin permissions.
+- Legacy subsidies, automated rewards, tax policy, and voting projects are still pending; this is not full Treasury parity yet.
+- No build/tests/simulations run.
