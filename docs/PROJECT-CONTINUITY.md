@@ -1110,3 +1110,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Ban and tempban share one active-sanction family; mute and tempmute share another. A transaction expires stale rows and rejects duplicate active sanctions before inserting a new one.
 - SourceCoreApi moderation bridge is registered in the internal ServiceRegistry. Native punishments are UUID-backed and enabled by default.
 - No build/tests/simulations/merge performed; external provider adapters remain pending.
+
+## Latest checkpoint — 2026-12-19 — moderation and recovery hardening
+
+- Current branch head: e687584304d725fda0b7cde066454e915b73ac1b. PR #21 remains OPEN + DRAFT, mergeable, unmerged; main remains untouched.
+- Migrations are sequential through 58. Migration 57 creates the native punishment history store; migration 58 adds updated_at/last_error and a recovery index to minion operation journals.
+- Native punishments module is registered/enabled: UUID-based ban/tempban/mute/tempmute/warn/kick, history, pardon/unban/unmute, expiry sweep and reconnect enforcement. Failed player-state reads keep chat fail-closed and retry. This is not yet synchronized with LiteBans/AdvancedBan/LibertyBans.
+- Minion recovery queues now scan stale rows and defer failed collection/fuel/production/upgrade/purchase operations by updating retry metadata, preventing one failing row from starving later recovery. The new minion operations migration supports this backoff.
+- LuckPerms permission GUI supports group creation, global permanent permission-node add/remove/allow/deny, and assign/remove group on online players. Contextual/temporary permission nodes remain untouched.
+- Tests/builds/simulations/soak/compatibility QA remain intentionally deferred until programming freeze. No merge without explicit approval.
