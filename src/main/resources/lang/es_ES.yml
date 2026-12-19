@@ -56,6 +56,9 @@ commands:
   tpdeny:
     description: "Rechaza la solicitud de teletransporte pendiente."
     usage: "/tpdeny"
+  ah:
+    description: "Consulta la casa de subastas y administra tus favoritos."
+    usage: "/ah [list|gui|view|bid|favorite|favorites|review]"
   permissions:
     description: "Administra grupos y nodos de permisos de LuckPerms."
     usage: "/permissions [gui|groups|create|delete|grant|deny|remove|user]"
