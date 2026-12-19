@@ -227,18 +227,21 @@ public final class TreasuryModule implements Module {
                     try { budgetId = Long.parseLong(args[4]); noteIndex = 5; }
                     catch (NumberFormatException ignored) { }
                 }
-                String note = args.length > noteIndex ? String.join(" ", java.util.Arrays.copyOfRange(args, noteIndex, args.length))
+                String parsedNote = args.length > noteIndex ? String.join(" ", java.util.Arrays.copyOfRange(args, noteIndex, args.length))
                         : "admin payout";
-                String operationId = "treasury-payout:" + UUID.randomUUID();
+                String parsedOperationId = "treasury-payout:" + UUID.randomUUID();
                 if (args.length > noteIndex && args[args.length - 1].startsWith("id:")) {
-                    operationId = args[args.length - 1].substring(3);
-                    note = args.length - 1 > noteIndex
+                    parsedOperationId = args[args.length - 1].substring(3);
+                    parsedNote = args.length - 1 > noteIndex
                             ? String.join(" ", java.util.Arrays.copyOfRange(args, noteIndex, args.length - 1))
                             : "admin payout";
                 }
+                final String note = parsedNote;
+                final String operationId = parsedOperationId;
+                final long payoutBudgetId = budgetId;
                 UUID actor = sender instanceof Player p ? p.getUniqueId()
                         : UUID.nameUUIDFromBytes("SourceCoreConsole".getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                service.payout(actor, args[1], args[2].toLowerCase(java.util.Locale.ROOT), amount, budgetId, note, operationId)
+                service.payout(actor, args[1], args[2].toLowerCase(java.util.Locale.ROOT), amount, payoutBudgetId, note, operationId)
                         .whenComplete((result, failure) -> plugin.runSync(() -> {
                             if (failure != null) error(sender, failure);
                             else {
