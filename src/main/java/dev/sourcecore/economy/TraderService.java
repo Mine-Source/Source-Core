@@ -263,7 +263,7 @@ public final class TraderService {
             String costOne = cleanItemKey(offer.costItem());
             String costTwo = cleanItemKey(offer.costItem2());
             String resultItem = cleanItemKey(offer.resultItem());
-            if (costOne == null && costTwo == null && resultItem == null) {
+            if (costOne == null && costTwo == null && resultItem == null && commandTemplate == null) {
                 // Preserve the existing ledger-only path for fully migrated monetary offers.
                 return trade(owner, offerId, operationId, permissionAllowed);
             }
@@ -338,8 +338,18 @@ public final class TraderService {
                     if (current == null || !current.enabled()) throw new IllegalArgumentException("Trader offer is unavailable.");
                     Trader trader = loadTrader(connection, current.traderId());
                     if (trader == null || !trader.enabled()) throw new IllegalArgumentException("Trader is disabled.");
-                    if (!java.util.Objects.equals(cleanCommandKey(current.command()),
-                            cleanCommandKey(offer.command()))) {
+                    boolean sameOffer = java.util.Objects.equals(cleanItemKey(current.costItem()), costOne)
+                            && java.util.Objects.equals(cleanItemKey(current.costItem2()), costTwo)
+                            && java.util.Objects.equals(cleanItemKey(current.resultItem()), resultItem)
+                            && current.costItemAmount() == offer.costItemAmount()
+                            && current.costItem2Amount() == offer.costItem2Amount()
+                            && current.resultItemAmount() == offer.resultItemAmount()
+                            && current.costMoney().compareTo(offer.costMoney()) == 0
+                            && current.resultMoney().compareTo(offer.resultMoney()) == 0
+                            && java.util.Objects.equals(current.costCurrency(), offer.costCurrency())
+                            && java.util.Objects.equals(current.resultCurrency(), offer.resultCurrency())
+                            && java.util.Objects.equals(cleanCommandKey(current.command()), cleanCommandKey(offer.command()));
+                    if (!sameOffer) {
                         throw new IllegalStateException("Trader offer changed while the transaction was being prepared.");
                     }
                     int uses = 0;
