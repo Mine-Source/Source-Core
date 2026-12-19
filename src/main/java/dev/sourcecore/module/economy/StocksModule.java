@@ -144,6 +144,11 @@ public final class StocksModule implements Module {
                                 Component.text("Disponibles: " + company.ipoRemaining(), NamedTextColor.GRAY)))
                         .build(), click -> promptIpo());
             }
+            set(11, ItemBuilder.of(Material.GOLD_INGOT)
+                    .name(Component.text("Comprar en el mercado", NamedTextColor.GREEN))
+                    .lore(List.of(Component.text("Cruza las órdenes de venta más económicas.", NamedTextColor.GRAY),
+                            Component.text("Opcionalmente fija un precio máximo.", NamedTextColor.GRAY)))
+                    .build(), click -> promptBuyQuantity());
             set(12, ItemBuilder.of(Material.PAPER)
                     .name(Component.text("Crear orden de venta", NamedTextColor.YELLOW))
                     .lore(List.of(Component.text("Reserva acciones de tu cartera.", NamedTextColor.GRAY),
@@ -159,6 +164,40 @@ public final class StocksModule implements Module {
                     .build(), click -> showPortfolio());
             backButton(18, () -> new StocksBrowserMenu(viewer, catalogue));
             closeButton(26);
+        }
+
+        private void promptBuyQuantity() {
+            plugin.menus().input().prompt(viewer, "Cantidad de acciones que deseas comprar", raw -> {
+                int quantity = parseInt(raw);
+                if (quantity <= 0) {
+                    viewer.sendMessage(Component.text("Cantidad inválida.", NamedTextColor.RED));
+                    openCompany(viewer, company, catalogue);
+                    return;
+                }
+                plugin.menus().input().prompt(viewer, "Precio máximo por acción, o 0 para aceptar el mejor precio", capText -> {
+                    BigDecimal cap = parseDecimal(capText);
+                    if (cap == null || cap.signum() < 0) {
+                        viewer.sendMessage(Component.text("Precio máximo inválido.", NamedTextColor.RED));
+                        openCompany(viewer, company, catalogue);
+                        return;
+                    }
+                    service.buy(viewer.getUniqueId(), viewer.getName(), company.id(),
+                            quantity, cap.signum() == 0 ? null : cap)
+                            .whenComplete((result, failure) -> plugin.runSync(() -> {
+                                if (!viewer.isOnline()) return;
+                                if (failure != null) {
+                                    viewer.sendMessage(Component.text("No se pudo comprar: " + failure.getMessage(), NamedTextColor.RED));
+                                } else if (result.result() == EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                                    viewer.sendMessage(Component.text("Saldo insuficiente.", NamedTextColor.RED));
+                                } else {
+                                    viewer.sendMessage(Component.text("Compraste " + result.filled() + " de "
+                                            + result.requested() + " acciones por " + result.total() + " "
+                                            + result.currency() + ".", NamedTextColor.GREEN));
+                                }
+                                openCompany(viewer, company, catalogue);
+                            }));
+                }, () -> openCompany(viewer, company, catalogue));
+            }, () -> openCompany(viewer, company, catalogue));
         }
 
         private void promptIpo() {
