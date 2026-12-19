@@ -6,6 +6,7 @@ import dev.sourcecore.economy.EconomyLedger;
 import dev.sourcecore.economy.EconomyCurrencyRegistry;
 import dev.sourcecore.economy.MailboxService;
 import dev.sourcecore.economy.TreasuryService;
+import dev.sourcecore.economy.TraderService;
 import dev.sourcecore.module.afk.AfkModule;
 import dev.sourcecore.module.community.PunishmentModule;
 import dev.sourcecore.module.playerutils.PlayerUtilitiesModule;
@@ -128,6 +129,11 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
         return treasury == null
                 ? CompletableFuture.failedFuture(new IllegalStateException("Treasury tax service is disabled."))
                 : treasury.computeTax(kind, currencyId, grossAmount, subject);
+    };
+    private final TraderIntegrationService traders = npcKey -> {
+        TraderService service = plugin.services().find(TraderService.class).orElse(null);
+        return service == null ? CompletableFuture.completedFuture(Optional.empty())
+                : service.traderForNpc(npcKey);
     };
     private final ModuleService modules = new ModuleService() {
         @Override
@@ -412,6 +418,11 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
     @Override
     public TaxService taxes() {
         return taxes;
+    }
+
+    @Override
+    public TraderIntegrationService traders() {
+        return traders;
     }
 
     @Override
