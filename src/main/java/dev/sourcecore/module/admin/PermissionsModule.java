@@ -276,8 +276,11 @@ public final class PermissionsModule implements Module {
             if (args.length == 2 && Set.of("delete", "grant", "deny", "remove").contains(args[0].toLowerCase(Locale.ROOT)))
                 return filter(args[1], currentGroups());
             if (args.length == 2 && args[0].equalsIgnoreCase("user")) return onlineNames(sender, args[1]);
-            if (args.length == 3 && args[0].equalsIgnoreCase("user"))
-                return filter(args[2], List.of("list", "add", "remove"));
+            if (args.length == 3 && args[0].equalsIgnoreCase("user")) {
+                java.util.ArrayList<String> options = new java.util.ArrayList<>(currentGroups());
+                options.add("list");
+                return filter(args[2], options);
+            }
             if (args.length == 4 && args[0].equalsIgnoreCase("user"))
                 return filter(args[3], List.of("add", "remove"));
             return List.of();
