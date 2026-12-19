@@ -473,6 +473,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         services.register(SourceCoreApi.class, api, "core");
         services.register(SourceCoreApi.EconomyService.class, api.economy(), "core");
         services.register(SourceCoreApi.TaxService.class, api.taxes(), "core");
+        services.register(SourceCoreApi.TraderIntegrationService.class, api.traders(), "core");
         services.register(SourceCoreApi.ItemDeliveryService.class, api.itemDelivery(), "core");
         services.register(SourceCoreApi.ModerationService.class, api.moderation(), "core");
         services.register(SourceCoreApiImpl.class, api, "core");
