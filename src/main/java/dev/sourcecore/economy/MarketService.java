@@ -53,7 +53,12 @@ public final class MarketService {
                     "SELECT id,name,currency,tax_pct,discount_pct,permission,open_min,close_min,days,enabled "
                             + "FROM sourcecore_economy_markets WHERE enabled=1 ORDER BY name,id");
                  ResultSet rows = query.executeQuery()) {
-                while (rows.next()) result.add(mapMarket(rows));
+                while (rows.next()) {
+                    try { result.add(mapMarket(rows)); }
+                    catch (RuntimeException corrupt) {
+                        plugin.getLogger().warning("Skipping market row with invalid numeric/configuration data.");
+                    }
+                }
             }
             return List.copyOf(result);
         });
@@ -73,7 +78,12 @@ public final class MarketService {
                             + "WHERE p.market=? AND p.active=1 AND m.enabled=1 ORDER BY p.category,p.name,p.id LIMIT 200")) {
                 query.setString(1, marketId);
                 try (ResultSet rows = query.executeQuery()) {
-                    while (rows.next()) result.add(mapProduct(rows));
+                    while (rows.next()) {
+                        try { result.add(mapProduct(rows)); }
+                        catch (RuntimeException corrupt) {
+                            plugin.getLogger().warning("Skipping corrupt market product row " + rows.getInt(1) + ".");
+                        }
+                    }
                 }
             }
             return List.copyOf(result);
