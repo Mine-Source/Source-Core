@@ -65,6 +65,32 @@ public final class PortalsModule implements Module {
                     && minY <= other.maxY && maxY >= other.minY
                     && minZ <= other.maxZ && maxZ >= other.minZ;
         }
+        boolean valid() {
+            if (name == null || !name.matches("[a-z0-9_-]{2,32}") || world == null || world.isBlank()
+                    || world.length() > 64 || minX > maxX || minY > maxY || minZ > maxZ
+                    || minY < -4096 || maxY > 4096
+                    || Math.abs((long) minX) > 30_000_000L || Math.abs((long) maxX) > 30_000_000L
+                    || Math.abs((long) minZ) > 30_000_000L || Math.abs((long) maxZ) > 30_000_000L
+                    || cooldown < 0 || cooldown > 86400 || permission == null || permission.length() > 128
+                    || costCurrency == null || !costCurrency.matches("[a-z0-9_-]{1,32}")) return false;
+            try {
+                long volume = Math.multiplyExact(Math.multiplyExact((long) maxX - minX + 1L,
+                        (long) maxY - minY + 1L), (long) maxZ - minZ + 1L);
+                if (volume <= 0 || volume > 100_000_000L) return false;
+                BigDecimal price = new BigDecimal(cost == null || cost.isBlank() ? "0" : cost);
+                if (price.signum() < 0 || price.compareTo(new BigDecimal("1000000000000")) > 0) return false;
+            } catch (RuntimeException invalid) {
+                return false;
+            }
+            String type = destType == null ? "" : destType.toUpperCase(Locale.ROOT);
+            if (!List.of("NONE", "SPAWN", "WORLD_SPAWN", "LOCATION", "WARP", "PLAYER_WARP",
+                    "SERVER_WARP", "PLAYER").contains(type)) return false;
+            if ("LOCATION".equals(type) && (destWorld == null || destWorld.isBlank()
+                    || destX == null || destY == null || destZ == null || destYaw == null || destPitch == null
+                    || !Double.isFinite(destX) || !Double.isFinite(destY) || !Double.isFinite(destZ)
+                    || !Float.isFinite(destYaw) || !Float.isFinite(destPitch))) return false;
+            return true;
+        }
     }
 
     private record Destination(String world, double x, double y, double z, float yaw, float pitch, String label, String permission) { }
@@ -125,7 +151,7 @@ public final class PortalsModule implements Module {
                  ResultSet rows = query.executeQuery()) {
                 while (rows.next()) {
                     try {
-                        loaded.add(new Portal(rows.getString(1), rows.getString(2),
+                        Portal portal = new Portal(rows.getString(1), rows.getString(2),
                                 rows.getInt(3), rows.getInt(4), rows.getInt(5),
                                 rows.getInt(6), rows.getInt(7), rows.getInt(8),
                                 rows.getString(9), rows.getString(10), rows.getString(11),
@@ -136,7 +162,13 @@ public final class PortalsModule implements Module {
                                 rows.getInt(23) == 1, rows.getString(24), rows.getString(25),
                                 rows.getString(26), rows.getString(27), rows.getInt(28),
                                 rows.getString(29), rows.getString(30), rows.getFloat(31), rows.getFloat(32),
-                                rows.getString(33)));
+                                rows.getString(33));
+                        if (!portal.valid()) {
+                            plugin.getLogger().severe("Skipping invalid portal '" + portal.name()
+                                    + "'; database row is preserved and requires administrator correction.");
+                            continue;
+                        }
+                        loaded.add(portal);
                     } catch (RuntimeException corrupt) {
                         plugin.getLogger().log(Level.SEVERE, "Skipping corrupt portal row; source data remains preserved.", corrupt);
                     }
