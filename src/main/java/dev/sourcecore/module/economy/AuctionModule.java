@@ -259,8 +259,10 @@ public final class AuctionModule implements Module {
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
             if (args.length == 1) return filter(args[0], List.of("list", "gui", "view", "bid", "favorite", "favorites"));
-            if (args.length == 2 && args[0].equalsIgnoreCase("list"))
+            if (args.length == 2 && (args[0].equalsIgnoreCase("list") || args[0].equalsIgnoreCase("gui")))
                 return filter(args[1], List.of("all", "blocks", "weapons", "armor", "tools", "food", "misc"));
+            if (args.length == 3 && args[0].equalsIgnoreCase("gui"))
+                return filter(args[2], List.of("ending", "newest", "price_asc", "price_desc"));
             return List.of();
         }
     }
