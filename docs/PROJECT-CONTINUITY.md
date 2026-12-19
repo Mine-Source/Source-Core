@@ -1380,3 +1380,16 @@ Primary continuation point: Source-Core PR #21, branch integration/unified-platf
 - AdminLegacyImporter imports unrestored SourceAdmin inventory snapshots into sourcecore_player_snapshots and sourcecore_player_snapshot_items, converting portable SOURCEADMIN-ITEMS-V1 YAML items into Bukkit version-aware byte payloads.
 - Storage/armor/offhand slots are mapped; legacy already-restored snapshots are skipped so they cannot become empty restorable snapshots.
 - Remaining SourceAdmin data not migrated: staff-mode recovery state and external-provider punishment history. No build/tests/simulations run.
+
+## Pull request failure triage — 2026-12-19
+
+- Source-Core #21 is the only active implementation branch for the consolidation. Current-head CI is automatically running after commits; do not treat an in-progress check as a pass.
+- Source-Core #20 simulated-player failure is a fixture mismatch: all command-spawned cows are marked persistent, so MobStacking correctly rejects all 267 (`eligibilityRejected=267`, reason `persistent`). Fix the synthetic scenario to create ordinary eligible mobs; do not weaken the production safety rule.
+- Source-Core #19's 61 failed assertions are GUI crawler coverage gaps (`gui-button-fixture-required`) across SourceCore, Guide and Preferences. The Java test suite passed 63 tests; this is not a compiler failure.
+- Source-Economy #34's 9 failures are GUI replay paths: bank slots 49–53 disappear on reopen; stocks/company/mailbox/vault root paths cannot be reopened. Its 35 Java tests passed.
+- Source-Warp #11's 54 failures are GUI crawler path/identity stability and incomplete menu sweep across warp-main, warps and homes. Its 15 Java tests passed.
+- Source-Games #6's 6 failures are GUI fixture identity mismatches: expected Note Block but runtime returned Gray Dye in six games-admin slots. Its 5 Java tests passed.
+- Source-Chat #48 has actual Java compilation errors: `GLOBAL_COMMAND_ALIASES` unresolved twice in Filters.java and duplicate `rawPermission` local in ChatBotFlows.loadFlow. #49/#50 are stacked above this branch and must not be treated as a substitute for fixing/validating the dependency chain.
+- Source-Economy #33, Source-Core #15, Source-Admin #11, Source-Chat #52, Source-Cosmetics #13 and MineSource-Universe #4 also show aggregate CodeQL failures despite their Java/JavaScript component analysis jobs passing. Inspect aggregate job logs before any merge decision.
+- Source-Games #4 is dirty/has merge conflicts. Do not merge until reconciled.
+- These findings are triage of existing runs; they are not final QA. Preserve all existing PRs and do not create replacement PRs.
