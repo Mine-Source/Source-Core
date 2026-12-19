@@ -1494,3 +1494,13 @@ Primary continuation point: Source-Core PR #21, branch integration/unified-platf
 - SourceChat chat-bots.yml is imported once to SourceCore without source-file mutation or overwriting an existing Core config. Default resource chat-bots.yml is included. Command: /chatbots reload; permission sourcecore.chatbots.manage defaults to op.
 - Announcements and FAQ chatbots are now integrated; remaining Chat parity includes Discord bridge, chat/party games, richer profiles, and remaining moderation/mail behaviors.
 - No tests, builds, simulations, runtime checks or CI runs were started.
+
+
+## Resume checkpoint — 2026-12-19 — latest code-only state
+
+- Latest audited branch head: 0fa969598f03d1f0e88be520c597c5c391d78992 on integration/unified-platform-foundation; existing PR #21 remains open/draft, 179 changed files. No additional PR was created.
+- Latest code slices on this same branch: Cosmetics named animations; Economy analytics and optional money sinks; Admin optional CoreProtect history GUI; Chat announcement groups and literal FAQ chatbots with one-time legacy config import.
+- Money sinks are disabled by default. Their reload command now reloads economy.yml from disk and reschedules only; it does not perform an immediate charge.
+- CoreProtect history GUI returns to the existing Tools menu. Chatbot cooldown cache is bounded and cooldown spam does not extend the active cooldown.
+- Continue from this head and the existing module registrations. Do not restart the integration or duplicate any of the above.
+- No tests, builds, simulations, runtime checks or GitHub Actions were run.
