@@ -1207,3 +1207,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added shared audit entries for LuckPerms group create/delete, user-group add/remove, and group permission grant/deny/remove operations.
 - Instrumented both GUI callbacks and command paths, recording actor UUID/name, target group or player, operation, success/failure and bounded details.
 - No build/tests/simulations run.
+
+## 2026-12-19 — SourceChat ignore-list migration
+
+- Added migration 68 for a fingerprinted one-time chat import marker.
+- Added a read-only importer for Source-Chat/data.yml that migrates UUID-keyed ignored-player relationships into sourcecore_chat_ignores.
+- Import rejects symlinks, oversized/invalid YAML, oversized collections and ambiguous/name-derived identity modes. The original data.yml is never changed.
+- The importer is queued before SocialChat commands register, so subsequent ignore-list database operations follow it on the serialized SQLite executor. Re-import is idempotent; source changes after import require manual reconciliation rather than restoring stale state.
+- No builds/tests/simulations run.
