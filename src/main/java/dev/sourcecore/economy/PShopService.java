@@ -138,7 +138,7 @@ public final class PShopService {
                                         + "VALUES(?,?,?,'','CHEST',1,?,?)")) {
                             insert.setString(1, ownerId.toString());
                             insert.setString(2, ownerName);
-                            insert.setString(3, safeText(ownerName + "'s Shop", 48));
+                            insert.setString(3, safeText("Tienda de " + ownerName, 48));
                             insert.setString(4, currency.id());
                             insert.setLong(5, now);
                             insert.executeUpdate();
