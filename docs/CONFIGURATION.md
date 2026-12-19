@@ -567,9 +567,11 @@ Money-only trades atomically apply cost debit, reward payout, global stock, per-
 
 ### Player-owned shops
 
-The player-shop browser is available with `/pshop`; open a shop with `/pshop <shopId>`. Purchase a listing with `/pshop buy <listingId> <quantity> [operationId]`. This currently operates on existing imported player-shop records and stock; it does not yet create shops or listings from a player's inventory.
+The player-shop browser is available with `/pshop`; open a shop with `/pshop <shopId>`. Purchase a listing with `/pshop buy <listingId> <quantity> [operationId]`. Create a listing with `/pshop list <price> [currency]`; this publishes the entire stack currently held in the main hand and automatically creates an open shop if the player has none. The shop uses one currency while open.
 
-The purchase is atomic: buyer payment, SALES tax, seller INCOME withholding, stock/sold counters, purchase receipt and mailbox item delivery commit together. The buyer pays subtotal plus SALES tax; the seller receives subtotal minus INCOME tax; Treasury receives both taxes. Unsupported legacy Java-serialized item payloads fail closed without charging either party.
+Listing creation tags the held stack with a persistent operation token, writes a PREPARED journal, locks inventory movement during the handoff, removes the tagged stack, then atomically creates the listing and completes the journal. Interrupted operations are reconciled on the owner's next join; orphan tokens are stripped without deleting the item.
+
+Purchases are atomic: buyer payment, SALES tax, seller INCOME withholding, stock/sold counters, purchase receipt and mailbox item delivery commit together. The buyer pays subtotal plus SALES tax; the seller receives subtotal minus INCOME tax; Treasury receives both taxes. Unsupported legacy Java-serialized item payloads fail closed without charging either party.
 
 ### Progressive and wealth taxes
 
