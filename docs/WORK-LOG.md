@@ -1240,3 +1240,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - All imported records and the logical source fingerprint marker commit atomically. Unsupported/malformed rows are skipped and remain untouched in the source database.
 - Still pending from SourceAdmin: preferences, inventory snapshots, staff-mode recovery state and external-provider punishment history.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — SourceAdmin importer completeness and text preservation
+
+- Completed the read-side mappings for reports/comments, HelpOP tickets/messages and suggestions/votes/comments. Source IDs are mapped to generated SourceCore IDs before importing child rows, preserving all relationships.
+- Added schema fields for legacy notification flags, HelpOP categories and report/suggestion discussion history.
+- The importer reads the configured SourceAdmin SQLite filename from database.yml, but accepts only a safe basename inside the SourceAdmin data folder.
+- Multiline notes, report descriptions/resolutions, comments and HelpOP messages are preserved within bounded text limits; malformed rows remain in the legacy DB.
+- No build/tests/simulations run.
