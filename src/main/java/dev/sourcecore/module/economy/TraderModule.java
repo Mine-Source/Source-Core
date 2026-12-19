@@ -318,10 +318,14 @@ public final class TraderModule implements Module {
             for (Offer offer : offers) {
                 if (slot > 43) break;
                 boolean supported = supportedOffer(offer);
-                String cost = offer.costMoney().signum() > 0 && offer.costCurrency() != null
-                        ? plugin.api().economy().format(offer.costCurrency(), offer.costMoney()) : "Gratis/No disponible";
-                String reward = offer.resultMoney().signum() > 0 && offer.resultCurrency() != null
-                        ? plugin.api().economy().format(offer.resultCurrency(), offer.resultMoney()) : "Sin pago/No disponible";
+                boolean costCurrencyValid = offer.costMoney().signum() == 0
+                        || offer.costCurrency() != null && plugin.api().economy().currency(offer.costCurrency()).isPresent();
+                boolean rewardCurrencyValid = offer.resultMoney().signum() == 0
+                        || offer.resultCurrency() != null && plugin.api().economy().currency(offer.resultCurrency()).isPresent();
+                String cost = offer.costMoney().signum() > 0 && costCurrencyValid
+                        ? plugin.api().economy().format(offer.costCurrency(), offer.costMoney()) : "Gratis/Moneda no disponible";
+                String reward = offer.resultMoney().signum() > 0 && rewardCurrencyValid
+                        ? plugin.api().economy().format(offer.resultCurrency(), offer.resultMoney()) : "Sin pago/Moneda no disponible";
                 set(slot++, ItemBuilder.of(supported ? Material.EMERALD : Material.BARRIER)
                         .name(Component.text("Oferta #" + offer.id(), supported ? NamedTextColor.GREEN : NamedTextColor.RED))
                         .lore(List.of(
