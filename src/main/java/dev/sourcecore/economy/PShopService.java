@@ -65,6 +65,10 @@ public final class PShopService {
             return CompletableFuture.failedFuture(new IllegalStateException("Create shop listings from the server thread."));
         }
         UUID ownerId = owner.getUniqueId();
+        String ownerName = owner.getName();
+        if (currencyId == null || currencyId.isBlank()) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Shop currency is required."));
+        }
         if (!inventoryLocks.add(ownerId)) {
             return CompletableFuture.failedFuture(new IllegalStateException("A shop inventory operation is already running."));
         }
@@ -119,8 +123,8 @@ public final class PShopService {
                                 "INSERT INTO sourcecore_economy_pshops(owner,owner_name,name,description,icon,open,currency,created) "
                                         + "VALUES(?,?,?,'','CHEST',1,?,?)")) {
                             insert.setString(1, ownerId.toString());
-                            insert.setString(2, owner.getName());
-                            insert.setString(3, safeText(owner.getName() + "'s Shop", 48));
+                            insert.setString(2, ownerName);
+                            insert.setString(3, safeText(ownerName + "'s Shop", 48));
                             insert.setString(4, currency.id());
                             insert.setLong(5, now);
                             insert.executeUpdate();
@@ -298,7 +302,7 @@ public final class PShopService {
         player.getInventory().setStorageContents(storage);
         ItemStack cursor = player.getItemOnCursor();
         if (token.equals(readListingToken(cursor))) {
-            player.setItemOnCursor(null);
+            player.setItemOnCursor(new ItemStack(Material.AIR));
             removed = true;
         }
         ItemStack[] ender = player.getEnderChest().getContents();
@@ -545,6 +549,12 @@ public final class PShopService {
         return new Listing(row.getInt(1), row.getInt(2), row.getString(3), row.getString(4),
                 row.getString(5), row.getString(6), row.getString(7), row.getString(8),
                 decimal(row.getString(9)), row.getInt(10), row.getInt(11), row.getString(12), row.getInt(13) == 1);
+    }
+
+    private static String safeText(String value, int maximum) {
+        if (value == null) return "";
+        String normalized = value.replaceAll("\\\\p{Cntrl}", "").trim();
+        return normalized.length() > maximum ? normalized.substring(0, maximum) : normalized;
     }
 
     private static BigDecimal decimal(String raw) {
