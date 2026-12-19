@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Literal FAQ responders. No regex, command execution, public bot speech or external AI calls. */
@@ -177,13 +178,18 @@ public final class ChatBotsModule extends AbstractModule implements Listener {
             if (!matched) continue;
             event.setCancelled(true);
             String key = player.getUniqueId() + ":" + bot.id();
-            boolean cooling = false;
+            AtomicBoolean cooling = new AtomicBoolean();
             if (bot.cooldownMillis() > 0) {
-                Long previous = cooldowns.put(key, now);
-                cooling = previous != null && now - previous < bot.cooldownMillis();
+                cooldowns.compute(key, (ignored, previous) -> {
+                    if (previous != null && now - previous < bot.cooldownMillis()) {
+                        cooling.set(true);
+                        return previous;
+                    }
+                    return now;
+                });
                 if (cooldowns.size() > 16_384) cooldowns.entrySet().removeIf(entry -> now - entry.getValue() > 3_600_000L);
             }
-            if (!cooling) {
+            if (!cooling.get()) {
                 UUID playerId = player.getUniqueId();
                 String playerName = player.getName();
                 List<String> responses = bot.responses();
