@@ -113,6 +113,7 @@ public final class PermissionsModule implements Module {
 
     private void changeUserGroupFromGui(Player viewer, String group, boolean add, String rawPlayer,
                                          List<String> groups) {
+        if (!viewer.isOnline()) return;
         Player target = Bukkit.getPlayerExact(rawPlayer == null ? "" : rawPlayer.trim());
         if (target == null) {
             viewer.sendMessage(Component.text("El jugador debe estar conectado para asignarle un grupo desde la GUI.", NamedTextColor.RED));
@@ -122,15 +123,19 @@ public final class PermissionsModule implements Module {
         if (current == null || !current.available()) return;
         UUID targetId = target.getUniqueId();
         String targetName = target.getName();
-        current.setUserGroup(targetId, group, add).whenComplete((ignored, failure) -> plugin.runSync(() -> {
-            if (!viewer.isOnline()) return;
-            if (failure != null) viewer.sendMessage(Component.text("No se pudo actualizar el grupo: " + safeFailure(failure), NamedTextColor.RED));
-            else {
-                viewer.sendMessage(Component.text((add ? "Grupo asignado a " : "Grupo retirado de ")
-                        + targetName + ".", NamedTextColor.GREEN));
-                openGroup(viewer, group, groups);
-            }
-        }));
+        try {
+            current.setUserGroup(targetId, group, add).whenComplete((ignored, failure) -> plugin.runSync(() -> {
+                if (!viewer.isOnline()) return;
+                if (failure != null) viewer.sendMessage(Component.text("No se pudo actualizar el grupo: " + safeFailure(failure), NamedTextColor.RED));
+                else {
+                    viewer.sendMessage(Component.text((add ? "Grupo asignado a " : "Grupo retirado de ")
+                            + targetName + ".", NamedTextColor.GREEN));
+                    openGroup(viewer, group, groups);
+                }
+            }));
+        } catch (RuntimeException failure) {
+            viewer.sendMessage(Component.text("No se pudo actualizar el grupo: " + safeFailure(failure), NamedTextColor.RED));
+        }
     }
 
     private void addPermissionFromGui(Player player, String group, List<String> groups, String permission) {
