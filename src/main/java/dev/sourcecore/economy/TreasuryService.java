@@ -18,11 +18,15 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Treasury balances, deposits, budget controls and atomic budget-backed payouts. */
 public final class TreasuryService {
     private final SourceCorePlugin plugin;
     private final EconomyLedger ledger;
+    private final AtomicBoolean rewardRefreshInFlight = new AtomicBoolean();
+    private volatile Map<String, List<Reward>> rewardCache = Map.of();
+    private volatile long rewardCacheUpdatedAt;
 
     public TreasuryService(SourceCorePlugin plugin, EconomyLedger ledger) {
         this.plugin = plugin;
@@ -452,6 +456,9 @@ public final class TreasuryService {
                 return new Reward(row.getLong(1), normalizedName, type, key, currency,
                         normalizedAmount, origin, cooldownSeconds, true);
             }
+        }).thenApply(reward -> {
+            refreshRewards();
+            return reward;
         });
     }
 
@@ -482,29 +489,56 @@ public final class TreasuryService {
                 update.setLong(2, id);
                 return update.executeUpdate() == 1;
             }
+        }).thenApply(changed -> {
+            if (changed) refreshRewards();
+            return changed;
+        });
+    }
+
+    public void refreshRewards() {
+        if (!rewardRefreshInFlight.compareAndSet(false, true)) return;
+        plugin.database().supply(connection -> {
+            Map<String, List<Reward>> grouped = new java.util.HashMap<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id,name,trigger_type,trigger_key,currency,amount,source,cooldown_sec,active "
+                            + "FROM sourcecore_economy_rewards WHERE active=1 ORDER BY id LIMIT 500");
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    try {
+                        Reward reward = mapReward(rows);
+                        grouped.computeIfAbsent(reward.triggerType(), ignored -> new ArrayList<>()).add(reward);
+                    } catch (RuntimeException corrupt) {
+                        plugin.getLogger().warning("Skipping corrupt automatic treasury reward row.");
+                    }
+                }
+            }
+            Map<String, List<Reward>> immutable = new java.util.HashMap<>();
+            grouped.forEach((key, values) -> immutable.put(key, List.copyOf(values)));
+            return Map.copyOf(immutable);
+        }).whenComplete((next, failure) -> {
+            if (failure == null && next != null) {
+                rewardCache = next;
+                rewardCacheUpdatedAt = System.currentTimeMillis();
+            } else if (failure != null) {
+                plugin.getLogger().log(java.util.logging.Level.WARNING, "Treasury reward cache refresh failed.", failure);
+                rewardCacheUpdatedAt = System.currentTimeMillis();
+            }
+            rewardRefreshInFlight.set(false);
         });
     }
 
     public CompletableFuture<Integer> triggerRewards(UUID player, String triggerType, String triggerKey) {
         if (player == null) return CompletableFuture.completedFuture(0);
+        if (System.currentTimeMillis() - rewardCacheUpdatedAt > 30_000L) refreshRewards();
         String type = triggerType == null ? "" : triggerType.toUpperCase(Locale.ROOT);
         String key = triggerKey == null ? "*" : triggerKey.toUpperCase(Locale.ROOT);
-        return plugin.database().supply(connection -> {
-            List<Long> ids = new ArrayList<>();
-            try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT id FROM sourcecore_economy_rewards WHERE active=1 AND trigger_type=? "
-                            + "AND (trigger_key=? OR trigger_key='*') ORDER BY id LIMIT 50")) {
-                query.setString(1, type);
-                query.setString(2, key);
-                try (ResultSet rows = query.executeQuery()) {
-                    while (rows.next()) ids.add(rows.getLong(1));
-                }
-            }
-            return ids;
-        }).thenCompose(ids -> {
+        List<Reward> matching = rewardCache.getOrDefault(type, List.of()).stream()
+                .filter(reward -> "*".equals(reward.triggerKey()) || reward.triggerKey().equals(key))
+                .limit(50).toList();
+        return CompletableFuture.completedFuture(matching).thenCompose(ids -> {
             CompletableFuture<Integer> processed = CompletableFuture.completedFuture(0);
-            for (long id : ids) {
-                processed = processed.thenCompose(count -> processReward(id, player).handle((paid, failure) -> {
+            for (Reward reward : ids) {
+                processed = processed.thenCompose(count -> processReward(reward.id(), player).handle((paid, failure) -> {
                     if (failure != null) {
                         plugin.getLogger().log(java.util.logging.Level.WARNING,
                                 "Treasury reward " + id + " could not be processed.", failure);
