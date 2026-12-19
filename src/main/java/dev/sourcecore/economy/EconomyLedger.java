@@ -157,6 +157,26 @@ public final class EconomyLedger implements EconomyService {
         return apply(from, to, currency, amount, operation(operationId), reason(reason), "TRANSFER");
     }
 
+    /**
+     * Economy-package transaction hook for domain services that must atomically combine a ledger
+     * transfer with their own SQL state (for example, treasury budget spending).
+     */
+    EconomyOperationResult transferInTransaction(Connection connection, String rawFrom, String rawTo,
+                                                   String currencyId, BigDecimal rawAmount,
+                                                   String operationId, String rawReason) throws SQLException {
+        String from = account(rawFrom);
+        String to = account(rawTo);
+        if (managedEscrowAccount(from) || managedEscrowAccount(to)
+                || SYSTEM_ACCOUNT.equals(from) || SYSTEM_ACCOUNT.equals(to) || from.equals(to)) {
+            throw new IllegalArgumentException("Invalid account transfer.");
+        }
+        CurrencyInfo currency = currencies.require(currencyId);
+        if (!currency.transferable()) throw new IllegalArgumentException("Currency is not transferable.");
+        BigDecimal amount = EconomyCurrencyRegistry.normalizeAmount(currency, rawAmount);
+        return applyInTransaction(connection, from, to, currency, amount, operation(operationId),
+                reason(rawReason), "TRANSFER", BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+
     @Override
     public CompletableFuture<EconomyOperationResult> deposit(String accountId, String currencyId,
             BigDecimal amount, String operationId, String reason) {
