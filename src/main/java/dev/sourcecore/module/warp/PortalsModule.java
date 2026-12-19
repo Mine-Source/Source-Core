@@ -753,8 +753,9 @@ public final class PortalsModule implements Module {
         }
         String portalCurrency = plugin.configs().get("warps.yml").getString("economy.currency", "coins");
         portalCurrency = portalCurrency == null ? null : portalCurrency.trim().toLowerCase(Locale.ROOT);
-        if (portalCurrency == null || !portalCurrency.matches("[a-z0-9_-]{1,32}")) {
-            sender.sendMessage(Component.text("La moneda de warps no está configurada correctamente.", NamedTextColor.RED));
+        if (portalCurrency == null || !portalCurrency.matches("[a-z0-9_-]{1,32}")
+                || plugin.api().economy().currency(portalCurrency).isEmpty()) {
+            sender.sendMessage(Component.text("La moneda de warps no está configurada o registrada correctamente.", NamedTextColor.RED));
             return;
         }
         for (Portal existing : portals.values()) {
