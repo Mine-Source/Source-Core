@@ -218,7 +218,7 @@ public final class AuctionModule implements Module {
             }
 
             @Override protected ItemStack icon(AuctionService.Listing item) {
-                Material material = Material.matchMaterial(item.material());
+                Material material = item.material() == null ? null : Material.matchMaterial(item.material());
                 if (material == null || !material.isItem() || material.isAir()) material = Material.CHEST;
                 BigDecimal shown = item.currentBid() == null ? item.startPrice() : item.currentBid();
                 return ItemBuilder.of(material)
