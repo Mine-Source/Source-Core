@@ -131,16 +131,28 @@ public final class AuctionOperationJournal {
     }
 
     /** Oldest-first bounded recovery queue. Terminal operations are never returned. */
+    public record RecoveryPage(List<Operation> operations, int rowsRead, long lastCreatedAt,
+                               String lastOperationId) { }
+
     public CompletableFuture<List<Operation>> recoverable(int requestedLimit) {
-        return recoverable(requestedLimit, 0L, "");
+        return recoverablePage(requestedLimit, 0L, "").thenApply(RecoveryPage::operations);
     }
 
-    /** Cursor-based recovery page so unresolved early rows cannot starve later operations. */
     public CompletableFuture<List<Operation>> recoverable(int requestedLimit, long afterCreatedAt, String afterOperationId) {
+        return recoverablePage(requestedLimit, afterCreatedAt, afterOperationId).thenApply(RecoveryPage::operations);
+    }
+
+    /** Cursor-based recovery page quarantines corrupt rows and advances over every selected source row. */
+    public CompletableFuture<RecoveryPage> recoverablePage(int requestedLimit, long afterCreatedAt, String afterOperationId) {
         int limit = Math.max(1, Math.min(250, requestedLimit));
         String cursor = afterOperationId == null ? "" : afterOperationId;
+        long cursorTime = Math.max(0L, afterCreatedAt);
         return plugin.database().supply(connection -> {
             List<Operation> operations = new ArrayList<>();
+            List<String> corruptIds = new ArrayList<>();
+            int rowsRead = 0;
+            long lastCreatedAt = cursorTime;
+            String lastOperationId = cursor;
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT operation_id,auction_id,kind,actor,escrow_id,previous_escrow_id,amount,currency,payload_hash,"
                             + "expected_bid_count,state,created_at,updated_at,last_error "
@@ -148,18 +160,38 @@ public final class AuctionOperationJournal {
                             + "WHERE kind='BID' AND state NOT IN ('REFUNDED','COMPLETED','MANUAL_REVIEW') "
                             + "AND (created_at>? OR (created_at=? AND operation_id>?)) "
                             + "ORDER BY created_at ASC,operation_id ASC LIMIT ?")) {
-                query.setLong(1, Math.max(0L, afterCreatedAt));
-                query.setLong(2, Math.max(0L, afterCreatedAt));
+                query.setLong(1, cursorTime);
+                query.setLong(2, cursorTime);
                 query.setString(3, cursor);
                 query.setInt(4, limit);
                 try (ResultSet rows = query.executeQuery()) {
                     while (rows.next()) {
+                        rowsRead++;
                         String operationId = rows.getString("operation_id");
-                        operations.add(map(operationId, rows));
+                        lastCreatedAt = rows.getLong("created_at");
+                        lastOperationId = operationId;
+                        try {
+                            operations.add(map(operationId, rows));
+                        } catch (SQLException | RuntimeException corrupt) {
+                            if (operationId != null && !operationId.isBlank()) corruptIds.add(operationId);
+                            plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                    "Corrupt auction operation journal row; quarantined for manual review.", corrupt);
+                        }
                     }
                 }
             }
-            return List.copyOf(operations);
+            try (PreparedStatement quarantine = connection.prepareStatement(
+                    "UPDATE sourcecore_economy_auction_operations SET state='MANUAL_REVIEW',updated_at=?,last_error=? "
+                            + "WHERE operation_id=? AND state NOT IN ('REFUNDED','COMPLETED','MANUAL_REVIEW')")) {
+                for (String operationId : corruptIds) {
+                    quarantine.setLong(1, System.currentTimeMillis());
+                    quarantine.setString(2, "Corrupt operation journal data; manual reconciliation required.");
+                    quarantine.setString(3, operationId);
+                    quarantine.addBatch();
+                }
+                if (!corruptIds.isEmpty()) quarantine.executeBatch();
+            }
+            return new RecoveryPage(List.copyOf(operations), rowsRead, lastCreatedAt, lastOperationId);
         });
     }
 
