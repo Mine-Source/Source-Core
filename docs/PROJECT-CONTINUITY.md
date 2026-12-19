@@ -981,3 +981,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - The paginated public player-warp GUI now supports in-menu text search across name, owner, category and description.
 - /pwarps category <category> filters the public text catalog using a validated, bound SQL parameter; sort expressions remain fixed allowlisted values.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Server-warp discovery and favorites
+
+- Added /warps favorite <name> and /warps favorites backed by the existing server-warp favorites table. Favorite insertion checks the current visibility/permission policy; listing re-filters access.
+- Added /warps gui with a searchable paginated catalog. Left-click visits through the normal paid/cooldown/usage-safe /warp command; right-click toggles a favorite.
+- Server-warp deletion now removes its favorite rows in the same transaction.
+- No builds/tests/simulations run.
