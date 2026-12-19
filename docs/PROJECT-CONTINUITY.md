@@ -1393,3 +1393,9 @@ Primary continuation point: Source-Core PR #21, branch integration/unified-platf
 - Source-Economy #33, Source-Core #15, Source-Admin #11, Source-Chat #52, Source-Cosmetics #13 and MineSource-Universe #4 also show aggregate CodeQL failures despite their Java/JavaScript component analysis jobs passing. Inspect aggregate job logs before any merge decision.
 - Source-Games #4 is dirty/has merge conflicts. Do not merge until reconciled.
 - These findings are triage of existing runs; they are not final QA. Preserve all existing PRs and do not create replacement PRs.
+
+## Follow-up — 2026-12-19 — SourceChat PR #48 compile blockers corrected
+
+- On the existing Source-Chat PR #48 branch `feature/chatbots-discord-hardening`, replaced two stale `GLOBAL_COMMAND_ALIASES` references with the already-built `commandAliases` snapshot in Filters.java.
+- Renamed the inner route permission local in ChatBotFlows.loadFlow to `rawRoutePermission`, removing the duplicate local declaration.
+- No PR was created. New build check for head `9696c6c1a87959a1e1c786ad82fdbcf03dd4726f` was queued at audit time; do not treat it as passing until completed. PRs #49 and #50 are stacked above this branch.
