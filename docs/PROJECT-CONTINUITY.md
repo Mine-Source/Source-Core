@@ -1290,7 +1290,7 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 
 - Migration 68 adds sourcecore_chat_imports fingerprint tracking.
 - ChatLegacyImporter imports UUID-keyed ignored-player relationships from SourceChat/data.yml into sourcecore_chat_ignores. It refuses name-derived/ambiguous identity mode, symlinks, malformed/oversized files and excessive rows; the legacy YAML remains untouched.
-- SocialChatModule queues the importer before registering chat commands. Repeated startup is idempotent; a changed legacy file after import is preserved and requires manual reconciliation.
+- SocialChatModule queues the importer before registering chat commands. Repeated startup is idempotent; a changed legacy file is re-read additively and deduplicated by stable legacy IDs.
 - No builds/tests/simulations run.
 
 ## Resume checkpoint — 2026-12-19 — SourceChat text-mail migration
