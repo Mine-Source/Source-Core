@@ -449,6 +449,11 @@ public final class ServerWarpsModule implements Module {
 
     private void toggleFavorite(Player player, String rawName) {
         String key = normalize(rawName);
+        WarpName cached = cachedNames.stream().filter(warp -> warp.key().equals(key)).findFirst().orElse(null);
+        if (cached == null || !visibleTo(player, cached)) {
+            player.sendMessage(Component.text("Ese warp no está disponible para tus favoritos.", NamedTextColor.RED));
+            return;
+        }
         plugin.database().transaction(connection -> {
             try (PreparedStatement exists = connection.prepareStatement(
                     "SELECT 1 FROM sourcecore_warp_server_warps WHERE name_key=?")) {
