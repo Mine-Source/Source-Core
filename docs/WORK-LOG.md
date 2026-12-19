@@ -1043,3 +1043,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Existing native punishment module now retries failed persisted punishment loads while keeping chat fail-closed until the player's active moderation state can be verified.
 - The root admin permission now includes sourcecore.admin.punishments. Native ban/tempban, mute/tempmute, warn, kick, history, pardon, unban and unmute remain independent of third-party punishment providers.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Moderation history and duplicate-sanction safety
+
+- Punishment history now includes the issuing staff member and revocation actor/reason/timestamp, preserving an auditable chain for each sanction.
+- Pardon uses a compare-and-set update and reports concurrent revocation instead of claiming success when another action already changed the row.
+- Creating a new BAN/TEMPBAN or MUTE/TEMPMUTE expires stale records inside the same transaction and rejects a second effective sanction of that family. Repeated staff clicks cannot create duplicate active punishments.
+- No builds/tests/simulations run.
