@@ -13,6 +13,12 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
@@ -26,7 +32,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Treasury overview, player deposits, admin budgets and audited payouts. */
-public final class TreasuryModule implements Module {
+public final class TreasuryModule implements Module, Listener {
     private final SourceCorePlugin plugin;
     private TreasuryService service;
     private ServiceRegistry.RegistrationHandle registration;
@@ -44,6 +50,7 @@ public final class TreasuryModule implements Module {
     @Override
     public void enable() {
         active = true;
+        Bukkit.getPluginManager().registerEvents(this, plugin);
         service = new TreasuryService(plugin, plugin.api().economyLedger());
         registration = plugin.services().register(TreasuryService.class, service, id());
         plugin.commands().register(id(), new TreasuryCommand());
@@ -64,6 +71,7 @@ public final class TreasuryModule implements Module {
     @Override
     public void disable() {
         active = false;
+        HandlerList.unregisterAll(this);
         if (subsidyTask != null) {
             subsidyTask.cancel();
             subsidyTask = null;
@@ -77,6 +85,25 @@ public final class TreasuryModule implements Module {
     }
 
     public TreasuryService service() { return service; }
+
+    @EventHandler
+    public void onRewardJoin(PlayerJoinEvent event) {
+        if (active && service != null) service.triggerRewards(event.getPlayer().getUniqueId(), "JOIN", "*");
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onRewardBlockBreak(BlockBreakEvent event) {
+        if (active && service != null) service.triggerRewards(event.getPlayer().getUniqueId(),
+                "BLOCK_BREAK", event.getBlock().getType().name());
+    }
+
+    @EventHandler
+    public void onRewardMobKill(EntityDeathEvent event) {
+        Player killer = event.getEntity().getKiller();
+        if (active && service != null && killer != null) {
+            service.triggerRewards(killer.getUniqueId(), "MOB_KILL", event.getEntityType().name());
+        }
+    }
 
     private void open(Player player) {
         service.balances().whenComplete((balances, failure) -> plugin.runSync(() -> {
@@ -240,6 +267,74 @@ public final class TreasuryModule implements Module {
                                         "treasury.deposit", currency, "SUCCESS", amount.toPlainString() + " | " + operationId);
                             }
                         }));
+                return;
+            }
+            if (args[0].equalsIgnoreCase("rewards")) {
+                if (!sender.hasPermission("sourcecore.economy.treasury.admin")) {
+                    sender.sendMessage(Component.text("No tienes permiso.", NamedTextColor.RED));
+                    return;
+                }
+                service.rewards().whenComplete((rewards, failure) -> plugin.runSync(() -> {
+                    if (failure != null) error(sender, failure);
+                    else if (rewards.isEmpty()) sender.sendMessage(Component.text("No hay recompensas automáticas.", NamedTextColor.GRAY));
+                    else rewards.forEach(reward -> sender.sendMessage(Component.text(
+                            "#" + reward.id() + " " + reward.name() + " | " + reward.triggerType() + ":"
+                                    + reward.triggerKey() + " | " + reward.amount() + " " + reward.currency()
+                                    + " | cooldown=" + reward.cooldownSeconds() + "s | "
+                                    + (reward.active() ? "ACTIVA" : "PAUSADA"), NamedTextColor.YELLOW)));
+                }));
+                return;
+            }
+            if (args[0].equalsIgnoreCase("reward") && args.length >= 3) {
+                if (!sender.hasPermission("sourcecore.economy.treasury.admin")) {
+                    sender.sendMessage(Component.text("No tienes permiso.", NamedTextColor.RED));
+                    return;
+                }
+                if (args[1].equalsIgnoreCase("create") && args.length == 9) {
+                    BigDecimal amount;
+                    int cooldown;
+                    try {
+                        amount = new BigDecimal(args[7]);
+                        cooldown = Integer.parseInt(args[8]);
+                    } catch (NumberFormatException invalid) {
+                        sender.sendMessage(Component.text("Cantidad o cooldown inválido.", NamedTextColor.RED));
+                        return;
+                    }
+                    service.createReward(args[3], args[4], args[5], args[6].toLowerCase(java.util.Locale.ROOT),
+                            amount, "automatic treasury reward", cooldown)
+                            .whenComplete((reward, failure) -> plugin.runSync(() -> {
+                                if (failure != null) error(sender, failure);
+                                else {
+                                    sender.sendMessage(Component.text("Recompensa creada #" + reward.id(), NamedTextColor.GREEN));
+                                    if (plugin.audit() != null) plugin.audit().record(sender instanceof Player p ? p.getUniqueId() : null,
+                                            sender.getName(), "treasury.reward.create", Long.toString(reward.id()),
+                                            "SUCCESS", reward.name() + " " + reward.amount() + " " + reward.currency());
+                                }
+                            }));
+                    return;
+                }
+                if ((args[1].equalsIgnoreCase("enable") || args[1].equalsIgnoreCase("disable")) && args.length == 3) {
+                    long id;
+                    try { id = Long.parseLong(args[2]); }
+                    catch (NumberFormatException invalid) {
+                        sender.sendMessage(Component.text("ID de recompensa inválido.", NamedTextColor.RED));
+                        return;
+                    }
+                    boolean enabled = args[1].equalsIgnoreCase("enable");
+                    service.setRewardActive(id, enabled).whenComplete((changed, failure) -> plugin.runSync(() -> {
+                        if (failure != null) error(sender, failure);
+                        else if (!changed) sender.sendMessage(Component.text("Recompensa no encontrada.", NamedTextColor.RED));
+                        else {
+                            sender.sendMessage(Component.text(enabled ? "Recompensa activada." : "Recompensa pausada.", NamedTextColor.GREEN));
+                            if (plugin.audit() != null) plugin.audit().record(sender instanceof Player p ? p.getUniqueId() : null,
+                                    sender.getName(), enabled ? "treasury.reward.enable" : "treasury.reward.disable",
+                                    Long.toString(id), "SUCCESS", "changed");
+                        }
+                    }));
+                    return;
+                }
+                sender.sendMessage(Component.text("Uso: /treasury reward create <nombre> <JOIN|BLOCK_BREAK|MOB_KILL> <clave|*> <moneda> <cantidad> <cooldownSegundos> | enable/disable <id>",
+                        NamedTextColor.YELLOW));
                 return;
             }
             if (args[0].equalsIgnoreCase("subsidies")) {
@@ -417,7 +512,7 @@ public final class TreasuryModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("balance", "deposit", "budgets", "budget", "payout", "collected", "subsidies", "subsidy"));
+            if (args.length == 1) return filter(args[0], List.of("balance", "deposit", "budgets", "budget", "payout", "collected", "subsidies", "subsidy", "rewards", "reward"));
             if (args.length == 2 && args[0].equalsIgnoreCase("collected")) {
                 return filter(args[1], plugin.api().economy().currencies().stream().map(info -> info.id()).toList());
             }
