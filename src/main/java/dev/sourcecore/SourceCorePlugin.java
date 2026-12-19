@@ -33,6 +33,7 @@ import dev.sourcecore.module.community.PunishmentModule;
 import dev.sourcecore.module.admin.PermissionsModule;
 import dev.sourcecore.module.admin.CoreProtectModule;
 import dev.sourcecore.module.chat.SocialChatModule;
+import dev.sourcecore.module.chat.AnnouncementsModule;
 import dev.sourcecore.module.chat.ChatFilterModule;
 import dev.sourcecore.module.economy.EconomyModule;
 import dev.sourcecore.module.economy.BankModule;
@@ -226,6 +227,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules.register(new PunishmentModule(this));
         modules.register(new PermissionsModule(this));
         modules.register(new CosmeticsModule(this));
+        modules.register(new AnnouncementsModule(this));
         modules.register(new SocialChatModule(this));
         modules.register(new ChatFilterModule(this));
         modules.register(new EconomyModule(this));
