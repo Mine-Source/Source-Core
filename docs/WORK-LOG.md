@@ -1151,3 +1151,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Legacy Java-serialized custom item payloads are not deserialized; unsupported rows fail closed without charge. Material-based and version-aware byte payloads are supported.
 - Shop/listing creation, inventory-backed listing management, manager controls and player-shop editing GUI remain pending.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Money-only trader offers
+
+- Added migration 66 for durable trader operation receipts.
+- Added TraderService/TraderModule with trader browsing, GUI offer confirmation, admin trader creation, money-only offer creation and enable/disable controls.
+- Money trades validate currency, amount, per-player max uses, cooldown and global stock. Cost debit, reward payout (with INCOME withholding), stock decrement, usage counters and operation receipt commit atomically.
+- Idempotency receipts prevent repeated cost/reward settlement after reconnect or lost responses.
+- Offers containing item costs/results or console commands are explicitly blocked; no item inventory or arbitrary command execution is attempted without a durable inventory journal/allowlist.
+- No builds/tests/simulations run.
