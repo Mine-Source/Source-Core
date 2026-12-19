@@ -8,6 +8,10 @@ import org.bukkit.inventory.ItemStack;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import org.bukkit.Material;
 import java.security.MessageDigest;
 import java.sql.Connection;
 import java.sql.Driver;
@@ -65,12 +69,22 @@ public final class AdminLegacyImporter {
         }
     }
     private record SnapshotImportCount(int snapshots, int items) { }
+    private record StaffModeSnapshot(UUID uuid, String playerName, byte[] snapshot, String gameMode,
+                                     String world, double x, double y, double z, float yaw, float pitch,
+                                     boolean allowFlight, boolean flying, boolean vanishedBefore,
+                                     long createdAt, String dataFingerprint) {
+        @Override public String toString() {
+            return uuid + "|" + playerName + "|" + gameMode + "|" + world + "|" + x + "|" + y + "|" + z
+                    + "|" + yaw + "|" + pitch + "|" + allowFlight + "|" + flying + "|" + vanishedBefore
+                    + "|" + createdAt + "|" + dataFingerprint;
+        }
+    }
     private record Snapshot(String sourceKey, String fingerprint, List<Punishment> punishments,
                             List<Note> notes, List<Audit> audit, List<Report> reports,
                             List<ReportComment> reportComments, List<Ticket> tickets,
                             List<TicketMessage> ticketMessages, List<Suggestion> suggestions,
                             List<SuggestionVote> suggestionVotes, List<SuggestionComment> suggestionComments,
-                            List<Preference> preferences, List<InventorySnapshot> inventorySnapshots) { }
+                            List<Preference> preferences, List<InventorySnapshot> inventorySnapshots, List<StaffModeSnapshot> staffMode) { }
 
     private AdminLegacyImporter() { }
 
@@ -131,7 +145,7 @@ public final class AdminLegacyImporter {
                     && snapshot.tickets().isEmpty() && snapshot.ticketMessages().isEmpty()
                     && snapshot.suggestions().isEmpty() && snapshot.suggestionVotes().isEmpty()
                     && snapshot.suggestionComments().isEmpty() && snapshot.preferences().isEmpty()
-                    && snapshot.inventorySnapshots().isEmpty()) {
+                    && snapshot.inventorySnapshots().isEmpty() && snapshot.staffMode().isEmpty()) {
                 return null; // Do not freeze an empty legacy database; a later first-time install may add data.
             }
             int punishmentCount = importPunishments(connection, snapshot.punishments());
@@ -146,10 +160,11 @@ public final class AdminLegacyImporter {
             int suggestionCommentCount = importSuggestionComments(connection, suggestionIds, snapshot.suggestionComments());
             int preferenceCount = importPreferences(connection, snapshot.preferences());
             SnapshotImportCount snapshotCount = importInventorySnapshots(connection, snapshot.inventorySnapshots());
+            int staffModeCount = importStaffMode(connection, snapshot.staffMode());
             try (PreparedStatement marker = connection.prepareStatement(
                     "INSERT INTO sourcecore_admin_imports(source_key,fingerprint,imported_at,punishments,notes,audit_entries,"
                             + "reports,report_comments,helpop_tickets,helpop_messages,suggestions,suggestion_votes,suggestion_comments,"
-                            + "preferences,inventory_snapshots,snapshot_items) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
+                            + "preferences,inventory_snapshots,snapshot_items,staff_mode) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
                 marker.setString(1, snapshot.sourceKey());
                 marker.setString(2, snapshot.fingerprint());
                 marker.setLong(3, System.currentTimeMillis());
@@ -166,6 +181,7 @@ public final class AdminLegacyImporter {
                 marker.setInt(14, preferenceCount);
                 marker.setInt(15, snapshotCount.snapshots());
                 marker.setInt(16, snapshotCount.items());
+                marker.setInt(17, staffModeCount);
                 marker.executeUpdate();
             }
             plugin.getLogger().info("Imported SourceAdmin records: punishments=" + punishmentCount
@@ -174,7 +190,7 @@ public final class AdminLegacyImporter {
                     + ", HelpOP-messages=" + ticketMessageCount + ", suggestions=" + suggestionIds.size()
                     + ", votes=" + suggestionVoteCount + ", suggestion-comments=" + suggestionCommentCount
                     + ", preferences=" + preferenceCount + ", inventory-snapshots=" + snapshotCount.snapshots()
-                    + ", snapshot-items=" + snapshotCount.items()
+                    + ", snapshot-items=" + snapshotCount.items() + ", staff-mode=" + staffModeCount
                     + ". The original SourceAdmin database was left untouched.");
             return null;
         }).join();
@@ -185,7 +201,7 @@ public final class AdminLegacyImporter {
         long totalRows = 0L;
         for (String table : List.of("punishments", "player_notes", "audit_logs", "reports", "report_comments",
                 "helpop_tickets", "helpop_messages", "suggestions", "suggestion_votes", "suggestion_comments",
-                "player_preferences", "inventory_snapshots")) {
+                "player_preferences", "inventory_snapshots", "staff_mode")) {
             if (tableExists(legacy, table)) {
                 long rows = countRows(legacy, table);
                 if (rows > MAX_ROWS_PER_TABLE || totalRows + rows > MAX_TOTAL_ROWS) {
@@ -207,6 +223,7 @@ public final class AdminLegacyImporter {
         List<SuggestionComment> suggestionComments = new ArrayList<>();
         List<Preference> preferences = new ArrayList<>();
         List<InventorySnapshot> inventorySnapshots = new ArrayList<>();
+        List<StaffModeSnapshot> staffMode = new ArrayList<>();
 
         if (tableExists(legacy, "punishments")) {
             requireBoundedCount(legacy, "punishments");
@@ -502,12 +519,75 @@ public final class AdminLegacyImporter {
             }
         }
 
+        if (tableExists(legacy, "staff_mode")) {
+            requireBoundedCount(legacy, "staff_mode");
+            boolean hasFlying = columnExists(legacy, "staff_mode", "flying");
+            boolean hasVanished = columnExists(legacy, "staff_mode", "vanished_before");
+            boolean hasArmor = columnExists(legacy, "staff_mode", "armor_data");
+            boolean hasExtra = columnExists(legacy, "staff_mode", "extra_data");
+            String querySql = "SELECT uuid,data,gamemode,world,x,y,z,yaw,pitch,allow_flight,"
+                    + (hasFlying ? "flying" : "0") + "," + (hasVanished ? "vanished_before" : "0") + ","
+                    + (hasArmor ? "armor_data" : "NULL") + "," + (hasExtra ? "extra_data" : "NULL")
+                    + ",created_at FROM staff_mode ORDER BY uuid";
+            try (PreparedStatement query = legacy.prepareStatement(querySql); ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    UUID uuid;
+                    try { uuid = UUID.fromString(rows.getString(1)); }
+                    catch (RuntimeException invalid) { continue; }
+                    byte[] storageData = rows.getBytes(2);
+                    byte[] armorData = rows.getBytes(13);
+                    byte[] extraData = rows.getBytes(14);
+                    if (storageData == null || storageData.length == 0 || storageData.length > 8 * 1_048_576
+                            || (armorData != null && (armorData.length == 0 || armorData.length > 8 * 1_048_576))
+                            || (extraData != null && (extraData.length == 0 || extraData.length > 8 * 1_048_576))) {
+                        throw new SQLException("SourceAdmin staff-mode snapshot for " + uuid
+                                + " has an invalid or oversized payload; no migration was applied.");
+                    }
+                    String mode = rows.getString(3);
+                    if (mode == null || !List.of("SURVIVAL","CREATIVE","ADVENTURE","SPECTATOR")
+                            .contains(mode.toUpperCase(java.util.Locale.ROOT))) {
+                        throw new SQLException("SourceAdmin staff-mode snapshot for " + uuid + " has an invalid game mode.");
+                    }
+                    String world = bounded(rows.getString(4), 128, "");
+                    double x = rows.getDouble(5), y = rows.getDouble(6), z = rows.getDouble(7);
+                    float yaw = (float) rows.getDouble(8), pitch = (float) rows.getDouble(9);
+                    if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
+                            || Math.abs(x) > 30_000_000D || Math.abs(z) > 30_000_000D
+                            || !Float.isFinite(yaw) || !Float.isFinite(pitch)) {
+                        throw new SQLException("SourceAdmin staff-mode snapshot for " + uuid + " has an invalid location.");
+                    }
+                    int allowFlight = rows.getInt(10), flying = rows.getInt(11), vanished = rows.getInt(12);
+                    if ((allowFlight != 0 && allowFlight != 1) || (flying != 0 && flying != 1)
+                            || (vanished != 0 && vanished != 1)) {
+                        throw new SQLException("SourceAdmin staff-mode snapshot for " + uuid + " has invalid state flags.");
+                    }
+                    long created = rows.getLong(15);
+                    if (created < 0) throw new SQLException("SourceAdmin staff-mode snapshot has an invalid timestamp.");
+                    byte[] converted = encodeCoreStaffSnapshot(storageData, armorData, extraData, uuid);
+                    String dataFingerprint = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(
+                            concat(storageData, armorData, extraData)));
+                    String playerName = uuid.toString();
+                    if (tableExists(legacy, "players")) {
+                        try (PreparedStatement nameQuery = legacy.prepareStatement("SELECT name FROM players WHERE uuid=?")) {
+                            nameQuery.setString(1, uuid.toString());
+                            try (ResultSet nameRow = nameQuery.executeQuery()) {
+                                if (nameRow.next()) playerName = bounded(nameRow.getString(1), 64, uuid.toString());
+                            }
+                        }
+                    }
+                    staffMode.add(new StaffModeSnapshot(uuid, playerName, converted,
+                            mode.toUpperCase(java.util.Locale.ROOT), world, x, y, z, yaw, pitch,
+                            allowFlight == 1, flying == 1, vanished == 1, created, dataFingerprint));
+                }
+            }
+        }
+
         String fingerprint = fingerprint(sourceKey, punishments, notes, audit, reports, reportComments,
-                tickets, ticketMessages, suggestions, suggestionVotes, suggestionComments, preferences, inventorySnapshots);
+                tickets, ticketMessages, suggestions, suggestionVotes, suggestionComments, preferences, inventorySnapshots, staffMode);
         return new Snapshot(sourceKey, fingerprint, List.copyOf(punishments), List.copyOf(notes),
                 List.copyOf(audit), List.copyOf(reports), List.copyOf(reportComments), List.copyOf(tickets),
                 List.copyOf(ticketMessages), List.copyOf(suggestions), List.copyOf(suggestionVotes),
-                List.copyOf(suggestionComments), List.copyOf(preferences), List.copyOf(inventorySnapshots));
+                List.copyOf(suggestionComments), List.copyOf(preferences), List.copyOf(inventorySnapshots), List.copyOf(staffMode));
     }
 
     private static List<SnapshotItem> decodeInventorySnapshot(byte[] raw, long snapshotId) throws Exception {
@@ -947,6 +1027,146 @@ public final class AdminLegacyImporter {
         };
     }
 
+    private static boolean columnExists(Connection connection, String table, String column) throws SQLException {
+        try (Statement statement = connection.createStatement();
+             ResultSet rows = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (rows.next()) if (column.equalsIgnoreCase(rows.getString("name"))) return true;
+        }
+        return false;
+    }
+
+    private static byte[] concat(byte[] first, byte[] second, byte[] third) {
+        int length = (first == null ? 0 : first.length) + (second == null ? 0 : second.length)
+                + (third == null ? 0 : third.length);
+        byte[] result = new byte[length];
+        int offset = 0;
+        for (byte[] part : new byte[][]{first, second, third}) {
+            if (part == null) continue;
+            System.arraycopy(part, 0, result, offset, part.length);
+            offset += part.length;
+        }
+        return result;
+    }
+
+    /** Converts SourceAdmin's portable YAML / Paper legacy arrays into Core's bounded 42-slot snapshot. */
+    private static byte[] encodeCoreStaffSnapshot(byte[] storageData, byte[] armorData, byte[] extraData, UUID uuid)
+            throws Exception {
+        ItemStack[] raw = decodeSourceAdminItems(storageData, uuid);
+        ItemStack[] storage = copyItems(raw, 0, 36);
+        ItemStack[] legacyArmor = copyItems(raw, 36, 4);
+        ItemStack[] legacyExtra = copyItems(raw, 40, 1);
+        ItemStack[] armor = armorData == null ? legacyArmor : copyItems(decodeSourceAdminItems(armorData, uuid), 0, 4);
+        ItemStack[] extra = extraData == null ? legacyExtra : copyItems(decodeSourceAdminItems(extraData, uuid), 0, 1);
+
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(bytes)) {
+            out.writeInt(0x5343534D);
+            out.writeInt(1);
+            out.writeInt(42);
+            for (int slot = 0; slot < 42; slot++) {
+                ItemStack item = slot < 36 ? storage[slot] : slot < 40 ? armor[slot - 36]
+                        : slot == 40 ? extra[0] : null;
+                if (item == null || item.getType().isAir()) {
+                    out.writeBoolean(false);
+                    continue;
+                }
+                byte[] payload = item.serializeAsBytes();
+                if (payload.length == 0 || payload.length > 1_048_576) {
+                    throw new SQLException("SourceAdmin staff-mode inventory contains an invalid item payload for " + uuid);
+                }
+                out.writeBoolean(true);
+                out.writeInt(payload.length);
+                out.write(payload);
+                if (bytes.size() > 8 * 1_048_576) {
+                    throw new SQLException("Converted SourceAdmin staff-mode snapshot exceeds the 8 MiB limit for " + uuid);
+                }
+            }
+        }
+        byte[] result = bytes.toByteArray();
+        if (result.length > 8 * 1_048_576) throw new SQLException("Converted SourceAdmin staff snapshot exceeds 8 MiB.");
+        return result;
+    }
+
+    private static ItemStack[] copyItems(ItemStack[] source, int offset, int length) {
+        ItemStack[] result = new ItemStack[length];
+        if (source == null) return result;
+        for (int i = 0; i < length && offset + i < source.length; i++) result[i] = source[offset + i];
+        return result;
+    }
+
+    private static ItemStack[] decodeSourceAdminItems(byte[] data, UUID uuid) throws Exception {
+        if (data == null || data.length == 0 || data.length > 8 * 1_048_576) {
+            throw new SQLException("SourceAdmin staff-mode inventory payload is empty or oversized for " + uuid);
+        }
+        String encoded = new String(data, java.nio.charset.StandardCharsets.UTF_8);
+        if (encoded.startsWith("SOURCEADMIN-ITEMS-V1\\n")) {
+            YamlConfiguration yaml = new YamlConfiguration();
+            try {
+                yaml.loadFromString(encoded.substring("SOURCEADMIN-ITEMS-V1\\n".length()));
+            } catch (InvalidConfigurationException invalid) {
+                throw new SQLException("SourceAdmin staff-mode inventory YAML is malformed for " + uuid, invalid);
+            }
+            if (yaml.getInt("version", -1) != 1) throw new SQLException("Unsupported SourceAdmin staff inventory version.");
+            List<?> rawItems = yaml.getList("items");
+            if (rawItems == null || rawItems.size() > 128) throw new SQLException("SourceAdmin staff inventory has invalid slot count.");
+            ItemStack[] result = new ItemStack[rawItems.size()];
+            for (int i = 0; i < rawItems.size(); i++) {
+                if (!(rawItems.get(i) instanceof Map<?, ?> rawItem)) {
+                    throw new SQLException("SourceAdmin staff inventory contains a malformed item slot.");
+                }
+                Map<String, Object> serialized = new java.util.LinkedHashMap<>();
+                for (Map.Entry<?, ?> entry : rawItem.entrySet()) {
+                    if (entry.getKey() != null) serialized.put(String.valueOf(entry.getKey()), entry.getValue());
+                }
+                try {
+                    result[i] = ItemStack.deserialize(serialized);
+                } catch (RuntimeException invalid) {
+                    throw new SQLException("SourceAdmin staff inventory contains an invalid item slot.", invalid);
+                }
+            }
+            return result;
+        }
+        try {
+            java.lang.reflect.Method decode = ItemStack.class.getMethod("deserializeItemsFromBytes", byte[].class);
+            return (ItemStack[]) decode.invoke(null, (Object) data);
+        } catch (NoSuchMethodException unsupported) {
+            throw new SQLException("Legacy Paper staff-mode NBT cannot be imported on Spigot; a one-time Paper conversion is required.", unsupported);
+        } catch (ReflectiveOperationException | LinkageError failure) {
+            throw new SQLException("Could not convert SourceAdmin legacy Paper staff-mode inventory.", failure);
+        }
+    }
+
+    private static int importStaffMode(Connection connection, List<StaffModeSnapshot> rows) throws SQLException {
+        int count = 0;
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT OR IGNORE INTO sourcecore_staff_mode_sessions(player_uuid,player_name,snapshot_data,game_mode,"
+                        + "allow_flight,flying,invulnerable,collidable,can_pickup,state,created_at,updated_at,last_error,"
+                        + "world,x,y,z,yaw,pitch,vanished_before) VALUES(?,?,?,?,?,?,?, ?,?,'RESTORING',?,?,NULL,?,?,?,?,?,?,?)")) {
+            for (StaffModeSnapshot row : rows) {
+                insert.setString(1, row.uuid().toString());
+                insert.setString(2, row.playerName());
+                insert.setBytes(3, row.snapshot());
+                insert.setString(4, row.gameMode());
+                insert.setInt(5, row.allowFlight() ? 1 : 0);
+                insert.setInt(6, row.flying() ? 1 : 0);
+                insert.setInt(7, 0);
+                insert.setInt(8, 1);
+                insert.setInt(9, 1);
+                insert.setLong(10, row.createdAt());
+                insert.setLong(11, System.currentTimeMillis());
+                insert.setString(12, row.world());
+                insert.setDouble(13, row.x());
+                insert.setDouble(14, row.y());
+                insert.setDouble(15, row.z());
+                insert.setDouble(16, row.yaw());
+                insert.setDouble(17, row.pitch());
+                insert.setInt(18, row.vanishedBefore() ? 1 : 0);
+                count += insert.executeUpdate();
+            }
+        }
+        return count;
+    }
+
     private static Connection openReadOnly(Path source) throws Exception {
         Class<?> driverClass = Class.forName("org.sqlite.JDBC", true, AdminLegacyImporter.class.getClassLoader());
         Driver driver = (Driver) driverClass.getDeclaredConstructor().newInstance();
@@ -992,7 +1212,8 @@ public final class AdminLegacyImporter {
                                       List<ReportComment> reportComments, List<Ticket> tickets,
                                       List<TicketMessage> ticketMessages, List<Suggestion> suggestions,
                                       List<SuggestionVote> suggestionVotes, List<SuggestionComment> suggestionComments,
-                                      List<Preference> preferences, List<InventorySnapshot> inventorySnapshots) throws Exception {
+                                      List<Preference> preferences, List<InventorySnapshot> inventorySnapshots,
+                                      List<StaffModeSnapshot> staffMode) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         digest.update(sourceKey.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         for (Punishment row : punishments) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -1007,6 +1228,7 @@ public final class AdminLegacyImporter {
         for (SuggestionComment row : suggestionComments) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         for (Preference row : preferences) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         for (InventorySnapshot row : inventorySnapshots) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        for (StaffModeSnapshot row : staffMode) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         return HexFormat.of().formatHex(digest.digest());
     }
 

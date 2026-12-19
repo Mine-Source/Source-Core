@@ -703,6 +703,15 @@ public final class Migrations {
                     "CREATE TABLE IF NOT EXISTS sourcecore_games_imports ("
                             + "source_key TEXT PRIMARY KEY,fingerprint TEXT NOT NULL,imported_at INTEGER NOT NULL,"
                             + "players INTEGER NOT NULL,game_stats INTEGER NOT NULL)")),
+            new Migration(76, List.of(
+                    "ALTER TABLE sourcecore_admin_imports ADD COLUMN staff_mode INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_staff_mode_sessions ADD COLUMN world TEXT",
+                    "ALTER TABLE sourcecore_staff_mode_sessions ADD COLUMN x REAL",
+                    "ALTER TABLE sourcecore_staff_mode_sessions ADD COLUMN y REAL",
+                    "ALTER TABLE sourcecore_staff_mode_sessions ADD COLUMN z REAL",
+                    "ALTER TABLE sourcecore_staff_mode_sessions ADD COLUMN yaw REAL",
+                    "ALTER TABLE sourcecore_staff_mode_sessions ADD COLUMN pitch REAL",
+                    "ALTER TABLE sourcecore_staff_mode_sessions ADD COLUMN vanished_before INTEGER NOT NULL DEFAULT 0")),
     );
 
     private Migrations() {
