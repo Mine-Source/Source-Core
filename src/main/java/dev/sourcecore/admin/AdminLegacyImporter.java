@@ -523,16 +523,23 @@ public final class AdminLegacyImporter {
             if (yaml.getInt("version", -1) != 1) {
                 throw new SQLException("SourceAdmin snapshot #" + snapshotId + " uses an unsupported inventory format.");
             }
-            List<Map<?, ?>> rawItems = yaml.getMapList("items");
-            if (rawItems.size() > 128) throw new SQLException("SourceAdmin snapshot has too many inventory slots.");
+            List<?> rawItems = yaml.getList("items");
+            if (rawItems == null || rawItems.size() > 128) {
+                throw new SQLException("SourceAdmin snapshot has a missing or excessive inventory slot list.");
+            }
             contents = new ItemStack[rawItems.size()];
             for (int i = 0; i < rawItems.size(); i++) {
+                if (!(rawItems.get(i) instanceof Map<?, ?> rawItem)) {
+                    throw new SQLException("SourceAdmin snapshot #" + snapshotId + " has a malformed item slot " + i);
+                }
                 Map<String, Object> serialized = new java.util.LinkedHashMap<>();
-                for (Map.Entry<?, ?> entry : rawItems.get(i).entrySet()) {
+                for (Map.Entry<?, ?> entry : rawItem.entrySet()) {
                     if (entry.getKey() != null) serialized.put(String.valueOf(entry.getKey()), entry.getValue());
                 }
-                try { contents[i] = ItemStack.deserialize(serialized); }
-                catch (RuntimeException invalid) {
+                try {
+                    contents[i] = ItemStack.deserialize(serialized);
+                    if (contents[i] == null) throw new IllegalArgumentException("Deserializer returned null.");
+                } catch (RuntimeException invalid) {
                     throw new SQLException("SourceAdmin snapshot #" + snapshotId + " contains an invalid item at slot " + i, invalid);
                 }
             }
