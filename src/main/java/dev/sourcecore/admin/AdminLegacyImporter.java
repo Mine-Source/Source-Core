@@ -35,8 +35,26 @@ public final class AdminLegacyImporter {
                         String authorName, long createdAt, Long editedAt, String editedBy) { }
     private record Audit(String id, UUID actor, String actorName, String action,
                          String target, String details, long timestamp) { }
+    private record Report(long sourceId, UUID reporter, String reporterName, UUID target, String targetName,
+                          String reason, String description, String status, UUID assigned, String assignedName,
+                          String world, Double x, Double y, Double z, long createdAt, long updatedAt,
+                          String resolution, boolean notified) { }
+    private record ReportComment(long sourceId, UUID author, String authorName, String text, long createdAt) { }
+    private record Ticket(long sourceId, UUID player, String playerName, String category, String subject,
+                          String priority, String status, UUID assigned, String assignedName,
+                          long createdAt, long updatedAt) { }
+    private record TicketMessage(long sourceId, UUID author, String authorName, boolean staff,
+                                 String text, long createdAt, boolean notified) { }
+    private record Suggestion(long sourceId, UUID author, String authorName, String category, String text,
+                              String normalized, String status, String response, long createdAt, long updatedAt,
+                              boolean notified) { }
+    private record SuggestionVote(long sourceId, UUID voter, long createdAt) { }
+    private record SuggestionComment(long sourceId, UUID author, String authorName, String text, long createdAt) { }
     private record Snapshot(String sourceKey, String fingerprint, List<Punishment> punishments,
-                            List<Note> notes, List<Audit> audit) { }
+                            List<Note> notes, List<Audit> audit, List<Report> reports,
+                            List<ReportComment> reportComments, List<Ticket> tickets,
+                            List<TicketMessage> ticketMessages, List<Suggestion> suggestions,
+                            List<SuggestionVote> suggestionVotes, List<SuggestionComment> suggestionComments) { }
 
     private AdminLegacyImporter() { }
 
