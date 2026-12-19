@@ -667,17 +667,23 @@ public final class TreasuryService {
         });
     }
 
-    static BigDecimal computeTaxInTransaction(SourceCorePlugin plugin, java.sql.Connection connection,
-                                              String kind, String currency, BigDecimal amount, UUID subject) throws SQLException {
-        if (subject == null || amount.signum() <= 0) return BigDecimal.ZERO;
+    static boolean isTaxExemptInTransaction(java.sql.Connection connection, String kind, UUID subject)
+            throws SQLException {
+        if (subject == null) return false;
         try (PreparedStatement exemption = connection.prepareStatement(
                 "SELECT 1 FROM sourcecore_economy_tax_exemptions WHERE subject IN (?, '*') AND kind IN (?, '*') LIMIT 1")) {
             exemption.setString(1, subject.toString());
             exemption.setString(2, kind);
             try (ResultSet row = exemption.executeQuery()) {
-                if (row.next()) return BigDecimal.ZERO;
+                return row.next();
             }
         }
+    }
+
+    static BigDecimal computeTaxInTransaction(SourceCorePlugin plugin, java.sql.Connection connection,
+                                              String kind, String currency, BigDecimal amount, UUID subject) throws SQLException {
+        if (subject == null || amount.signum() <= 0) return BigDecimal.ZERO;
+        if (isTaxExemptInTransaction(connection, kind, subject)) return BigDecimal.ZERO;
         Map<BigDecimal, TaxBracket> byThreshold = new java.util.TreeMap<>();
         try (PreparedStatement query = connection.prepareStatement(
                 "SELECT id,kind,currency,min_amount,rate FROM sourcecore_economy_tax_brackets "
