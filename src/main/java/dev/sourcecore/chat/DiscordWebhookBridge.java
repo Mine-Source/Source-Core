@@ -1,13 +1,12 @@
 package dev.sourcecore.chat;
 
 import dev.sourcecore.SourceCorePlugin;
-import io.papermc.paper.event.player.AsyncChatEvent;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -62,7 +61,7 @@ public final class DiscordWebhookBridge implements Listener {
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onChat(AsyncChatEvent event) {
+    public void onChat(AsyncPlayerChatEvent event) {
         if (endpoint == null) return;
         Player player = event.getPlayer();
         if (player.hasMetadata("sourceadmin:vanished")) return;
@@ -76,7 +75,7 @@ public final class DiscordWebhookBridge implements Listener {
             return;
         }
 
-        String message = PlainTextComponentSerializer.plainText().serialize(event.message());
+        String message = event.getMessage();
         message = message.replace("@everyone", "@\u200Beveryone")
                 .replace("@here", "@\u200Bhere")
                 .replaceAll("[\\p{Cntrl}&&[^\\n\\t]]", "").trim();
