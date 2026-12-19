@@ -207,7 +207,7 @@ public final class BazaarService {
                     "SELECT COUNT(*) FROM " + ORDERS + " WHERE owner=? AND state='OPEN'")) {
                 count.setString(1, owner.toString());
                 try (ResultSet row = count.executeQuery()) {
-                    if (row.next() && row.getInt(1) >= orderLimit)
+                    if (!immediate && row.next() && row.getInt(1) >= orderLimit)
                         throw new IllegalArgumentException("You have reached the open Bazaar order limit.");
                 }
             }
