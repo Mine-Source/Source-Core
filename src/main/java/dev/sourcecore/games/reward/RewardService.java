@@ -84,13 +84,13 @@ public final class RewardService {
                 * (Double.isFinite(mult) && mult >= 0 ? mult : 0));
         int points = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, scaledPoints));
         CompletableFuture<Boolean> payment = money > 0 ? pay(matchId, gameId, id, money) : CompletableFuture.completedFuture(false);
-        deliver(id, name, block.getMapList("items"), block.getMapList("commands"));
+        deliver(matchId, gameId, id, name, block.getMapList("items"), block.getMapList("commands"));
 
         ConfigurationSection bonus = rewards.getConfigurationSection("random-bonus");
         if (bonus != null && bonus.getBoolean("enabled", false)) {
             double chance = bonus.getDouble("chance", 0.1);
             if (Double.isFinite(chance) && chance > 0 && chance <= 1 && Math.random() < chance) {
-                deliver(id, name, List.of(), bonus.getMapList("commands"));
+                deliver(matchId + ":bonus", gameId, id, name, List.of(), bonus.getMapList("commands"));
             }
         }
         return new Reward(money, points, payment);
@@ -98,15 +98,41 @@ public final class RewardService {
 
     public boolean isHealthy() { return pendingHealthy; }
 
-    /** Objetos y comandos: al jugador si está conectado, si no se guardan para después. */
-    private void deliver(UUID id, String name, List<Map<?, ?>> items, List<Map<?, ?>> commands) {
-        Player p = Bukkit.getPlayer(id);
-        if (p == null) {
-            if (!items.isEmpty() || !commands.isEmpty()) storePending(id, items, commands);
-            return;
+    /**
+     * Item rewards go through SourceCore's durable shared mailbox with one idempotency key
+     * per match/player/item. Legacy pending YAML remains only for command actions and as a
+     * fallback while the Economy mailbox module is disabled.
+     */
+    private void deliver(String matchId, String gameId, UUID id, String name,
+                         List<Map<?, ?>> items, List<Map<?, ?>> commands) {
+        Player player = Bukkit.getPlayer(id);
+        boolean sharedMailbox = false;
+        var delivery = plugin.core().api().itemDelivery();
+        if (delivery != null && delivery.isAvailable() && !items.isEmpty()) {
+            sharedMailbox = true;
+            for (int index = 0; index < items.size(); index++) {
+                ItemStack stack = toStack(items.get(index));
+                if (stack == null) continue;
+                int amount = stack.getAmount();
+                ItemStack template = stack.clone();
+                template.setAmount(1);
+                String operationId = "games:" + matchId + ":" + id + ":item:" + index;
+                delivery.enqueue(id, template, amount, "SourceGames:" + gameId, operationId)
+                        .whenComplete((ignored, failure) -> {
+                            if (failure != null) plugin.getLogger().log(Level.SEVERE,
+                                    "SourceGames item reward remains pending in the shared mailbox for " + id
+                                            + " (operation " + operationId + ").", failure);
+                        });
+            }
         }
-        giveItems(p, items);
-        runCommands(p, name, commands);
+        if (!commands.isEmpty()) {
+            if (player == null) storePending(id, List.of(), commands);
+            else runCommands(player, name, commands);
+        }
+        if (!sharedMailbox && !items.isEmpty()) {
+            if (player == null) storePending(id, items, List.of());
+            else giveItems(player, items);
+        }
     }
 
     private void giveItems(Player p, List<Map<?, ?>> items) {
