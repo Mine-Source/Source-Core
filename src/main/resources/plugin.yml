@@ -103,6 +103,12 @@ permissions:
   sourcecore.economy.bank.admin:
     description: Administrar cuentas bancarias
     default: op
+  sourcecore.economy.treasury.use:
+    description: Consultar tesorería y depositar fondos
+    default: true
+  sourcecore.economy.treasury.admin:
+    description: Administrar presupuestos y realizar pagos desde tesorería
+    default: op
   sourcecore.economy.vault.use:
     description: Abrir y administrar la bóveda personal
     default: true
