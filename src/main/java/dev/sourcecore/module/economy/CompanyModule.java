@@ -505,6 +505,7 @@ public final class CompanyModule implements Module {
         private final String companyId;
         private final String currency;
         private final List<Product> products;
+        private int page;
         private CompanyProductsMenu(Player viewer, String companyId, String currency, List<Product> products) {
             super(plugin, viewer, 3);
             this.companyId = companyId;
@@ -514,8 +515,11 @@ public final class CompanyModule implements Module {
         @Override protected Component title() { return Component.text("Productos · " + companyId, NamedTextColor.GOLD); }
         @Override protected void build() {
             int[] slots = {10,11,12,13,14,15,16};
-            for (int i = 0; i < Math.min(slots.length, products.size()); i++) {
-                Product product = products.get(i);
+            int pages = Math.max(1, (products.size() + slots.length - 1) / slots.length);
+            page = Math.max(0, Math.min(page, pages - 1));
+            int start = page * slots.length;
+            for (int i = 0; i < slots.length && start + i < products.size(); i++) {
+                Product product = products.get(start + i);
                 Material icon = Material.matchMaterial(product.material());
                 if (icon == null || !icon.isItem() || icon.isAir()) icon = Material.BARRIER;
                 set(slots[i], ItemBuilder.of(icon)
@@ -528,6 +532,16 @@ public final class CompanyModule implements Module {
             }
             if (products.isEmpty()) {
                 set(13, ItemBuilder.of(Material.BARRIER).name(Component.text("Sin productos", NamedTextColor.RED)).build(), null);
+            }
+            if (page > 0) {
+                set(20, ItemBuilder.of(Material.ARROW).name(Component.text("Página anterior", NamedTextColor.YELLOW))
+                        .lore(Component.text((page + 1) + " / " + pages, NamedTextColor.GRAY)).build(),
+                        click -> { page--; refresh(); });
+            }
+            if (page + 1 < pages) {
+                set(24, ItemBuilder.of(Material.ARROW).name(Component.text("Página siguiente", NamedTextColor.YELLOW))
+                        .lore(Component.text((page + 1) + " / " + pages, NamedTextColor.GRAY)).build(),
+                        click -> { page++; refresh(); });
             }
             set(22, ItemBuilder.of(Material.EMERALD).name(Component.text("Añadir producto", NamedTextColor.GREEN))
                     .lore(Component.text("Registrar un producto para esta empresa", NamedTextColor.GRAY)).build(),
