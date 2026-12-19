@@ -24,6 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Spawn, back and top travel utilities migrated from the SourceWarp domain. */
 public final class SpawnBackModule extends AbstractModule implements Listener {
+    private record SavedLocation(String world, double x, double y, double z, float yaw, float pitch) { }
     private final Map<UUID, Location> backLocations = new ConcurrentHashMap<>();
     private volatile boolean active;
 
@@ -87,24 +88,6 @@ public final class SpawnBackModule extends AbstractModule implements Listener {
         });
     }
 
-    private Location readBack(UUID player) {
-        Location cached = backLocations.get(player);
-        if (cached != null && cached.getWorld() != null) return cached.clone();
-        return plugin.database().supply(connection -> {
-            try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT world_uuid,x,y,z,yaw,pitch FROM sourcecore_warp_back WHERE player_uuid=?")) {
-                query.setString(1, player.toString());
-                try (ResultSet row = query.executeQuery()) {
-                    if (!row.next()) return null;
-                    World world = Bukkit.getWorld(UUID.fromString(row.getString(1)));
-                    if (world == null) return null;
-                    return new Location(world, row.getDouble(2), row.getDouble(3), row.getDouble(4),
-                            row.getFloat(5), row.getFloat(6));
-                }
-            }
-        }).join();
-    }
-
     private final class SpawnCommand extends SimpleCommand {
         SpawnCommand() { super(plugin, "spawn", "sourcecore.spawn"); }
         @Override protected void run(CommandSender sender, String label, String[] args) {
@@ -114,14 +97,16 @@ public final class SpawnBackModule extends AbstractModule implements Listener {
                         "SELECT world_uuid,x,y,z,yaw,pitch FROM sourcecore_warps_spawn WHERE world_uuid=?")) {
                     query.setString(1, player.getWorld().getUID().toString());
                     try (ResultSet row = query.executeQuery()) {
-                        if (!row.next()) return player.getWorld().getSpawnLocation();
-                        World world = Bukkit.getWorld(UUID.fromString(row.getString(1)));
-                        return world == null ? null : new Location(world, row.getDouble(2), row.getDouble(3),
+                        if (!row.next()) return null;
+                        return new SavedLocation(row.getString(1), row.getDouble(2), row.getDouble(3),
                                 row.getDouble(4), row.getFloat(5), row.getFloat(6));
                     }
                 }
-            }).whenComplete((destination, failure) -> plugin.runSync(() -> {
+            }).whenComplete((saved, failure) -> plugin.runSync(() -> {
                 if (!player.isOnline()) return;
+                World world = saved == null ? null : Bukkit.getWorld(UUID.fromString(saved.world()));
+                Location destination = saved == null ? player.getWorld().getSpawnLocation() : world == null ? null
+                        : new Location(world, saved.x(), saved.y(), saved.z(), saved.yaw(), saved.pitch());
                 if (failure != null || destination == null) {
                     player.sendMessage("§cNo hay un spawn configurado para este mundo.");
                     return;
@@ -165,13 +150,15 @@ public final class SpawnBackModule extends AbstractModule implements Listener {
                     query.setString(1, player.getUniqueId().toString());
                     try (ResultSet row = query.executeQuery()) {
                         if (!row.next()) return null;
-                        World world = Bukkit.getWorld(UUID.fromString(row.getString(1)));
-                        return world == null ? null : new Location(world, row.getDouble(2), row.getDouble(3),
+                        return new SavedLocation(row.getString(1), row.getDouble(2), row.getDouble(3),
                                 row.getDouble(4), row.getFloat(5), row.getFloat(6));
                     }
                 }
-            }).whenComplete((destination, failure) -> plugin.runSync(() -> {
+            }).whenComplete((saved, failure) -> plugin.runSync(() -> {
                 if (!player.isOnline()) return;
+                World world = saved == null ? null : Bukkit.getWorld(UUID.fromString(saved.world()));
+                Location destination = saved == null || world == null ? null
+                        : new Location(world, saved.x(), saved.y(), saved.z(), saved.yaw(), saved.pitch());
                 if (failure != null || destination == null) { player.sendMessage("§cNo tienes una ubicación anterior disponible."); return; }
                 player.teleport(destination);
                 player.sendMessage("§aRegresaste a tu ubicación anterior.");
