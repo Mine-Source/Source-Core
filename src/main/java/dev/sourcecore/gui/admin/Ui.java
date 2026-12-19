@@ -25,7 +25,8 @@ public final class Ui {
             Map.entry("redstone-limiter", Material.REDSTONE),
             Map.entry("block-limiter", Material.BARRIER),
             Map.entry("cleanup", Material.SPONGE),
-            Map.entry("protection", Material.SHIELD));
+            Map.entry("protection", Material.SHIELD),
+            Map.entry("permissions", Material.NAME_TAG));
 
     private Ui() {
     }
@@ -48,6 +49,7 @@ public final class Ui {
             case "redstone-limiter" -> "redstone";
             case "block-limiter" -> "blocks";
             case "protection" -> "protection";
+            case "permissions" -> "permissions";
             default -> "general";
         };
     }
