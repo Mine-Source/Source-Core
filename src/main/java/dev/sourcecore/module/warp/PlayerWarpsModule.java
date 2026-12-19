@@ -743,6 +743,8 @@ public final class PlayerWarpsModule implements Module {
         protected List<String> complete(CommandSender sender, String[] args) {
             if (args.length == 1) return List.of("set", "delete", "private", "public", "price", "favorite", "favorites", "gui", "rate", "description", "category", "icon", "list").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+            if (args.length == 2 && args[0].equalsIgnoreCase("favorites")
+                    && "gui".startsWith(args[1].toLowerCase(Locale.ROOT))) return List.of("gui");
             return List.of();
         }
     }
