@@ -643,7 +643,10 @@ public final class Migrations {
                             + "quantity INTEGER NOT NULL,currency TEXT NOT NULL,state TEXT NOT NULL,listing_id INTEGER,"
                             + "created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,last_error TEXT)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_pshop_listing_recovery "
-                            + "ON sourcecore_economy_pshop_listing_ops(owner,state,created_at)"))
+                            + "ON sourcecore_economy_pshop_listing_ops(owner,state,created_at)")),
+            new Migration(68, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_chat_imports ("
+                            + "source_key TEXT PRIMARY KEY,fingerprint TEXT NOT NULL,imported_at INTEGER NOT NULL,records INTEGER NOT NULL)"))
     );
 
     private Migrations() {
