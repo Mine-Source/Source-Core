@@ -137,7 +137,8 @@ public final class ChatBotsModule extends AbstractModule implements Listener {
         java.nio.file.Path marker = plugin.getDataFolder().toPath().resolve("chat-bots-legacy-import-v1.done");
         if (Files.exists(marker, LinkOption.NOFOLLOW_LINKS)) return;
         java.nio.file.Path legacy = plugin.getDataFolder().toPath().getParent().resolve("SourceChat").resolve("chat-bots.yml");
-        if (Files.isSymbolicLink(legacy) || !Files.isRegularFile(legacy, LinkOption.NOFOLLOW_LINKS)) {
+        if (Files.isSymbolicLink(legacy.getParent()) || Files.isSymbolicLink(legacy)
+                || !Files.isRegularFile(legacy, LinkOption.NOFOLLOW_LINKS)) {
             try { Files.writeString(marker, "no legacy chat-bots.yml found"); }
             catch (IOException failure) { plugin.getLogger().warning("No se pudo guardar el marcador de migración de chatbots."); }
             return;
@@ -197,8 +198,13 @@ public final class ChatBotsModule extends AbstractModule implements Listener {
                     Player online = Bukkit.getPlayer(playerId);
                     if (online == null || !online.isOnline()) return;
                     for (String line : responses) {
-                        online.sendMessage(plugin.localization().parse(line,
-                                Placeholder.unparsed("player", playerName)));
+                        try {
+                            online.sendMessage(plugin.localization().parse(line,
+                                    Placeholder.unparsed("player", playerName)));
+                        } catch (RuntimeException invalidFormat) {
+                            online.sendMessage(net.kyori.adventure.text.Component.text(line));
+                            plugin.getLogger().warning("chat-bots.yml: formato de respuesta inválido para un bot.");
+                        }
                     }
                 });
             }
