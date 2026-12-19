@@ -489,7 +489,11 @@ public final class MinionService {
                             plugin.getLogger().warning("Minion collection recovery pending for "
                                     + collection.collectionId() + ": " + unwrap(failure).getMessage());
                             deferRecovery("sourcecore_minion_collections", "collection_id", collection.collectionId(), failure)
-                                    .exceptionally(deferFailure -> null);
+                                    .exceptionally(deferFailure -> {
+                                        plugin.getLogger().log(Level.SEVERE,
+                                                "Could not defer a failed minion recovery journal row.", unwrap(deferFailure));
+                                        return null;
+                                    });
                             return count;
                         }));
             }
@@ -707,7 +711,11 @@ public final class MinionService {
                             plugin.getLogger().warning("Minion fuel recovery pending for " + fuel.operationId()
                                     + ": " + unwrap(failure).getMessage());
                             deferRecovery("sourcecore_minion_fuel_operations", "operation_id", fuel.operationId(), failure)
-                                    .exceptionally(deferFailure -> null);
+                                    .exceptionally(deferFailure -> {
+                                        plugin.getLogger().log(Level.SEVERE,
+                                                "Could not defer a failed minion recovery journal row.", unwrap(deferFailure));
+                                        return null;
+                                    });
                             return count;
                         }));
             }
@@ -1190,7 +1198,11 @@ public final class MinionService {
                             plugin.getLogger().warning("Minion purchase recovery pending for "
                                     + purchase.purchaseId() + ": " + unwrap(failure).getMessage());
                             deferRecovery("sourcecore_minion_purchases", "purchase_id", purchase.purchaseId(), failure)
-                                    .exceptionally(deferFailure -> null);
+                                    .exceptionally(deferFailure -> {
+                                        plugin.getLogger().log(Level.SEVERE,
+                                                "Could not defer a failed minion recovery journal row.", unwrap(deferFailure));
+                                        return null;
+                                    });
                             return count;
                         }));
             }
@@ -1269,7 +1281,11 @@ public final class MinionService {
                             plugin.getLogger().warning("Minion upgrade recovery pending for " + upgrade.operationId()
                                     + ": " + unwrap(failure).getMessage());
                             deferRecovery("sourcecore_minion_upgrades", "operation_id", upgrade.operationId(), failure)
-                                    .exceptionally(deferFailure -> null);
+                                    .exceptionally(deferFailure -> {
+                                        plugin.getLogger().log(Level.SEVERE,
+                                                "Could not defer a failed minion recovery journal row.", unwrap(deferFailure));
+                                        return null;
+                                    });
                             return count;
                         }));
             }
@@ -1353,7 +1369,11 @@ public final class MinionService {
                                 plugin.getLogger().warning("Minion operation recovery pending for "
                                         + cycle.operationId() + ": " + unwrap(failure).getMessage());
                                 deferRecovery("sourcecore_minion_operations", "operation_id", cycle.operationId(), failure)
-                                        .exceptionally(deferFailure -> null);
+                                        .exceptionally(deferFailure -> {
+                                        plugin.getLogger().log(Level.SEVERE,
+                                                "Could not defer a failed minion recovery journal row.", unwrap(deferFailure));
+                                        return null;
+                                    });
                                 return count;
                             });
                 });
