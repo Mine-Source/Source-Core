@@ -312,6 +312,16 @@ public final class PShopService {
             }
         }
         player.getInventory().setStorageContents(storage);
+        ItemStack[] armor = player.getInventory().getArmorContents();
+        for (int slot = 0; slot < armor.length; slot++) {
+            if (token.equals(readListingToken(armor[slot]))) { armor[slot] = null; removed = true; }
+        }
+        player.getInventory().setArmorContents(armor);
+        ItemStack[] extra = player.getInventory().getExtraContents();
+        for (int slot = 0; slot < extra.length; slot++) {
+            if (token.equals(readListingToken(extra[slot]))) { extra[slot] = null; removed = true; }
+        }
+        player.getInventory().setExtraContents(extra);
         ItemStack cursor = player.getItemOnCursor();
         if (token.equals(readListingToken(cursor))) {
             player.setItemOnCursor(new ItemStack(Material.AIR));
@@ -332,6 +342,14 @@ public final class PShopService {
         ItemStack[] storage = player.getInventory().getStorageContents();
         for (ItemStack item : storage) if (token.equals(readListingToken(item))) removeListingToken(item);
         player.getInventory().setStorageContents(storage);
+        ItemStack[] armor = player.getInventory().getArmorContents();
+        for (ItemStack item : armor) if (token.equals(readListingToken(item))) removeListingToken(item);
+        player.getInventory().setArmorContents(armor);
+        ItemStack[] extra = player.getInventory().getExtraContents();
+        for (ItemStack item : extra) if (token.equals(readListingToken(item))) removeListingToken(item);
+        player.getInventory().setExtraContents(extra);
+        ItemStack cursor = player.getItemOnCursor();
+        if (token.equals(readListingToken(cursor))) { removeListingToken(cursor); player.setItemOnCursor(cursor); }
         ItemStack[] ender = player.getEnderChest().getContents();
         for (ItemStack item : ender) if (token.equals(readListingToken(item))) removeListingToken(item);
         player.getEnderChest().setContents(ender);
@@ -344,6 +362,21 @@ public final class PShopService {
             if (token != null && !unresolved.contains(token)) removeListingToken(item);
         }
         player.getInventory().setStorageContents(storage);
+        ItemStack[] armor = player.getInventory().getArmorContents();
+        for (ItemStack item : armor) {
+            String token = readListingToken(item);
+            if (token != null && !unresolved.contains(token)) removeListingToken(item);
+        }
+        player.getInventory().setArmorContents(armor);
+        ItemStack[] extra = player.getInventory().getExtraContents();
+        for (ItemStack item : extra) {
+            String token = readListingToken(item);
+            if (token != null && !unresolved.contains(token)) removeListingToken(item);
+        }
+        player.getInventory().setExtraContents(extra);
+        ItemStack cursor = player.getItemOnCursor();
+        String cursorToken = readListingToken(cursor);
+        if (cursorToken != null && !unresolved.contains(cursorToken)) { removeListingToken(cursor); player.setItemOnCursor(cursor); }
         ItemStack[] ender = player.getEnderChest().getContents();
         for (ItemStack item : ender) {
             String token = readListingToken(item);
