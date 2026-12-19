@@ -150,7 +150,81 @@ public final class SourceGamesRuntime {
         if (stats != null) stats.close();
     }
 
+    /**
+     * One-time, no-overwrite import of the retired standalone plugin data directory.
+     * Never copies from a running legacy plugin, follows symlinks, or touches files
+     * outside its data directory. The original folder is never modified.
+     */
+    private void importLegacyPluginFolder() {
+        if (Bukkit.getPluginManager().isPluginEnabled("SourceGames")) {
+            logger.warning("Standalone SourceGames is still enabled; legacy data import is deferred to avoid copying live files.");
+            return;
+        }
+        File plugins = core.getDataFolder().getAbsoluteFile().getParentFile();
+        if (plugins == null) return;
+        Set<String> allowedRootFiles = Set.of(
+                "config.yml", "menus.yml", "arenas.yml", "stats.db", "pending.yml",
+                "pending-rewards.yml", "messages.yml", "sounds.yml", "cosmetics.yml", "menu.yml", "rewards.yml");
+        int copied = 0;
+        long copiedBytes = 0L;
+        for (String folderName : new String[]{"SourceGames", "Source-Games"}) {
+            Path source = new File(plugins, folderName).toPath().toAbsolutePath().normalize();
+            if (!Files.exists(source, LinkOption.NOFOLLOW_LINKS)) continue;
+            if (Files.isSymbolicLink(source) || !Files.isDirectory(source, LinkOption.NOFOLLOW_LINKS)) {
+                logger.warning("Ignoring unsafe legacy SourceGames data directory: " + source);
+                continue;
+            }
+            try (var paths = Files.walk(source)) {
+                for (Path from : paths.sorted(java.util.Comparator.comparingInt(Path::getNameCount)).toList()) {
+                    if (from.equals(source) || Files.isDirectory(from, LinkOption.NOFOLLOW_LINKS)) continue;
+                    if (Files.isSymbolicLink(from) || !Files.isRegularFile(from, LinkOption.NOFOLLOW_LINKS)) continue;
+                    Path relative = source.relativize(from).normalize();
+                    if (relative.isAbsolute() || relative.startsWith("..") || relative.getNameCount() == 0) continue;
+                    String first = relative.getName(0).toString();
+                    boolean allowed = relative.getNameCount() == 1 && allowedRootFiles.contains(first)
+                            || first.equals("data") || first.equals("games") || first.equals("lang");
+                    if (!allowed) continue;
+                    if (++copied > 4096) {
+                        logger.warning("Legacy SourceGames import reached its 4096-file safety limit; remaining files stay in the original folder.");
+                        return;
+                    }
+                    long size = Files.size(from);
+                    if (size < 0 || size > 256L * 1024L * 1024L || copiedBytes + size > 512L * 1024L * 1024L) {
+                        logger.warning("Skipped oversized legacy SourceGames file: " + relative);
+                        continue;
+                    }
+                    Path target = dataFolder.toPath().toAbsolutePath().normalize().resolve(relative).normalize();
+                    if (!target.startsWith(dataFolder.toPath().toAbsolutePath().normalize())
+                            || Files.exists(target, LinkOption.NOFOLLOW_LINKS)) continue;
+                    Path parent = target.getParent();
+                    if (parent == null) continue;
+                    Files.createDirectories(parent);
+                    boolean unsafeParent = false;
+                    for (Path current = parent; current != null && current.startsWith(dataFolder.toPath().toAbsolutePath().normalize());
+                         current = current.getParent()) {
+                        if (Files.isSymbolicLink(current)) {
+                            unsafeParent = true;
+                            break;
+                        }
+                    }
+                    if (unsafeParent || Files.isSymbolicLink(target)) {
+                        logger.warning("Skipped legacy SourceGames file with a symbolic-link path: " + relative);
+                        continue;
+                    }
+                    Files.copy(from, target);
+                    copiedBytes += size;
+                }
+            } catch (IOException ex) {
+                logger.log(Level.WARNING, "Legacy SourceGames data import was incomplete; originals remain untouched.", ex);
+            }
+        }
+        if (copied > 0) {
+            logger.info("Copied " + copied + " legacy SourceGames data files (" + copiedBytes + " bytes) into games-runtime without overwriting existing files.");
+        }
+    }
+
     private void saveDefaults() {
+        importLegacyPluginFolder();
         saveDefaultConfig();
         migrateLegacyFiles();
         saveIfMissing("menus.yml");
