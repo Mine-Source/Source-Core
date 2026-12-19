@@ -61,3 +61,17 @@ taxes:
     interval-hours: 24
     minimum-balance: "10000"
     batch-size: 100
+
+
+# Money sinks are intentionally disabled until the server owner configures them.
+sinks:
+  enabled: false
+  interval-minutes: 60
+  destination: TREASURY # TREASURY or BURN
+  shop-upkeep-per-day: "0"
+  company-upkeep-per-day: "0"
+  inactivity:
+    percent-per-day: "0"
+    after-days: 30
+    exempt-below: "0"
+    max-accounts-per-pass: 500
