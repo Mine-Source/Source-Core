@@ -957,6 +957,6 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Destinations supported: custom spawn rows, world spawn, explicit location, public server warp, and public active/unsuspended free player warp. Destination permissions are enforced; paid destinations are blocked to prevent payment bypass.
 - Portal cost uses shared escrow target type PORTAL and settles to treasury. Failed teleport refunds; unresolved payment operations block portal edits/deletion.
 - /portal create/list/delete/enable/disable/destination/permission/cooldown/price is available to portal admins.
-- Imported commands/fill/particles/sounds/insecure metadata are preserved but not executed/applied. This is an intentional security boundary pending allowlisted command execution and effect budgets.
+- Imported commands/fill/insecure metadata are preserved but not executed/applied. Enter/arrival sounds and particles use validated Bukkit enums and a 64-particle cap; arbitrary commands and block fills remain disabled pending an allowlisted executor and reversible effect budget.
 - Migration 52 adds portal cost currency and durable payment target_type.
 - No tests/builds/simulations/merge performed.
