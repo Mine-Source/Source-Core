@@ -545,6 +545,8 @@ taxes:
 
 Tax brackets are marginal/progressive and stored in SQLite. Use `/treasury tax set <SALES|INCOME|TRANSFER|WEALTH> <currency|*> <minimum> <ratePercent>` to add a bracket; `/treasury tax brackets <kind> <currency>` lists matching exact and wildcard brackets. Use `/treasury tax exempt <uuid|*> <kind|*> <note>` and `/treasury tax unexempt <id>` to manage exemptions. `/treasury tax calculate <player> <kind> <currency>` previews a player's estimated tax.
 
+TRANSFER tax is applied automatically to direct player-to-player ledger transfers; the sender pays the transfer amount plus the computed tax, the recipient receives the full transfer amount, and the tax is credited to Treasury in the same transaction. UUID/global exemptions are respected. Bank, shop and other domain-specific transaction paths are not implicitly taxed by this rule.
+
 Wealth tax assessments are UUID-based, bounded per scheduler pass, and recorded with the ledger transfer in one SQLite transaction. A successful assessment cannot be charged twice for the same interval. Configure brackets before enabling the scheduler.
 
 ### Virtual minions
