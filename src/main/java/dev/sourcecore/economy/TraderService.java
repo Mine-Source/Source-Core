@@ -3,6 +3,7 @@ package dev.sourcecore.economy;
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.api.EconomyAccounts;
 import dev.sourcecore.api.SourceCoreApi.EconomyOperationResult;
+import dev.sourcecore.api.SourceCoreApi.CurrencyInfo;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
