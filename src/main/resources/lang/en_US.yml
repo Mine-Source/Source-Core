@@ -1731,6 +1731,8 @@ gui:
     add-permission: "<green>Add permission"
     add-permission-lore: "<gray>Enter a permission node"
     group-label: "<aqua>Group: <group>"
+    group-name: "group name"
+    permission-node: "permission node"
 guide:
   open-hint: "<yellow>Click to open"
   page:
@@ -2123,6 +2125,3 @@ cosmetics:
     previous: "<yellow>Previous page"
     next: "<yellow>Next page"
     unequip: "<red>Unequip selected category"
-permissions:
-  group-name: "group name"
-  permission-node: "permission node"
