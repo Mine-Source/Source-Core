@@ -93,3 +93,9 @@ protection:
   items:
     detect-oversized: true
     split-oversized: true
+
+# Optional external punishment provider. SOURCECORE keeps the unified native database.
+# Use AUTO, LITEBANS, ADVANCEDBAN or LIBERTYBANS to route supported punishment commands.
+admin:
+  punishments:
+    provider: SOURCECORE
