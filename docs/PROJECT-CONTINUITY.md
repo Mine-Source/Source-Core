@@ -1034,3 +1034,8 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Warp-payment recovery now scans stale journal rows using a stable operation-ID keyset cursor, isolates individual failures and continues past corrupt rows after quarantining them as MANUAL_REVIEW.
 - Auction-bid recovery pages expose the source-row cursor separately from valid operations, so malformed journal rows are quarantined without starving later rows.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — SQLite shutdown maintenance
+
+- SQLite WAL databases now attempt a TRUNCATE checkpoint on orderly shutdown after the serialized work queue drains. Checkpoint failure is logged but never blocks connection closure; SQLite's WAL remains recoverable.
+- No builds/tests/simulations run.
