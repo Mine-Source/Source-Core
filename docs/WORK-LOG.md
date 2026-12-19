@@ -1248,3 +1248,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - The importer reads the configured SourceAdmin SQLite filename from database.yml, but accepts only a safe basename inside the SourceAdmin data folder.
 - Multiline notes, report descriptions/resolutions, comments and HelpOP messages are preserved within bounded text limits; malformed rows remain in the legacy DB.
 - No build/tests/simulations run.
+
+## 2026-12-19 — SourceAdmin player preference migration
+
+- Migration 73 adds a preference count to the SourceAdmin import journal.
+- AdminLegacyImporter now imports UUID-keyed player language and sound preferences into SourceCore player_data, retaining first/last-seen timestamps and names where available.
+- Existing SourceCore player_data rows win via INSERT OR IGNORE; import never overwrites newer local preferences.
+- Language codes are bounded and validated; malformed preference rows are skipped and remain in the legacy database. Preferences are included in the stable source fingerprint and one-time import marker.
+- No build/tests/simulations run.
