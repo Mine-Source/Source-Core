@@ -11,6 +11,7 @@ import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
 import dev.sourcecore.core.ServiceRegistry;
 import dev.sourcecore.economy.MailboxService;
+import dev.sourcecore.economy.ItemCustodyService;
 import dev.sourcecore.lang.Messenger;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -33,6 +34,8 @@ public final class EconomyModule implements Module, Listener {
     private final List<SimpleCommand> commands = new ArrayList<>();
     private MailboxService mailbox;
     private ServiceRegistry.RegistrationHandle mailboxRegistration;
+    private ItemCustodyService itemCustody;
+    private ServiceRegistry.RegistrationHandle itemCustodyRegistration;
 
     public EconomyModule(SourceCorePlugin plugin) {
         this.plugin = plugin;
@@ -49,6 +52,9 @@ public final class EconomyModule implements Module, Listener {
         mailbox = new MailboxService(plugin);
         Bukkit.getPluginManager().registerEvents(mailbox, plugin);
         mailboxRegistration = plugin.services().register(MailboxService.class, mailbox, id());
+        itemCustody = new ItemCustodyService(plugin);
+        Bukkit.getPluginManager().registerEvents(itemCustody, plugin);
+        itemCustodyRegistration = plugin.services().register(ItemCustodyService.class, itemCustody, id());
         commands.clear();
         commands.add(new BalanceCommand(plugin));
         commands.add(new PayCommand(plugin));
@@ -62,6 +68,9 @@ public final class EconomyModule implements Module, Listener {
     public void disable() {
         HandlerList.unregisterAll(this);
         if (mailbox != null) HandlerList.unregisterAll(mailbox);
+        if (itemCustody != null) HandlerList.unregisterAll(itemCustody);
+        if (itemCustodyRegistration != null) { itemCustodyRegistration.close(); itemCustodyRegistration = null; }
+        itemCustody = null;
         if (mailboxRegistration != null) {
             mailboxRegistration.close();
             mailboxRegistration = null;
@@ -72,6 +81,7 @@ public final class EconomyModule implements Module, Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerJoin(PlayerJoinEvent event) {
+        if (itemCustody != null) itemCustody.recover(event.getPlayer());
         plugin.api().economy().initializePlayer(event.getPlayer().getUniqueId())
                 .whenComplete((ignored, failure) -> {
                     if (failure != null) {
