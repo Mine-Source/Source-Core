@@ -2104,3 +2104,6 @@ cosmetics:
     previous: "<yellow>Página anterior"
     next: "<yellow>Página siguiente"
     unequip: "<red>Retirar cosmético equipado"
+permissions:
+  group-name: "nombre del grupo"
+  permission-node: "nodo de permiso"
