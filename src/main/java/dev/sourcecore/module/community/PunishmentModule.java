@@ -3,10 +3,14 @@ package dev.sourcecore.module.community;
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
+import dev.sourcecore.gui.ItemBuilder;
+import dev.sourcecore.gui.MenuItem;
+import dev.sourcecore.gui.PagedMenu;
 import dev.sourcecore.storage.PlayerData;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -274,6 +278,65 @@ public final class PunishmentModule implements Module, Listener {
         });
     }
 
+    private void openHistoryGui(Player viewer, String rawName) {
+        resolveTarget(rawName).thenCompose(target -> history(target.uuid(), 100)
+                .thenApply(entries -> new HistoryView(target.name(), entries)))
+                .whenComplete((view, failure) -> plugin.runSync(() -> {
+                    if (!viewer.isOnline()) return;
+                    if (failure != null) {
+                        viewer.sendMessage(Component.text("No se pudo cargar el historial: " + safeFailure(failure), NamedTextColor.RED));
+                        return;
+                    }
+                    new PunishmentHistoryMenu(viewer, view.targetName(), view.entries()).open();
+                }));
+    }
+
+    private record HistoryView(String targetName, List<PunishmentEntry> entries) { }
+
+    private final class PunishmentHistoryMenu extends PagedMenu<PunishmentEntry> {
+        private final String targetName;
+
+        private PunishmentHistoryMenu(Player viewer, String targetName, List<PunishmentEntry> entries) {
+            super(viewer, entries, 45);
+            this.targetName = targetName;
+        }
+
+        @Override
+        protected Component title(Player viewer) {
+            return Component.text("Sanciones - " + targetName, NamedTextColor.DARK_RED);
+        }
+
+        @Override
+        protected ItemStack icon(Player viewer, PunishmentEntry entry) {
+            boolean ban = entry.type().equals("BAN") || entry.type().equals("TEMPBAN");
+            Material material = entry.active() ? (ban ? Material.REDSTONE_BLOCK : Material.NOTE_BLOCK) : Material.PAPER;
+            List<Component> lore = new ArrayList<>();
+            lore.add(Component.text("ID: " + entry.id(), NamedTextColor.DARK_GRAY));
+            lore.add(Component.text("Motivo: " + entry.reason(), NamedTextColor.GRAY));
+            lore.add(Component.text("Creada: " + java.time.Instant.ofEpochMilli(entry.createdAt()), NamedTextColor.GRAY));
+            if (entry.expiresAt() != null) {
+                lore.add(Component.text("Expira: " + java.time.Instant.ofEpochMilli(entry.expiresAt()), NamedTextColor.GRAY));
+            }
+            lore.add(Component.text(entry.active() ? "ACTIVA" : "CERRADA",
+                    entry.active() ? NamedTextColor.RED : NamedTextColor.GREEN));
+            lore.add(Component.text("Clic para ver detalles", NamedTextColor.YELLOW));
+            return ItemBuilder.of(material).name(Component.text(entry.type() + " - " + entry.targetName(),
+                    entry.active() ? NamedTextColor.RED : NamedTextColor.GRAY)).lore(lore).build();
+        }
+
+        @Override
+        protected String searchText(PunishmentEntry entry) {
+            return entry.id() + " " + entry.type() + " " + entry.targetName() + " " + entry.reason();
+        }
+
+        @Override
+        protected void onSelect(Player viewer, PunishmentEntry entry, MenuItem.MenuClick click) {
+            viewer.sendMessage(Component.text("Caso " + entry.id() + " | " + entry.type() + " | "
+                    + (entry.active() ? "ACTIVO" : "CERRADO") + " | " + entry.reason(), NamedTextColor.YELLOW));
+            if (entry.active()) viewer.sendMessage(Component.text("Para revocar: /punish pardon " + entry.id(), NamedTextColor.GRAY));
+        }
+    }
+
     private CompletableFuture<PlayerData> resolveTarget(String name) {
         Player online = Bukkit.getPlayerExact(name);
         if (online != null) return CompletableFuture.completedFuture(new PlayerData(online.getUniqueId(), online.getName()));
@@ -348,6 +411,10 @@ public final class PunishmentModule implements Module, Listener {
             }
             switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "history" -> history(sender, args);
+                case "gui" -> {
+                    if (args.length != 2 || !(sender instanceof Player player)) usage(sender);
+                    else openHistoryGui(player, args[1]);
+                }
                 case "pardon" -> pardon(sender, args);
                 case "unban" -> revokeByType(sender, args, "BAN", "TEMPBAN");
                 case "unmute" -> revokeByType(sender, args, "MUTE", "TEMPMUTE");
@@ -534,7 +601,7 @@ public final class PunishmentModule implements Module, Listener {
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
             if (args.length == 1) return filter(args[0],
-                    List.of("ban", "tempban", "mute", "tempmute", "warn", "kick", "unban", "unmute", "history", "pardon"));
+                    List.of("ban", "tempban", "mute", "tempmute", "warn", "kick", "unban", "unmute", "history", "gui", "pardon"));
             return List.of();
         }
     }
