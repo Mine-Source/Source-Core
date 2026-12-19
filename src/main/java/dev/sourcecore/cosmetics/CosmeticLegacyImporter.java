@@ -20,14 +20,14 @@ import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
 
 /** Read-only, repeatable migration of the supported SourceCosmetics/SourceChat catalog and player state. */
-final class CosmeticLegacyImporter {
+public final class CosmeticLegacyImporter {
     private static final long MAX_FILE_BYTES = 4L * 1024L * 1024L;
     private static final int MAX_PLAYERS = 100_000;
     private static final int MAX_OWNED_PER_PLAYER = 5000;
 
     private CosmeticLegacyImporter() { }
 
-    static void importCatalog(SourceCorePlugin plugin) {
+    public static void importCatalog(SourceCorePlugin plugin) {
         Path plugins = plugin.getDataFolder().toPath().toAbsolutePath().normalize().getParent();
         if (plugins == null || !Files.isDirectory(plugins, LinkOption.NOFOLLOW_LINKS)) return;
         List<LegacyYaml> sources = new ArrayList<>();
@@ -107,7 +107,7 @@ final class CosmeticLegacyImporter {
         }
     }
 
-    static CompletableFuture<Integer> importPlayers(SourceCorePlugin plugin, CosmeticService service) {
+    public static CompletableFuture<Integer> importPlayers(SourceCorePlugin plugin, CosmeticService service) {
         Path plugins = plugin.getDataFolder().toPath().toAbsolutePath().normalize().getParent();
         if (plugins == null || !Files.isDirectory(plugins, LinkOption.NOFOLLOW_LINKS)) {
             return CompletableFuture.completedFuture(0);
