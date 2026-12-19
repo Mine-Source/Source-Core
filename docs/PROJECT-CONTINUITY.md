@@ -1008,3 +1008,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Added /permissions GUI, group create/delete, permission grant/deny/remove, user group add/remove/list commands, searchable group and permission menus, and localized GUI input prompts.
 - Access is gated by sourcecore.admin.permissions (operator by default). The module degrades cleanly when LuckPerms is not installed.
 - No builds/tests/simulations run; the reflection adapter still requires integration verification against the supported LuckPerms release during final QA.
+
+## 2026-12-19 — Permission module admin integration
+
+- Registered the permissions module in SourceCorePlugin and modules.yml, added operator-only sourcecore.admin.permissions, and exposed its icon in the admin module GUI.
+- Added localized /permissions command help and group/permission input prompts in Spanish and English.
+- LuckPerms remains an optional soft dependency; no API classes are bundled or linked into SourceCore. The reflection adapter uses LuckPerms' classloader and fails closed when the provider is absent.
+- No builds/tests/simulations run.
