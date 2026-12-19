@@ -167,7 +167,14 @@ public final class SourceCorePlugin extends JavaPlugin {
             database.open();
             EconomyLegacyImporter.importIfPresent(this);
             WarpLegacyImporter.importIfPresent(this);
-            AdminLegacyImporter.importIfPresent(this);
+            try {
+                AdminLegacyImporter.importIfPresent(this);
+            } catch (Exception legacyAdminFailure) {
+                getLogger().log(Level.SEVERE,
+                        "SourceAdmin history import was skipped. Its original database remains untouched; "
+                                + "SourceCore will continue and the import can be retried after manual review.",
+                        legacyAdminFailure);
+            }
             audit = new AuditService(this);
             audit.start();
         } catch (Exception ex) {
