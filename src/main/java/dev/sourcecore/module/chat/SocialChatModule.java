@@ -40,6 +40,7 @@ public final class SocialChatModule implements Module, Listener {
     private final Map<UUID, String> selectedChannels = new ConcurrentHashMap<>();
     private BukkitTask mailPruneTask;
     private ChatAttachmentService mailAttachments;
+    private DiscordWebhookBridge discordBridge;
     private ServiceRegistry.RegistrationHandle mailAttachmentRegistration;
 
     public SocialChatModule(SourceCorePlugin plugin) { this.plugin = plugin; }
@@ -54,6 +55,10 @@ public final class SocialChatModule implements Module, Listener {
         ChatLegacyImporter.importIfPresent(plugin);
         ChatLegacyImporter.importMailIfPresent(plugin);
         ChatLegacyImporter.importMailAttachmentsIfPresent(plugin);
+        if (plugin.configs().get("chat.yml").getBoolean("discord.enabled", false)) {
+            discordBridge = new DiscordWebhookBridge(plugin);
+            Bukkit.getPluginManager().registerEvents(discordBridge, plugin);
+        }
         mailAttachments = new ChatAttachmentService(plugin);
         mailAttachmentRegistration = plugin.services().register(ChatAttachmentService.class, mailAttachments, id());
         Bukkit.getPluginManager().registerEvents(mailAttachments, plugin);
@@ -68,6 +73,7 @@ public final class SocialChatModule implements Module, Listener {
     @Override
     public void disable() {
         if (mailAttachments != null) { HandlerList.unregisterAll(mailAttachments); mailAttachments = null; }
+        if (discordBridge != null) { HandlerList.unregisterAll(discordBridge); discordBridge = null; }
         if (mailAttachmentRegistration != null) { mailAttachmentRegistration.close(); mailAttachmentRegistration = null; }
         if (mailPruneTask != null) {
             mailPruneTask.cancel();
