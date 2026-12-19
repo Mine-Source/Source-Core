@@ -618,6 +618,6 @@ Particle and arrow-trail item values must be Bukkit particle enum names that do 
 ## Native moderation
 
 - The punishments module is enabled by default and persists UUID-based ban, temporary ban, mute, temporary mute, warning and kick records in SourceCore's shared database.
-- Commands: /punish ban, tempban, mute, tempmute, warn, kick, history, pardon; /punish unban and /punish unmute revoke active records. Grant staff sourcecore.admin.punishments (included under sourcecore.admin).
+- Commands: /punish ban, tempban, mute, tempmute, warn, kick, history, gui, pardon; /punish unban and /punish unmute revoke active records. The searchable /punish gui <player> view is read-only. Grant staff sourcecore.admin.punishments (included under sourcecore.admin).
 - Temporary sanctions expire from their stored timestamp. When the database is unavailable during join-state verification, chat remains blocked and the module retries instead of silently treating the player as unpunished.
 - This is SourceCore's native moderation store. It is not synchronized with LiteBans, AdvancedBan or LibertyBans yet; do not run parallel punishment systems without choosing one source of truth.
