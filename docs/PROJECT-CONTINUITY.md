@@ -1145,3 +1145,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Native PunishmentModule now includes /punish gui <player>, a searchable paginated read-only history view, localized title/help, and online-player tab completion. Its API exposes mute state and punishment history to other SourceCore modules/plugins.
 - Migration chain remains sequential through 58. Minion recovery backoff, portal fee validation and warp-route accounting, auction manual-review GUI command, and LuckPerms group GUI changes remain on this branch.
 - No build, test, simulation, soak or Paper/Spigot QA has been run. Defer all testing until programming freeze, per user direction.
+
+## Resume checkpoint — 2026-12-19 — recurring Treasury subsidies
+
+- TreasuryService now manages recurring PLAYER/COMPANY subsidies, with create/list/enable/disable operations and budget/currency validation.
+- Migration 59 adds subsidy retry/backoff metadata and a due-work index.
+- TreasuryModule runs a bounded asynchronous scheduler every minute (max 20 per pass, serialized). Ledger payment, optional budget spend and last_paid update are atomic with a deterministic operation ID per interval.
+- Insufficient treasury/budget funds defer one hour; corrupt rows are disabled and preserved for manual repair. Failures are isolated per subsidy.
+- GUI now includes subsidy list and pause/resume; admin command supports create/list/enable/disable.
+- Treasury remaining parity includes rewards/triggers, wealth tax and voting projects. No builds/tests/simulations/merge performed.
