@@ -52,6 +52,12 @@ public final class PortalsModule implements Module {
             return world.equalsIgnoreCase(worldName) && x >= minX && x <= maxX
                     && y >= minY && y <= maxY && z >= minZ && z <= maxZ;
         }
+        boolean overlaps(Portal other) {
+            return world.equalsIgnoreCase(other.world)
+                    && minX <= other.maxX && maxX >= other.minX
+                    && minY <= other.maxY && maxY >= other.minY
+                    && minZ <= other.maxZ && maxZ >= other.minZ;
+        }
     }
 
     private record Destination(String world, double x, double y, double z, float yaw, float pitch, String label, String permission) { }
@@ -150,7 +156,22 @@ public final class PortalsModule implements Module {
         Map<String, List<Portal>> snapshot = new HashMap<>();
         grouped.forEach((world, entries) -> {
             entries.sort(Comparator.comparing(portal -> key(portal.name())));
-            snapshot.put(world, List.copyOf(entries));
+            java.util.Set<String> ambiguous = new java.util.HashSet<>();
+            for (int i = 0; i < entries.size(); i++) {
+                for (int j = i + 1; j < entries.size(); j++) {
+                    Portal left = entries.get(i), right = entries.get(j);
+                    if (left.overlaps(right)) {
+                        ambiguous.add(key(left.name()));
+                        ambiguous.add(key(right.name()));
+                    }
+                }
+            }
+            if (!ambiguous.isEmpty()) {
+                plugin.getLogger().severe("Overlapping imported portal regions in world " + world
+                        + " were disabled at runtime: " + String.join(", ", ambiguous)
+                        + ". Source records are preserved; correct the regions with the administrator.");
+            }
+            snapshot.put(world, entries.stream().filter(portal -> !ambiguous.contains(key(portal.name()))).toList());
         });
         portalsByWorld = Map.copyOf(snapshot);
     }
