@@ -80,6 +80,7 @@ public final class AuctionModule implements Module {
                     return;
                 }
                 auctions.browse(category, sort, 50).whenComplete((list, failure) -> plugin.runSync(() -> {
+                    if (!player.isOnline()) return;
                     if (failure != null) sender.sendMessage(Component.text("No se pudo cargar el catálogo de subastas."));
                     else new AuctionMenu(plugin, player, list).open();
                 }));
