@@ -3,6 +3,10 @@ package dev.sourcecore.module.warp;
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
+import dev.sourcecore.gui.ItemBuilder;
+import dev.sourcecore.gui.Menu;
+import dev.sourcecore.gui.MenuItem;
+import dev.sourcecore.gui.PagedMenu;
 import dev.sourcecore.warp.HomeService;
 import dev.sourcecore.warp.WarpPaymentCoordinator;
 import net.kyori.adventure.text.Component;
@@ -14,6 +18,7 @@ import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerMoveEvent;
@@ -105,6 +110,10 @@ public final class PortalsModule implements Module {
     }
 
     private void refresh() {
+        refresh(null);
+    }
+
+    private void refresh(Runnable afterRefresh) {
         long generation = cacheGeneration.incrementAndGet();
         plugin.database().supply(connection -> {
             List<Portal> loaded = new ArrayList<>();
@@ -147,6 +156,7 @@ public final class PortalsModule implements Module {
                 for (Portal portal : loaded) portals.put(key(portal.name()), portal);
                 rebuildIndex();
             }
+            if (afterRefresh != null && active && generation == cacheGeneration.get()) plugin.runSync(afterRefresh);
         });
     }
 
@@ -509,6 +519,11 @@ public final class PortalsModule implements Module {
 
         @Override
         protected void run(CommandSender sender, String label, String[] args) {
+            if (args.length == 1 && (args[0].equalsIgnoreCase("gui") || args[0].equalsIgnoreCase("menu"))) {
+                if (sender instanceof Player player) new PortalMenu(player).open();
+                else sender.sendMessage(Component.text("El menú solo puede abrirse dentro del juego.", NamedTextColor.RED));
+                return;
+            }
             if (args.length == 1 && args[0].equalsIgnoreCase("list")) {
                 List<String> names = portals.values().stream().map(Portal::name).sorted().toList();
                 sender.sendMessage(Component.text(names.isEmpty() ? "No hay portales." : "Portales: " + String.join(", ", names),
@@ -553,7 +568,7 @@ public final class PortalsModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("list", "create", "delete", "destination", "permission", "cooldown", "price", "enable", "disable"));
+            if (args.length == 1) return filter(args[0], List.of("gui", "list", "create", "delete", "destination", "permission", "cooldown", "price", "enable", "disable"));
             if (args.length == 2 && !args[0].equalsIgnoreCase("create")) {
                 return filter(args[1], portals.values().stream().map(Portal::name).toList());
             }
@@ -562,6 +577,38 @@ public final class PortalsModule implements Module {
             }
             return List.of();
         }
+    }
+
+    private final class PortalMenu extends PagedMenu<Portal> {
+        private PortalMenu(Player viewer) { super(plugin, viewer); }
+
+        @Override protected Component title() {
+            return Component.text("SourceCore - Portales", NamedTextColor.DARK_AQUA);
+        }
+
+        @Override protected List<Portal> entries() {
+            return List.copyOf(portals.values());
+        }
+
+        @Override protected ItemStack icon(Portal portal) {
+            String destination = portal.destType() == null ? "NONE" : portal.destType();
+            return ItemBuilder.of(portal.enabled() ? org.bukkit.Material.END_PORTAL_FRAME : org.bukkit.Material.BARRIER)
+                    .name(Component.text(portal.name(), portal.enabled() ? NamedTextColor.GREEN : NamedTextColor.RED))
+                    .lore(List.of(
+                            Component.text("Mundo: " + portal.world(), NamedTextColor.GRAY),
+                            Component.text("Destino: " + destination, NamedTextColor.GRAY),
+                            Component.text("Precio: " + portal.cost() + " " + portal.costCurrency(), NamedTextColor.GRAY),
+                            Component.text("Cooldown: " + portal.cooldown() + "s", NamedTextColor.GRAY),
+                            Component.text("Clic izquierdo: activar/desactivar", NamedTextColor.YELLOW)))
+                    .glow(portal.enabled()).build();
+        }
+
+        @Override protected void onSelect(Portal portal, MenuItem.MenuClick click) {
+            if (!click.isLeft()) return;
+            setEnabled(viewer, portal.name(), !portal.enabled(), this::refresh);
+        }
+
+        @Override protected java.util.function.Supplier<Menu> parent() { return () -> null; }
     }
 
     private void create(CommandSender sender, String[] args) {
@@ -723,6 +770,10 @@ public final class PortalsModule implements Module {
     }
 
     private void setEnabled(CommandSender sender, String name, boolean enabled) {
+        setEnabled(sender, name, enabled, null);
+    }
+
+    private void setEnabled(CommandSender sender, String name, boolean enabled, Runnable afterSave) {
         Portal old = portals.get(key(name));
         if (old == null) { sender.sendMessage(Component.text("Portal inexistente.", NamedTextColor.RED)); return; }
         Portal updated = new Portal(old.name(), old.world(), old.minX(), old.minY(), old.minZ(), old.maxX(), old.maxY(),
@@ -730,7 +781,7 @@ public final class PortalsModule implements Module {
                 old.destYaw(), old.destPitch(), enabled, old.cooldown(), old.permission(), old.cost(), old.costCurrency(),
                 old.particles(), old.insecure(), old.fillType(), old.fillMaterial(), old.particle(), old.particleMode(),
                 old.particleCount(), old.soundEnter(), old.soundArrive(), old.soundVolume(), old.soundPitch(), old.commands());
-        save(sender, updated, true);
+        save(sender, updated, true, afterSave);
     }
 
     private void delete(CommandSender sender, String name) {
@@ -767,6 +818,10 @@ public final class PortalsModule implements Module {
     }
 
     private void save(CommandSender sender, Portal portal, boolean update) {
+        save(sender, portal, update, null);
+    }
+
+    private void save(CommandSender sender, Portal portal, boolean update, Runnable afterSave) {
         String portalKey = key(portal.name());
         if (update && inFlight.stream().anyMatch(value -> value.endsWith(":" + portalKey))) {
             sender.sendMessage(Component.text("No se puede editar mientras hay un teletransporte en proceso.", NamedTextColor.RED));
@@ -841,7 +896,7 @@ public final class PortalsModule implements Module {
         }).whenComplete((ignored, failure) -> plugin.runSync(() -> {
             if (failure != null) sender.sendMessage(Component.text("No se pudo guardar el portal: " + safeFailure(failure), NamedTextColor.RED));
             else {
-                refresh();
+                refresh(afterSave);
                 sender.sendMessage(Component.text("Portal guardado: " + portal.name(), NamedTextColor.GREEN));
                 if (plugin.audit() != null) plugin.audit().record(sender instanceof Player player
                                 ? player.getUniqueId() : null, sender.getName(),
