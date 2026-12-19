@@ -6,6 +6,7 @@ import dev.sourcecore.economy.EconomyLedger;
 import dev.sourcecore.economy.EconomyCurrencyRegistry;
 import dev.sourcecore.economy.MailboxService;
 import dev.sourcecore.module.afk.AfkModule;
+import dev.sourcecore.module.community.PunishmentModule;
 import dev.sourcecore.module.playerutils.PlayerUtilitiesModule;
 import dev.sourcecore.module.preferences.PreferencesModule;
 import dev.sourcecore.performance.EntityTracker;
@@ -93,6 +94,28 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
             CosmeticService service = service();
             CosmeticService.Type type = type(rawType);
             return service == null || type == null || player == null ? "" : service.value(player, type);
+        }
+    };
+
+    private final ModerationService moderation = new ModerationService() {
+        private PunishmentModule service() {
+            return plugin.modules().active(PunishmentModule.class);
+        }
+
+        @Override
+        public boolean isMuted(UUID player) {
+            PunishmentModule service = service();
+            return service != null && service.isMuted(player);
+        }
+
+        @Override
+        public CompletableFuture<List<PunishmentInfo>> history(UUID player, int limit) {
+            PunishmentModule service = service();
+            if (service == null) return CompletableFuture.completedFuture(List.of());
+            return service.history(player, limit).thenApply(entries -> entries.stream()
+                    .map(entry -> new PunishmentInfo(entry.id(), entry.target(), entry.targetName(), entry.type(),
+                            entry.reason(), entry.createdAt(), entry.expiresAt(), entry.active()))
+                    .toList());
         }
     };
 
@@ -386,6 +409,11 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
     @Override
     public CosmeticsService cosmetics() {
         return cosmetics;
+    }
+
+    @Override
+    public ModerationService moderation() {
+        return moderation;
     }
 
     /** Internal module access to the transaction-scoped ledger implementation. */
