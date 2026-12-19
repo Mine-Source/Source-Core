@@ -2055,7 +2055,7 @@ vault:
     invalid-item: "<red>Invalid stored item (preserved)"
 
 minions:
-  invalid-type: "<red>Invalid type. Use miner or farmer."
+  invalid-type: "<red>Invalid type. Use miner, farmer, lumberjack or fisher."
   create-failed: "<red>Could not create minion: <detail>"
   created: "<green><type> minion created. ID: <white><id>"
   created-needs-fuel: "<green><type> minion created. ID: <white><id><yellow>. Refuel it with /minion refuel <id> <hours> to start production."
