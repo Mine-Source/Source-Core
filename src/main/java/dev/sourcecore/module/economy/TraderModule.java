@@ -240,7 +240,7 @@ public final class TraderModule implements Module {
                 }));
                 return;
             }
-            if (args.length == 4 && (args[1].equalsIgnoreCase("enable") || args[1].equalsIgnoreCase("disable"))) {
+            if (args.length == 3 && (args[1].equalsIgnoreCase("enable") || args[1].equalsIgnoreCase("disable"))) {
                 int id;
                 try { id = Integer.parseInt(args[2]); }
                 catch (NumberFormatException invalid) {
@@ -282,11 +282,11 @@ public final class TraderModule implements Module {
             int slot = 10;
             for (Trader trader : traders) {
                 if (slot > 43) break;
-                Material icon = Material.matchMaterial(trader.icon());
+                Material icon = trader.icon() == null ? null : Material.matchMaterial(trader.icon());
                 if (icon == null || !icon.isItem() || icon.isAir()) icon = Material.EMERALD;
                 set(slot++, ItemBuilder.of(icon)
-                        .name(Component.text(trader.name(), NamedTextColor.YELLOW))
-                        .lore(Component.text("Clic para ver ofertas", NamedTextColor.GREEN)).build(),
+                        .name(Component.text(trader.name() == null ? trader.id() : trader.name(), NamedTextColor.YELLOW))
+                        .lore(List.of(Component.text("Clic para ver ofertas", NamedTextColor.GREEN))).build(),
                         click -> openTrader(viewer, trader.id()));
             }
             closeButton(49);
@@ -312,10 +312,10 @@ public final class TraderModule implements Module {
             for (Offer offer : offers) {
                 if (slot > 43) break;
                 boolean supported = TraderService.isMoneyOnly(offer);
-                String cost = offer.costMoney().signum() > 0
-                        ? plugin.api().economy().format(offer.costCurrency(), offer.costMoney()) : "Gratis";
-                String reward = offer.resultMoney().signum() > 0
-                        ? plugin.api().economy().format(offer.resultCurrency(), offer.resultMoney()) : "Sin pago";
+                String cost = offer.costMoney().signum() > 0 && offer.costCurrency() != null
+                        ? plugin.api().economy().format(offer.costCurrency(), offer.costMoney()) : "Gratis/No disponible";
+                String reward = offer.resultMoney().signum() > 0 && offer.resultCurrency() != null
+                        ? plugin.api().economy().format(offer.resultCurrency(), offer.resultMoney()) : "Sin pago/No disponible";
                 set(slot++, ItemBuilder.of(supported ? Material.EMERALD : Material.BARRIER)
                         .name(Component.text("Oferta #" + offer.id(), supported ? NamedTextColor.GREEN : NamedTextColor.RED))
                         .lore(List.of(
