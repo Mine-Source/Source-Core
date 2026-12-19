@@ -58,14 +58,14 @@ import java.util.logging.Level;
 public final class StaffModeModule implements Module, Listener {
     private static final int MAGIC = 0x5343534D;
     private static final int VERSION = 1;
-    private static final int SLOT_COUNT = 41;
+    private static final int SLOT_COUNT = 42;
     private static final int MAX_ITEM_BYTES = 1_048_576;
     private static final int MAX_SNAPSHOT_BYTES = 8 * 1_048_576;
 
     private record Session(UUID playerId, String playerName, byte[] snapshot, String gameMode,
                            boolean allowFlight, boolean flying, boolean invulnerable,
                            boolean collidable, boolean canPickup, String state) { }
-    private record InventoryState(ItemStack[] storage, ItemStack[] armor, ItemStack offhand) { }
+    private record InventoryState(ItemStack[] storage, ItemStack[] armor, ItemStack offhand, ItemStack cursor) { }
 
     private final SourceCorePlugin plugin;
     private final NamespacedKey toolKey;
@@ -133,7 +133,8 @@ public final class StaffModeModule implements Module, Listener {
             out.writeInt(VERSION);
             out.writeInt(SLOT_COUNT);
             for (int slot = 0; slot < SLOT_COUNT; slot++) {
-                ItemStack item = slot < 36 ? storage[slot] : slot < 40 ? armor[slot - 36] : inventory.getItemInOffHand();
+                ItemStack item = slot < 36 ? storage[slot] : slot < 40 ? armor[slot - 36]
+                        : slot == 40 ? inventory.getItemInOffHand() : player.getItemOnCursor();
                 if (item == null || item.getType().isAir()) {
                     out.writeBoolean(false);
                     continue;
@@ -156,6 +157,7 @@ public final class StaffModeModule implements Module, Listener {
         ItemStack[] storage = new ItemStack[36];
         ItemStack[] armor = new ItemStack[4];
         ItemStack offhand = new ItemStack(Material.AIR);
+        ItemStack cursor = new ItemStack(Material.AIR);
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(data))) {
             if (in.readInt() != MAGIC || in.readInt() != VERSION || in.readInt() != SLOT_COUNT) {
                 throw new IOException("Unsupported staff snapshot format.");
@@ -171,11 +173,12 @@ public final class StaffModeModule implements Module, Listener {
                 if (item == null || item.getType().isAir()) throw new IOException("Invalid item in snapshot.");
                 if (slot < 36) storage[slot] = item;
                 else if (slot < 40) armor[slot - 36] = item;
-                else offhand = item;
+                else if (slot == 40) offhand = item;
+                else cursor = item;
             }
             if (in.available() != 0) throw new IOException("Unexpected trailing snapshot data.");
         }
-        return new InventoryState(storage, armor, offhand);
+        return new InventoryState(storage, armor, offhand, cursor);
     }
 
     private ItemStack tool(Material material, String name, String id) {
@@ -201,7 +204,9 @@ public final class StaffModeModule implements Module, Listener {
             if (item != null && !item.getType().isAir() && toolId(item) == null) return false;
         }
         ItemStack offhand = inventory.getItemInOffHand();
-        return offhand == null || offhand.getType().isAir() || toolId(offhand) != null;
+        if (offhand != null && !offhand.getType().isAir() && toolId(offhand) == null) return false;
+        ItemStack cursor = player.getItemOnCursor();
+        return cursor == null || cursor.getType().isAir() || toolId(cursor) != null;
     }
 
     private void applyStaffMode(Player player, Session session) {
@@ -215,6 +220,7 @@ public final class StaffModeModule implements Module, Listener {
         inventory.clear();
         inventory.setArmorContents(new ItemStack[4]);
         inventory.setItemInOffHand(new ItemStack(Material.AIR));
+        player.setItemOnCursor(new ItemStack(Material.AIR));
         inventory.setItem(0, tool(Material.COMPASS, "Staff Teleport", "teleport"));
         inventory.setItem(8, tool(Material.BOOK, "Inspect Player", "inspect"));
         player.setAllowFlight(true);
@@ -349,6 +355,7 @@ public final class StaffModeModule implements Module, Listener {
         inventory.setStorageContents(restored.storage());
         inventory.setArmorContents(restored.armor());
         inventory.setItemInOffHand(restored.offhand());
+        player.setItemOnCursor(restored.cursor());
         player.setGameMode(gameMode);
         player.setAllowFlight(session.allowFlight());
         player.setFlying(session.allowFlight() && session.flying());
