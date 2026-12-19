@@ -31,6 +31,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
@@ -293,6 +294,11 @@ public final class PortalsModule implements Module {
     }
 
     private CompletableFuture<Destination> resolveDestination(Portal portal) {
+        return isPortalCurrent(portal).thenCompose(valid -> valid ? resolveDestinationCurrent(portal)
+                : CompletableFuture.completedFuture(null));
+    }
+
+    private CompletableFuture<Boolean> isPortalCurrent(Portal portal) {
         return plugin.database().supply(connection -> {
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT dest_type,dest_ref,dest_world,dest_x,dest_y,dest_z,dest_yaw,dest_pitch,enabled,permission,cost,cost_currency "
@@ -313,8 +319,7 @@ public final class PortalsModule implements Module {
                             && Objects.equals(portal.costCurrency(), row.getString(12));
                 }
             }
-        }).thenCompose(valid -> valid ? resolveDestinationCurrent(portal)
-                : CompletableFuture.completedFuture(null));
+        });
     }
 
     private static boolean same(Double left, Double right) {
@@ -375,7 +380,6 @@ public final class PortalsModule implements Module {
                         if (destinationCost.signum() != 0) return null;
                         String visibility = row.getString(11) == null ? "PUBLIC" : row.getString(11);
                         if (!"PUBLIC".equalsIgnoreCase(visibility)) return null;
-                        String required = row.getString(10);
                         return new Destination(row.getString(2), row.getDouble(3), row.getDouble(4), row.getDouble(5),
                                 row.getFloat(6), row.getFloat(7), row.getString(1), row.getString(10));
                     }
