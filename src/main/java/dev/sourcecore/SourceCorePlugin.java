@@ -54,6 +54,7 @@ import dev.sourcecore.module.warp.PlayerWarpsModule;
 import dev.sourcecore.module.warp.WarpPaymentsModule;
 import dev.sourcecore.module.warp.PortalsModule;
 import dev.sourcecore.module.warp.TpaModule;
+import dev.sourcecore.module.warp.SpawnBackModule;
 import dev.sourcecore.module.serverutils.ServerUtilitiesModule;
 import dev.sourcecore.performance.AlertService;
 import dev.sourcecore.performance.EntityTracker;
@@ -205,6 +206,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(new MobStackingRecoveryListener(this), this);
 
         modules.register(new HomesModule(this));
+        modules.register(new SpawnBackModule(this));
         modules.register(new ServerWarpsModule(this));
         modules.register(new RtpModule(this));
         modules.register(new PlayerWarpsModule(this));
