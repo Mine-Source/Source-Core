@@ -31,6 +31,7 @@ import dev.sourcecore.module.community.StaffModeModule;
 import dev.sourcecore.module.community.PlayerFreezeModule;
 import dev.sourcecore.module.community.PunishmentModule;
 import dev.sourcecore.module.admin.PermissionsModule;
+import dev.sourcecore.module.admin.CoreProtectModule;
 import dev.sourcecore.module.chat.SocialChatModule;
 import dev.sourcecore.module.chat.ChatFilterModule;
 import dev.sourcecore.module.economy.EconomyModule;
@@ -228,6 +229,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules.register(new SocialChatModule(this));
         modules.register(new ChatFilterModule(this));
         modules.register(new EconomyModule(this));
+        modules.register(new CoreProtectModule(this));
         modules.register(new MinionModule(this));
         modules.register(new BankModule(this));
         modules.register(new TreasuryModule(this));
