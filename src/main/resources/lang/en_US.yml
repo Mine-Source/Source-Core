@@ -1721,6 +1721,8 @@ gui:
       name: "<green>Add member"
       lore:
         - "<gray>Enter a player name."
+  punishments:
+    history-title: "<dark_red>Punishments - <player>"
   permissions:
     groups-title: "<dark_aqua>SourceCore - Groups"
     create-group: "<green>Create group"
