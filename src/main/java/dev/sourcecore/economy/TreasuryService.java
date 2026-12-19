@@ -27,6 +27,7 @@ public final class TreasuryService {
     private final AtomicBoolean rewardRefreshInFlight = new AtomicBoolean();
     private volatile Map<String, List<Reward>> rewardCache = Map.of();
     private volatile long rewardCacheUpdatedAt;
+    private volatile CompletableFuture<Void> rewardRefreshFuture = CompletableFuture.completedFuture(null);
 
     public TreasuryService(SourceCorePlugin plugin, EconomyLedger ledger) {
         this.plugin = plugin;
@@ -456,10 +457,7 @@ public final class TreasuryService {
                 return new Reward(row.getLong(1), normalizedName, type, key, currency,
                         normalizedAmount, origin, cooldownSeconds, true);
             }
-        }).thenApply(reward -> {
-            refreshRewards();
-            return reward;
-        });
+        }).thenCompose(reward -> refreshRewards().thenApply(ignored -> reward));
     }
 
     public CompletableFuture<List<Reward>> rewards() {
@@ -489,15 +487,14 @@ public final class TreasuryService {
                 update.setLong(2, id);
                 return update.executeUpdate() == 1;
             }
-        }).thenApply(changed -> {
-            if (changed) refreshRewards();
-            return changed;
-        });
+        }).thenCompose(changed -> changed
+                ? refreshRewards().thenApply(ignored -> true)
+                : CompletableFuture.completedFuture(false));
     }
 
-    public void refreshRewards() {
-        if (!rewardRefreshInFlight.compareAndSet(false, true)) return;
-        plugin.database().supply(connection -> {
+    public synchronized CompletableFuture<Void> refreshRewards() {
+        if (!rewardRefreshInFlight.compareAndSet(false, true)) return rewardRefreshFuture;
+        CompletableFuture<Void> refresh = plugin.database().supply(connection -> {
             Map<String, List<Reward>> grouped = new java.util.HashMap<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT id,name,trigger_type,trigger_key,currency,amount,source,cooldown_sec,active "
@@ -515,33 +512,36 @@ public final class TreasuryService {
             Map<String, List<Reward>> immutable = new java.util.HashMap<>();
             grouped.forEach((key, values) -> immutable.put(key, List.copyOf(values)));
             return Map.copyOf(immutable);
-        }).whenComplete((next, failure) -> {
-            if (failure == null && next != null) {
-                rewardCache = next;
-                rewardCacheUpdatedAt = System.currentTimeMillis();
-            } else if (failure != null) {
+        }).thenAccept(next -> {
+            rewardCache = next;
+            rewardCacheUpdatedAt = System.currentTimeMillis();
+        });
+        rewardRefreshFuture = refresh.whenComplete((ignored, failure) -> {
+            if (failure != null) {
                 plugin.getLogger().log(java.util.logging.Level.WARNING, "Treasury reward cache refresh failed.", failure);
                 rewardCacheUpdatedAt = System.currentTimeMillis();
             }
             rewardRefreshInFlight.set(false);
         });
+        return rewardRefreshFuture;
     }
 
     public CompletableFuture<Integer> triggerRewards(UUID player, String triggerType, String triggerKey) {
         if (player == null) return CompletableFuture.completedFuture(0);
-        if (System.currentTimeMillis() - rewardCacheUpdatedAt > 30_000L) refreshRewards();
+        CompletableFuture<Void> ready = System.currentTimeMillis() - rewardCacheUpdatedAt > 30_000L
+                ? refreshRewards() : CompletableFuture.completedFuture(null);
         String type = triggerType == null ? "" : triggerType.toUpperCase(Locale.ROOT);
         String key = triggerKey == null ? "*" : triggerKey.toUpperCase(Locale.ROOT);
-        List<Reward> matching = rewardCache.getOrDefault(type, List.of()).stream()
-                .filter(reward -> "*".equals(reward.triggerKey()) || reward.triggerKey().equals(key))
-                .limit(50).toList();
-        return CompletableFuture.completedFuture(matching).thenCompose(ids -> {
+        return ready.thenCompose(ignored -> {
+            List<Reward> matching = rewardCache.getOrDefault(type, List.of()).stream()
+                    .filter(reward -> "*".equals(reward.triggerKey()) || reward.triggerKey().equals(key))
+                    .limit(50).toList();
             CompletableFuture<Integer> processed = CompletableFuture.completedFuture(0);
-            for (Reward reward : ids) {
+            for (Reward reward : matching) {
                 processed = processed.thenCompose(count -> processReward(reward.id(), player).handle((paid, failure) -> {
                     if (failure != null) {
                         plugin.getLogger().log(java.util.logging.Level.WARNING,
-                                "Treasury reward " + id + " could not be processed.", failure);
+                                "Treasury reward " + reward.id() + " could not be processed.", failure);
                         return count;
                     }
                     return Boolean.TRUE.equals(paid) ? count + 1 : count;
