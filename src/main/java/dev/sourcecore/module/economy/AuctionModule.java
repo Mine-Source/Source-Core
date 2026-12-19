@@ -232,7 +232,7 @@ public final class AuctionModule implements Module {
                         }));
                 return;
             }
-            sender.sendMessage(Component.text("Uso: /ah [list [categoría]|gui [categoría] [sort]|view <id>|bid <id> <cantidad>|favorite <id>|favorites|review]"));
+            sender.sendMessage(Component.text("Uso: /ah [list [categoría]|gui [categoría] [sort]|view <id>|bid <id> <cantidad>|favorite <id>|favorites [gui]|review]"));
         }
 
         private static final class AuctionMenu extends PagedMenu<AuctionService.Listing> {
