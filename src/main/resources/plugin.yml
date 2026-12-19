@@ -395,6 +395,10 @@ permissions:
   sourcecore.serverinfo: {description: "/serverinfo", default: true}
   sourcecore.world.gamerule: {description: "Consultar y cambiar gamerules por mundo", default: op}
   sourcecore.world: {description: "/world", default: true}
+  sourcecore.spawn: {description: "Teletransportarse al spawn del mundo", default: true}
+  sourcecore.spawn.set: {description: "Configurar el spawn del mundo actual", default: op}
+  sourcecore.back: {description: "Volver a la ubicación anterior", default: true}
+  sourcecore.top: {description: "Subir a la superficie segura", default: true}
   sourcecore.rules: {description: "/rules", default: true}
   sourcecore.help: {description: "/help", default: true}
   sourcecore.guide: {description: "/guide", default: true}
