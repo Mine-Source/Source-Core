@@ -1,19 +1,7 @@
 name: Build and Release
 
+# Validation is intentionally manual-only until the owner authorizes the final QA phase.
 on:
-  push:
-    branches: [ main, master ]
-    paths-ignore:
-      - README.md
-      - README.en.md
-      - PREPRODUCTION-TEST-PLAN.md
-      - docs/**
-  pull_request:
-    paths-ignore:
-      - README.md
-      - README.en.md
-      - PREPRODUCTION-TEST-PLAN.md
-      - docs/**
   workflow_dispatch:
 
 permissions:
