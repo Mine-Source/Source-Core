@@ -1177,9 +1177,9 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 
 - Migration 63 adds durable wealth-tax last-assessed records keyed by player UUID/currency.
 - TreasuryService supports progressive marginal brackets for SALES/INCOME/TRANSFER/WEALTH, exact-currency overrides plus wildcard fallback, UUID/global exemptions, tax previews and staff CRUD.
-- Wealth tax is the only tax kind currently automatically assessed. It is disabled by default in economy.yml; configure brackets first, then enable currency/interval/minimum-balance/batch-size.
-- Wealth-tax transfer and assessment state commit atomically; due players are processed in bounded batches and cannot be charged twice in the same interval after restart.
-- /treasury tax commands manage brackets/exemptions and preview a player's tax. Sales/income/transfer tax application points remain pending.
+- WEALTH is assessed by the optional scheduled job, disabled by default in economy.yml. TRANSFER tax applies to direct player-to-player ledger transfers; INCOME tax applies to direct deposits into player accounts; SALES tax applies to server-market purchases.
+- Wealth-tax transfer and assessment state commit atomically; due players are processed in bounded batches and cannot be charged twice in the same interval after restart. Income/transfer/sales tax and their ledger operations are atomic and respect UUID/global exemptions.
+- /treasury tax commands manage brackets/exemptions and preview a player's tax. Other domain-specific transaction paths are not implicitly taxed.
 - No builds/tests/simulations/merge performed.
 
 ## Resume checkpoint — 2026-12-19 — automatic player transfer tax
@@ -1198,4 +1198,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Ledger charge, tax, stock decrement, per-player limit, purchase receipt and MailboxService item delivery are one SQLite transaction. Operation ID replay returns the prior receipt.
 - Item data uses version-aware ItemStack bytes. Material products work; unsupported legacy Java-serialized custom items fail closed without charge.
 - Pending market work: item sell-back, player-owned shop/commission payouts, rotation/categories, and safe migration of legacy custom item serialization.
+- No builds/tests/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-19 — automatic income tax
+
+- EconomyLedger direct deposits into player accounts now apply INCOME tax in the same SQLite transaction. The deposit amount is gross; the player receives net and Treasury receives the tax.
+- Idempotent deposit retry compares gross = recorded net + tax before returning ALREADY_APPLIED, preserving the committed tax if brackets change later.
+- Tax application points now: SALES on Market purchases; TRANSFER on player-to-player ledger transfers; INCOME on direct player-account deposits; WEALTH on the optional periodic assessment.
+- Non-player deposits and other domain-specific flows are not automatically taxed unless they explicitly use the tax-aware hook.
 - No builds/tests/simulations/merge performed.
