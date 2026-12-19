@@ -5,6 +5,10 @@ import dev.sourcecore.api.SourceCoreApi.EconomyOperationResult;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
 import dev.sourcecore.core.ServiceRegistry;
+import dev.sourcecore.gui.ItemBuilder;
+import dev.sourcecore.gui.Menu;
+import dev.sourcecore.gui.MenuItem;
+import dev.sourcecore.gui.PagedMenu;
 import dev.sourcecore.economy.StocksService;
 import dev.sourcecore.economy.StocksService.Company;
 import dev.sourcecore.economy.StocksService.Holding;
@@ -12,11 +16,13 @@ import dev.sourcecore.economy.StocksService.SellOrder;
 import dev.sourcecore.economy.StocksService.TradeResult;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.Set;
 
 /** Share exchange backed by the shared SourceCore company accounts and ledger. */
@@ -44,12 +50,201 @@ public final class StocksModule implements Module {
         service = null;
     }
 
+    private void openBrowser(Player player) {
+        service.listed().whenComplete((companies, failure) -> plugin.runSync(() -> {
+            if (!player.isOnline()) return;
+            if (failure != null) {
+                player.sendMessage(Component.text("No se pudo cargar la bolsa de valores.", NamedTextColor.RED));
+                return;
+            }
+            new StocksBrowserMenu(player, companies).open();
+        }));
+    }
+
+    private void openCompany(Player player, Company company, List<Company> catalogue) {
+        new StockDetailMenu(player, company, catalogue).open();
+    }
+
+    private final class StocksBrowserMenu extends PagedMenu<Company> {
+        private final List<Company> catalogue;
+
+        StocksBrowserMenu(Player player, List<Company> companies) {
+            super(plugin, player);
+            this.catalogue = List.copyOf(companies);
+        }
+
+        @Override protected Component title() {
+            return Component.text("Bolsa de valores", NamedTextColor.GOLD);
+        }
+
+        @Override protected List<Company> entries() { return catalogue; }
+
+        @Override protected org.bukkit.inventory.ItemStack icon(Company company) {
+            String price = plugin.api().economy().format(company.currency(), company.price());
+            return ItemBuilder.of(Material.GOLD_BLOCK)
+                    .name(Component.text(company.ticker() + " · " + company.name(), NamedTextColor.GOLD))
+                    .lore(List.of(
+                            Component.text("Precio: " + price, NamedTextColor.YELLOW),
+                            Component.text("Acciones emitidas: " + company.totalShares(), NamedTextColor.GRAY),
+                            Component.text(company.ipoRemaining() > 0
+                                    ? "IPO disponible: " + company.ipoRemaining() : "IPO no disponible", NamedTextColor.GRAY),
+                            Component.text("Clic para ver la empresa", NamedTextColor.GREEN)))
+                    .build();
+        }
+
+        @Override protected void onSelect(Company company, MenuItem.MenuClick click) {
+            openCompany(viewer, company, catalogue);
+        }
+
+        @Override protected Supplier<Menu> parent() { return () -> null; }
+
+        @Override protected boolean searchable() { return true; }
+
+        @Override protected String searchText(Company company) {
+            return company.ticker() + " " + company.name() + " " + company.id();
+        }
+    }
+
+    private final class StockDetailMenu extends Menu {
+        private final Company company;
+        private final List<Company> catalogue;
+
+        StockDetailMenu(Player player, Company company, List<Company> catalogue) {
+            super(plugin, player, 3);
+            this.company = company;
+            this.catalogue = catalogue;
+        }
+
+        @Override protected Component title() {
+            return Component.text(company.ticker() + " · " + company.name(), NamedTextColor.GOLD);
+        }
+
+        @Override protected void build() {
+            String price = plugin.api().economy().format(company.currency(), company.price());
+            set(13, ItemBuilder.of(Material.GOLD_BLOCK)
+                    .name(Component.text(company.name(), NamedTextColor.GOLD))
+                    .lore(List.of(
+                            Component.text("Símbolo: " + company.ticker(), NamedTextColor.GRAY),
+                            Component.text("Precio actual: " + price, NamedTextColor.YELLOW),
+                            Component.text("Acciones emitidas: " + company.totalShares(), NamedTextColor.GRAY),
+                            Component.text("IPO disponible: " + company.ipoRemaining(), NamedTextColor.GRAY)))
+                    .build());
+            if (company.ipoRemaining() > 0) {
+                set(10, ItemBuilder.of(Material.EMERALD)
+                        .name(Component.text("Comprar acciones IPO", NamedTextColor.GREEN))
+                        .lore(List.of(Component.text("Precio IPO: "
+                                + plugin.api().economy().format(company.currency(), company.ipoPrice()), NamedTextColor.GRAY),
+                                Component.text("Disponibles: " + company.ipoRemaining(), NamedTextColor.GRAY)))
+                        .build(), click -> promptIpo());
+            }
+            set(12, ItemBuilder.of(Material.PAPER)
+                    .name(Component.text("Crear orden de venta", NamedTextColor.YELLOW))
+                    .lore(List.of(Component.text("Reserva acciones de tu cartera.", NamedTextColor.GRAY),
+                            Component.text("Se liberan al cancelar la orden.", NamedTextColor.GRAY)))
+                    .build(), click -> promptSellQuantity());
+            set(14, ItemBuilder.of(Material.BOOK)
+                    .name(Component.text("Libro de órdenes", NamedTextColor.AQUA))
+                    .lore(List.of(Component.text("Ver las ofertas de venta activas.", NamedTextColor.GRAY)))
+                    .build(), click -> showOrders());
+            set(16, ItemBuilder.of(Material.CHEST)
+                    .name(Component.text("Mi cartera", NamedTextColor.YELLOW))
+                    .lore(List.of(Component.text("Consultar tus acciones y coste medio.", NamedTextColor.GRAY)))
+                    .build(), click -> showPortfolio());
+            backButton(18, () -> new StocksBrowserMenu(viewer, catalogue));
+            closeButton(26);
+        }
+
+        private void promptIpo() {
+            plugin.menus().input().prompt(viewer, "Cantidad de acciones IPO", raw -> {
+                int quantity = parseInt(raw);
+                if (quantity <= 0) {
+                    viewer.sendMessage(Component.text("Cantidad inválida.", NamedTextColor.RED));
+                    openCompany(viewer, company, catalogue);
+                    return;
+                }
+                service.buyIpo(viewer.getUniqueId(), company.id(), quantity).whenComplete((result, failure) ->
+                        plugin.runSync(() -> {
+                            if (!viewer.isOnline()) return;
+                            if (failure != null) viewer.sendMessage(Component.text("No se pudo comprar la IPO: "
+                                    + failure.getMessage(), NamedTextColor.RED));
+                            else viewer.sendMessage(Component.text(result == EconomyOperationResult.INSUFFICIENT_FUNDS
+                                    ? "Saldo insuficiente." : "Compra IPO procesada.", result == EconomyOperationResult.INSUFFICIENT_FUNDS
+                                    ? NamedTextColor.RED : NamedTextColor.GREEN));
+                            openCompany(viewer, company, catalogue);
+                        }));
+            }, () -> openCompany(viewer, company, catalogue));
+        }
+
+        private void promptSellQuantity() {
+            plugin.menus().input().prompt(viewer, "Cantidad de acciones que deseas vender", raw -> {
+                int quantity = parseInt(raw);
+                if (quantity <= 0) {
+                    viewer.sendMessage(Component.text("Cantidad inválida.", NamedTextColor.RED));
+                    openCompany(viewer, company, catalogue);
+                    return;
+                }
+                plugin.menus().input().prompt(viewer, "Precio por acción en " + company.currency(), priceText -> {
+                    BigDecimal price = parseDecimal(priceText);
+                    if (price == null || price.signum() <= 0) {
+                        viewer.sendMessage(Component.text("Precio inválido.", NamedTextColor.RED));
+                        openCompany(viewer, company, catalogue);
+                        return;
+                    }
+                    service.placeSell(viewer.getUniqueId(), viewer.getName(), company.id(), quantity, price)
+                            .whenComplete((id, failure) -> plugin.runSync(() -> {
+                                if (!viewer.isOnline()) return;
+                                viewer.sendMessage(Component.text(failure == null
+                                        ? "Orden de venta #" + id + " creada; las acciones están reservadas."
+                                        : "No se pudo crear la orden: " + failure.getMessage(),
+                                        failure == null ? NamedTextColor.GREEN : NamedTextColor.RED));
+                                openCompany(viewer, company, catalogue);
+                            }));
+                }, () -> openCompany(viewer, company, catalogue));
+            }, () -> openCompany(viewer, company, catalogue));
+        }
+
+        private void showOrders() {
+            service.sellOrders(company.id(), 25).whenComplete((orders, failure) -> plugin.runSync(() -> {
+                if (!viewer.isOnline()) return;
+                if (failure != null) {
+                    viewer.sendMessage(Component.text("No se pudieron cargar las órdenes.", NamedTextColor.RED));
+                    return;
+                }
+                viewer.sendMessage(Component.text("Órdenes de venta · " + company.ticker(), NamedTextColor.GOLD));
+                if (orders.isEmpty()) viewer.sendMessage(Component.text("No hay órdenes activas.", NamedTextColor.GRAY));
+                for (SellOrder order : orders) viewer.sendMessage(Component.text("#" + order.id() + " · "
+                        + order.remaining() + " acciones · " + order.price() + " " + company.currency()
+                        + " · " + order.ownerName(), NamedTextColor.YELLOW));
+                viewer.sendMessage(Component.text("Compra con /stocks buy " + company.id() + " <cantidad> [precio-máximo].",
+                        NamedTextColor.GRAY));
+            }));
+        }
+
+        private void showPortfolio() {
+            service.portfolio(viewer.getUniqueId()).whenComplete((holdings, failure) -> plugin.runSync(() -> {
+                if (!viewer.isOnline()) return;
+                if (failure != null) {
+                    viewer.sendMessage(Component.text("No se pudo cargar tu cartera.", NamedTextColor.RED));
+                    return;
+                }
+                viewer.sendMessage(Component.text("Tu cartera:", NamedTextColor.GOLD));
+                for (Holding holding : holdings) viewer.sendMessage(Component.text(holding.ticker() + " · "
+                        + holding.shares() + " · precio medio " + holding.averageCost(), NamedTextColor.YELLOW));
+            }));
+        }
+    }
+
     private final class StocksCommand extends SimpleCommand {
         StocksCommand() { super(plugin, "stocks", "sourcecore.economy.stocks.use", "stock", "bolsa"); }
 
         @Override
         protected void run(CommandSender sender, String label, String[] args) {
-            if (args.length == 0 || "list".equalsIgnoreCase(args[0])) {
+            if (args.length == 0 || "gui".equalsIgnoreCase(args[0])) {
+                Player player = requirePlayer(sender);
+                if (player != null && args.length <= 1) openBrowser(player);
+                return;
+            }
+            if ("list".equalsIgnoreCase(args[0])) {
                 list(sender);
                 return;
             }
