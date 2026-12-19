@@ -211,6 +211,13 @@ public final class TraderService {
             if (hasItemOrCommandPayload(offer)) {
                 throw new IllegalStateException("This offer requires item/command handling that is not enabled in the safe money-only trader.");
             }
+            if (offer.costMoney().signum() < 0 || offer.resultMoney().signum() < 0
+                    || offer.costMoney().compareTo(new BigDecimal("1000000000000")) > 0
+                    || offer.resultMoney().compareTo(new BigDecimal("1000000000000")) > 0
+                    || offer.maxUses() < 0 || offer.globalStock() < -1
+                    || offer.cooldownSeconds() < 0 || offer.cooldownSeconds() > 2_592_000) {
+                throw new IllegalStateException("Offer has invalid money/stock/limit configuration.");
+            }
             if (offer.costMoney().signum() <= 0 && offer.resultMoney().signum() <= 0) {
                 throw new IllegalStateException("Offer has no supported money exchange.");
             }
