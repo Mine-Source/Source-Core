@@ -40,7 +40,8 @@ public final class MarketService {
     public record Product(int id, String marketId, String category, String material, String itemData,
                           String name, BigDecimal buyPrice, int stock, int maxStock, int restockPerHour,
                           long lastRestock, BigDecimal discountPercent, int limitPerPlayer, int limitHours,
-                          String permission, boolean active, String marketPermission) { }
+                          String permission, boolean active, String marketPermission, String marketCurrency,
+                          BigDecimal marketTaxPercent, BigDecimal marketDiscountPercent) { }
 
     public record PurchaseResult(EconomyOperationResult result, String productName, String currency,
                                  int quantity, BigDecimal subtotal, BigDecimal tax, BigDecimal total) { }
@@ -67,7 +68,7 @@ public final class MarketService {
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT p.id,p.market,p.category,p.material,p.item_data,p.name,p.buy_price,p.stock,p.max_stock,"
                             + "p.restock_per_hour,p.last_restock,p.discount_pct,p.limit_per_player,p.limit_hours,"
-                            + "p.permission,p.active,m.permission "
+                            + "p.permission,p.active,m.permission,m.currency,m.tax_pct,m.discount_pct "
                             + "FROM sourcecore_economy_market_products p JOIN sourcecore_economy_markets m ON m.id=p.market "
                             + "WHERE p.market=? AND p.active=1 AND m.enabled=1 ORDER BY p.category,p.name,p.id LIMIT 200")) {
                 query.setString(1, marketId);
@@ -85,7 +86,7 @@ public final class MarketService {
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT p.id,p.market,p.category,p.material,p.item_data,p.name,p.buy_price,p.stock,p.max_stock,"
                             + "p.restock_per_hour,p.last_restock,p.discount_pct,p.limit_per_player,p.limit_hours,"
-                            + "p.permission,p.active,m.permission "
+                            + "p.permission,p.active,m.permission,m.currency,m.tax_pct,m.discount_pct "
                             + "FROM sourcecore_economy_market_products p JOIN sourcecore_economy_markets m ON m.id=p.market "
                             + "WHERE p.id=?")) {
                 query.setInt(1, productId);
@@ -230,7 +231,10 @@ public final class MarketService {
                     || !expected.buyPrice().equals(expectedProduct.buyPrice())
                     || !expected.discountPercent().equals(expectedProduct.discountPercent())
                     || !java.util.Objects.equals(expected.permission(), expectedProduct.permission())
-                    || !java.util.Objects.equals(expected.marketPermission(), expectedProduct.marketPermission())) {
+                    || !java.util.Objects.equals(expected.marketPermission(), expectedProduct.marketPermission())
+                    || !java.util.Objects.equals(expected.marketCurrency(), expectedProduct.marketCurrency())
+                    || expected.marketTaxPercent().compareTo(expectedProduct.marketTaxPercent()) != 0
+                    || expected.marketDiscountPercent().compareTo(expectedProduct.marketDiscountPercent()) != 0) {
                 throw new IllegalStateException("Product definition changed; reopen the market.");
             }
             Market market = loadMarket(connection, expected.marketId());
@@ -397,7 +401,8 @@ public final class MarketService {
         return new Product(row.getInt(1), row.getString(2), row.getString(3), row.getString(4),
                 row.getString(5), row.getString(6), decimal(row.getString(7)), row.getInt(8),
                 row.getInt(9), row.getInt(10), row.getLong(11), decimal(row.getString(12)),
-                row.getInt(13), row.getInt(14), row.getString(15), row.getInt(16) == 1, row.getString(17));
+                row.getInt(13), row.getInt(14), row.getString(15), row.getInt(16) == 1, row.getString(17),
+                row.getString(18), decimal(row.getString(19)), decimal(row.getString(20)));
     }
 
     private static BigDecimal decimal(String raw) {
