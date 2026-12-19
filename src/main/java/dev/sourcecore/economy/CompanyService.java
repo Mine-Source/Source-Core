@@ -437,6 +437,10 @@ public final class CompanyService {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid company product item data.", invalid));
         }
         return plugin.database().transaction(connection -> {
+            Product product = loadProduct(connection, productId);
+            Company company = requireCompany(connection, product.companyId());
+            BigDecimal unit = normalize(company.currency(), product.price());
+            BigDecimal total = normalize(company.currency(), unit.multiply(BigDecimal.valueOf(quantity)));
             try (PreparedStatement prior = connection.prepareStatement(
                     "SELECT owner,payload_hash,amount FROM sourcecore_economy_mailbox_receipts WHERE operation_id=?")) {
                 prior.setString(1, operationId);
@@ -448,15 +452,12 @@ public final class CompanyService {
                                 || quantity != row.getInt(3)) {
                             throw new SQLException("Company purchase idempotency key conflicts with another delivery.");
                         }
-                        return new ProductPurchase(EconomyOperationResult.ALREADY_APPLIED, "", "", BigDecimal.ZERO, quantity);
+                        return new ProductPurchase(EconomyOperationResult.ALREADY_APPLIED,
+                                product.name(), company.currency(), total, quantity);
                     }
                 }
             }
-            Product product = loadProduct(connection, productId);
             if (!product.active()) throw new IllegalArgumentException("Company product is no longer available.");
-            Company company = requireCompany(connection, product.companyId());
-            BigDecimal unit = normalize(company.currency(), product.price());
-            BigDecimal total = normalize(company.currency(), unit.multiply(BigDecimal.valueOf(quantity)));
             EconomyOperationResult payment = ledger.transferInTransaction(connection,
                     EconomyAccounts.player(buyer), EconomyAccounts.company(company.id()), company.currency(),
                     total, operationId, "company product purchase: " + product.name());
