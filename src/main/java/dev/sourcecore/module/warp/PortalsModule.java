@@ -728,7 +728,7 @@ public final class PortalsModule implements Module {
                 setDestination(sender, args);
                 return;
             }
-            sender.sendMessage(Component.text("Uso: /portal list | create <nombre> <mundo> <minX> <minY> <minZ> <maxX> <maxY> <maxZ> | destination ... | permission <nombre> <permiso> | cooldown <nombre> <segundos> | price <nombre> <cantidad> | enable/disable <nombre> | delete <nombre>",
+            sender.sendMessage(Component.text("Uso: /portal list | create <nombre> <mundo> <minX> <minY> <minZ> <maxX> <maxY> <maxZ> | destination ... | permission <nombre> <permiso> | cooldown <nombre> <segundos> | price <nombre> <cantidad> | commands <nombre> add <PLAYER|MESSAGE> <texto> / remove <índice> / clear | enable/disable <nombre> | delete <nombre>",
                     NamedTextColor.YELLOW));
         }
 
