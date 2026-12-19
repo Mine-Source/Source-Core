@@ -1,6 +1,7 @@
 package dev.sourcecore.module.chat;
 
 import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.chat.ChatLegacyImporter;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
 import net.kyori.adventure.text.Component;
@@ -42,6 +43,9 @@ public final class SocialChatModule implements Module, Listener {
 
     @Override
     public void enable() {
+        // Queue the read-only legacy import before registering commands so subsequent
+        // ignore-list reads/writes are serialized after it by the shared SQLite executor.
+        ChatLegacyImporter.importIfPresent(plugin);
         plugin.commands().register(id(), new MessageCommand(), new ReplyCommand(),
                 new IgnoreCommand(), new StaffChatCommand(), new MailCommand(),
                 new ChannelCommand(), new ChannelMessageCommand());
