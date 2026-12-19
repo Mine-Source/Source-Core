@@ -584,7 +584,12 @@ public final class Migrations {
                     "ALTER TABLE sourcecore_minion_operations ADD COLUMN last_error TEXT",
                     "UPDATE sourcecore_minion_operations SET updated_at=created_at WHERE updated_at=0",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_minion_operations_recovery "
-                            + "ON sourcecore_minion_operations(state,updated_at,operation_id)"))
+                            + "ON sourcecore_minion_operations(state,updated_at,operation_id)")),
+            new Migration(59, List.of(
+                    "ALTER TABLE sourcecore_economy_subsidies ADD COLUMN next_attempt_at INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_economy_subsidies ADD COLUMN last_error TEXT",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_subsidies_due "
+                            + "ON sourcecore_economy_subsidies(active,next_attempt_at,last_paid)"))
     );
 
     private Migrations() {
