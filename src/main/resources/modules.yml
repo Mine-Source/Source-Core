@@ -25,6 +25,7 @@ modules:
   minions: true
   bank: true
   treasury: true
+  market: true
   vault: true
   auction-house: true
   player-utilities: true
