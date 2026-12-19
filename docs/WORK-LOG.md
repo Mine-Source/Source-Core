@@ -1114,3 +1114,14 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Transfer idempotency checks the original transaction before recomputing tax, so a retry after bracket/exemption changes replays the committed result instead of recalculating a different tax.
 - Bank, market, shop and other domain-specific flows are not implicitly taxed by this rule; SALES/INCOME application points remain pending.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Server market purchasing
+
+- Added migration 64 for durable market purchase receipts, including player/product/quantity/subtotal/tax/total/currency and operation ID.
+- Added MarketService and GUI-first MarketModule. Admins can create markets and material-based products; players can browse markets and buy products.
+- Purchase flow validates enabled market, open hours/days, market/product permissions, product snapshot, stock/restock, per-player limits, discounts and price precision.
+- Sales tax combines market tax_pct and progressive SALES brackets/exemptions. The sender's ledger debit, tax credit, stock decrement, purchase receipt and mailbox delivery all commit in one SQLite transaction.
+- Purchases use idempotency operation IDs; retrying the same operation returns the prior receipt without a second charge or delivery. Items are serialized with version-aware ItemStack bytes and delivered through the shared mailbox.
+- Unsupported legacy Java-serialized custom item payloads fail closed without charging; material-based products are supported.
+- Remaining market parity: selling items to market, player-owned shop payouts/commission, rotations/categories and safe migration of custom legacy item data.
+- No builds/tests/simulations run.
