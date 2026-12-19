@@ -52,6 +52,18 @@ public interface SourceCoreApi {
     /** Optional cosmetics catalog and equipped profile bridge. */
     CosmeticsService cosmetics();
 
+    /** Optional UUID-based moderation status/history bridge. */
+    ModerationService moderation();
+
+    record PunishmentInfo(String id, UUID target, String targetName, String type, String reason,
+                          long createdAt, Long expiresAt, boolean active) { }
+
+    interface ModerationService {
+        boolean isMuted(UUID player);
+
+        CompletableFuture<List<PunishmentInfo>> history(UUID player, int limit);
+    }
+
     record CosmeticInfo(String type, String id, String display, String value, String subtitle,
                         String permission, boolean enabled) { }
 
