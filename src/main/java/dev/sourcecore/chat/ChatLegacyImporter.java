@@ -181,7 +181,7 @@ public final class ChatLegacyImporter {
     public static CompletableFuture<Integer> importMailIfPresent(SourceCorePlugin plugin) {
         Path plugins = plugin.getDataFolder().toPath().toAbsolutePath().normalize().getParent();
         if (plugins == null) return CompletableFuture.completedFuture(0);
-        Path root = plugins.resolve("Source-Chat").normalize();
+        Path root = plugins.resolve("SourceChat").normalize();
         Path source = root.resolve("mail.yml").normalize();
         if (!root.startsWith(plugins) || Files.isSymbolicLink(root)
                 || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)
