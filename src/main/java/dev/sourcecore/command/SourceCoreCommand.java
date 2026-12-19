@@ -72,7 +72,8 @@ public final class SourceCoreCommand extends SimpleCommand {
         return switch (sub) {
             case "help", "info" -> "sourcecore.use";
             case "settings" -> "sourcecore.admin";
-            case "entities", "chunks", "stacker" -> "sourcecore.performance";
+            case "entities", "chunks" -> "sourcecore.performance";
+            case "stacker" -> "sourcecore.stacker";
             default -> "sourcecore." + sub;
         };
     }
