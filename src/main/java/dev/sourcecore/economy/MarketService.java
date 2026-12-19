@@ -127,7 +127,8 @@ public final class MarketService {
         String title = safeText(name, 64);
         Material parsed = Material.matchMaterial(material);
         if (!market.matches("[a-z0-9_-]{1,32}") || parsed == null || !parsed.isItem() || parsed.isAir()
-                || title.isBlank() || buyPrice == null || buyPrice.signum() <= 0 || stock < -1) {
+                || title.isBlank() || buyPrice == null || buyPrice.signum() <= 0
+                || buyPrice.compareTo(new BigDecimal("1000000000000")) > 0 || stock < -1) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid market product."));
         }
         return plugin.database().transaction(connection -> {
