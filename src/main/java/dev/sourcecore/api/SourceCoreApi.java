@@ -52,6 +52,13 @@ public interface SourceCoreApi {
     /** Progressive tax preview bridge; returns a failed future while Treasury is disabled. */
     TaxService taxes();
 
+    /** Optional NPC-to-trader lookup for external NPC providers. */
+    TraderIntegrationService traders();
+
+    interface TraderIntegrationService {
+        CompletableFuture<Optional<String>> resolveNpc(String npcKey);
+    }
+
     interface TaxService {
         CompletableFuture<BigDecimal> calculate(String kind, String currencyId, BigDecimal grossAmount, UUID subject);
     }
