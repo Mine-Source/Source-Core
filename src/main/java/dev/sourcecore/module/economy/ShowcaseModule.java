@@ -42,6 +42,7 @@ import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
 
 import java.util.ArrayDeque;
+import java.util.concurrent.CompletableFuture;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
@@ -105,7 +106,6 @@ public final class ShowcaseModule implements Module, Listener {
     public void disable() {
         if (tickTask != null) { tickTask.cancel(); tickTask = null; }
         if (validateTask != null) { validateTask.cancel(); validateTask = null; }
-        Bukkit.getPluginManager().getPlugin("SourceCore");
         org.bukkit.event.HandlerList.unregisterAll(this);
         for (State state : states.values()) despawn(state);
         states.clear();
@@ -424,7 +424,7 @@ public final class ShowcaseModule implements Module, Listener {
                 return;
             }
             if ("refresh".equalsIgnoreCase(args[0])) {
-                if(args.length==1) states.keySet().forEach(thisModule::forceRotate);
+                if(args.length==1) states.keySet().forEach(ShowcaseModule.this::forceRotate);
                 else service.find(args[1]).whenComplete((sc,failure)->plugin.runSync(()->{
                     if(failure!=null)error(sender,failure);
                     else if(sc==null)sender.sendMessage(Component.text("Vitrina no encontrada.",NamedTextColor.RED));

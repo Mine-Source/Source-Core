@@ -3,6 +3,7 @@ package dev.sourcecore.module.economy;
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
+import dev.sourcecore.core.ServiceRegistry;
 import dev.sourcecore.gui.ItemBuilder;
 import dev.sourcecore.gui.Menu;
 import dev.sourcecore.gui.MenuItem;
@@ -28,6 +29,7 @@ import java.util.Set;
 public final class AuctionModule implements Module {
     private final SourceCorePlugin plugin;
     private AuctionService service;
+    private ServiceRegistry.RegistrationHandle registration;
     private AuctionBidCoordinator bids;
 
     public AuctionModule(SourceCorePlugin plugin) {
@@ -40,6 +42,7 @@ public final class AuctionModule implements Module {
     @Override
     public void enable() {
         service = new AuctionService(plugin);
+        registration = plugin.services().register(AuctionService.class, service, id());
         bids = new AuctionBidCoordinator(plugin);
         bids.recover().whenComplete((count, failure) -> {
             if (failure != null) plugin.getLogger().severe("No se pudieron recuperar todas las pujas pendientes: " + failure.getMessage());
@@ -55,6 +58,7 @@ public final class AuctionModule implements Module {
 
     @Override
     public void disable() {
+        if (registration != null) { registration.close(); registration = null; }
         service = null;
         bids = null;
     }

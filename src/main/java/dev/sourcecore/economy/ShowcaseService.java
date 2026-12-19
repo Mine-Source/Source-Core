@@ -1,6 +1,7 @@
 package dev.sourcecore.economy;
 
 import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.api.SourceCoreApi.CurrencyInfo;
 import dev.sourcecore.economy.AuctionService.Listing;
 import dev.sourcecore.economy.MarketService.Market;
 import dev.sourcecore.economy.MarketService.Product;

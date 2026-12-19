@@ -318,7 +318,6 @@ public final class TradeService {
                     throw new IllegalStateException("El segundo jugador ya no tiene los objetos ofrecidos.");
                 opB = custody.prepareRemoval(session.b, session.offerB.item, session.offerB.item.getAmount(), "trade-offer");
             }
-            if (opA != null && opB != null) throw new IllegalStateException("Unexpected dual item reservation state.");
         } catch (RuntimeException | LinkageError failure) {
             if (opA != null) custody.refund(opA);
             if (opB != null) custody.refund(opB);
