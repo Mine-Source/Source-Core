@@ -50,6 +50,7 @@ public final class PunishmentModule implements Module, Listener {
     private final Set<UUID> loadingPlayers = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean expirySweepInFlight = new AtomicBoolean();
     private BukkitTask expiryTask;
+    private volatile boolean active;
 
     public PunishmentModule(SourceCorePlugin plugin) {
         this.plugin = plugin;
@@ -60,6 +61,7 @@ public final class PunishmentModule implements Module, Listener {
 
     @Override
     public void enable() {
+        active = true;
         Bukkit.getPluginManager().registerEvents(this, plugin);
         plugin.commands().register(id(), new PunishCommand());
         expiryTask = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, this::expireStale, 20L * 60L, 20L * 60L);
@@ -68,6 +70,7 @@ public final class PunishmentModule implements Module, Listener {
 
     @Override
     public void disable() {
+        active = false;
         if (expiryTask != null) {
             expiryTask.cancel();
             expiryTask = null;
@@ -80,7 +83,7 @@ public final class PunishmentModule implements Module, Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
-        loadPlayer(event.getPlayer());
+        if (active) loadPlayer(event.getPlayer());
     }
 
     @EventHandler
@@ -91,6 +94,7 @@ public final class PunishmentModule implements Module, Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onChat(AsyncPlayerChatEvent event) {
+        if (!active) return;
         UUID playerId = event.getPlayer().getUniqueId();
         Punishment mute = activeMutes.get(playerId);
         if (mute == null) {
@@ -122,6 +126,7 @@ public final class PunishmentModule implements Module, Listener {
     }
 
     private void loadPlayer(Player player) {
+        if (!active) return;
         UUID id = player.getUniqueId();
         loadingPlayers.add(id);
         plugin.database().supply(connection -> {
@@ -144,7 +149,7 @@ public final class PunishmentModule implements Module, Listener {
             }
             return rows;
         }).whenComplete((rows, failure) -> plugin.runSync(() -> {
-            if (!player.isOnline()) {
+            if (!active || !player.isOnline()) {
                 loadingPlayers.remove(id);
                 return;
             }
@@ -304,7 +309,7 @@ public final class PunishmentModule implements Module, Listener {
         }
 
         private void applyOnline(Player target, String type, String reason, Long expiresAt, String id) {
-            if (!target.isOnline()) return;
+            if (!active || !target.isOnline()) return;
             if ("BAN".equals(type) || "TEMPBAN".equals(type)) {
                 target.kickPlayer("Has sido baneado. Motivo: " + reason);
             } else if ("MUTE".equals(type) || "TEMPMUTE".equals(type)) {
