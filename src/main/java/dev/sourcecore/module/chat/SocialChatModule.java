@@ -2,6 +2,7 @@ package dev.sourcecore.module.chat;
 
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.chat.ChatLegacyImporter;
+import dev.sourcecore.chat.ChatAttachmentService;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
 import net.kyori.adventure.text.Component;
@@ -35,6 +36,7 @@ public final class SocialChatModule implements Module, Listener {
     private final Map<UUID, Long> lastMessage = new ConcurrentHashMap<>();
     private final Map<UUID, String> selectedChannels = new ConcurrentHashMap<>();
     private BukkitTask mailPruneTask;
+    private ChatAttachmentService mailAttachments;
 
     public SocialChatModule(SourceCorePlugin plugin) { this.plugin = plugin; }
 
@@ -48,6 +50,8 @@ public final class SocialChatModule implements Module, Listener {
         ChatLegacyImporter.importIfPresent(plugin);
         ChatLegacyImporter.importMailIfPresent(plugin);
         ChatLegacyImporter.importMailAttachmentsIfPresent(plugin);
+        mailAttachments = new ChatAttachmentService(plugin);
+        Bukkit.getPluginManager().registerEvents(mailAttachments, plugin);
         plugin.commands().register(id(), new MessageCommand(), new ReplyCommand(),
                 new IgnoreCommand(), new StaffChatCommand(), new MailCommand(),
                 new ChannelCommand(), new ChannelMessageCommand());
@@ -58,6 +62,7 @@ public final class SocialChatModule implements Module, Listener {
 
     @Override
     public void disable() {
+        if (mailAttachments != null) { HandlerList.unregisterAll(mailAttachments); mailAttachments = null; }
         if (mailPruneTask != null) {
             mailPruneTask.cancel();
             mailPruneTask = null;
@@ -104,6 +109,7 @@ public final class SocialChatModule implements Module, Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
+        if (mailAttachments != null) mailAttachments.recover(player);
         UUID owner = player.getUniqueId();
         plugin.database().supply(connection -> {
             try (PreparedStatement query = connection.prepareStatement(
