@@ -437,7 +437,7 @@ public final class TreasuryService {
         if (currency == null || plugin.api().economy().currency(currency).isEmpty()) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Unknown tax currency."));
         }
-        return plugin.database().supply(connection -> computeTaxInTransaction(connection, normalizedKind, currency, amount, subject));
+        return plugin.database().supply(connection -> computeTaxInTransaction(plugin, connection, normalizedKind, currency, amount, subject));
     }
 
     public CompletableFuture<List<TaxBracket>> taxBrackets(String kind, String currency) {
@@ -640,7 +640,7 @@ public final class TreasuryService {
             }
             BigDecimal tax = BigDecimal.ZERO;
             if (balance.compareTo(minimumBalance) >= 0) {
-                tax = computeTaxInTransaction(connection, "WEALTH", currency, balance, player);
+                tax = computeTaxInTransaction(plugin, connection, "WEALTH", currency, balance, player);
             }
             if (tax.signum() > 0) {
                 String operationId = "wealth-tax:" + player + ":" + currency + ":" + now;
@@ -667,8 +667,8 @@ public final class TreasuryService {
         });
     }
 
-    private BigDecimal computeTaxInTransaction(java.sql.Connection connection, String kind, String currency,
-                                                BigDecimal amount, UUID subject) throws SQLException {
+    static BigDecimal computeTaxInTransaction(SourceCorePlugin plugin, java.sql.Connection connection,
+                                              String kind, String currency, BigDecimal amount, UUID subject) throws SQLException {
         if (subject == null || amount.signum() <= 0) return BigDecimal.ZERO;
         try (PreparedStatement exemption = connection.prepareStatement(
                 "SELECT 1 FROM sourcecore_economy_tax_exemptions WHERE subject IN (?, '*') AND kind IN (?, '*') LIMIT 1")) {
