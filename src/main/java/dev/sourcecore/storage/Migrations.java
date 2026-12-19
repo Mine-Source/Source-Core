@@ -652,7 +652,22 @@ public final class Migrations {
                     "ALTER TABLE sourcecore_player_notes ADD COLUMN edited_by TEXT",
                     "CREATE TABLE IF NOT EXISTS sourcecore_admin_imports ("
                             + "source_key TEXT PRIMARY KEY,fingerprint TEXT NOT NULL,imported_at INTEGER NOT NULL,"
-                            + "punishments INTEGER NOT NULL,notes INTEGER NOT NULL,audit_entries INTEGER NOT NULL)"))
+                            + "punishments INTEGER NOT NULL,notes INTEGER NOT NULL,audit_entries INTEGER NOT NULL)")),
+            new Migration(70, List.of(
+                    "ALTER TABLE sourcecore_reports ADD COLUMN reporter_notified INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_helpop_tickets ADD COLUMN category TEXT NOT NULL DEFAULT 'general'",
+                    "ALTER TABLE sourcecore_helpop_messages ADD COLUMN player_notified INTEGER NOT NULL DEFAULT 1",
+                    "ALTER TABLE sourcecore_suggestions ADD COLUMN author_notified INTEGER NOT NULL DEFAULT 1",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_report_comments ("
+                            + "id INTEGER PRIMARY KEY AUTOINCREMENT,report_id INTEGER NOT NULL REFERENCES sourcecore_reports(id) ON DELETE CASCADE,"
+                            + "author_uuid TEXT,author_name TEXT NOT NULL,text TEXT NOT NULL,created_at INTEGER NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_report_comments "
+                            + "ON sourcecore_report_comments(report_id,id ASC)",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_suggestion_comments ("
+                            + "id INTEGER PRIMARY KEY AUTOINCREMENT,suggestion_id INTEGER NOT NULL REFERENCES sourcecore_suggestions(id) ON DELETE CASCADE,"
+                            + "author_uuid TEXT,author_name TEXT NOT NULL,text TEXT NOT NULL,created_at INTEGER NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_suggestion_comments "
+                            + "ON sourcecore_suggestion_comments(suggestion_id,id ASC)"))
     );
 
     private Migrations() {
