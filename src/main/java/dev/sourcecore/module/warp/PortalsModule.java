@@ -190,7 +190,7 @@ public final class PortalsModule implements Module {
                                     + "'; database row is preserved and requires administrator correction.");
                             continue;
                         }
-                        if (loaded.stream().anyMatch(existing -> portal.overlaps(existing))) {
+                        if (portal.enabled() && loaded.stream().anyMatch(existing -> existing.enabled() && portal.overlaps(existing))) {
                             plugin.getLogger().severe("Skipping overlapping portal '" + portal.name()
                                     + "'; its database row is preserved and requires administrator correction.");
                             continue;
@@ -758,7 +758,7 @@ public final class PortalsModule implements Module {
             return;
         }
         for (Portal existing : portals.values()) {
-            boolean overlaps = existing.world().equalsIgnoreCase(world)
+            boolean overlaps = existing.enabled() && existing.world().equalsIgnoreCase(world)
                     && existing.minX() <= maxX && existing.maxX() >= minX
                     && existing.minY() <= maxY && existing.maxY() >= minY
                     && existing.minZ() <= maxZ && existing.maxZ() >= minZ;
@@ -961,7 +961,7 @@ public final class PortalsModule implements Module {
                     }
                 }
                 try (PreparedStatement overlap = connection.prepareStatement(
-                        "SELECT name FROM sourcecore_warp_portals WHERE lower(world)=lower(?) "
+                        "SELECT name FROM sourcecore_warp_portals WHERE enabled=1 AND lower(world)=lower(?) "
                                 + "AND min_x<=? AND max_x>=? AND min_y<=? AND max_y>=? "
                                 + "AND min_z<=? AND max_z>=? LIMIT 1")) {
                     overlap.setString(1, portal.world());
@@ -979,6 +979,20 @@ public final class PortalsModule implements Module {
                     exists.setString(1, key(portal.name()));
                     try (ResultSet row = exists.executeQuery()) {
                         if (!row.next()) throw new SQLException("Portal no longer exists.");
+                    }
+                }
+                if (portal.enabled()) {
+                    try (PreparedStatement overlap = connection.prepareStatement(
+                            "SELECT name FROM sourcecore_warp_portals WHERE enabled=1 AND lower(world)=lower(?) "
+                                    + "AND lower(name)<>? AND min_x<=? AND max_x>=? AND min_y<=? AND max_y>=? "
+                                    + "AND min_z<=? AND max_z>=? LIMIT 1")) {
+                        overlap.setString(1, portal.world()); overlap.setString(2, key(portal.name()));
+                        overlap.setInt(3, portal.maxX()); overlap.setInt(4, portal.minX());
+                        overlap.setInt(5, portal.maxY()); overlap.setInt(6, portal.minY());
+                        overlap.setInt(7, portal.maxZ()); overlap.setInt(8, portal.minZ());
+                        try (ResultSet row = overlap.executeQuery()) {
+                            if (row.next()) throw new SQLException("Portal region overlaps enabled portal " + row.getString(1) + ".");
+                        }
                     }
                 }
                 try (PreparedStatement pending = connection.prepareStatement(
