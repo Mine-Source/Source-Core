@@ -301,22 +301,28 @@ public final class PortalsModule implements Module {
     private CompletableFuture<Boolean> isPortalCurrent(Portal portal) {
         return plugin.database().supply(connection -> {
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT dest_type,dest_ref,dest_world,dest_x,dest_y,dest_z,dest_yaw,dest_pitch,enabled,permission,cost,cost_currency "
+                    "SELECT world,min_x,min_y,min_z,max_x,max_y,max_z,dest_type,dest_ref,dest_world,"
+                            + "dest_x,dest_y,dest_z,dest_yaw,dest_pitch,enabled,cooldown,permission,cost,cost_currency "
                             + "FROM sourcecore_warp_portals WHERE lower(name)=?")) {
                 query.setString(1, key(portal.name()));
                 try (ResultSet row = query.executeQuery()) {
-                    if (!row.next() || row.getInt(9) != 1) return false;
-                    return Objects.equals(portal.destType(), row.getString(1))
-                            && Objects.equals(portal.destRef(), row.getString(2))
-                            && Objects.equals(portal.destWorld(), row.getString(3))
-                            && same(portal.destX(), nullableDouble(row, 4))
-                            && same(portal.destY(), nullableDouble(row, 5))
-                            && same(portal.destZ(), nullableDouble(row, 6))
-                            && same(portal.destYaw(), nullableFloat(row, 7))
-                            && same(portal.destPitch(), nullableFloat(row, 8))
-                            && Objects.equals(portal.permission(), row.getString(10))
-                            && Objects.equals(portal.cost(), row.getString(11))
-                            && Objects.equals(portal.costCurrency(), row.getString(12));
+                    if (!row.next() || row.getInt(16) != 1) return false;
+                    return Objects.equals(portal.world(), row.getString(1))
+                            && portal.minX() == row.getInt(2) && portal.minY() == row.getInt(3)
+                            && portal.minZ() == row.getInt(4) && portal.maxX() == row.getInt(5)
+                            && portal.maxY() == row.getInt(6) && portal.maxZ() == row.getInt(7)
+                            && Objects.equals(portal.destType(), row.getString(8))
+                            && Objects.equals(portal.destRef(), row.getString(9))
+                            && Objects.equals(portal.destWorld(), row.getString(10))
+                            && same(portal.destX(), nullableDouble(row, 11))
+                            && same(portal.destY(), nullableDouble(row, 12))
+                            && same(portal.destZ(), nullableDouble(row, 13))
+                            && same(portal.destYaw(), nullableFloat(row, 14))
+                            && same(portal.destPitch(), nullableFloat(row, 15))
+                            && portal.cooldown() == row.getInt(17)
+                            && Objects.equals(portal.permission(), row.getString(18))
+                            && Objects.equals(portal.cost(), row.getString(19))
+                            && Objects.equals(portal.costCurrency(), row.getString(20));
                 }
             }
         });
@@ -371,7 +377,7 @@ public final class PortalsModule implements Module {
         if ("WARP".equals(type)) {
             return plugin.database().supply(connection -> {
                 try (PreparedStatement query = connection.prepareStatement(
-                        "SELECT name,world,x,y,z,yaw,pitch,cost,cost_currency,permission,visibility "
+                        "SELECT name,world,x,y,z,yaw,pitch,cost,cost_currency,permission,visibility,cooldown,max_uses "
                                 + "FROM sourcecore_warp_server_warps WHERE name_key=?")) {
                     query.setString(1, key(portal.destRef()));
                     try (ResultSet row = query.executeQuery()) {
@@ -379,7 +385,7 @@ public final class PortalsModule implements Module {
                         BigDecimal destinationCost = new BigDecimal(row.getString(8) == null ? "0" : row.getString(8));
                         if (destinationCost.signum() != 0) return null;
                         String visibility = row.getString(11) == null ? "PUBLIC" : row.getString(11);
-                        if (!"PUBLIC".equalsIgnoreCase(visibility)) return null;
+                        if (!"PUBLIC".equalsIgnoreCase(visibility) || row.getInt(12) > 0 || row.getInt(13) > 0) return null;
                         return new Destination(row.getString(2), row.getDouble(3), row.getDouble(4), row.getDouble(5),
                                 row.getFloat(6), row.getFloat(7), row.getString(1), row.getString(10));
                     }
