@@ -1245,3 +1245,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Added lumberjack/fisher costs in minions.yml, GUI options, English/Spanish strings and /minion place tab completion.
 - All types reuse the same virtual DB production, offline catch-up, storage and mailbox pipeline.
 - No builds/tests/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-19 — public tax API
+
+- SourceCoreApi now exposes TaxService.calculate(kind,currencyId,grossAmount,subjectUuid).
+- SourceCoreApiImpl dynamically resolves TreasuryService; the returned future fails clearly when Treasury is disabled.
+- Core registers the facade. External modules/plugins should use this for previews and use tax-aware transactional ledger operations for actual charges.
+- No builds/tests/simulations/merge performed.
