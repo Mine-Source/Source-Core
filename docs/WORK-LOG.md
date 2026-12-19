@@ -1133,3 +1133,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Deposit idempotency validates the original gross amount as net+tax before returning ALREADY_APPLIED, so changing brackets after the first commit cannot alter a retry.
 - SALES is applied by Market purchases, TRANSFER by direct player-to-player transfers, and WEALTH by the optional scheduled assessment.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Income withholding on treasury and escrow payouts
+
+- Extended the shared transaction transfer hook so non-player-to-player payouts into player accounts apply INCOME withholding. Treasury payouts, recurring subsidies, community project funding and other non-player transfers now credit net to the player and retain tax in Treasury.
+- Escrow settlement to a player now applies INCOME tax in the same transaction; escrow refunds remain untaxed.
+- Idempotent transfer replay compares the original gross amount (recorded net plus tax) for income-withheld transfers, preserving committed outcomes across bracket changes.
+- Direct player-to-player transfers continue to use TRANSFER tax; market purchases use SALES tax; wealth tax remains periodic and configurable.
+- No builds/tests/simulations run.
