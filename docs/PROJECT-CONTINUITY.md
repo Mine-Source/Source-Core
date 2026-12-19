@@ -1279,3 +1279,9 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Added /pshop edit <name> <description...> and /pshop open. /pshop close remains supported. Reopening a closed shop preserves its custom name and description; editing does not implicitly reopen a closed shop.
 - Existing /pshop list <price> [currency] creates a listing from the held stack using the durable inventory token/journal flow. These commands are audited.
 - No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-19 — permission audit coverage
+
+- PermissionsModule now records LuckPerms group creation/deletion, user-group membership changes and permission node grant/deny/removal through AuditService, for both GUI and command operations.
+- Minion production no longer consumes a cycle when virtual storage cannot fit the full output. Player-shop owner metadata editing/reopening is now exposed through /pshop edit and /pshop open, with existing names preserved on visibility-only changes.
+- Latest code changes include permission audit coverage and player-shop owner controls; no QA/build/tests/simulations have been run.
