@@ -39,7 +39,7 @@ public final class PShopService {
 
     public record PurchaseResult(EconomyOperationResult result, String shopName, String itemName,
                                  String currency, int quantity, BigDecimal subtotal,
-                                 BigDecimal salesTax, BigDecimal total) { }
+                                 BigDecimal salesTax, BigDecimal sellerTax, BigDecimal total) { }
 
     public CompletableFuture<List<Shop>> shops() {
         return plugin.database().supply(connection -> {
@@ -129,7 +129,7 @@ public final class PShopService {
         long now = System.currentTimeMillis();
         return plugin.database().transaction(connection -> {
             try (PreparedStatement prior = connection.prepareStatement(
-                    "SELECT player,shop_id,item_id,quantity,subtotal,tax,total,currency "
+                    "SELECT player,shop_id,item_id,quantity,subtotal,tax,seller_tax,total,currency "
                             + "FROM sourcecore_economy_pshop_purchases WHERE operation_id=?")) {
                 prior.setString(1, operationId);
                 try (ResultSet row = prior.executeQuery()) {
@@ -140,8 +140,8 @@ public final class PShopService {
                                 && quantity == row.getInt(4);
                         if (!same) throw new SQLException("Player-shop purchase ID reused for a different request.");
                         return new PurchaseResult(EconomyOperationResult.ALREADY_APPLIED, "previous purchase",
-                                expected.itemName(), row.getString(8), quantity, decimal(row.getString(5)),
-                                decimal(row.getString(6)), decimal(row.getString(7)));
+                                expected.itemName(), row.getString(9), quantity, decimal(row.getString(5)),
+                                decimal(row.getString(6)), decimal(row.getString(7)), decimal(row.getString(8)));
                     }
                 }
             }
@@ -166,23 +166,23 @@ public final class PShopService {
                     .setScale(currency.decimals(), RoundingMode.UNNECESSARY);
             BigDecimal salesTax = TreasuryService.computeTaxInTransaction(plugin, connection,
                     "SALES", current.currency(), subtotal, buyer);
-            EconomyOperationResult buyerCharge = ledger.transferWithTaxInTransaction(connection,
-                    EconomyAccounts.player(buyer), EconomyAccounts.treasury(), current.currency(), subtotal,
-                    operationId, "player shop purchase " + current.id(), salesTax);
-            if (buyerCharge == EconomyOperationResult.INSUFFICIENT_FUNDS) {
-                return new PurchaseResult(buyerCharge, current.shopName(), current.itemName(),
-                        current.currency(), quantity, subtotal, salesTax, subtotal.add(salesTax));
+            UUID sellerId;
+            try { sellerId = UUID.fromString(current.owner()); }
+            catch (IllegalArgumentException invalid) { throw new SQLException("Player-shop owner UUID is invalid.", invalid); }
+            BigDecimal sellerTax = TreasuryService.computeTaxInTransaction(plugin, connection,
+                    "INCOME", current.currency(), subtotal, sellerId);
+            BigDecimal netSeller = subtotal.subtract(sellerTax)
+                    .setScale(currency.decimals(), RoundingMode.UNNECESSARY);
+            BigDecimal totalTax = salesTax.add(sellerTax).setScale(currency.decimals(), RoundingMode.HALF_UP);
+            EconomyOperationResult settlement = ledger.transferWithTaxInTransaction(connection,
+                    EconomyAccounts.player(buyer), EconomyAccounts.player(sellerId), current.currency(), netSeller,
+                    operationId, "player shop purchase " + current.id(), totalTax);
+            if (settlement == EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                return new PurchaseResult(settlement, current.shopName(), current.itemName(),
+                        current.currency(), quantity, subtotal, salesTax, sellerTax, subtotal.add(salesTax));
             }
-            if (buyerCharge == EconomyOperationResult.ALREADY_APPLIED) {
-                throw new SQLException("Ledger charge exists without player-shop receipt; manual reconciliation required.");
-            }
-            String sellerOperation = "pshop-seller:" + operationId;
-            EconomyOperationResult sellerPayment = ledger.transferInTransaction(connection,
-                    EconomyAccounts.treasury(), EconomyAccounts.player(current.owner()), current.currency(),
-                    subtotal, sellerOperation, "player shop sale " + current.id());
-            if (sellerPayment == EconomyOperationResult.INSUFFICIENT_FUNDS
-                    || sellerPayment == EconomyOperationResult.ALREADY_APPLIED) {
-                throw new SQLException("Seller settlement did not complete cleanly; purchase transaction rolled back.");
+            if (settlement == EconomyOperationResult.ALREADY_APPLIED) {
+                throw new SQLException("Ledger settlement exists without player-shop receipt; manual reconciliation required.");
             }
             try (PreparedStatement update = connection.prepareStatement(
                     "UPDATE sourcecore_economy_pshop_items SET stock=stock-?,sold=sold+? WHERE id=? AND stock>=?")) {
@@ -204,7 +204,7 @@ public final class PShopService {
             BigDecimal total = subtotal.add(salesTax);
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT INTO sourcecore_economy_pshop_purchases(operation_id,player,shop_id,item_id,quantity,"
-                            + "subtotal,tax,total,currency,created_at,state) VALUES(?,?,?,?,?,?,?,?,?,?,'COMPLETED')")) {
+                            + "subtotal,tax,seller_tax,total,currency,created_at,state) VALUES(?,?,?,?,?,?,?,?,?,?,?,'COMPLETED')")) {
                 insert.setString(1, operationId);
                 insert.setString(2, buyer.toString());
                 insert.setInt(3, current.shopId());
@@ -212,13 +212,14 @@ public final class PShopService {
                 insert.setInt(5, quantity);
                 insert.setString(6, subtotal.toPlainString());
                 insert.setString(7, salesTax.toPlainString());
-                insert.setString(8, total.toPlainString());
-                insert.setString(9, current.currency());
-                insert.setLong(10, now);
+                insert.setString(8, sellerTax.toPlainString());
+                insert.setString(9, total.toPlainString());
+                insert.setString(10, current.currency());
+                insert.setLong(11, now);
                 insert.executeUpdate();
             }
             return new PurchaseResult(EconomyOperationResult.APPLIED, current.shopName(), current.itemName(),
-                    current.currency(), quantity, subtotal, salesTax, total);
+                    current.currency(), quantity, subtotal, salesTax, sellerTax, subtotal.add(salesTax));
         });
     }
 
