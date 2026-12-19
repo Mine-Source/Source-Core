@@ -1119,3 +1119,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Minion recovery queues now scan stale rows and defer failed collection/fuel/production/upgrade/purchase operations by updating retry metadata, preventing one failing row from starving later recovery. The new minion operations migration supports this backoff.
 - LuckPerms permission GUI supports group creation, global permanent permission-node add/remove/allow/deny, and assign/remove group on online players. Contextual/temporary permission nodes remain untouched.
 - Tests/builds/simulations/soak/compatibility QA remain intentionally deferred until programming freeze. No merge without explicit approval.
+
+## Latest checkpoint — 2026-12-19 — moderation and integration refinements
+
+- Current branch head: 336bef47edff4f6f0f2596998b65403a143af923. PR #21 remains OPEN + DRAFT, mergeable, and unmerged; main remains untouched.
+- Migration chain is sequential through 58. Migration 58 supplies minion-operation retry timestamps/errors and an indexed stale-recovery path.
+- Native punishment state loads retry every 5 seconds after storage failures while keeping chat blocked until the state is verified. Active bans are prioritized during join-state selection. Native punishments remain separate from third-party provider databases.
+- Minion recovery queries now select stale journals only; failures update retry timestamps/error text so one broken collection, fuel, upgrade, purchase or delivery row cannot starve the rest of the queue.
+- LuckPerms group GUI now supports create group, global permanent permission-node editing, and assigning/removing groups from online players. Removing a group membership removes all matching inheritance nodes; contextual/temporary permission nodes are preserved by the permission-node editor.
+- No build/test/simulation/soak/Paper-Spigot QA has run. Continue implementation and defer QA until programming freeze. No merge without explicit approval.
