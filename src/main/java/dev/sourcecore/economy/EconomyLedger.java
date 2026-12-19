@@ -153,8 +153,8 @@ public final class EconomyLedger implements EconomyService {
         if (from.equals(to)) throw new IllegalArgumentException("Source and destination accounts must differ.");
         if (SYSTEM_ACCOUNT.equals(from) || SYSTEM_ACCOUNT.equals(to))
             throw new IllegalArgumentException("The system mint/burn account is not available to direct transfers.");
-        CurrencyInfo currency = currencies.require(currencyId);
-        return apply(from, to, currency, amount, operation(operationId), reason(reason), "TRANSFER");
+        return database.transaction(connection -> transferInTransaction(connection, from, to, currencyId,
+                amount, operationId, reason));
     }
 
     /**
@@ -173,8 +173,35 @@ public final class EconomyLedger implements EconomyService {
         CurrencyInfo currency = currencies.require(currencyId);
         if (!currency.transferable()) throw new IllegalArgumentException("Currency is not transferable.");
         BigDecimal amount = EconomyCurrencyRegistry.normalizeAmount(currency, rawAmount);
-        return applyInTransaction(connection, from, to, currency, amount, operation(operationId),
-                reason(rawReason), "TRANSFER", BigDecimal.ZERO, BigDecimal.ZERO);
+        String op = operation(operationId);
+        String safeReason = reason(rawReason);
+        // A retry must replay the tax amount recorded by the original operation, even if brackets
+        // or exemptions changed after the first successful commit.
+        try (PreparedStatement existing = connection.prepareStatement(
+                "SELECT from_account,to_account,currency_id,amount,reason,operation_type,legacy_id "
+                        + "FROM sourcecore_economy_transactions WHERE operation_id=?")) {
+            existing.setString(1, op);
+            try (ResultSet row = existing.executeQuery()) {
+                if (row.next()) {
+                    boolean same = from.equals(row.getString(1)) && to.equals(row.getString(2))
+                            && currency.id().equals(row.getString(3))
+                            && amount.compareTo(new BigDecimal(row.getString(4))) == 0
+                            && safeReason.equals(row.getString(5)) && "TRANSFER".equals(row.getString(6))
+                            && row.getString(7) == null;
+                    if (!same) throw new SQLException("Idempotency key reused for a different economy transfer.");
+                    return EconomyOperationResult.ALREADY_APPLIED;
+                }
+            }
+        }
+        BigDecimal tax = BigDecimal.ZERO;
+        if (from.startsWith("player:") && to.startsWith("player:")) {
+            UUID subject;
+            try { subject = UUID.fromString(from.substring("player:".length())); }
+            catch (IllegalArgumentException invalid) { throw new IllegalArgumentException("Invalid sender player account.", invalid); }
+            tax = TreasuryService.computeTaxInTransaction(plugin, connection, "TRANSFER", currency.id(), amount, subject);
+        }
+        return applyInTransaction(connection, from, to, currency, amount, op,
+                safeReason, "TRANSFER", BigDecimal.ZERO, tax);
     }
 
     @Override
