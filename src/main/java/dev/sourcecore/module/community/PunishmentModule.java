@@ -304,7 +304,8 @@ public final class PunishmentModule implements Module, Listener {
 
         @Override
         protected Component title(Player viewer) {
-            return Component.text("Sanciones - " + targetName, NamedTextColor.DARK_RED);
+            return plugin.messenger().component(viewer, "gui.punishments.history-title",
+                    dev.sourcecore.lang.Messenger.p("player", targetName));
         }
 
         @Override
