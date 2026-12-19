@@ -1366,3 +1366,11 @@ Primary continuation point: Source-Core PR #21, branch integration/unified-platf
 - AdminLegacyImporter also imports SourceAdmin player_preferences into player_data (language, sounds, first_join, last_seen) with INSERT OR IGNORE, preserving any existing SourceCore player rows.
 - Migration 73 adds the preference count to the atomic SourceAdmin import journal. Remaining SourceAdmin data not migrated: inventory snapshots, staff-mode recovery state and external-provider punishment history.
 - No build/tests/simulations run.
+
+## Resume checkpoint — 2026-12-19 — SourceAdmin inventory snapshots
+
+- Migration 74 adds inventory_snapshots and snapshot_items counts to sourcecore_admin_imports.
+- AdminLegacyImporter migrates un-restored inventory snapshots into SourceCore's normalized snapshot and snapshot-item tables. Legacy snapshots already marked restored remain consumed and are not made restorable again.
+- Portable SourceAdmin YAML item payloads are converted to Bukkit version-aware bytes. Legacy Paper NBT is decoded reflectively on Paper; on Spigot, unsupported NBT aborts the whole migration before SourceCore writes and requires one conversion pass on Paper.
+- Applies per-table/total-row and per-item/aggregate-byte caps; fingerprints raw payloads; writes imported rows and marker atomically. SourceAdmin DB remains read-only.
+- Remaining SourceAdmin parity/import: staff-mode recovery state and external-provider punishment history. No build/tests/simulations run.
