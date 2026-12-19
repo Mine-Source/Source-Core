@@ -1,13 +1,13 @@
 package dev.sourcecore.chat;
 
 import dev.sourcecore.SourceCorePlugin;
-import org.bukkit.entity.Player;
 import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -67,6 +67,7 @@ public final class DiscordWebhookBridge implements Listener {
         UUID playerId = event.getPlayer().getUniqueId();
         String playerName = event.getPlayer().getName();
         String rawMessage = event.getMessage();
+
         if (pending.incrementAndGet() > MAX_PENDING) {
             pending.decrementAndGet();
             return;
@@ -96,9 +97,9 @@ public final class DiscordWebhookBridge implements Listener {
             return;
         }
         if (message.length() > MAX_CONTENT) message = message.substring(0, MAX_CONTENT);
-        String body = "{\\\"username\\\":\\\"" + json(username) + "\\",\\\"content\\\":\\\"**"
+        String body = "{\"username\":\"" + json(username) + "\",\"content\":\"**"
                 + json(playerName) + "**: " + json(message)
-                + "\\",\\\"allowed_mentions\\\":{\\\"parse\\\":[]}}";
+                + "\",\"allowed_mentions\":{\"parse\":[]}}";
         HttpRequest request = HttpRequest.newBuilder(endpoint)
                 .timeout(Duration.ofSeconds(5))
                 .header("Content-Type", "application/json; charset=utf-8")
