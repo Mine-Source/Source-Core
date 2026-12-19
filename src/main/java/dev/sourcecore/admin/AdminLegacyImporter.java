@@ -187,7 +187,7 @@ public final class AdminLegacyImporter {
                                 bounded(rows.getString(5), 512, "Legacy punishment"), actor,
                                 bounded(rows.getString(7), 64, "SourceAdmin"), created, expiresAt,
                                 rows.getInt(10) != 0, revokedAt, boundedNullable(rows.getString(12), 64),
-                                boundedNullable(rows.getString(13), 512)));
+                                boundedNullableText(rows.getString(13), 512)));
                     } catch (RuntimeException invalid) {
                         // Keep processing unrelated records; malformed rows remain in the source database.
                     }
@@ -206,7 +206,7 @@ public final class AdminLegacyImporter {
                     try {
                         UUID target = UUID.fromString(rows.getString(1));
                         String targetName = bounded(rows.getString(2), 64, target.toString());
-                        String text = bounded(rows.getString(3), 2048, "Legacy note");
+                        String text = boundedText(rows.getString(3), 2048, "Legacy note");
                         UUID author = parseUuid(rows.getString(4));
                         String authorName = bounded(rows.getString(5), 64, "SourceAdmin");
                         long created = rows.getLong(6);
@@ -235,7 +235,7 @@ public final class AdminLegacyImporter {
                     String target = boundedNullable(rows.getString(6), 256);
                     audit.add(new Audit("legacy-admin-audit:" + rows.getLong(1), parseUuid(rows.getString(3)),
                             bounded(rows.getString(4), 64, "SourceAdmin"), action,
-                            target == null ? "-" : target, boundedNullable(rows.getString(7), 2000), timestamp));
+                            target == null ? "-" : target, boundedNullableText(rows.getString(7), 2000), timestamp));
                 }
             }
         }
@@ -259,7 +259,7 @@ public final class AdminLegacyImporter {
                         long created = rows.getLong(15);
                         long updated = rows.getLong(16);
                         if (created < 0 || updated < 0) continue;
-                        String resolution = boundedNullable(rows.getString(17), 512);
+                        String resolution = boundedNullableText(rows.getString(17), 512);
                         if ("REJECTED".equalsIgnoreCase(rows.getString(8))
                                 || "DUPLICATE".equalsIgnoreCase(rows.getString(8))) {
                             String prefix = "Legacy status: " + rows.getString(8) + ". ";
@@ -269,7 +269,7 @@ public final class AdminLegacyImporter {
                                 bounded(rows.getString(3), 64, reporter.toString()), target,
                                 bounded(rows.getString(5), 64, target.toString()),
                                 bounded(rows.getString(6), 128, "Legacy report"),
-                                boundedNullable(rows.getString(7), 2000) == null ? "" : bounded(rows.getString(7), 2000, ""),
+                                boundedNullableText(rows.getString(7), 2000) == null ? "" : bounded(rows.getString(7), 2000, ""),
                                 status, parseUuid(rows.getString(9)), boundedNullable(rows.getString(10), 64),
                                 world, x, y, z, created, updated, resolution, rows.getInt(18) != 0));
                     } catch (RuntimeException invalid) {
@@ -291,7 +291,7 @@ public final class AdminLegacyImporter {
                         if (reportId <= 0 || created < 0) continue;
                         reportComments.add(new ReportComment(reportId, parseUuid(rows.getString(2)),
                                 bounded(rows.getString(3), 64, "SourceAdmin"),
-                                bounded(rows.getString(4), 1000, "Legacy report comment"), created));
+                                boundedText(rows.getString(4), 1000, "Legacy report comment"), created));
                     } catch (RuntimeException invalid) { /* Preserve malformed legacy comment. */ }
                 }
             }
@@ -333,7 +333,7 @@ public final class AdminLegacyImporter {
                         if (ticketId <= 0 || created < 0) continue;
                         ticketMessages.add(new TicketMessage(ticketId, parseUuid(rows.getString(2)),
                                 bounded(rows.getString(3), 64, "SourceAdmin"), rows.getInt(4) != 0,
-                                bounded(rows.getString(5), 1000, "Legacy HelpOP message"),
+                                boundedText(rows.getString(5), 1000, "Legacy HelpOP message"),
                                 created, rows.getInt(7) != 0));
                     } catch (RuntimeException invalid) { /* Preserve malformed legacy message. */ }
                 }
@@ -351,14 +351,14 @@ public final class AdminLegacyImporter {
                         UUID author = UUID.fromString(rows.getString(2));
                         long created = rows.getLong(9), updated = rows.getLong(10);
                         if (created < 0 || updated < 0) continue;
-                        String text = bounded(rows.getString(5), 2000, "Legacy suggestion");
+                        String text = boundedText(rows.getString(5), 2000, "Legacy suggestion");
                         String normalized = boundedNullable(rows.getString(6), 2000);
                         suggestions.add(new Suggestion(rows.getLong(1), author,
                                 bounded(rows.getString(3), 64, author.toString()),
                                 bounded(rows.getString(4), 48, "general"), text,
                                 normalized == null ? text.toLowerCase(java.util.Locale.ROOT) : normalized,
                                 mapSuggestionStatus(rows.getString(7)),
-                                boundedNullable(rows.getString(8), 1000), created, updated, rows.getInt(11) != 0));
+                                boundedNullableText(rows.getString(8), 1000), created, updated, rows.getInt(11) != 0));
                     } catch (RuntimeException invalid) { /* Preserve malformed legacy suggestion. */ }
                 }
             }
@@ -391,7 +391,7 @@ public final class AdminLegacyImporter {
                         if (suggestionId > 0 && created >= 0) {
                             suggestionComments.add(new SuggestionComment(suggestionId, parseUuid(rows.getString(2)),
                                     bounded(rows.getString(3), 64, "SourceAdmin"),
-                                    bounded(rows.getString(4), 1000, "Legacy suggestion comment"), created));
+                                    boundedText(rows.getString(4), 1000, "Legacy suggestion comment"), created));
                         }
                     } catch (RuntimeException invalid) { /* Preserve malformed legacy comment. */ }
                 }
@@ -772,6 +772,24 @@ public final class AdminLegacyImporter {
             throw new IllegalArgumentException("Legacy field exceeds safe bounds.");
         }
         return value;
+    }
+
+    private static String boundedText(String raw, int maximum, String fallback) {
+        String value = raw == null || raw.isBlank() ? fallback : raw;
+        if (value.length() > maximum || value.chars().anyMatch(ch ->
+                Character.isISOControl(ch) && ch != '\\n' && ch != '\\r' && ch != '\\t')) {
+            throw new IllegalArgumentException("Legacy text exceeds safe bounds.");
+        }
+        return value;
+    }
+
+    private static String boundedNullableText(String raw, int maximum) {
+        if (raw == null) return null;
+        if (raw.length() > maximum || raw.chars().anyMatch(ch ->
+                Character.isISOControl(ch) && ch != '\\n' && ch != '\\r' && ch != '\\t')) {
+            throw new IllegalArgumentException("Legacy text exceeds safe bounds.");
+        }
+        return raw;
     }
 
     private static String boundedNullable(String raw, int maximum) {
