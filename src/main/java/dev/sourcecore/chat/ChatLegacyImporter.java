@@ -5,6 +5,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.inventory.ItemStack;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -313,6 +314,187 @@ public final class ChatLegacyImporter {
             }
         });
     }
+
+    /**
+     * Imports only committed item attachments from SourceChat's two-phase mail escrow.
+     * PREPARED/MARKED/claim-in-flight entries are deliberately left untouched in the
+     * legacy file because the matching playerdata marker may still be authoritative.
+     */
+    public static CompletableFuture<Integer> importMailAttachmentsIfPresent(SourceCorePlugin plugin) {
+        Path plugins = plugin.getDataFolder().toPath().toAbsolutePath().normalize().getParent();
+        if (plugins == null) return CompletableFuture.completedFuture(0);
+        Path root = plugins.resolve("SourceChat").normalize();
+        Path source = root.resolve("mail.yml").normalize();
+        if (!root.startsWith(plugins) || Files.isSymbolicLink(root)
+                || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)
+                || !source.startsWith(root) || !Files.exists(source, LinkOption.NOFOLLOW_LINKS)) {
+            return CompletableFuture.completedFuture(0);
+        }
+        if (Files.isSymbolicLink(source) || !Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) {
+            return CompletableFuture.failedFuture(new IllegalStateException(
+                    "SourceChat/mail.yml is not a regular non-symlink file; attachment import was refused."));
+        }
+        if (usesNameIdentity(root)) {
+            plugin.getLogger().warning("SourceChat attachment import skipped because legacy player identity is name-based or ambiguous.");
+            return CompletableFuture.completedFuture(0);
+        }
+
+        final byte[] fileBytes;
+        final String legacySource;
+        final String markerKey;
+        final String fingerprint;
+        final List<LegacyAttachmentMail> attachments = new ArrayList<>();
+        int skipped = 0;
+        try {
+            long size = Files.size(source);
+            if (size <= 0 || size > MAX_FILE_BYTES) throw new IOException("SourceChat/mail.yml exceeds safe size bounds.");
+            fileBytes = Files.readAllBytes(source);
+            legacySource = "mail:" + source.toRealPath();
+            markerKey = "mail-attachments:" + source.toRealPath();
+            fingerprint = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(fileBytes));
+
+            YamlConfiguration yaml = new YamlConfiguration();
+            yaml.loadFromString(new String(fileBytes, StandardCharsets.UTF_8));
+            Object raw = yaml.get("messages");
+            if (!(raw instanceof List<?> rows)) {
+                if (yaml.getKeys(false).isEmpty()) return CompletableFuture.completedFuture(0);
+                throw new IOException("SourceChat/mail.yml has no valid messages list.");
+            }
+            if (rows.size() > MAX_PLAYERS) throw new IOException("SourceChat mail count exceeds the safe import bound.");
+
+            for (Object value : rows) {
+                if (!(value instanceof java.util.Map<?, ?> row)) continue;
+                Object rawAttachment = row.get("attachment");
+                Object rawState = row.get("attachment-state");
+                String state = rawState == null ? "" : String.valueOf(rawState);
+                if (!(rawAttachment instanceof String encoded) || encoded.isBlank() || !state.equals("committed")) {
+                    if (rawAttachment instanceof String encodedValue && !encodedValue.isBlank()
+                            || !state.isBlank() && !state.equals("claimed") && !state.equals("aborted")) skipped++;
+                    continue;
+                }
+                try {
+                    UUID legacyId = UUID.fromString(String.valueOf(row.get("id")));
+                    UUID sender = UUID.fromString(String.valueOf(row.get("sender-id")));
+                    UUID recipient = UUID.fromString(String.valueOf(row.get("recipient-id")));
+                    String senderName = bounded(String.valueOf(row.get("sender")), 16);
+                    String recipientName = bounded(String.valueOf(row.get("recipient")), 16);
+                    String subject = String.valueOf(row.get("subject"));
+                    String body = bounded(String.valueOf(row.get("body")), 500);
+                    if (subject.length() > 64 || subject.chars().anyMatch(Character::isISOControl)) {
+                        throw new IllegalArgumentException("Legacy mail subject exceeds safe bounds.");
+                    }
+                    long created = Long.parseLong(String.valueOf(row.get("created-at")));
+                    if (created < 0) throw new IllegalArgumentException("Legacy mail timestamp is invalid.");
+                    byte[] itemBytes = Base64.getDecoder().decode(encoded);
+                    if (itemBytes.length == 0 || itemBytes.length > 65_536) {
+                        throw new IllegalArgumentException("Legacy mail attachment exceeds the 64 KiB limit.");
+                    }
+                    ItemStack item = ItemStack.deserializeBytes(itemBytes);
+                    if (item == null || item.getType().isAir() || item.getAmount() < 1 || item.getAmount() > 127) {
+                        throw new IllegalArgumentException("Legacy mail attachment has an invalid item or amount.");
+                    }
+                    String message = subject.isBlank() ? body : "[" + subject + "] " + body;
+                    if (message.length() > 600) throw new IllegalArgumentException("Legacy mail body exceeds safe bounds.");
+                    boolean read = Boolean.parseBoolean(String.valueOf(row.get("read")));
+                    boolean deletedBySender = Boolean.parseBoolean(String.valueOf(row.get("sender-deleted")));
+                    attachments.add(new LegacyAttachmentMail(legacyId.toString(), sender, senderName, recipient,
+                            recipientName, message, created, read, deletedBySender, itemBytes, item.getAmount()));
+                } catch (RuntimeException malformed) {
+                    skipped++;
+                    plugin.getLogger().warning("Skipping malformed or unsupported committed SourceChat mail attachment; original mail.yml remains untouched.");
+                }
+            }
+        } catch (IOException | InvalidConfigurationException | NoSuchAlgorithmException failure) {
+            plugin.getLogger().log(Level.SEVERE,
+                    "SourceChat/mail.yml could not be read safely. Original mail and attachments were preserved.", failure);
+            return CompletableFuture.failedFuture(failure);
+        }
+
+        final int skippedRecords = skipped;
+        if (attachments.isEmpty()) {
+            if (skippedRecords > 0) plugin.getLogger().warning(skippedRecords
+                    + " SourceChat attachment/nonterminal records remain untouched in legacy mail.yml.");
+            return CompletableFuture.completedFuture(0);
+        }
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement check = connection.prepareStatement(
+                    "SELECT fingerprint FROM sourcecore_chat_imports WHERE source_key=?")) {
+                check.setString(1, markerKey);
+                try (ResultSet row = check.executeQuery()) {
+                    if (row.next() && fingerprint.equals(row.getString(1))) return 0;
+                }
+            }
+
+            int imported = 0;
+            for (LegacyAttachmentMail mail : attachments) {
+                try (PreparedStatement insertMail = connection.prepareStatement(
+                        "INSERT OR IGNORE INTO sourcecore_chat_mail(sender_uuid,sender_name,recipient_uuid,recipient_name,"
+                                + "message,created_at,read_at,deleted_by_sender,legacy_source,legacy_id) "
+                                + "VALUES(?,?,?,?,?,?,?,?,?,?)")) {
+                    insertMail.setString(1, mail.sender().toString());
+                    insertMail.setString(2, mail.senderName());
+                    insertMail.setString(3, mail.recipient().toString());
+                    insertMail.setString(4, mail.recipientName());
+                    insertMail.setString(5, mail.message());
+                    insertMail.setLong(6, mail.createdAt());
+                    if (mail.read()) insertMail.setLong(7, mail.createdAt());
+                    else insertMail.setNull(7, java.sql.Types.BIGINT);
+                    insertMail.setInt(8, mail.deletedBySender() ? 1 : 0);
+                    insertMail.setString(9, legacySource);
+                    insertMail.setString(10, mail.legacyId());
+                    insertMail.executeUpdate();
+                }
+
+                long mailId;
+                try (PreparedStatement lookup = connection.prepareStatement(
+                        "SELECT id FROM sourcecore_chat_mail WHERE legacy_source=? AND legacy_id=?")) {
+                    lookup.setString(1, legacySource);
+                    lookup.setString(2, mail.legacyId());
+                    try (ResultSet row = lookup.executeQuery()) {
+                        if (!row.next()) throw new SQLException("Could not resolve imported SourceChat mail identity.");
+                        mailId = row.getLong(1);
+                    }
+                }
+
+                try (PreparedStatement insertAttachment = connection.prepareStatement(
+                        "INSERT OR IGNORE INTO sourcecore_chat_mail_attachments(mail_id,legacy_source,legacy_id,item_data,"
+                                + "item_amount,state,imported_at) VALUES(?,?,?,?,?,'AVAILABLE',?)")) {
+                    insertAttachment.setLong(1, mailId);
+                    insertAttachment.setString(2, legacySource);
+                    insertAttachment.setString(3, mail.legacyId());
+                    insertAttachment.setBytes(4, mail.itemData());
+                    insertAttachment.setInt(5, mail.itemAmount());
+                    insertAttachment.setLong(6, System.currentTimeMillis());
+                    imported += insertAttachment.executeUpdate();
+                }
+            }
+
+            try (PreparedStatement marker = connection.prepareStatement(
+                    "INSERT INTO sourcecore_chat_imports(source_key,fingerprint,imported_at,records) VALUES(?,?,?,?) "
+                            + "ON CONFLICT(source_key) DO UPDATE SET fingerprint=excluded.fingerprint,"
+                            + "imported_at=excluded.imported_at,records=sourcecore_chat_imports.records+excluded.records")) {
+                marker.setString(1, markerKey);
+                marker.setString(2, fingerprint);
+                marker.setLong(3, System.currentTimeMillis());
+                marker.setInt(4, imported);
+                marker.executeUpdate();
+            }
+            return imported;
+        }).whenComplete((count, failure) -> {
+            if (failure != null) {
+                plugin.getLogger().log(Level.SEVERE,
+                        "SourceChat committed-attachment import failed; the legacy mailbox was preserved.", unwrap(failure));
+            } else if (count != null) {
+                plugin.getLogger().info("Imported " + count + " committed SourceChat mail attachments into SourceCore; original mail.yml was left untouched.");
+            }
+            if (skippedRecords > 0) plugin.getLogger().warning(skippedRecords
+                    + " SourceChat mail attachments or interrupted escrow transactions remain in the original mail.yml for manual/recovery reconciliation.");
+        });
+    }
+
+    private record LegacyAttachmentMail(String legacyId, UUID sender, String senderName, UUID recipient,
+                                        String recipientName, String message, long createdAt, boolean read,
+                                        boolean deletedBySender, byte[] itemData, int itemAmount) { }
 
     private record LegacyMail(String legacyId, UUID sender, String senderName, UUID recipient, String recipientName,
                               String message, long createdAt, boolean read, boolean deletedBySender) { }

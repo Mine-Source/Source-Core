@@ -712,6 +712,15 @@ public final class Migrations {
                     "ALTER TABLE sourcecore_staff_mode_sessions ADD COLUMN yaw REAL",
                     "ALTER TABLE sourcecore_staff_mode_sessions ADD COLUMN pitch REAL",
                     "ALTER TABLE sourcecore_staff_mode_sessions ADD COLUMN vanished_before INTEGER NOT NULL DEFAULT 0")),
+            new Migration(77, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_chat_mail_attachments ("
+                            + "mail_id INTEGER PRIMARY KEY REFERENCES sourcecore_chat_mail(id) ON DELETE CASCADE,"
+                            + "legacy_source TEXT NOT NULL,legacy_id TEXT NOT NULL,item_data BLOB NOT NULL,"
+                            + "item_amount INTEGER NOT NULL CHECK(item_amount BETWEEN 1 AND 127),"
+                            + "state TEXT NOT NULL DEFAULT 'AVAILABLE',imported_at INTEGER NOT NULL,claimed_at INTEGER,"
+                            + "claim_operation_id TEXT,last_error TEXT,UNIQUE(legacy_source,legacy_id))",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_chat_mail_attachments_state "
+                            + "ON sourcecore_chat_mail_attachments(state,imported_at,mail_id)")),
     );
 
     private Migrations() {
