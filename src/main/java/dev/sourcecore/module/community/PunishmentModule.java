@@ -258,7 +258,7 @@ public final class PunishmentModule implements Module, Listener {
         });
     }
 
-    private CompletableFuture<Void> deactivate(String id, CommandSender actor, String reason) {
+    private CompletableFuture<Boolean> deactivate(String id, CommandSender actor, String reason) {
         return plugin.database().transaction(connection -> {
             try (PreparedStatement update = connection.prepareStatement(
                     "UPDATE sourcecore_punishments SET active=0,revoked_at=?,revoked_by_uuid=?,revoked_by_name=?,revoke_reason=? "
@@ -269,9 +269,8 @@ public final class PunishmentModule implements Module, Listener {
                 update.setString(3, actor == null ? "SourceCore" : actor.getName());
                 update.setString(4, safeText(reason, MAX_REASON));
                 update.setString(5, id);
-                update.executeUpdate();
+                return update.executeUpdate() == 1;
             }
-            return null;
         });
     }
 
@@ -399,7 +398,10 @@ public final class PunishmentModule implements Module, Listener {
                 }
             }).thenCompose(target -> {
                 if (target == null) return CompletableFuture.failedFuture(new IllegalArgumentException("Sanción activa no encontrada."));
-                return deactivate(id, sender, reason).thenApply(ignored -> target);
+                return deactivate(id, sender, reason).thenApply(changed -> {
+                    if (!changed) throw new IllegalStateException("La sanción ya fue revocada por otra operación.");
+                    return target;
+                });
             }).whenComplete((target, failure) -> plugin.runSync(() -> {
                 if (failure != null) sender.sendMessage(Component.text("No se pudo revocar: " + safeFailure(failure), NamedTextColor.RED));
                 else {
