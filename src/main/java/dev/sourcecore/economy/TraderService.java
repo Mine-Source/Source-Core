@@ -153,7 +153,9 @@ public final class TraderService {
         if (npcKey == null || npcKey.isBlank()) return CompletableFuture.completedFuture(java.util.Optional.empty());
         return plugin.database().supply(connection -> {
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT trader FROM sourcecore_economy_trader_bindings WHERE npc_key=?")) {
+                    "SELECT b.trader FROM sourcecore_economy_trader_bindings b "
+                            + "JOIN sourcecore_economy_traders t ON t.id=b.trader "
+                            + "WHERE b.npc_key=? AND t.enabled=1")) {
                 query.setString(1, npcKey.trim());
                 try (ResultSet row = query.executeQuery()) {
                     return row.next() ? java.util.Optional.ofNullable(row.getString(1)) : java.util.Optional.empty();
