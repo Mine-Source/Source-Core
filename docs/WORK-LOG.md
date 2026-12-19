@@ -1008,3 +1008,8 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 
 - Added /ah favorites gui to open the searchable paginated auction menu filtered to the player's saved favorites; the text listing remains available.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Permission GUI group membership
+
+- Group detail GUI now supports assigning/removing the selected LuckPerms group from an online player. Player names are resolved locally and provider calls remain asynchronous; the GUI does not perform network profile lookups.
+- No builds/tests/simulations run.
