@@ -289,10 +289,14 @@ public final class MinionService {
                 delete.setString(2, owner.toString());
                 int removed = delete.executeUpdate();
                 if (removed == 1) {
-                    try (PreparedStatement cleanup = connection.prepareStatement(
-                            "DELETE FROM sourcecore_minion_operations WHERE minion_id=? AND state<>'PREPARED'")) {
-                        cleanup.setString(1, id);
-                        cleanup.executeUpdate();
+                    for (String table : List.of("sourcecore_minion_operations", "sourcecore_minion_upgrades",
+                            "sourcecore_minion_fuel_operations", "sourcecore_minion_collections",
+                            "sourcecore_minion_purchases")) {
+                        try (PreparedStatement cleanup = connection.prepareStatement(
+                                "DELETE FROM " + table + " WHERE minion_id=?")) {
+                            cleanup.setString(1, id);
+                            cleanup.executeUpdate();
+                        }
                     }
                 }
                 return removed == 1;
