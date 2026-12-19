@@ -1104,7 +1104,7 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added optional wealth tax processing against player account balances. Each assessment calculates progressive tax on the configured currency, then commits the ledger transfer and last-assessed record in one SQLite transaction.
 - Wealth-tax work is UUID-based, bounded to a configurable batch per minute, interval-gated per player/currency and audited. The scheduler can resume after restart without charging the same interval twice.
 - Added disabled-by-default economy.yml settings: currency, interval-hours, minimum-balance and batch-size. Added /treasury tax commands for brackets, exemptions and preview.
-- Only WEALTH is currently automatically assessed. SALES/INCOME/TRANSFER bracket computation and integration into their respective transaction paths remain pending; do not assume those tax kinds are currently charged.
+- WEALTH is assessed by the scheduled job; TRANSFER applies to direct player-to-player ledger transfers, INCOME applies to direct deposits into player accounts (net credited after tax), and SALES applies to server-market purchases. Other domain-specific transaction paths are not implicitly taxed.
 - No builds/tests/simulations run.
 
 ## 2026-12-19 — Automatic progressive tax on player transfers
@@ -1124,4 +1124,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Purchases use idempotency operation IDs; retrying the same operation returns the prior receipt without a second charge or delivery. Items are serialized with version-aware ItemStack bytes and delivered through the shared mailbox.
 - Unsupported legacy Java-serialized custom item payloads fail closed without charging; material-based products are supported.
 - Remaining market parity: selling items to market, player-owned shop payouts/commission, rotations/categories and safe migration of custom legacy item data.
+- No builds/tests/simulations run.
+
+## 2026-12-19 — Automatic progressive INCOME tax
+
+- EconomyLedger deposits into player accounts now calculate INCOME tax inside the same SQLite transaction. The requested deposit is gross; the player receives gross minus tax and Treasury receives the tax.
+- Non-player deposits remain untaxed by this path. UUID/global exemptions apply.
+- Deposit idempotency validates the original gross amount as net+tax before returning ALREADY_APPLIED, so changing brackets after the first commit cannot alter a retry.
+- SALES is applied by Market purchases, TRANSFER by direct player-to-player transfers, and WEALTH by the optional scheduled assessment.
 - No builds/tests/simulations run.
