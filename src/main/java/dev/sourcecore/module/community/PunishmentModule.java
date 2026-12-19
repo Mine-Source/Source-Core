@@ -47,6 +47,7 @@ public final class PunishmentModule implements Module, Listener {
 
     private final SourceCorePlugin plugin;
     private final ConcurrentHashMap<UUID, Punishment> activeMutes = new ConcurrentHashMap<>();
+    private final Set<UUID> loadingPlayers = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean expirySweepInFlight = new AtomicBoolean();
     private BukkitTask expiryTask;
 
@@ -74,6 +75,7 @@ public final class PunishmentModule implements Module, Listener {
         HandlerList.unregisterAll(this);
         plugin.commands().unregisterAll(id());
         activeMutes.clear();
+        loadingPlayers.clear();
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -84,12 +86,23 @@ public final class PunishmentModule implements Module, Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         activeMutes.remove(event.getPlayer().getUniqueId());
+        loadingPlayers.remove(event.getPlayer().getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onChat(AsyncPlayerChatEvent event) {
-        Punishment mute = activeMutes.get(event.getPlayer().getUniqueId());
-        if (mute == null) return;
+        UUID playerId = event.getPlayer().getUniqueId();
+        Punishment mute = activeMutes.get(playerId);
+        if (mute == null) {
+            if (loadingPlayers.contains(playerId)) {
+                event.setCancelled(true);
+                plugin.runSync(() -> {
+                    if (event.getPlayer().isOnline()) event.getPlayer().sendMessage(
+                            Component.text("Verificando tu estado de moderación; espera un momento antes de hablar.", NamedTextColor.YELLOW));
+                });
+            }
+            return;
+        }
         if (mute.expiresAt() != null && mute.expiresAt() <= System.currentTimeMillis()) {
             activeMutes.remove(event.getPlayer().getUniqueId(), mute);
             deactivate(mute.id(), null, "temporary punishment expired")
@@ -110,6 +123,7 @@ public final class PunishmentModule implements Module, Listener {
 
     private void loadPlayer(Player player) {
         UUID id = player.getUniqueId();
+        loadingPlayers.add(id);
         plugin.database().supply(connection -> {
             List<Punishment> rows = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
@@ -130,11 +144,15 @@ public final class PunishmentModule implements Module, Listener {
             }
             return rows;
         }).whenComplete((rows, failure) -> plugin.runSync(() -> {
-            if (!player.isOnline()) return;
+            if (!player.isOnline()) {
+                loadingPlayers.remove(id);
+                return;
+            }
             if (failure != null) {
                 plugin.getLogger().log(Level.SEVERE, "Could not load active punishments for " + player.getUniqueId(), failure);
                 return;
             }
+            loadingPlayers.remove(id);
             activeMutes.remove(id);
             long now = System.currentTimeMillis();
             Punishment ban = null;
