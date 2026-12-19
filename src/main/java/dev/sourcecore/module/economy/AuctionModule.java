@@ -15,9 +15,12 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.Material;
+import org.bukkit.Bukkit;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.inventory.ItemStack;
 
 import java.math.BigDecimal;
+import java.util.concurrent.CompletableFuture;
 import java.util.List;
 import java.util.Set;
 
@@ -31,6 +34,8 @@ public final class AuctionModule implements Module {
     private AuctionService service;
     private ServiceRegistry.RegistrationHandle registration;
     private AuctionBidCoordinator bids;
+    private dev.sourcecore.core.ServiceRegistry.RegistrationHandle registration;
+    private BukkitTask expiryTask;
 
     public AuctionModule(SourceCorePlugin plugin) {
         this.plugin = plugin;
@@ -48,6 +53,11 @@ public final class AuctionModule implements Module {
             if (failure != null) plugin.getLogger().severe("No se pudieron recuperar todas las pujas pendientes: " + failure.getMessage());
             else if (count != null && count > 0) plugin.getLogger().info("Operaciones de puja recuperadas: " + count);
         });
+        expiryTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> service.expireDue()
+                .exceptionally(failure -> {
+                    plugin.getLogger().warning("Auction expiry pass failed: " + failure.getMessage());
+                    return 0;
+                }), 100L, 100L);
         plugin.commands().register(id(), new AuctionCommand(plugin, service, bids));
     }
 
@@ -75,6 +85,84 @@ public final class AuctionModule implements Module {
 
         @Override
         protected void run(CommandSender sender, String label, String[] args) {
+            if (args.length >= 1 && (args[0].equalsIgnoreCase("sell") || args[0].equalsIgnoreCase("bin"))) {
+                Player player = requirePlayer(sender);
+                if (player == null) return;
+                if (args.length < 2 || args.length > 5) {
+                    sender.sendMessage(Component.text("Uso: /ah sell <precio-inicial> [compra-directa] [horas] [cantidad] | /ah bin <precio> [horas] [cantidad]"));
+                    return;
+                }
+                boolean bin = args[0].equalsIgnoreCase("bin");
+                BigDecimal start;
+                BigDecimal buyNow = null;
+                try {
+                    start = new BigDecimal(args[1]);
+                    if (bin) buyNow = start;
+                    else if (args.length >= 3 && !args[2].equalsIgnoreCase("-")) buyNow = new BigDecimal(args[2]);
+                } catch (NumberFormatException invalid) {
+                    sender.sendMessage(Component.text("Precio inválido.", NamedTextColor.RED));
+                    return;
+                }
+                int offset = bin ? 2 : 3;
+                int hours = 24;
+                int quantity = player.getInventory().getItemInMainHand().getAmount();
+                if (args.length > offset) {
+                    try { hours = Integer.parseInt(args[offset]); }
+                    catch (NumberFormatException invalid) { sender.sendMessage(Component.text("Duración inválida.", NamedTextColor.RED)); return; }
+                }
+                if (args.length > offset + 1) {
+                    try { quantity = Integer.parseInt(args[offset + 1]); }
+                    catch (NumberFormatException invalid) { sender.sendMessage(Component.text("Cantidad inválida.", NamedTextColor.RED)); return; }
+                }
+                if (hours < 1 || hours > 336 || quantity < 1 || quantity > 127) {
+                    sender.sendMessage(Component.text("La duración debe ser 1-336 horas y la cantidad 1-127.", NamedTextColor.RED));
+                    return;
+                }
+                service.create(player, quantity, bin ? "BIN" : "AUCTION", null,
+                        start, buyNow, hours * 3_600_000L).whenComplete((id, failure) ->
+                        plugin.runSync(() -> {
+                            if (!player.isOnline()) return;
+                            if (failure != null) {
+                                Throwable cause = failure;
+                                while (cause.getCause() != null && cause.getCause() != cause) cause = cause.getCause();
+                                player.sendMessage(Component.text("No se pudo publicar: " + cause.getMessage(), NamedTextColor.RED));
+                            } else {
+                                player.sendMessage(Component.text("Publicación #" + id + " creada. Los objetos fueron retirados de tu inventario.", NamedTextColor.GREEN));
+                            }
+                        }));
+                return;
+            }
+            if (args.length == 2 && args[0].equalsIgnoreCase("buy")) {
+                Player player = requirePlayer(sender);
+                if (player == null) return;
+                long id;
+                try { id = Long.parseLong(args[1]); } catch (NumberFormatException invalid) { id = -1; }
+                if (id <= 0) { sender.sendMessage(Component.text("ID inválido.", NamedTextColor.RED)); return; }
+                service.buyNow(player, id).whenComplete((bought, failure) -> plugin.runSync(() -> {
+                    if (!player.isOnline()) return;
+                    if (failure != null) player.sendMessage(Component.text("No se pudo comprar: " + failure.getMessage(), NamedTextColor.RED));
+                    else player.sendMessage(Component.text(Boolean.TRUE.equals(bought)
+                            ? "Compra completada. El objeto llegará a tu buzón." : "La publicación no está disponible.",
+                            Boolean.TRUE.equals(bought) ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
+                }));
+                return;
+            }
+            if (args.length == 2 && args[0].equalsIgnoreCase("cancel")) {
+                Player player = requirePlayer(sender);
+                if (player == null) return;
+                long id;
+                try { id = Long.parseLong(args[1]); } catch (NumberFormatException invalid) { id = -1; }
+                if (id <= 0) { sender.sendMessage(Component.text("ID inválido.", NamedTextColor.RED)); return; }
+                service.cancel(player, id, player.hasPermission("sourcecore.economy.auction.admin"))
+                        .whenComplete((cancelled, failure) -> plugin.runSync(() -> {
+                            if (!player.isOnline()) return;
+                            if (failure != null) player.sendMessage(Component.text("No se pudo cancelar: " + failure.getMessage(), NamedTextColor.RED));
+                            else player.sendMessage(Component.text(Boolean.TRUE.equals(cancelled)
+                                    ? "Publicación cancelada y objeto devuelto al buzón." : "La publicación ya no está activa.",
+                                    Boolean.TRUE.equals(cancelled) ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
+                        }));
+                return;
+            }
             if (args.length >= 1 && args[0].equalsIgnoreCase("gui")) {
                 Player player = requirePlayer(sender);
                 if (player == null) return;
