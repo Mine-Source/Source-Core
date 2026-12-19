@@ -335,6 +335,7 @@ public final class EventManager {
     }
 
     public void onJoin(Player p) {
+        plugin.stats().warm(p.getUniqueId());
         GameSession s = session;
         if (s != null && s.isParticipant(p.getUniqueId())) {
             p.setGameMode(GameMode.SPECTATOR);

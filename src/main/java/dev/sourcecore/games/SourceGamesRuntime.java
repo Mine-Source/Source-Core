@@ -18,6 +18,7 @@ import dev.sourcecore.games.core.PendingStore;
 import dev.sourcecore.games.core.SoundService;
 import dev.sourcecore.games.core.WorldControl;
 import dev.sourcecore.games.games.GameRegistry;
+import dev.sourcecore.games.integration.GamesPapiExpansion;
 import dev.sourcecore.games.menu.MenuService;
 import dev.sourcecore.games.reward.RewardService;
 import dev.sourcecore.games.stats.StatsDatabase;
@@ -74,6 +75,7 @@ public final class SourceGamesRuntime {
     private EventManager events;
     private WorldControl worldControl;
     private HologramService holograms;
+    private GamesPapiExpansion papiExpansion;
 
     public SourceGamesRuntime(SourceCorePlugin core) {
         this.core = core;
@@ -138,12 +140,23 @@ public final class SourceGamesRuntime {
         events.start();
         worldControl.start();
         holograms.start();
+        if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            papiExpansion = new GamesPapiExpansion(this);
+            if (!papiExpansion.register()) {
+                logger.warning("Could not register the legacy %sourcegames_*% PlaceholderAPI expansion.");
+                papiExpansion = null;
+            }
+        }
         logger.info("Games domain enabled: " + games.enabledIds().size()
                 + " minigames enabled, language " + messages.languageCode() + ".");
     }
 
     public void disable() {
         shuttingDown = true;
+        if (papiExpansion != null) {
+            papiExpansion.unregister();
+            papiExpansion = null;
+        }
         if (events != null) events.shutdown();
         if (holograms != null) holograms.stop();
         if (worldControl != null) worldControl.stop();
