@@ -1215,3 +1215,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Idempotent replay uses gross = recorded net + tax for income-withheld transfers, so bracket changes cannot alter a committed retry.
 - Tax application points: TRANSFER on player-to-player transfers, INCOME on deposits and non-player payouts/escrow settlements, SALES on Market purchases, WEALTH on optional scheduled assessments.
 - No builds/tests/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-19 — player-owned shop purchases
+
+- Migration 65 adds durable player-shop purchase receipts with separate buyer SALES tax and seller INCOME tax fields.
+- PShopService/PShopModule browse open imported player shops and sell existing stocked listings to players.
+- Purchase is one atomic buyer-to-seller ledger transfer: buyer pays subtotal + SALES tax, seller receives subtotal - INCOME tax, Treasury receives both taxes. Stock/sold counters, receipt and mailbox delivery commit in the same transaction.
+- No Treasury liquidity dependency. Legacy Java-serialized item payloads fail closed; version-aware ItemStack bytes and material fallback are supported.
+- Pending player-shop parity: create shops/listings from inventory, shop editing/manager controls, and safe legacy custom-item migration.
+- No builds/tests/simulations/merge performed.
