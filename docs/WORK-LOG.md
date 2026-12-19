@@ -1313,3 +1313,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Shift-click navigation refuses to force-load unloaded chunks. No rollback, purge, or other destructive CoreProtect API is exposed.
 - Registered CoreProtect as an optional soft dependency and added an independently configurable module and op-only permission.
 - No tests, builds, simulations or runtime checks were run.
+
+
+## 2026-12-19 — SourceChat announcement groups
+
+- Added the announcements module with independently scheduled YAML groups, sequential/weighted-random selection, player-count/world/permission/exclusion filters, chat/title/actionbar/sound/bossbar delivery and a reload command.
+- Migrates legacy SourceChat announcements/*.yml files once into SourceCore without modifying the originals or overwriting existing SourceCore configuration. Import is bounded by file count/size and retries after partial copy failures.
+- Configured legacy console commands are retained as metadata but never executed. Invalid permission expressions disable the affected group/message; invalid sounds are discarded at load time. Player notification preferences are respected.
+- Bossbars and scheduled tasks are removed on reload/disable. No tests, builds, simulations or runtime checks were run.
