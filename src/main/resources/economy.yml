@@ -75,3 +75,7 @@ sinks:
     after-days: 30
     exempt-below: "0"
     max-accounts-per-pass: 500
+
+# Trader command rewards are disabled unless their first command token is explicitly approved.
+traders:
+  allowed-console-commands: []
