@@ -9,6 +9,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.Set;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -85,6 +86,11 @@ public final class EconomySinksModule extends AbstractModule {
         protected void run(CommandSender sender, String label, String[] args) {
             if (args.length != 1 || !args[0].equalsIgnoreCase("reload")) {
                 sender.sendMessage("Uso: /sinks reload");
+                return;
+            }
+            List<String> errors = plugin.configs().reloadFiles(List.of("economy.yml"));
+            if (!errors.isEmpty()) {
+                sender.sendMessage("No se pudo recargar economy.yml: " + String.join(", ", errors));
                 return;
             }
             schedule();
