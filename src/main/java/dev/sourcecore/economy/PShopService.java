@@ -99,7 +99,7 @@ public final class PShopService {
                 throw new IllegalArgumentException("This legacy shop item needs safe migration before it can be sold.", invalid);
             }
         } else {
-            Material material = Material.matchMaterial(listing.material());
+            Material material = listing.material() == null ? null : Material.matchMaterial(listing.material());
             if (material == null || !material.isItem() || material.isAir()) {
                 throw new IllegalArgumentException("Shop listing has no valid deliverable item.");
             }
@@ -108,7 +108,7 @@ public final class PShopService {
         if (item == null || item.getType().isAir() || !item.getType().isItem()) {
             throw new IllegalArgumentException("Shop listing item payload is invalid.");
         }
-        Material declared = Material.matchMaterial(listing.material());
+        Material declared = listing.material() == null ? null : Material.matchMaterial(listing.material());
         if (declared != null && declared != item.getType()) {
             throw new IllegalArgumentException("Stored item material does not match the listing.");
         }
