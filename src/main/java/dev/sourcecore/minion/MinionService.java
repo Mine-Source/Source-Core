@@ -485,18 +485,26 @@ public final class MinionService {
                     .orElseThrow(() -> new IllegalArgumentException("No se encontró ese minion."));
             String currency = plugin.configs().get("minions.yml").getString("fuel.currency",
                     plugin.configs().get("minions.yml").getString("costs.currency", plugin.api().economy().defaultCurrency()));
+            var currencyInfo = currency == null || !currency.matches("[a-z0-9_-]{1,32}")
+                    ? java.util.Optional.<dev.sourcecore.api.SourceCoreApi.CurrencyInfo>empty()
+                    : plugin.api().economy().currency(currency);
             java.math.BigDecimal costPerHour;
+            java.math.BigDecimal cost;
             try {
                 costPerHour = new java.math.BigDecimal(plugin.configs().get("minions.yml")
                         .getString("fuel.cost-per-hour", "25"));
                 if (costPerHour.signum() <= 0 || costPerHour.compareTo(new java.math.BigDecimal("1000000000")) > 0
-                        || plugin.api().economy().currency(currency).isEmpty()) {
+                        || currencyInfo.isEmpty()) {
                     throw new NumberFormatException("invalid fuel price or currency");
                 }
+                cost = costPerHour.setScale(currencyInfo.get().decimals(), java.math.RoundingMode.UNNECESSARY)
+                        .multiply(java.math.BigDecimal.valueOf(hours));
+                if (cost.compareTo(new java.math.BigDecimal("1000000000000")) > 0) {
+                    throw new ArithmeticException("fuel cost exceeds supported range");
+                }
             } catch (RuntimeException invalid) {
-                return CompletableFuture.failedFuture(new IllegalStateException("El precio o moneda del combustible está mal configurado."));
+                return CompletableFuture.failedFuture(new IllegalStateException("El precio, precisión o moneda del combustible está mal configurado."));
             }
-            java.math.BigDecimal cost = costPerHour.multiply(java.math.BigDecimal.valueOf(hours));
             long now = System.currentTimeMillis();
             long newFuelUntil;
             try {
