@@ -164,11 +164,11 @@ public final class RewardService {
         }
         if (accepted.isEmpty()) return;
         plugin.core().database().transaction(connection -> {
-            try (PreparedStatement insert = connection.prepareStatement(
-                    "INSERT OR IGNORE INTO sourcecore_games_pending_commands"
-                            + "(operation_id,owner_uuid,player_name,game_id,command,execution_mode,state,created_at,updated_at) "
-                            + "VALUES(?,?,?,?,?,?,'PENDING',?,?)")) {
-                for (PendingCommand command : accepted) {
+            for (PendingCommand command : accepted) {
+                try (PreparedStatement insert = connection.prepareStatement(
+                        "INSERT OR IGNORE INTO sourcecore_games_pending_commands"
+                                + "(operation_id,owner_uuid,player_name,game_id,command,execution_mode,state,created_at,updated_at) "
+                                + "VALUES(?,?,?,?,?,?,'PENDING',?,?)")) {
                     insert.setString(1, command.operationId());
                     insert.setString(2, command.owner().toString());
                     insert.setString(3, command.playerName());
@@ -177,9 +177,23 @@ public final class RewardService {
                     insert.setString(6, command.executionMode());
                     insert.setLong(7, command.createdAt());
                     insert.setLong(8, command.createdAt());
-                    insert.addBatch();
+                    insert.executeUpdate();
                 }
-                insert.executeBatch();
+                try (PreparedStatement prior = connection.prepareStatement(
+                        "SELECT owner_uuid,player_name,game_id,command,execution_mode "
+                                + "FROM sourcecore_games_pending_commands WHERE operation_id=?")) {
+                    prior.setString(1, command.operationId());
+                    try (ResultSet row = prior.executeQuery()) {
+                        if (!row.next()
+                                || !command.owner().toString().equals(row.getString(1))
+                                || !command.playerName().equals(row.getString(2))
+                                || !command.gameId().equals(row.getString(3))
+                                || !command.command().equals(row.getString(4))
+                                || !command.executionMode().equals(row.getString(5))) {
+                            throw new SQLException("SourceGames reward command ID was reused with different content.");
+                        }
+                    }
+                }
             }
             return null;
         }).whenComplete((ignored, failure) -> {
