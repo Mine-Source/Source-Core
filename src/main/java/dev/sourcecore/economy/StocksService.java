@@ -401,6 +401,104 @@ public final class StocksService {
         });
     }
 
+    /** Persists one market-wide history point and a cap-weighted relative-price index. */
+    public void snapshot() {
+        plugin.database().transaction(connection -> {
+            long now = System.currentTimeMillis();
+            long windowStart = now - 86_400_000L;
+            BigDecimal weightedRelativePrice = BigDecimal.ZERO;
+            BigDecimal totalWeight = BigDecimal.ZERO;
+            long totalVolume = 0L;
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id,total_shares,price,ipo_price FROM " + COMPANIES
+                            + " WHERE active=1 AND listed=1 ORDER BY id");
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    String id = rows.getString(1);
+                    int shares = Math.max(0, rows.getInt(2));
+                    BigDecimal price = decimal(rows.getString(3));
+                    BigDecimal ipo = decimal(rows.getString(4));
+                    long volume = 0L;
+                    try (PreparedStatement trades = connection.prepareStatement(
+                            "SELECT COALESCE(SUM(qty),0) FROM " + TRADES + " WHERE company=? AND ts>?")) {
+                        trades.setString(1, id);
+                        trades.setLong(2, windowStart);
+                        try (ResultSet amount = trades.executeQuery()) {
+                            if (amount.next()) volume = Math.max(0L, amount.getLong(1));
+                        }
+                    }
+                    try (PreparedStatement history = connection.prepareStatement(
+                            "INSERT OR REPLACE INTO sourcecore_economy_stock_history(company,ts,price,volume) VALUES(?,?,?,?)")) {
+                        history.setString(1, id);
+                        history.setLong(2, now);
+                        history.setString(3, price.toPlainString());
+                        history.setLong(4, volume);
+                        history.executeUpdate();
+                    }
+                    totalVolume = Math.addExact(totalVolume, volume);
+                    if (shares > 0 && ipo.signum() > 0 && price.signum() > 0) {
+                        BigDecimal weight = BigDecimal.valueOf(shares);
+                        weightedRelativePrice = weightedRelativePrice.add(
+                                price.divide(ipo, 12, RoundingMode.HALF_UP).multiply(weight));
+                        totalWeight = totalWeight.add(weight);
+                    }
+                }
+            }
+            if (totalWeight.signum() > 0) {
+                BigDecimal index = weightedRelativePrice.divide(totalWeight, 8, RoundingMode.HALF_UP)
+                        .multiply(BigDecimal.valueOf(1000)).setScale(4, RoundingMode.HALF_UP);
+                try (PreparedStatement insert = connection.prepareStatement(
+                        "INSERT OR REPLACE INTO sourcecore_economy_stock_index(ts,value,volume) VALUES(?,?,?)")) {
+                    insert.setLong(1, now);
+                    insert.setString(2, index.toPlainString());
+                    insert.setLong(3, totalVolume);
+                    insert.executeUpdate();
+                }
+            }
+            try (PreparedStatement prune = connection.prepareStatement(
+                    "DELETE FROM sourcecore_economy_stock_history WHERE ts<?")) {
+                prune.setLong(1, now - 180L * 86_400_000L);
+                prune.executeUpdate();
+            }
+            try (PreparedStatement prune = connection.prepareStatement(
+                    "DELETE FROM sourcecore_economy_stock_index WHERE ts<?")) {
+                prune.setLong(1, now - 180L * 86_400_000L);
+                prune.executeUpdate();
+            }
+            return null;
+        }).whenComplete((ignored, failure) -> {
+            if (failure != null) plugin.getLogger().warning("Stock market snapshot failed: " + failure.getMessage());
+        });
+    }
+
+    public CompletableFuture<BigDecimal> indexValue() {
+        return plugin.database().supply(connection -> {
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT value FROM sourcecore_economy_stock_index ORDER BY ts DESC LIMIT 1");
+                 ResultSet row = query.executeQuery()) {
+                return row.next() ? decimal(row.getString(1)) : BigDecimal.ZERO;
+            }
+        });
+    }
+
+    public CompletableFuture<List<BigDecimal>> history(String rawCompany, int requestedLimit) {
+        String company = companyId(rawCompany);
+        int limit = Math.max(1, Math.min(200, requestedLimit));
+        return plugin.database().supply(connection -> {
+            List<BigDecimal> values = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT price FROM sourcecore_economy_stock_history WHERE company=? ORDER BY ts DESC LIMIT ?")) {
+                query.setString(1, company);
+                query.setInt(2, limit);
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) values.add(decimal(rows.getString(1)));
+                }
+            }
+            java.util.Collections.reverse(values);
+            return List.copyOf(values);
+        });
+    }
+
     public CompletableFuture<List<TradeResult>> recentTrades(String rawCompany, int requestedLimit) {
         String company = companyId(rawCompany);
         int limit = Math.max(1, Math.min(100, requestedLimit));

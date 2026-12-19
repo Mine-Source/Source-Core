@@ -17,6 +17,8 @@ import dev.sourcecore.economy.StocksService.TradeResult;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
+import org.bukkit.Bukkit;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -29,6 +31,7 @@ import java.util.Set;
 public final class StocksModule implements Module {
     private final SourceCorePlugin plugin;
     private StocksService service;
+    private BukkitTask snapshotTask;
     private ServiceRegistry.RegistrationHandle registration;
 
     public StocksModule(SourceCorePlugin plugin) { this.plugin = plugin; }
@@ -40,11 +43,15 @@ public final class StocksModule implements Module {
     public void enable() {
         service = new StocksService(plugin, plugin.api().economyLedger());
         registration = plugin.services().register(StocksService.class, service, id());
+        long interval = Math.max(1L, Math.min(1440L,
+                plugin.configs().get("economy.yml").getLong("stocks.snapshot-minutes", 15L))) * 1200L;
+        snapshotTask = Bukkit.getScheduler().runTaskTimer(plugin, service::snapshot, interval, interval);
         plugin.commands().register(id(), new StocksCommand());
     }
 
     @Override
     public void disable() {
+        if (snapshotTask != null) { snapshotTask.cancel(); snapshotTask = null; }
         if (registration != null) { registration.close(); registration = null; }
         plugin.commands().unregisterAll(id());
         service = null;
