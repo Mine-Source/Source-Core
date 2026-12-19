@@ -1485,3 +1485,12 @@ Primary continuation point: Source-Core PR #21, branch integration/unified-platf
 - Module key economy-sinks is enabled but inert until economy.yml sinks.enabled=true and nonzero sink settings are configured. /sinks reload only reloads configuration and never charges immediately; permission sourcecore.economy.sinks.admin defaults to op.
 - Remaining Economy runtime gaps are still auction lifecycle/item custody, trade sessions, Bazaar matching, company lifecycle/employee/payroll/products/dividends, stock exchange orders/history, showcase displays and a full analytics GUI/ranking surface. Legacy tables/imported rows alone do not satisfy runtime parity.
 - No tests, builds, simulations, runtime checks or CI runs were initiated.
+
+
+## Resume checkpoint — 2026-12-19 — SourceChat FAQ chatbot slice
+
+- ChatbotsModule is now registered after ChatFilterModule and depends on chat-filters. It uses literal exact/starts-with/contains matching, not regex.
+- Added private per-player FAQ responses, bounded cooldowns, trigger/response/file limits, permission validation and reload command. The module does not execute configured commands, speak publicly, or call external AI services.
+- SourceChat chat-bots.yml is imported once to SourceCore without source-file mutation or overwriting an existing Core config. Default resource chat-bots.yml is included. Command: /chatbots reload; permission sourcecore.chatbots.manage defaults to op.
+- Announcements and FAQ chatbots are now integrated; remaining Chat parity includes Discord bridge, chat/party games, richer profiles, and remaining moderation/mail behaviors.
+- No tests, builds, simulations, runtime checks or CI runs were started.
