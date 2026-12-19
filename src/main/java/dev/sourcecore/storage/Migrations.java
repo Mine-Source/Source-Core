@@ -681,7 +681,9 @@ public final class Migrations {
                     "ALTER TABLE sourcecore_chat_mail ADD COLUMN legacy_id TEXT",
                     "CREATE UNIQUE INDEX IF NOT EXISTS idx_sourcecore_chat_mail_legacy_identity "
                             + "ON sourcecore_chat_mail(legacy_source,legacy_id) "
-                            + "WHERE legacy_source IS NOT NULL AND legacy_id IS NOT NULL"))
+                            + "WHERE legacy_source IS NOT NULL AND legacy_id IS NOT NULL")),
+            new Migration(73, List.of(
+                    "ALTER TABLE sourcecore_admin_imports ADD COLUMN preferences INTEGER NOT NULL DEFAULT 0"))
     );
 
     private Migrations() {
