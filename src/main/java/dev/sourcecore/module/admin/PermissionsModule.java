@@ -77,15 +77,20 @@ public final class PermissionsModule implements Module {
     private void openGroup(Player player, String group, List<String> groups) {
         LuckPermsBridge current = bridge;
         if (current == null || !current.available()) return;
-        current.permissions(group).whenComplete((permissions, failure) -> plugin.runSync(() -> {
-            if (!player.isOnline()) return;
-            if (failure != null) {
-                player.sendMessage(Component.text("No se pudieron cargar los permisos del grupo: " + safeFailure(failure),
-                        NamedTextColor.RED));
-                return;
-            }
-            new GroupDetailMenu(player, group, groups, permissions).open();
-        }));
+        try {
+            current.permissions(group).whenComplete((permissions, failure) -> plugin.runSync(() -> {
+                if (!player.isOnline()) return;
+                if (failure != null) {
+                    player.sendMessage(Component.text("No se pudieron cargar los permisos del grupo: " + safeFailure(failure),
+                            NamedTextColor.RED));
+                    return;
+                }
+                new GroupDetailMenu(player, group, groups, permissions).open();
+            }));
+        } catch (RuntimeException failure) {
+            player.sendMessage(Component.text("No se pudieron cargar los permisos del grupo: " + safeFailure(failure),
+                    NamedTextColor.RED));
+        }
     }
 
     private void createFromGui(Player player, String raw) {
