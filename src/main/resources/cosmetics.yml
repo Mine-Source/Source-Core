@@ -82,6 +82,16 @@ catalog:
       value: "FLAME"
       price: "1800"
       icon: FIREWORK_STAR
+    aurora:
+      display: "Aurora"
+      value: "anim:aurora"
+      price: "3200"
+      icon: AMETHYST_SHARD
+    orbit:
+      display: "Órbita"
+      value: "anim:orbit"
+      price: "3600"
+      icon: ENDER_EYE
   arrowtrail:
     flame:
       display: "Estela de fuego"
@@ -93,10 +103,18 @@ catalog:
       value: "END_ROD"
       price: "1200"
       icon: ARROW
+    volt:
+      display: "Estela eléctrica"
+      value: "anim:volt"
+      price: "2800"
+      icon: LIGHTNING_ROD
 effects:
   particles:
     enabled: true
     count-per-player: 4
+  animations:
+    enabled: true
+    particles-per-player: 14
   arrow-trails:
     enabled: true
     max-tracked-projectiles: 512
