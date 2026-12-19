@@ -102,7 +102,7 @@ public final class TraderModule implements Module {
             boolean allowed = supportedOffer(offer)
                     && (trader.permission() == null || trader.permission().isBlank() || player.hasPermission(trader.permission()))
                     && (offer.permission() == null || offer.permission().isBlank() || player.hasPermission(offer.permission()));
-            service.trade(player.getUniqueId(), offer.id(), operationId, allowed)
+            service.trade(player, offer.id(), operationId, allowed)
                     .whenComplete((result, tradeFailure) -> plugin.runSync(() -> {
                         if (tradeFailure != null) error(player, tradeFailure);
                         else showTrade(player, result, traderName, operationId);

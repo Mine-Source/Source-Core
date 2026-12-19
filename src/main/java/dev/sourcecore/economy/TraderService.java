@@ -3,6 +3,9 @@ package dev.sourcecore.economy;
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.api.EconomyAccounts;
 import dev.sourcecore.api.SourceCoreApi.EconomyOperationResult;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -20,10 +23,12 @@ import java.util.concurrent.CompletableFuture;
 public final class TraderService {
     private final SourceCorePlugin plugin;
     private final EconomyLedger ledger;
+    private final ItemCustodyService custody;
 
     public TraderService(SourceCorePlugin plugin, EconomyLedger ledger) {
         this.plugin = plugin;
         this.ledger = ledger;
+        this.custody = plugin.services().require(ItemCustodyService.class);
     }
 
     public record Trader(String id, String name, String permission, boolean enabled, String icon, String ui) { }
@@ -228,6 +233,223 @@ public final class TraderService {
                 return update.executeUpdate() == 1;
             }
         });
+    }
+
+    /**
+     * Inventory-backed trader transaction. Item costs are durably reserved before the
+     * canonical ledger and mailbox transaction; the custody journal is committed atomically
+     * with the receipt so a retry cannot consume or deliver an item twice.
+     */
+    public CompletableFuture<TradeResult> trade(Player player, int offerId, String operationId,
+                                                boolean permissionAllowed) {
+        if (player == null || !player.isOnline() || !org.bukkit.Bukkit.isPrimaryThread()) {
+            return CompletableFuture.failedFuture(new IllegalStateException(
+                    "Trader inventory operations must start for an online player on the server thread."));
+        }
+        if (operationId == null || operationId.isBlank() || operationId.length() > 80) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid trader operation."));
+        }
+        UUID owner = player.getUniqueId();
+        return offer(offerId).thenCompose(offer -> {
+            if (!permissionAllowed) return CompletableFuture.failedFuture(
+                    new IllegalArgumentException("You do not have permission to use this offer."));
+            if (!offer.enabled()) return CompletableFuture.failedFuture(
+                    new IllegalArgumentException("Trader offer is unavailable."));
+            if (offer.command() != null && !offer.command().isBlank()) {
+                return CompletableFuture.failedFuture(new IllegalStateException(
+                        "This trader offer contains a command payload. It must be migrated to an explicitly approved command policy before it can run."));
+            }
+            String costOne = cleanItemKey(offer.costItem());
+            String costTwo = cleanItemKey(offer.costItem2());
+            String resultItem = cleanItemKey(offer.resultItem());
+            if (costOne == null && costTwo == null && resultItem == null) {
+                // Preserve the existing ledger-only path for fully migrated monetary offers.
+                return trade(owner, offerId, operationId, permissionAllowed);
+            }
+            return plugin.database().supply(connection -> {
+                try (PreparedStatement prior = connection.prepareStatement(
+                        "SELECT player,offer_id,cost,cost_currency,reward,reward_currency "
+                                + "FROM sourcecore_economy_trader_receipts WHERE operation_id=?")) {
+                    prior.setString(1, operationId);
+                    try (ResultSet row = prior.executeQuery()) {
+                        if (!row.next()) return null;
+                        if (!owner.toString().equals(row.getString(1)) || offerId != row.getInt(2)) {
+                            throw new SQLException("Trader operation ID reused for a different request.");
+                        }
+                        return new TradeResult(EconomyOperationResult.ALREADY_APPLIED, offerId,
+                                decimal(row.getString(3)), row.getString(4),
+                                decimal(row.getString(5)), row.getString(6));
+                    }
+                }
+            }).thenCompose(previous -> {
+                if (previous != null) return CompletableFuture.completedFuture(previous);
+                List<ItemStack> costs = new ArrayList<>();
+                if (costOne != null) costs.add(new ItemStack(requireItemMaterial(costOne), boundedItemAmount(offer.costItemAmount())));
+                if (costTwo != null) {
+                    Material second = requireItemMaterial(costTwo);
+                    int amount = boundedItemAmount(offer.costItem2Amount());
+                    int existing = -1;
+                    for (int i = 0; i < costs.size(); i++) {
+                        if (costs.get(i).getType() == second) { existing = i; break; }
+                    }
+                    if (existing >= 0) {
+                        ItemStack combined = costs.get(existing).clone();
+                        combined.setAmount(Math.addExact(combined.getAmount(), amount));
+                        costs.set(existing, combined);
+                    } else costs.add(new ItemStack(second, amount));
+                }
+                ItemCustodyService custody = plugin.services().require(ItemCustodyService.class);
+                final List<ItemOperation> reservations;
+                try {
+                    reservations = costs.isEmpty() ? List.of()
+                            : custody.prepareRemovalBatch(player, costs, "trader-offer:" + offerId);
+                } catch (RuntimeException | LinkageError failure) {
+                    return CompletableFuture.failedFuture(failure);
+                }
+                String resultPayload = null;
+                Material resultMaterial = null;
+                if (resultItem != null) {
+                    resultMaterial = requireItemMaterial(resultItem);
+                    resultPayload = java.util.Base64.getEncoder().encodeToString(
+                            new ItemStack(resultMaterial).serializeAsBytes());
+                }
+                final String payload = resultPayload;
+                final int resultAmount = resultItem == null ? 0 : boundedItemAmount(offer.resultItemAmount());
+                final String costCurrency = offer.costMoney().signum() > 0 ? offer.costCurrency() : "";
+                final String rewardCurrency = offer.resultMoney().signum() > 0 ? offer.resultCurrency() : "";
+                final long now = System.currentTimeMillis();
+                CompletableFuture<TradeResult> transaction = plugin.database().transaction(connection -> {
+                    try (PreparedStatement prior = connection.prepareStatement(
+                            "SELECT player,offer_id,cost,cost_currency,reward,reward_currency "
+                                    + "FROM sourcecore_economy_trader_receipts WHERE operation_id=?")) {
+                        prior.setString(1, operationId);
+                        try (ResultSet row = prior.executeQuery()) {
+                            if (row.next()) {
+                                if (!owner.toString().equals(row.getString(1)) || offerId != row.getInt(2))
+                                    throw new SQLException("Trader operation ID conflicts with another trade.");
+                                return new TradeResult(EconomyOperationResult.ALREADY_APPLIED, offerId,
+                                        decimal(row.getString(3)), row.getString(4),
+                                        decimal(row.getString(5)), row.getString(6));
+                            }
+                        }
+                    }
+                    Offer current = loadOffer(connection, offerId);
+                    if (current == null || !current.enabled()) throw new IllegalArgumentException("Trader offer is unavailable.");
+                    Trader trader = loadTrader(connection, current.traderId());
+                    if (trader == null || !trader.enabled()) throw new IllegalArgumentException("Trader is disabled.");
+                    if (current.command() != null && !current.command().isBlank())
+                        throw new IllegalStateException("Command-bearing trader offer is not approved for execution.");
+                    int uses = 0;
+                    long lastUse = 0L;
+                    try (PreparedStatement query = connection.prepareStatement(
+                            "SELECT uses,last_use FROM sourcecore_economy_trader_uses WHERE offer_id=? AND player=?")) {
+                        query.setInt(1, offerId);
+                        query.setString(2, owner.toString());
+                        try (ResultSet row = query.executeQuery()) {
+                            if (row.next()) { uses = Math.max(0, row.getInt(1)); lastUse = row.getLong(2); }
+                        }
+                    }
+                    if (current.maxUses() > 0 && uses >= current.maxUses())
+                        throw new IllegalStateException("Offer use limit reached.");
+                    if (current.cooldownSeconds() > 0 && lastUse > now - current.cooldownSeconds() * 1000L)
+                        throw new IllegalStateException("Offer is on cooldown.");
+                    if (current.globalStock() == 0)
+                        throw new IllegalStateException("Offer has no global stock.");
+                    BigDecimal normalizedCost = normalizeTraderMoney(current.costMoney(), current.costCurrency());
+                    BigDecimal normalizedReward = normalizeTraderMoney(current.resultMoney(), current.resultCurrency());
+                    if (normalizedCost.signum() > 0) {
+                        EconomyOperationResult paid = ledger.transferInTransaction(connection,
+                                EconomyAccounts.player(owner), EconomyAccounts.treasury(),
+                                current.costCurrency(), normalizedCost, operationId + ":money-cost",
+                                "trader offer " + offerId + " cost");
+                        if (paid == EconomyOperationResult.INSUFFICIENT_FUNDS)
+                            return new TradeResult(paid, offerId, normalizedCost, current.costCurrency(),
+                                    normalizedReward, current.resultCurrency());
+                    }
+                    if (normalizedReward.signum() > 0) {
+                        EconomyOperationResult rewarded = ledger.transferInTransaction(connection,
+                                EconomyAccounts.treasury(), EconomyAccounts.player(owner),
+                                current.resultCurrency(), normalizedReward, operationId + ":money-reward",
+                                "trader offer " + offerId + " reward");
+                        if (rewarded == EconomyOperationResult.INSUFFICIENT_FUNDS)
+                            throw new IllegalStateException("Trader treasury has insufficient funds for this reward.");
+                    }
+                    if (payload != null) {
+                        ItemStack item = ItemStack.deserializeBytes(java.util.Base64.getDecoder().decode(payload));
+                        MailboxService.addWithin(connection, owner, payload, resultAmount,
+                                "trader-offer:" + offerId, operationId + ":item-reward");
+                    }
+                    for (ItemOperation reservation : reservations) custody.commitWithin(connection, reservation);
+                    try (PreparedStatement update = connection.prepareStatement(
+                            "INSERT INTO sourcecore_economy_trader_uses(offer_id,player,uses,last_use) VALUES(?,?,1,?) "
+                                    + "ON CONFLICT(offer_id,player) DO UPDATE SET uses=uses+1,last_use=excluded.last_use")) {
+                        update.setInt(1, offerId);
+                        update.setString(2, owner.toString());
+                        update.setLong(3, now);
+                        update.executeUpdate();
+                    }
+                    if (current.globalStock() > 0) {
+                        try (PreparedStatement update = connection.prepareStatement(
+                                "UPDATE sourcecore_economy_trader_offers SET global_stock=global_stock-1 "
+                                        + "WHERE id=? AND global_stock>0")) {
+                            update.setInt(1, offerId);
+                            if (update.executeUpdate() != 1) throw new IllegalStateException("Trader offer stock was exhausted.");
+                        }
+                    }
+                    try (PreparedStatement insert = connection.prepareStatement(
+                            "INSERT INTO sourcecore_economy_trader_receipts(operation_id,player,offer_id,cost,cost_currency,"
+                                    + "reward,reward_currency,created_at,state) VALUES(?,?,?,?,?,?,?,?, 'COMPLETED')")) {
+                        insert.setString(1, operationId);
+                        insert.setString(2, owner.toString());
+                        insert.setInt(3, offerId);
+                        insert.setString(4, normalizedCost.toPlainString());
+                        insert.setString(5, costCurrency);
+                        insert.setString(6, normalizedReward.toPlainString());
+                        insert.setString(7, rewardCurrency);
+                        insert.setLong(8, now);
+                        insert.executeUpdate();
+                    }
+                    return new TradeResult(EconomyOperationResult.APPLIED, offerId,
+                            normalizedCost, costCurrency, normalizedReward, rewardCurrency);
+                });
+                transaction.whenComplete((result, failure) -> {
+                    if (failure != null || result == null || result.result() == EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                        if (!reservations.isEmpty()) custody.refundBatch(reservations);
+                    } else if (!reservations.isEmpty()) {
+                        custody.completeBatch(player, reservations);
+                    }
+                });
+                return transaction;
+            });
+        });
+    }
+
+    private static String cleanItemKey(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String value = raw.trim();
+        if (value.equalsIgnoreCase("AIR") || value.equalsIgnoreCase("NONE")) return null;
+        return value;
+    }
+
+    private static org.bukkit.Material requireItemMaterial(String raw) {
+        Material material = Material.matchMaterial(raw);
+        if (material == null || !material.isItem() || material.isAir())
+            throw new IllegalArgumentException("Trader offer contains an invalid item material: " + raw);
+        return material;
+    }
+
+    private static int boundedItemAmount(int amount) {
+        if (amount <= 0 || amount > 127) throw new IllegalArgumentException("Trader item quantity must be between 1 and 127.");
+        return amount;
+    }
+
+    private BigDecimal normalizeTraderMoney(BigDecimal amount, String currencyId) {
+        if (amount == null || amount.signum() < 0 || amount.compareTo(new BigDecimal("1000000000000")) > 0)
+            throw new IllegalArgumentException("Trader money amount is invalid.");
+        if (amount.signum() == 0) return BigDecimal.ZERO;
+        CurrencyInfo currency = plugin.api().economy().currency(currencyId)
+                .orElseThrow(() -> new IllegalArgumentException("Trader currency is not registered."));
+        return EconomyCurrencyRegistry.normalizeAmount(currency, amount);
     }
 
     public CompletableFuture<TradeResult> trade(UUID player, int offerId, String operationId,
