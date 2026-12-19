@@ -85,6 +85,9 @@ permissions:
   sourcecore.chat.staff:
     description: Leer y enviar mensajes al chat privado del equipo
     default: op
+  sourcecore.chat.announcements.manage:
+    description: Recargar la configuración de anuncios del servidor
+    default: op
   sourcecore.use:
     description: Acceso a /sourcecore help e info
     default: true
