@@ -1732,6 +1732,11 @@ gui:
     add-permission-lore: "<gray>Escribe un nodo de permiso"
     group-label: "<aqua>Grupo: <group>"
     group-name: "nombre del grupo"
+    assign-player: "<green>Asignar grupo a jugador"
+    assign-player-lore: "<gray>Añadir este grupo a un jugador conectado"
+    remove-player: "<red>Quitar grupo a jugador"
+    remove-player-lore: "<gray>Retirar este grupo de un jugador conectado"
+    player-name: "nombre exacto del jugador conectado"
     permission-node: "nodo de permiso"
 guide:
   open-hint: "<yellow>Clic para abrir"
