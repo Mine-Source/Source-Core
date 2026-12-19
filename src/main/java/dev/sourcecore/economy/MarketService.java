@@ -196,10 +196,11 @@ public final class MarketService {
         return Base64.getEncoder().encodeToString(item.serializeAsBytes());
     }
 
-    public CompletableFuture<PurchaseResult> buyPrepared(UUID player, int productId, int quantity,
+    public CompletableFuture<PurchaseResult> buyPrepared(UUID player, Product expectedProduct, int quantity,
                                                            String serializedItem, String operationId,
                                                            boolean permissionAllowed) {
-        if (player == null || productId <= 0 || quantity < 1 || quantity > 64
+        int productId = expectedProduct == null ? 0 : expectedProduct.id();
+        if (player == null || expectedProduct == null || productId <= 0 || quantity < 1 || quantity > 64
                 || serializedItem == null || serializedItem.isBlank() || serializedItem.length() > 1_400_000
                 || operationId == null || operationId.isBlank() || operationId.length() > 80) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid market purchase request."));
@@ -223,17 +224,18 @@ public final class MarketService {
             }
             Product expected = loadProduct(connection, productId);
             if (expected == null || !expected.active()) throw new IllegalArgumentException("Product is not available.");
-            if (!expected.material().equalsIgnoreCase(expected.material())
-                    || !java.util.Objects.equals(expected.itemData(), expected.itemData())) {
+            if (!expected.marketId().equals(expectedProduct.marketId())
+                    || !expected.material().equalsIgnoreCase(expectedProduct.material())
+                    || !java.util.Objects.equals(expected.itemData(), expectedProduct.itemData())
+                    || !expected.buyPrice().equals(expectedProduct.buyPrice())
+                    || !expected.discountPercent().equals(expectedProduct.discountPercent())
+                    || !java.util.Objects.equals(expected.permission(), expectedProduct.permission())
+                    || !java.util.Objects.equals(expected.marketPermission(), expectedProduct.marketPermission())) {
                 throw new IllegalStateException("Product definition changed; reopen the market.");
             }
             Market market = loadMarket(connection, expected.marketId());
             if (market == null || !market.enabled()) throw new IllegalArgumentException("Market is closed or disabled.");
             if (!isOpen(market, now)) throw new IllegalStateException("Market is currently closed.");
-            if (expected.stock() == 0) throw new IllegalStateException("Product is out of stock.");
-            if (expected.stock() > 0 && expected.stock() < quantity) {
-                throw new IllegalStateException("Insufficient product stock.");
-            }
             if (expected.buyPrice().signum() <= 0) throw new IllegalStateException("Product is not for sale.");
             CurrencyInfo currency = plugin.api().economy().currency(market.currency())
                     .orElseThrow(() -> new IllegalArgumentException("Market currency is not registered."));
@@ -267,7 +269,9 @@ public final class MarketService {
                     long elapsedHours = Math.max(0L, (now - expected.lastRestock()) / 3_600_000L);
                     long replenished = Math.min(Integer.MAX_VALUE,
                             elapsedHours * (long) expected.restockPerHour());
-                    stockAfter = (int) Math.min(expected.maxStock(), expected.stock() + replenished);
+                    if (expected.stock() < expected.maxStock()) {
+                        stockAfter = (int) Math.min(expected.maxStock(), expected.stock() + replenished);
+                    }
                     if (elapsedHours > 0) restockedAt = expected.lastRestock() + elapsedHours * 3_600_000L;
                 }
                 if (stockAfter < quantity) throw new IllegalStateException("Insufficient product stock.");
