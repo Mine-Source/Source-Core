@@ -3,6 +3,7 @@ package dev.sourcecore.module.chat;
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.chat.ChatLegacyImporter;
 import dev.sourcecore.chat.ChatAttachmentService;
+import dev.sourcecore.chat.DiscordWebhookBridge;
 import dev.sourcecore.api.event.CosmeticJoinTitleEvent;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
