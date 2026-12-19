@@ -11,6 +11,7 @@ modules:
   player-freeze: true
   punishments: true
   permissions: true
+  coreprotect: true
   cosmetics: true
   games: true
   chat: true
