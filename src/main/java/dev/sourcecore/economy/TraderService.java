@@ -443,7 +443,7 @@ public final class TraderService {
         String clean = cleanCommandKey(raw);
         if (clean == null) return null;
         if (clean.length() > 256 || clean.chars().anyMatch(Character::isISOControl)
-                || clean.indexOf(';') >= 0 || clean.indexOf('\\n') >= 0 || clean.indexOf('\\r') >= 0) {
+                || clean.indexOf(';') >= 0 || clean.indexOf('\n') >= 0 || clean.indexOf('\r') >= 0) {
             throw new IllegalArgumentException("Trader command contains unsafe characters.");
         }
         String command = clean.startsWith("/") ? clean.substring(1) : clean;
