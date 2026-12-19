@@ -2,6 +2,7 @@ package dev.sourcecore;
 
 import dev.sourcecore.api.SourceCoreApi;
 import dev.sourcecore.api.SourceCoreApiImpl;
+import dev.sourcecore.admin.AdminLegacyImporter;
 import dev.sourcecore.audit.AuditService;
 import dev.sourcecore.module.cosmetics.CosmeticsModule;
 import dev.sourcecore.command.CommandRegistry;
@@ -166,6 +167,7 @@ public final class SourceCorePlugin extends JavaPlugin {
             database.open();
             EconomyLegacyImporter.importIfPresent(this);
             WarpLegacyImporter.importIfPresent(this);
+            AdminLegacyImporter.importIfPresent(this);
             audit = new AuditService(this);
             audit.start();
         } catch (Exception ex) {
