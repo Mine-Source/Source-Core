@@ -1141,3 +1141,13 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Idempotent transfer replay compares the original gross amount (recorded net plus tax) for income-withheld transfers, preserving committed outcomes across bracket changes.
 - Direct player-to-player transfers continue to use TRANSFER tax; market purchases use SALES tax; wealth tax remains periodic and configurable.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Player-owned shop purchases
+
+- Added migration 65 for durable player-shop purchase receipts, including buyer tax and seller income-tax withholding.
+- Added PShopService/PShopModule to browse open imported shops and purchase existing stocked listings.
+- Purchases atomically debit the buyer, credit the seller net of INCOME tax, credit Treasury with SALES plus seller INCOME tax, decrement stock/increment sold, create the purchase receipt and enqueue version-aware items in the shared mailbox.
+- Player-shop purchase uses a single direct buyer-to-seller ledger transfer with combined tax, avoiding a Treasury liquidity dependency. Buyer and seller taxes are stored separately.
+- Legacy Java-serialized custom item payloads are not deserialized; unsupported rows fail closed without charge. Material-based and version-aware byte payloads are supported.
+- Shop/listing creation, inventory-backed listing management, manager controls and player-shop editing GUI remain pending.
+- No builds/tests/simulations run.
