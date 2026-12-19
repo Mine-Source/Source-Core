@@ -193,7 +193,8 @@ public final class AuctionModule implements Module {
                     for (var operation : operations) {
                         sender.sendMessage(Component.text(operation.operationId() + " | subasta #" + operation.auctionId()
                                 + " | actor " + operation.actor() + " | " + operation.amount() + " "
-                                + operation.currency() + " | " + operation.state()
+                                + operation.currency() + " | escrow " + operation.escrowId()
+                                + " | previous " + operation.previousEscrowId() + " | " + operation.state()
                                 + (operation.lastError() == null ? "" : " | " + operation.lastError())));
                     }
                 }));
