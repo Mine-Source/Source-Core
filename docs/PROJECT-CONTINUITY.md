@@ -1238,3 +1238,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - TraderService now exposes bindNpc/unbindNpc/traderForNpc over sourcecore_economy_trader_bindings.
 - Staff commands bind/unbind stable external NPC keys. External NPC plugins can resolve the key to a trader ID without SourceCore depending on Citizens or another NPC provider.
 - Live NPC provider adapters remain deferred; command-based trader access is available.
+
+## Resume checkpoint — 2026-12-19 — expanded minion roles
+
+- MinionService.Type now includes MINER/COBBLESTONE, FARMER/WHEAT, LUMBERJACK/OAK_LOG and FISHER/COD.
+- Added lumberjack/fisher costs in minions.yml, GUI options, English/Spanish strings and /minion place tab completion.
+- All types reuse the same virtual DB production, offline catch-up, storage and mailbox pipeline.
+- No builds/tests/simulations/merge performed.
