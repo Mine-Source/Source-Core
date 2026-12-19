@@ -127,6 +127,12 @@ permissions:
   sourcecore.economy.pshop.use:
     description: Acceder a tiendas de jugadores y comprar productos
     default: true
+  sourcecore.economy.trader.use:
+    description: Acceder a comerciantes y realizar ofertas monetarias
+    default: true
+  sourcecore.economy.trader.admin:
+    description: Crear comerciantes y administrar sus ofertas
+    default: op
   sourcecore.economy.vault.use:
     description: Abrir y administrar la bóveda personal
     default: true
