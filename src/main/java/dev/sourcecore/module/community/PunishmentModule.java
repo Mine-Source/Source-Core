@@ -604,6 +604,9 @@ public final class PunishmentModule implements Module, Listener {
         protected List<String> complete(CommandSender sender, String[] args) {
             if (args.length == 1) return filter(args[0],
                     List.of("ban", "tempban", "mute", "tempmute", "warn", "kick", "unban", "unmute", "history", "gui", "pardon"));
+            if (args.length == 2 && List.of("gui", "history", "unban", "unmute").contains(args[0].toLowerCase(Locale.ROOT))) {
+                return filter(args[1], Bukkit.getOnlinePlayers().stream().map(Player::getName).toList());
+            }
             return List.of();
         }
     }
