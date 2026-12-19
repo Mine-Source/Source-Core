@@ -1,22 +1,25 @@
 package dev.sourcecore.games.reward;
 
 import dev.sourcecore.games.SourceGamesRuntime;
+import dev.sourcecore.api.EconomyAccounts;
+import dev.sourcecore.api.SourceCoreApi.EconomyOperationResult;
+import dev.sourcecore.api.SourceCoreApi.CurrencyInfo;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.plugin.RegisteredServiceProvider;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
-import java.lang.reflect.Method;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.concurrent.CompletableFuture;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -32,14 +35,12 @@ public final class RewardService {
 
     private static final long MAX_PENDING_REWARDS_BYTES = 32L * 1024L * 1024L;
 
-    public record Reward(double money, int points) {}
+    public record Reward(double money, int points, CompletableFuture<Boolean> moneyPayment) {}
 
     private final SourceGamesRuntime plugin;
     private final File pendingFile;
     private final YamlConfiguration pending;
     private boolean pendingHealthy = true;
-    private Object economy;
-    private Method depositMethod;
     private boolean economyWarningLogged;
 
     public RewardService(SourceGamesRuntime plugin) {
@@ -59,35 +60,21 @@ public final class RewardService {
                 }
             }
         }
-        hookVault();
-    }
-
-    private void hookVault() {
-        if (!Bukkit.getPluginManager().isPluginEnabled("Vault")) return;
-        try {
-            Class<?> type = Class.forName("net.milkbowl.vault.economy.Economy");
-            RegisteredServiceProvider<?> rsp = Bukkit.getServicesManager().getRegistration(type);
-            if (rsp == null) return;
-            economy = rsp.getProvider();
-            depositMethod = type.getMethod("depositPlayer", OfflinePlayer.class, double.class);
-        } catch (ReflectiveOperationException ex) {
-            plugin.getLogger().warning("Vault detectado, pero no se pudo usar la economía: " + ex.getMessage());
-        }
     }
 
     /**
      * Entrega la recompensa de un juego. position: 1-3 para puesto, 0 para participación.
      * Un puesto sin configurar usa la participación.
      */
-    public Reward grant(String gameId, UUID id, String name, int position) {
+    public Reward grant(String matchId, String gameId, UUID id, String name, int position) {
         YamlConfiguration game = plugin.games().config(gameId);
         ConfigurationSection rewards = game == null ? null : game.getConfigurationSection("rewards");
-        if (rewards == null) return new Reward(0, 0);
+        if (rewards == null) return new Reward(0, 0, CompletableFuture.completedFuture(false));
 
         double mult = plugin.getConfig().getDouble("rewards.multiplier", 1.0);
         ConfigurationSection block = position > 0 ? rewards.getConfigurationSection("positions." + position) : null;
         if (block == null) block = rewards.getConfigurationSection("participation");
-        if (block == null) return new Reward(0, 0);
+        if (block == null) return new Reward(0, 0, CompletableFuture.completedFuture(false));
 
         double configuredMoney = block.getDouble("money", 0);
         double money = Double.isFinite(mult) && mult >= 0 && Double.isFinite(configuredMoney)
@@ -96,7 +83,7 @@ public final class RewardService {
         long scaledPoints = Math.round(block.getInt("points", 0)
                 * (Double.isFinite(mult) && mult >= 0 ? mult : 0));
         int points = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, scaledPoints));
-        if (money > 0 && !pay(id, money)) money = 0;
+        CompletableFuture<Boolean> payment = money > 0 ? pay(matchId, gameId, id, money) : CompletableFuture.completedFuture(false);
         deliver(id, name, block.getMapList("items"), block.getMapList("commands"));
 
         ConfigurationSection bonus = rewards.getConfigurationSection("random-bonus");
@@ -106,7 +93,7 @@ public final class RewardService {
                 deliver(id, name, List.of(), bonus.getMapList("commands"));
             }
         }
-        return new Reward(money, points);
+        return new Reward(money, points, payment);
     }
 
     public boolean isHealthy() { return pendingHealthy; }
@@ -174,27 +161,51 @@ public final class RewardService {
         return new ItemStack(material, amount);
     }
 
-    private boolean pay(UUID id, double amount) {
-        if (!Double.isFinite(amount) || amount <= 0) return false;
-        if (economy == null || depositMethod == null) {
+    /** Deposits game rewards through SourceCore's canonical economy ledger. */
+    private CompletableFuture<Boolean> pay(String matchId, String gameId, UUID id, double amount) {
+        if (!Double.isFinite(amount) || amount <= 0) return CompletableFuture.completedFuture(false);
+        if (!plugin.core().api().modules().isActive("economy")) {
             if (!economyWarningLogged) {
-                plugin.getLogger().warning("Hay recompensas de dinero configuradas, pero Vault/Economy no está disponible. "
-                        + "El dinero no se contabilizará; usa comandos de recompensa si no quieres Vault.");
+                plugin.getLogger().warning("SourceGames has monetary rewards configured, but SourceCore Economy is disabled. "
+                        + "Monetary rewards are skipped; item, points and command rewards remain available.");
                 economyWarningLogged = true;
             }
-            return false;
+            return CompletableFuture.completedFuture(false);
         }
+
+        var economy = plugin.core().api().economy();
+        String currencyId = economy.defaultCurrency();
+        CurrencyInfo currency = economy.currency(currencyId).orElse(null);
+        if (currency == null) {
+            plugin.getLogger().warning("No default SourceCore currency is available for a SourceGames reward.");
+            return CompletableFuture.completedFuture(false);
+        }
+        BigDecimal value;
         try {
-            Object response = depositMethod.invoke(economy, Bukkit.getOfflinePlayer(id), amount);
-            if (response == null) return false;
-            Method success = response.getClass().getMethod("transactionSuccess");
-            boolean ok = Boolean.TRUE.equals(success.invoke(response));
-            if (!ok) plugin.getLogger().warning("Vault rechazó un depósito de recompensa para " + id + ".");
-            return ok;
-        } catch (ReflectiveOperationException ex) {
-            plugin.getLogger().warning("No se pudo depositar dinero: " + ex.getMessage());
-            return false;
+            value = BigDecimal.valueOf(amount).setScale(currency.decimals(), RoundingMode.DOWN);
+        } catch (ArithmeticException invalid) {
+            plugin.getLogger().warning("A SourceGames reward could not be normalized to the default currency precision.");
+            return CompletableFuture.completedFuture(false);
         }
+        if (value.signum() <= 0) return CompletableFuture.completedFuture(false);
+
+        String operationId = "games:" + matchId + ":" + id + ":money";
+        return economy.deposit(EconomyAccounts.player(id), currency.id(), value, operationId,
+                        "SourceGames match reward: " + gameId)
+                .handle((result, failure) -> {
+                    if (failure != null) {
+                        plugin.getLogger().log(java.util.logging.Level.WARNING,
+                                "SourceCore could not deposit the SourceGames match reward for " + id + ".", failure);
+                        return false;
+                    }
+                    boolean accepted = result == EconomyOperationResult.APPLIED
+                            || result == EconomyOperationResult.ALREADY_APPLIED;
+                    if (!accepted) {
+                        plugin.getLogger().warning("SourceCore did not apply the SourceGames reward for " + id
+                                + " (result=" + result + ").");
+                    }
+                    return accepted;
+                });
     }
 
     private synchronized void storePending(UUID id, List<Map<?, ?>> items, List<Map<?, ?>> commands) {
