@@ -602,7 +602,12 @@ public final class Migrations {
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_rewards_trigger "
                             + "ON sourcecore_economy_rewards(active,trigger_type,trigger_key,id)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_reward_cooldowns_player "
-                            + "ON sourcecore_economy_reward_cooldowns(player,last)"))
+                            + "ON sourcecore_economy_reward_cooldowns(player,last)")),
+            new Migration(62, List.of(
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_projects_resolution "
+                            + "ON sourcecore_economy_treasury_projects(status,voting_ends,id)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_votes_project "
+                            + "ON sourcecore_economy_treasury_votes(project_id,vote,voter)"))
     );
 
     private Migrations() {
