@@ -248,7 +248,8 @@ public final class TreasuryModule implements Module {
                                 sender.sendMessage(Component.text("Pago de tesorería procesado (" + result + "). ID: " + operationId, NamedTextColor.GREEN));
                                 if (plugin.audit() != null) plugin.audit().record(sender instanceof Player p ? p.getUniqueId() : null,
                                         sender.getName(), "treasury.payout", args[1], "SUCCESS",
-                                        amount.toPlainString() + " " + args[2] + " | " + note + " | budget=" + budgetId);
+                                        amount.toPlainString() + " " + args[2] + " | " + note + " | budget=" + payoutBudgetId
+                                                + " | operation=" + operationId);
                             }
                         }));
                 return;
