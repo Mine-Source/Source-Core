@@ -5,6 +5,7 @@ import dev.sourcecore.cosmetics.CosmeticService;
 import dev.sourcecore.economy.EconomyLedger;
 import dev.sourcecore.economy.EconomyCurrencyRegistry;
 import dev.sourcecore.economy.MailboxService;
+import dev.sourcecore.economy.TreasuryService;
 import dev.sourcecore.module.afk.AfkModule;
 import dev.sourcecore.module.community.PunishmentModule;
 import dev.sourcecore.module.playerutils.PlayerUtilitiesModule;
@@ -19,6 +20,7 @@ import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -121,6 +123,12 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
 
     private final EconomyLedger economy;
     private final EconomyCurrencyRegistry currencies;
+    private final TaxService taxes = (kind, currencyId, grossAmount, subject) -> {
+        TreasuryService treasury = plugin.services().find(TreasuryService.class).orElse(null);
+        return treasury == null
+                ? CompletableFuture.failedFuture(new IllegalStateException("Treasury tax service is disabled."))
+                : treasury.computeTax(kind, currencyId, grossAmount, subject);
+    };
     private final ModuleService modules = new ModuleService() {
         @Override
         public Collection<String> ids() {
@@ -399,6 +407,11 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
     @Override
     public EconomyService economy() {
         return economy;
+    }
+
+    @Override
+    public TaxService taxes() {
+        return taxes;
     }
 
     @Override
