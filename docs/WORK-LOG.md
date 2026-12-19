@@ -1160,3 +1160,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Idempotency receipts prevent repeated cost/reward settlement after reconnect or lost responses.
 - Offers containing item costs/results or console commands are explicitly blocked; no item inventory or arbitrary command execution is attempted without a durable inventory journal/allowlist.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — External NPC trader bindings
+
+- Added TraderService bind/unbind/lookup methods over the existing trader_bindings table.
+- Added staff commands `/trader bind <npcKey> <traderId>` and `/trader unbind <npcKey>`.
+- External NPC plugins can resolve a stable NPC key to a trader ID and invoke the trader command/service without a hard dependency on a specific NPC plugin.
+- No NPC provider adapter or live NPC interaction was added.
