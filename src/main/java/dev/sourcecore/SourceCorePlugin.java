@@ -37,6 +37,7 @@ import dev.sourcecore.module.chat.AnnouncementsModule;
 import dev.sourcecore.module.chat.ChatFilterModule;
 import dev.sourcecore.module.chat.ChatBotsModule;
 import dev.sourcecore.module.economy.EconomyModule;
+import dev.sourcecore.module.economy.CompanyModule;
 import dev.sourcecore.module.economy.BankModule;
 import dev.sourcecore.module.economy.AuctionModule;
 import dev.sourcecore.module.economy.EconomyAnalyticsModule;
@@ -234,6 +235,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules.register(new ChatFilterModule(this));
         modules.register(new ChatBotsModule(this));
         modules.register(new EconomyModule(this));
+        modules.register(new CompanyModule(this));
         modules.register(new CoreProtectModule(this));
         modules.register(new MinionModule(this));
         modules.register(new BankModule(this));
