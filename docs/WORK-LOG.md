@@ -1278,3 +1278,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Storage, armor and offhand slots are mapped explicitly; restored legacy snapshots remain consumed and are not imported as empty snapshots.
 - Legacy Paper NBT blobs are decoded only where the running server API supports the legacy decoder. The source database remains read-only and unchanged.
 - No build/tests/simulations run.
+
+
+## 2026-12-19 — SourceWarp spawn/back/top feature slice
+
+- Added the existing `spawn-back` module to SourceCore for per-world `/spawn`, `/setspawn`, persistent `/back`, and `/top` to a safe surface.
+- Reused the established `sourcecore_warp_spawns` and `sourcecore_warp_back` tables from migrations 30 and 29 respectively; no duplicate schema or new migration was retained. This preserves compatibility with the existing SourceWarp importer and database contract.
+- Back locations are recorded on successful teleport and death, persisted asynchronously, and Bukkit world/player access is resolved on the server thread. Top checks the current chunk only and does not force-load terrain.
+- No tests, builds, simulations or runtime checks were run, per instruction.
