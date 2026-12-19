@@ -339,11 +339,11 @@ public final class MarketService {
             try (ResultSet row = query.executeQuery()) {
                 if (row.next() && row.getLong(1) > now - windowMillis) {
                     start = row.getLong(1);
-                    count = row.getInt(2);
+                    count = Math.max(0, row.getInt(2));
                 }
             }
         }
-        if (count + quantity > product.limitPerPlayer()) {
+        if (count > product.limitPerPlayer() - quantity) {
             throw new IllegalStateException("Player purchase limit reached for this product.");
         }
         try (PreparedStatement update = connection.prepareStatement(
