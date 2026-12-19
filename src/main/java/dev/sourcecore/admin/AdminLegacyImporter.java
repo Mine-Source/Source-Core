@@ -263,7 +263,9 @@ public final class AdminLegacyImporter {
                         if ("REJECTED".equalsIgnoreCase(rows.getString(8))
                                 || "DUPLICATE".equalsIgnoreCase(rows.getString(8))) {
                             String prefix = "Legacy status: " + rows.getString(8) + ". ";
-                            resolution = boundedText(prefix + (resolution == null ? "" : resolution), 512, prefix.trim());
+                            String combined = prefix + (resolution == null ? "" : resolution);
+                            resolution = boundedText(combined.length() > 512 ? combined.substring(0, 512) : combined,
+                                    512, prefix.trim());
                         }
                         reports.add(new Report(rows.getLong(1), reporter,
                                 bounded(rows.getString(3), 64, reporter.toString()), target,
