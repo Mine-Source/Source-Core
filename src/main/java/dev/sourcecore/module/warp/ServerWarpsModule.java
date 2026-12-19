@@ -3,6 +3,10 @@ package dev.sourcecore.module.warp;
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
+import dev.sourcecore.gui.ItemBuilder;
+import dev.sourcecore.gui.Menu;
+import dev.sourcecore.gui.MenuItem;
+import dev.sourcecore.gui.PagedMenu;
 import dev.sourcecore.warp.HomeService;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -11,6 +15,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -404,6 +409,26 @@ public final class ServerWarpsModule implements Module {
 
         @Override
         protected void run(CommandSender sender, String label, String[] args) {
+            if (args.length == 1 && args[0].equalsIgnoreCase("gui")) {
+                if (sender instanceof Player player) new ServerWarpMenu(player, cachedNames.stream()
+                        .filter(warp -> visibleTo(player, warp)).toList()).open();
+                else sender.sendMessage(Component.text("El catálogo visual solo está disponible dentro del juego.", NamedTextColor.RED));
+                return;
+            }
+            if (args.length == 1 && args[0].equalsIgnoreCase("favorites")) {
+                if (sender instanceof Player player) listFavorites(player);
+                else sender.sendMessage(Component.text("Los favoritos son personales y requieren un jugador.", NamedTextColor.RED));
+                return;
+            }
+            if (args.length == 2 && args[0].equalsIgnoreCase("favorite")) {
+                if (sender instanceof Player player) toggleFavorite(player, args[1]);
+                else sender.sendMessage(Component.text("Los favoritos son personales y requieren un jugador.", NamedTextColor.RED));
+                return;
+            }
+            if (args.length != 0) {
+                sender.sendMessage(Component.text("Uso: /warps [gui|favorites|favorite <nombre>]", NamedTextColor.YELLOW));
+                return;
+            }
             List<String> names = cachedNames.stream().filter(warp -> visibleTo(sender, warp))
                     .map(WarpName::name).toList();
             if (names.isEmpty()) sender.sendMessage(Component.text("Todavía no hay warps disponibles.", NamedTextColor.GRAY));
@@ -412,6 +437,112 @@ public final class ServerWarpsModule implements Module {
                 sender.sendMessage(Component.text(String.join(", ", names), NamedTextColor.YELLOW));
             }
         }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String label, String[] args) {
+            if (args.length == 1) return filter(args[0], List.of("gui", "favorites", "favorite"));
+            if (args.length == 2 && args[0].equalsIgnoreCase("favorite"))
+                return filter(args[1], cachedNames.stream().filter(warp -> visibleTo(sender, warp)).map(WarpName::name).toList());
+            return List.of();
+        }
+    }
+
+    private void toggleFavorite(Player player, String rawName) {
+        String key = normalize(rawName);
+        plugin.database().transaction(connection -> {
+            try (PreparedStatement exists = connection.prepareStatement(
+                    "SELECT 1 FROM sourcecore_warp_server_warps WHERE name_key=?")) {
+                exists.setString(1, key);
+                try (ResultSet row = exists.executeQuery()) { if (!row.next()) return null; }
+            }
+            try (PreparedStatement delete = connection.prepareStatement(
+                    "DELETE FROM sourcecore_warp_server_favorites WHERE player_uuid=? AND warp_name=?")) {
+                delete.setString(1, player.getUniqueId().toString()); delete.setString(2, key);
+                if (delete.executeUpdate() > 0) return false;
+            }
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_warp_server_favorites(player_uuid,warp_name) VALUES(?,?)")) {
+                insert.setString(1, player.getUniqueId().toString()); insert.setString(2, key);
+                insert.executeUpdate();
+            }
+            return true;
+        }).whenComplete((added, failure) -> plugin.runSync(() -> {
+            if (failure != null) player.sendMessage(Component.text("No se pudo actualizar el favorito.", NamedTextColor.RED));
+            else if (added == null) player.sendMessage(Component.text("Ese warp no existe.", NamedTextColor.RED));
+            else {
+                player.sendMessage(Component.text(Boolean.TRUE.equals(added)
+                        ? "Warp añadido a favoritos." : "Warp eliminado de favoritos.", NamedTextColor.GREEN));
+                if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                        "warp.favorite", key, "SUCCESS", Boolean.TRUE.equals(added) ? "added" : "removed");
+            }
+        }));
+    }
+
+    private void listFavorites(Player player) {
+        plugin.database().supply(connection -> {
+            List<String> favorites = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT w.name,w.permission,w.visibility FROM sourcecore_warp_server_favorites f "
+                            + "JOIN sourcecore_warp_server_warps w ON w.name_key=f.warp_name "
+                            + "WHERE f.player_uuid=? ORDER BY w.name_key LIMIT 100")) {
+                query.setString(1, player.getUniqueId().toString());
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) {
+                        WarpName warp = new WarpName(rows.getString(1), normalize(rows.getString(1)),
+                                rows.getString(2), rows.getString(3));
+                        if (visibleTo(player, warp)) favorites.add(warp.name());
+                    }
+                }
+            }
+            return List.copyOf(favorites);
+        }).whenComplete((favorites, failure) -> plugin.runSync(() -> {
+            if (failure != null) player.sendMessage(Component.text("No se pudieron cargar tus favoritos.", NamedTextColor.RED));
+            else if (favorites.isEmpty()) player.sendMessage(Component.text("No tienes warps favoritos disponibles.", NamedTextColor.GRAY));
+            else {
+                player.sendMessage(Component.text("Tus warps favoritos:", NamedTextColor.GOLD));
+                favorites.forEach(name -> player.sendMessage(Component.text(name, NamedTextColor.YELLOW)));
+            }
+        }));
+    }
+
+    private final class ServerWarpMenu extends PagedMenu<WarpName> {
+        private final List<WarpName> entries;
+        private ServerWarpMenu(Player viewer, List<WarpName> entries) {
+            super(plugin, viewer);
+            this.entries = List.copyOf(entries);
+        }
+
+        @Override protected Component title() {
+            return Component.text("SourceCore - Warps", NamedTextColor.DARK_AQUA);
+        }
+
+        @Override protected List<WarpName> entries() { return entries; }
+        @Override protected boolean searchable() { return true; }
+        @Override protected String searchText(WarpName warp) {
+            return warp.name() + " " + warp.key() + " " + warp.visibility();
+        }
+
+        @Override protected ItemStack icon(WarpName warp) {
+            return ItemBuilder.of(org.bukkit.Material.ENDER_PEARL)
+                    .name(Component.text(warp.name(), NamedTextColor.GREEN))
+                    .lore(List.of(Component.text("Visibilidad: " + warp.visibility(), NamedTextColor.GRAY),
+                            Component.text(warp.permission() == null || warp.permission().isBlank()
+                                    ? "Sin permiso adicional" : "Permiso: " + warp.permission(), NamedTextColor.GRAY),
+                            Component.text("Clic izquierdo: visitar", NamedTextColor.YELLOW),
+                            Component.text("Clic derecho: favorito", NamedTextColor.YELLOW)))
+                    .build();
+        }
+
+        @Override protected void onSelect(WarpName warp, MenuItem.MenuClick click) {
+            if (click.isLeft()) {
+                viewer.closeInventory();
+                viewer.performCommand("warp " + warp.name());
+            } else if (click.isRight()) {
+                viewer.performCommand("warps favorite " + warp.name());
+            }
+        }
+
+        @Override protected java.util.function.Supplier<Menu> parent() { return () -> null; }
     }
 
     private final class SetWarpCommand extends SimpleCommand {
