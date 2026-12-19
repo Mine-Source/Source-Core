@@ -3,6 +3,7 @@ package dev.sourcecore.admin;
 import dev.sourcecore.SourceCorePlugin;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.inventory.ItemStack;
 
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -54,12 +55,22 @@ public final class AdminLegacyImporter {
     private record SuggestionComment(long sourceId, UUID author, String authorName, String text, long createdAt) { }
     private record Preference(UUID uuid, String name, String language, boolean soundsEnabled,
                               long firstJoin, long lastSeen) { }
+    private record SnapshotItem(String container, int slot, byte[] data) { }
+    private record InventorySnapshot(long sourceId, UUID target, String targetName, String kind,
+                                     long createdAt, String createdBy, boolean restored,
+                                     String dataFingerprint, List<SnapshotItem> items) {
+        @Override public String toString() {
+            return sourceId + "|" + target + "|" + targetName + "|" + kind + "|" + createdAt
+                    + "|" + createdBy + "|" + restored + "|" + dataFingerprint;
+        }
+    }
+    private record SnapshotImportCount(int snapshots, int items) { }
     private record Snapshot(String sourceKey, String fingerprint, List<Punishment> punishments,
                             List<Note> notes, List<Audit> audit, List<Report> reports,
                             List<ReportComment> reportComments, List<Ticket> tickets,
                             List<TicketMessage> ticketMessages, List<Suggestion> suggestions,
                             List<SuggestionVote> suggestionVotes, List<SuggestionComment> suggestionComments,
-                            List<Preference> preferences) { }
+                            List<Preference> preferences, List<InventorySnapshot> inventorySnapshots) { }
 
     private AdminLegacyImporter() { }
 
@@ -119,7 +130,8 @@ public final class AdminLegacyImporter {
                     && snapshot.reports().isEmpty() && snapshot.reportComments().isEmpty()
                     && snapshot.tickets().isEmpty() && snapshot.ticketMessages().isEmpty()
                     && snapshot.suggestions().isEmpty() && snapshot.suggestionVotes().isEmpty()
-                    && snapshot.suggestionComments().isEmpty() && snapshot.preferences().isEmpty()) {
+                    && snapshot.suggestionComments().isEmpty() && snapshot.preferences().isEmpty()
+                    && snapshot.inventorySnapshots().isEmpty()) {
                 return null; // Do not freeze an empty legacy database; a later first-time install may add data.
             }
             int punishmentCount = importPunishments(connection, snapshot.punishments());
@@ -133,10 +145,11 @@ public final class AdminLegacyImporter {
             int suggestionVoteCount = importSuggestionVotes(connection, suggestionIds, snapshot.suggestionVotes());
             int suggestionCommentCount = importSuggestionComments(connection, suggestionIds, snapshot.suggestionComments());
             int preferenceCount = importPreferences(connection, snapshot.preferences());
+            SnapshotImportCount snapshotCount = importInventorySnapshots(connection, snapshot.inventorySnapshots());
             try (PreparedStatement marker = connection.prepareStatement(
                     "INSERT INTO sourcecore_admin_imports(source_key,fingerprint,imported_at,punishments,notes,audit_entries,"
-                            + "reports,report_comments,helpop_tickets,helpop_messages,suggestions,suggestion_votes,suggestion_comments,preferences) "
-                            + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
+                            + "reports,report_comments,helpop_tickets,helpop_messages,suggestions,suggestion_votes,suggestion_comments,"
+                            + "preferences,inventory_snapshots,snapshot_items) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
                 marker.setString(1, snapshot.sourceKey());
                 marker.setString(2, snapshot.fingerprint());
                 marker.setLong(3, System.currentTimeMillis());
@@ -151,6 +164,8 @@ public final class AdminLegacyImporter {
                 marker.setInt(12, suggestionVoteCount);
                 marker.setInt(13, suggestionCommentCount);
                 marker.setInt(14, preferenceCount);
+                marker.setInt(15, snapshotCount.snapshots());
+                marker.setInt(16, snapshotCount.items());
                 marker.executeUpdate();
             }
             plugin.getLogger().info("Imported SourceAdmin records: punishments=" + punishmentCount
@@ -158,7 +173,8 @@ public final class AdminLegacyImporter {
                     + ", report-comments=" + reportCommentCount + ", HelpOP=" + ticketIds.size()
                     + ", HelpOP-messages=" + ticketMessageCount + ", suggestions=" + suggestionIds.size()
                     + ", votes=" + suggestionVoteCount + ", suggestion-comments=" + suggestionCommentCount
-                    + ", preferences=" + preferenceCount
+                    + ", preferences=" + preferenceCount + ", inventory-snapshots=" + snapshotCount.snapshots()
+                    + ", snapshot-items=" + snapshotCount.items()
                     + ". The original SourceAdmin database was left untouched.");
             return null;
         }).join();
@@ -169,7 +185,7 @@ public final class AdminLegacyImporter {
         long totalRows = 0L;
         for (String table : List.of("punishments", "player_notes", "audit_logs", "reports", "report_comments",
                 "helpop_tickets", "helpop_messages", "suggestions", "suggestion_votes", "suggestion_comments",
-                "player_preferences")) {
+                "player_preferences", "inventory_snapshots")) {
             if (tableExists(legacy, table)) {
                 long rows = countRows(legacy, table);
                 if (rows > MAX_ROWS_PER_TABLE || totalRows + rows > MAX_TOTAL_ROWS) {
@@ -190,6 +206,7 @@ public final class AdminLegacyImporter {
         List<SuggestionVote> suggestionVotes = new ArrayList<>();
         List<SuggestionComment> suggestionComments = new ArrayList<>();
         List<Preference> preferences = new ArrayList<>();
+        List<InventorySnapshot> inventorySnapshots = new ArrayList<>();
 
         if (tableExists(legacy, "punishments")) {
             requireBoundedCount(legacy, "punishments");
@@ -453,12 +470,147 @@ public final class AdminLegacyImporter {
             }
         }
 
+        if (tableExists(legacy, "inventory_snapshots")) {
+            requireBoundedCount(legacy, "inventory_snapshots");
+            String snapshotSql = tableExists(legacy, "players")
+                    ? "SELECT s.id,s.uuid,s.kind,s.created_at,s.created_by,s.data,s.restored_at,p.name "
+                        + "FROM inventory_snapshots s LEFT JOIN players p ON p.uuid=s.uuid ORDER BY s.id"
+                    : "SELECT id,uuid,kind,created_at,created_by,data,restored_at,NULL FROM inventory_snapshots ORDER BY id";
+            try (PreparedStatement query = legacy.prepareStatement(snapshotSql); ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    long id = rows.getLong(1), createdAt = rows.getLong(4);
+                    UUID target;
+                    try { target = UUID.fromString(rows.getString(2)); }
+                    catch (RuntimeException invalid) { continue; }
+                    if (id <= 0 || createdAt <= 0) continue;
+                    String kind = bounded(rows.getString(3), 32, "LEGACY");
+                    String createdBy = bounded(rows.getString(5), 64, "SourceAdmin");
+                    String targetName = bounded(rows.getString(8), 64, target.toString());
+                    byte[] raw = rows.getBytes(6);
+                    if (raw == null || raw.length == 0 || raw.length > 8 * 1_048_576) {
+                        throw new SQLException("SourceAdmin inventory snapshot #" + id
+                                + " has an invalid or oversized payload; no migration was applied.");
+                    }
+                    long restoredAt = rows.getLong(7);
+                    boolean restored = !rows.wasNull();
+                    String dataFingerprint = HexFormat.of().formatHex(
+                            MessageDigest.getInstance("SHA-256").digest(raw));
+                    List<SnapshotItem> items = restored ? List.of() : decodeInventorySnapshot(raw, id);
+                    inventorySnapshots.add(new InventorySnapshot(id, target, targetName, kind, createdAt,
+                            createdBy, restored, dataFingerprint, items));
+                }
+            }
+        }
+
         String fingerprint = fingerprint(sourceKey, punishments, notes, audit, reports, reportComments,
-                tickets, ticketMessages, suggestions, suggestionVotes, suggestionComments, preferences);
+                tickets, ticketMessages, suggestions, suggestionVotes, suggestionComments, preferences, inventorySnapshots);
         return new Snapshot(sourceKey, fingerprint, List.copyOf(punishments), List.copyOf(notes),
                 List.copyOf(audit), List.copyOf(reports), List.copyOf(reportComments), List.copyOf(tickets),
                 List.copyOf(ticketMessages), List.copyOf(suggestions), List.copyOf(suggestionVotes),
-                List.copyOf(suggestionComments), List.copyOf(preferences));
+                List.copyOf(suggestionComments), List.copyOf(preferences), List.copyOf(inventorySnapshots));
+    }
+
+    private static List<SnapshotItem> decodeInventorySnapshot(byte[] raw, long snapshotId) throws Exception {
+        ItemStack[] contents;
+        String encoded = new String(raw, java.nio.charset.StandardCharsets.UTF_8);
+        if (encoded.startsWith("SOURCEADMIN-ITEMS-V1\\n")) {
+            YamlConfiguration yaml = new YamlConfiguration();
+            try {
+                yaml.loadFromString(encoded.substring("SOURCEADMIN-ITEMS-V1\\n".length()));
+            } catch (InvalidConfigurationException invalid) {
+                throw new SQLException("SourceAdmin snapshot #" + snapshotId + " contains malformed inventory YAML.", invalid);
+            }
+            if (yaml.getInt("version", -1) != 1) {
+                throw new SQLException("SourceAdmin snapshot #" + snapshotId + " uses an unsupported inventory format.");
+            }
+            List<Map<?, ?>> rawItems = yaml.getMapList("items");
+            if (rawItems.size() > 128) throw new SQLException("SourceAdmin snapshot has too many inventory slots.");
+            contents = new ItemStack[rawItems.size()];
+            for (int i = 0; i < rawItems.size(); i++) {
+                Map<String, Object> serialized = new java.util.LinkedHashMap<>();
+                for (Map.Entry<?, ?> entry : rawItems.get(i).entrySet()) {
+                    if (entry.getKey() != null) serialized.put(String.valueOf(entry.getKey()), entry.getValue());
+                }
+                try { contents[i] = ItemStack.deserialize(serialized); }
+                catch (RuntimeException invalid) {
+                    throw new SQLException("SourceAdmin snapshot #" + snapshotId + " contains an invalid item at slot " + i, invalid);
+                }
+            }
+        } else {
+            try {
+                java.lang.reflect.Method decode = ItemStack.class.getMethod("deserializeItemsFromBytes", byte[].class);
+                contents = (ItemStack[]) decode.invoke(null, (Object) raw);
+            } catch (NoSuchMethodException unsupported) {
+                throw new SQLException("SourceAdmin snapshot #" + snapshotId
+                        + " uses legacy Paper NBT. Run SourceAdmin once on Paper to convert it to portable format before migration.", unsupported);
+            } catch (ReflectiveOperationException invalid) {
+                throw new SQLException("Could not decode legacy Paper snapshot #" + snapshotId, invalid);
+            }
+        }
+        if (contents == null || contents.length > 128) {
+            throw new SQLException("SourceAdmin snapshot #" + snapshotId + " has an invalid inventory slot count.");
+        }
+        List<SnapshotItem> result = new ArrayList<>();
+        int totalBytes = 0;
+        for (int slot = 0; slot < contents.length; slot++) {
+            ItemStack item = contents[slot];
+            if (item == null || item.getType().isAir()) continue;
+            String container;
+            int mappedSlot;
+            if (slot < 36) { container = "storage"; mappedSlot = slot; }
+            else if (slot < 40) { container = "armor"; mappedSlot = slot - 36; }
+            else if (slot == 40) { container = "offhand"; mappedSlot = 0; }
+            else throw new SQLException("SourceAdmin snapshot #" + snapshotId + " has an unsupported slot " + slot);
+            byte[] data;
+            try { data = item.serializeAsBytes(); }
+            catch (RuntimeException invalid) {
+                throw new SQLException("Could not convert item in SourceAdmin snapshot #" + snapshotId, invalid);
+            }
+            if (data == null || data.length == 0 || data.length > 1_048_576 || totalBytes + data.length > 8 * 1_048_576) {
+                throw new SQLException("SourceAdmin snapshot #" + snapshotId + " exceeds the safe item payload budget.");
+            }
+            totalBytes += data.length;
+            result.add(new SnapshotItem(container, mappedSlot, data));
+        }
+        return List.copyOf(result);
+    }
+
+    private static SnapshotImportCount importInventorySnapshots(Connection connection,
+                                                                  List<InventorySnapshot> rows) throws SQLException {
+        int snapshots = 0, items = 0;
+        try (PreparedStatement insertSnapshot = connection.prepareStatement(
+                "INSERT INTO sourcecore_player_snapshots(target_uuid,target_name,actor_uuid,actor_name,reason,created_at) "
+                        + "VALUES(?,?,NULL,?,?,?)", java.sql.Statement.RETURN_GENERATED_KEYS);
+             PreparedStatement insertItem = connection.prepareStatement(
+                     "INSERT INTO sourcecore_player_snapshot_items(snapshot_id,container,slot,item_data) VALUES(?,?,?,?)")) {
+            for (InventorySnapshot row : rows) {
+                if (row.restored()) continue; // Legacy one-shot restores stay consumed; source rows remain untouched.
+                insertSnapshot.setString(1, row.target().toString());
+                insertSnapshot.setString(2, row.targetName());
+                insertSnapshot.setString(3, row.createdBy());
+                insertSnapshot.setString(4, "SourceAdmin legacy snapshot #" + row.sourceId()
+                        + " (" + row.kind() + ")");
+                insertSnapshot.setLong(5, row.createdAt());
+                insertSnapshot.executeUpdate();
+                long targetId;
+                try (ResultSet keys = insertSnapshot.getGeneratedKeys()) {
+                    if (!keys.next()) throw new SQLException("Could not allocate SourceCore inventory snapshot ID.");
+                    targetId = keys.getLong(1);
+                }
+                for (SnapshotItem item : row.items()) {
+                    insertItem.setLong(1, targetId);
+                    insertItem.setString(2, item.container());
+                    insertItem.setInt(3, item.slot());
+                    insertItem.setBytes(4, item.data());
+                    insertItem.addBatch();
+                    items++;
+                }
+                if (!row.items().isEmpty()) insertItem.executeBatch();
+                insertItem.clearBatch();
+                snapshots++;
+            }
+        }
+        return new SnapshotImportCount(snapshots, items);
     }
 
     private static int importPreferences(Connection connection, List<Preference> rows) throws SQLException {
@@ -833,7 +985,7 @@ public final class AdminLegacyImporter {
                                       List<ReportComment> reportComments, List<Ticket> tickets,
                                       List<TicketMessage> ticketMessages, List<Suggestion> suggestions,
                                       List<SuggestionVote> suggestionVotes, List<SuggestionComment> suggestionComments,
-                                      List<Preference> preferences) throws Exception {
+                                      List<Preference> preferences, List<InventorySnapshot> inventorySnapshots) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         digest.update(sourceKey.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         for (Punishment row : punishments) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -847,6 +999,7 @@ public final class AdminLegacyImporter {
         for (SuggestionVote row : suggestionVotes) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         for (SuggestionComment row : suggestionComments) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         for (Preference row : preferences) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        for (InventorySnapshot row : inventorySnapshots) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         return HexFormat.of().formatHex(digest.digest());
     }
 
