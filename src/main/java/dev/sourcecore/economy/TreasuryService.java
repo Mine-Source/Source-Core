@@ -28,6 +28,7 @@ public final class TreasuryService {
     private final EconomyLedger ledger;
     private final AtomicBoolean rewardRefreshInFlight = new AtomicBoolean();
     private final Set<String> rewardOperationsInFlight = ConcurrentHashMap.newKeySet();
+    private final ConcurrentHashMap<String, Long> rewardCooldownCache = new ConcurrentHashMap<>();
     private volatile Map<String, List<Reward>> rewardCache = Map.of();
     private volatile long rewardCacheUpdatedAt;
     private volatile CompletableFuture<Void> rewardRefreshFuture = CompletableFuture.completedFuture(null);
@@ -715,7 +716,7 @@ public final class TreasuryService {
         String origin = safeText(source, 100);
         if (normalizedName.isBlank() || !List.of("JOIN", "BLOCK_BREAK", "MOB_KILL").contains(type)
                 || key.isBlank() || key.length() > 64 || !key.matches("[A-Z0-9_*:-]{1,64}")
-                || cooldownSeconds < 0 || cooldownSeconds > 2_592_000) {
+                || cooldownSeconds < 60 || cooldownSeconds > 2_592_000) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid treasury reward configuration."));
         }
         final BigDecimal normalizedAmount;
@@ -833,7 +834,7 @@ public final class TreasuryService {
                     .limit(50).toList();
             CompletableFuture<Integer> processed = CompletableFuture.completedFuture(0);
             for (Reward reward : matching) {
-                processed = processed.thenCompose(count -> processReward(reward.id(), player).handle((paid, failure) -> {
+                processed = processed.thenCompose(count -> processReward(reward, player).handle((paid, failure) -> {
                     if (failure != null) {
                         plugin.getLogger().log(java.util.logging.Level.WARNING,
                                 "Treasury reward " + reward.id() + " could not be processed.", failure);
@@ -846,10 +847,17 @@ public final class TreasuryService {
         });
     }
 
-    private CompletableFuture<Boolean> processReward(long id, UUID player) {
+    private CompletableFuture<Boolean> processReward(Reward cachedReward, UUID player) {
+        long id = cachedReward.id();
         String inFlightKey = id + ":" + player;
         if (!rewardOperationsInFlight.add(inFlightKey)) return CompletableFuture.completedFuture(false);
         long now = System.currentTimeMillis();
+        long cooldownMillis = Math.max(60, cachedReward.cooldownSeconds()) * 1000L;
+        Long cachedLast = rewardCooldownCache.get(inFlightKey);
+        if (cachedLast != null && cachedLast > now - cooldownMillis) {
+            rewardOperationsInFlight.remove(inFlightKey);
+            return CompletableFuture.completedFuture(false);
+        }
         return plugin.database().transaction(connection -> {
             Reward reward;
             try (PreparedStatement query = connection.prepareStatement(
@@ -862,7 +870,6 @@ public final class TreasuryService {
                 }
             }
             if (!reward.active()) return false;
-            long cooldownMillis = reward.cooldownSeconds() * 1000L;
             if (cooldownMillis > 0) {
                 try (PreparedStatement query = connection.prepareStatement(
                         "SELECT last FROM sourcecore_economy_reward_cooldowns WHERE reward_id=? AND player=?")) {
@@ -873,27 +880,26 @@ public final class TreasuryService {
                     }
                 }
             }
-            String operationId = cooldownMillis > 0
-                    ? "treasury-reward:" + id + ":" + player + ":" + (now / cooldownMillis)
-                    : "treasury-reward:" + id + ":" + player + ":" + UUID.randomUUID();
+            String operationId = "treasury-reward:" + id + ":" + player + ":" + (now / cooldownMillis);
             EconomyOperationResult result = ledger.transferInTransaction(connection, EconomyAccounts.treasury(),
                     EconomyAccounts.player(player), reward.currency(), reward.amount(), operationId,
                     "treasury reward " + reward.name() + ": " + reward.source());
             if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) return false;
-            if (cooldownMillis > 0) {
-                try (PreparedStatement update = connection.prepareStatement(
-                        "INSERT INTO sourcecore_economy_reward_cooldowns(reward_id,player,last) VALUES(?,?,?) "
-                                + "ON CONFLICT(reward_id,player) DO UPDATE SET last=excluded.last")) {
-                    update.setLong(1, id);
-                    update.setString(2, player.toString());
-                    update.setLong(3, now);
-                    update.executeUpdate();
-                }
+            try (PreparedStatement update = connection.prepareStatement(
+                    "INSERT INTO sourcecore_economy_reward_cooldowns(reward_id,player,last) VALUES(?,?,?) "
+                            + "ON CONFLICT(reward_id,player) DO UPDATE SET last=excluded.last")) {
+                update.setLong(1, id);
+                update.setString(2, player.toString());
+                update.setLong(3, now);
+                update.executeUpdate();
             }
-            return result == EconomyOperationResult.APPLIED;
+            return result == EconomyOperationResult.APPLIED || result == EconomyOperationResult.ALREADY_APPLIED;
         }).thenApply(paid -> {
-            if (paid && plugin.audit() != null) plugin.audit().record(null, "SourceCore",
-                    "treasury.reward", Long.toString(id), "SUCCESS", "player=" + player);
+            if (paid) {
+                rewardCooldownCache.put(inFlightKey, now);
+                if (plugin.audit() != null) plugin.audit().record(null, "SourceCore",
+                        "treasury.reward", Long.toString(id), "SUCCESS", "player=" + player);
+            }
             return paid;
         }).whenComplete((ignored, failure) -> rewardOperationsInFlight.remove(inFlightKey));
     }
