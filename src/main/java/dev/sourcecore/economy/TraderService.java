@@ -82,7 +82,9 @@ public final class TraderService {
 
     public static boolean isMoneyOnly(Offer offer) {
         return offer != null && !hasItemOrCommandPayload(offer)
-                && (offer.costMoney().signum() > 0 || offer.resultMoney().signum() > 0);
+                && (offer.costMoney().signum() > 0 || offer.resultMoney().signum() > 0)
+                && (offer.costMoney().signum() == 0 || offer.costCurrency() != null && !offer.costCurrency().isBlank())
+                && (offer.resultMoney().signum() == 0 || offer.resultCurrency() != null && !offer.resultCurrency().isBlank());
     }
 
     public CompletableFuture<Trader> trader(String id) {
@@ -243,7 +245,13 @@ public final class TraderService {
                     throw new SQLException("Trader cost exists without a trader receipt; manual review required.");
                 }
             }
+            BigDecimal netReward = offer.resultMoney();
             if (offer.resultMoney().signum() > 0) {
+                BigDecimal incomeTax = TreasuryService.computeTaxInTransaction(plugin, connection,
+                        "INCOME", offer.resultCurrency(), offer.resultMoney(), player);
+                netReward = offer.resultMoney().subtract(incomeTax)
+                        .setScale(plugin.api().economy().currency(offer.resultCurrency()).orElseThrow().decimals(),
+                                java.math.RoundingMode.UNNECESSARY);
                 EconomyOperationResult rewardResult = ledger.transferInTransaction(connection,
                         EconomyAccounts.treasury(), EconomyAccounts.player(player), offer.resultCurrency(),
                         offer.resultMoney(), "trader-reward:" + operationId, "trader offer " + offerId + " reward");
@@ -277,13 +285,13 @@ public final class TraderService {
                 insert.setInt(3, offerId);
                 insert.setString(4, offer.costMoney().toPlainString());
                 insert.setString(5, offer.costCurrency() == null ? "" : offer.costCurrency());
-                insert.setString(6, offer.resultMoney().toPlainString());
+                insert.setString(6, netReward.toPlainString());
                 insert.setString(7, offer.resultCurrency() == null ? "" : offer.resultCurrency());
                 insert.setLong(8, now);
                 insert.executeUpdate();
             }
             return new TradeResult(EconomyOperationResult.APPLIED, offerId, offer.costMoney(),
-                    offer.costCurrency(), offer.resultMoney(), offer.resultCurrency());
+                    offer.costCurrency(), netReward, offer.resultCurrency());
         });
     }
 
