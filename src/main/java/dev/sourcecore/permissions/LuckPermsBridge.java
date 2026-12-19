@@ -139,8 +139,20 @@ public final class LuckPermsBridge {
             Object userManager = invoke(api, "getUserManager");
             Consumer<Object> update = user -> {
                 Object data = invoke(user, "data");
-                Object node = buildNode("net.luckperms.api.node.types.InheritanceNode", group);
-                invoke(data, add ? "add" : "remove", node);
+                if (add) {
+                    Object node = buildNode("net.luckperms.api.node.types.InheritanceNode", group);
+                    invoke(data, "add", node);
+                    return;
+                }
+                Object rawNodes = invoke(user, "getNodes");
+                if (rawNodes instanceof Collection<?> nodes) {
+                    for (Object node : nodes) {
+                        if (isNodeType(node, "net.luckperms.api.node.types.InheritanceNode")
+                                && group.equalsIgnoreCase(String.valueOf(invoke(node, "getGroupName")))) {
+                            invoke(data, "remove", node);
+                        }
+                    }
+                }
             };
             return future(invoke(userManager, "modifyUser", player, update)).thenApply(ignored -> null);
         });
