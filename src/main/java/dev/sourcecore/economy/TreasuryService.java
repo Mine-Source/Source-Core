@@ -434,7 +434,7 @@ public final class TreasuryService {
     public CompletableFuture<BigDecimal> computeTax(String kind, String currency, BigDecimal amount, UUID subject) {
         if (subject == null || amount == null || amount.signum() <= 0) return CompletableFuture.completedFuture(BigDecimal.ZERO);
         String normalizedKind = normalizeTaxKind(kind);
-        if (plugin.api().economy().currency(currency).isEmpty()) {
+        if (currency == null || plugin.api().economy().currency(currency).isEmpty()) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Unknown tax currency."));
         }
         return plugin.database().supply(connection -> computeTaxInTransaction(connection, normalizedKind, currency, amount, subject));
@@ -474,12 +474,15 @@ public final class TreasuryService {
         BigDecimal rate = ratePercent.stripTrailingZeros();
         return plugin.database().transaction(connection -> {
             try (PreparedStatement duplicate = connection.prepareStatement(
-                    "SELECT 1 FROM sourcecore_economy_tax_brackets WHERE kind=? AND currency=? AND min_amount=? LIMIT 1")) {
+                    "SELECT min_amount FROM sourcecore_economy_tax_brackets WHERE kind=? AND currency=?")) {
                 duplicate.setString(1, normalizedKind);
                 duplicate.setString(2, currency);
-                duplicate.setString(3, min.toPlainString());
-                try (ResultSet row = duplicate.executeQuery()) {
-                    if (row.next()) throw new IllegalArgumentException("A bracket already exists at this threshold.");
+                try (ResultSet rows = duplicate.executeQuery()) {
+                    while (rows.next()) {
+                        if (decimal(rows.getString(1)).compareTo(min) == 0) {
+                            throw new IllegalArgumentException("A bracket already exists at this threshold.");
+                        }
+                    }
                 }
             }
             try (PreparedStatement insert = connection.prepareStatement(
@@ -565,7 +568,7 @@ public final class TreasuryService {
 
     public CompletableFuture<Integer> processWealthTax(String currency, BigDecimal minimumBalance,
                                                         int intervalHours, int batchSize) {
-        if (plugin.api().economy().currency(currency).isEmpty() || minimumBalance == null
+        if (currency == null || plugin.api().economy().currency(currency).isEmpty() || minimumBalance == null
                 || minimumBalance.signum() < 0 || intervalHours < 1 || intervalHours > 720) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid wealth tax settings."));
         }
