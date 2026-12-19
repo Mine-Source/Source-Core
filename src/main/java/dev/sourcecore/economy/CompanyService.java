@@ -575,19 +575,27 @@ public final class CompanyService {
     }
 
     private static Company mapCompany(ResultSet row) throws SQLException {
+        BigDecimal price = decimalOr(row.getString("price"), BigDecimal.ONE);
         return new Company(row.getString("id"), row.getString("name"), row.getString("ticker"),
                 row.getString("industry"), row.getString("description"), row.getString("kind"),
-                row.getString("ceo"), row.getString("currency"), row.getInt("total_shares"),
-                new BigDecimal(row.getString("price")), new BigDecimal(row.getString("prev_price")),
+                row.getString("ceo") == null ? "" : row.getString("ceo"), row.getString("currency"),
+                row.getInt("total_shares"), price, decimalOr(row.getString("prev_price"), price),
                 row.getInt("listed") != 0, row.getInt("ipo_remaining"),
-                new BigDecimal(row.getString("ipo_price") == null ? "0" : row.getString("ipo_price")),
-                new BigDecimal(row.getString("auto_div_pct") == null ? "0" : row.getString("auto_div_pct")),
+                decimalOr(row.getString("ipo_price"), price),
+                decimalOr(row.getString("auto_div_pct"), BigDecimal.ZERO),
                 row.getLong("created"), row.getString("icon"), row.getInt("active") != 0);
     }
 
     private static Member mapMember(ResultSet row) throws SQLException {
         return new Member(row.getString(1), UUID.fromString(row.getString(2)), row.getString(3),
-                row.getString(4), new BigDecimal(row.getString(5)), row.getString(6), row.getLong(7));
+                row.getString(4), decimalOr(row.getString(5), BigDecimal.ZERO),
+                row.getString(6) == null ? "" : row.getString(6), row.getLong(7));
+    }
+
+    private static BigDecimal decimalOr(String raw, BigDecimal fallback) {
+        if (raw == null || raw.isBlank()) return fallback;
+        try { return new BigDecimal(raw); }
+        catch (NumberFormatException invalid) { return fallback; }
     }
 
     private static long count(Connection connection, String sql, String... values) throws SQLException {
