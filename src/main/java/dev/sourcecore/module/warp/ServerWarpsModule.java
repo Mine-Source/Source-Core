@@ -439,7 +439,7 @@ public final class ServerWarpsModule implements Module {
         }
 
         @Override
-        protected List<String> complete(CommandSender sender, String label, String[] args) {
+        protected List<String> complete(CommandSender sender, String[] args) {
             if (args.length == 1) return filter(args[0], List.of("gui", "favorites", "favorite"));
             if (args.length == 2 && args[0].equalsIgnoreCase("favorite"))
                 return filter(args[1], cachedNames.stream().filter(warp -> visibleTo(sender, warp)).map(WarpName::name).toList());
