@@ -111,7 +111,9 @@ public final class PunishmentModule implements Module, Listener {
             return;
         }
         if (mute.expiresAt() != null && mute.expiresAt() <= System.currentTimeMillis()) {
+            event.setCancelled(true);
             activeMutes.remove(event.getPlayer().getUniqueId(), mute);
+            loadingPlayers.add(playerId);
             deactivate(mute.id(), null, "temporary punishment expired")
                     .whenComplete((ignored, failure) -> plugin.runSync(() -> {
                         if (failure != null) plugin.getLogger().log(Level.WARNING, "Could not expire mute " + mute.id(), failure);
@@ -189,8 +191,14 @@ public final class PunishmentModule implements Module, Listener {
         if (mute == null) return false;
         if (mute.expiresAt() != null && mute.expiresAt() <= System.currentTimeMillis()) {
             activeMutes.remove(playerId, mute);
-            deactivate(mute.id(), null, "temporary punishment expired");
-            return false;
+            loadingPlayers.add(playerId);
+            deactivate(mute.id(), null, "temporary punishment expired")
+                    .whenComplete((ignored, failure) -> plugin.runSync(() -> {
+                        if (failure != null) plugin.getLogger().log(Level.WARNING, "Could not expire mute " + mute.id(), failure);
+                        Player online = Bukkit.getPlayer(playerId);
+                        if (online != null) loadPlayer(online);
+                    }));
+            return true;
         }
         return true;
     }
@@ -221,6 +229,12 @@ public final class PunishmentModule implements Module, Listener {
 
     private void expireStale() {
         if (!expirySweepInFlight.compareAndSet(false, true)) return;
+        plugin.runSync(() -> {
+            if (!active) return;
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                if (loadingPlayers.contains(online.getUniqueId())) loadPlayer(online);
+            }
+        });
         plugin.database().transaction(connection -> {
             try (PreparedStatement update = connection.prepareStatement(
                     "UPDATE sourcecore_punishments SET active=0,revoked_at=?,revoke_reason='temporary punishment expired' "
