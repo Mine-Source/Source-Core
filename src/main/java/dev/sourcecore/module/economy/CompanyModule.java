@@ -202,28 +202,6 @@ public final class CompanyModule implements Module {
         }, () -> openProducts(player, companyId));
     }
 
-    private void promptProductStock(Player player, String companyId, Product product) {
-        plugin.menus().input().prompt(player, "Nuevo stock de " + product.name(), raw -> {
-            int stock;
-            try {
-                stock = Integer.parseInt(raw.trim());
-                if (stock < 0 || stock > 1_000_000_000) throw new NumberFormatException();
-            } catch (NumberFormatException invalid) {
-                player.sendMessage(Component.text("Stock inválido.", NamedTextColor.RED));
-                openProducts(player, companyId);
-                return;
-            }
-            service.setProductStock(player.getUniqueId(), product.id(), stock,
-                    player.hasPermission("sourcecore.economy.company.admin"))
-                    .whenComplete((ignored, failure) -> plugin.runSync(() -> {
-                        if (!active || !player.isOnline()) return;
-                        if (failure != null) error(player, failure);
-                        else player.sendMessage(Component.text("Stock actualizado.", NamedTextColor.GREEN));
-                        openProducts(player, companyId);
-                    }));
-        }, () -> openProducts(player, companyId));
-    }
-
     private void promptBuyProduct(Player player, String companyId, Product product) {
         String itemData;
         try {
@@ -583,10 +561,6 @@ public final class CompanyModule implements Module {
                     .name(Component.text("Cambiar precio", NamedTextColor.YELLOW))
                     .lore(Component.text("Solo miembros autorizados pueden modificarlo.", NamedTextColor.GRAY))
                     .build(), click -> promptProductPrice(viewer, companyId, product));
-            set(12, ItemBuilder.of(Material.CHEST)
-                    .name(Component.text("Administrar stock", NamedTextColor.YELLOW))
-                    .lore(Component.text("Establecer las existencias disponibles.", NamedTextColor.GRAY))
-                    .build(), click -> promptProductStock(viewer, companyId, product));
             set(14, ItemBuilder.of(Material.EMERALD)
                     .name(Component.text("Comprar", NamedTextColor.GREEN))
                     .lore(Component.text("Comprar este producto.", NamedTextColor.GRAY))
