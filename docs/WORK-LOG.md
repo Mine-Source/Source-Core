@@ -1106,3 +1106,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added disabled-by-default economy.yml settings: currency, interval-hours, minimum-balance and batch-size. Added /treasury tax commands for brackets, exemptions and preview.
 - Only WEALTH is currently automatically assessed. SALES/INCOME/TRANSFER bracket computation and integration into their respective transaction paths remain pending; do not assume those tax kinds are currently charged.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Automatic progressive tax on player transfers
+
+- EconomyLedger now computes TRANSFER tax inside the same SQLite transaction for direct player-to-player transfers.
+- Sender is charged transfer amount plus tax; recipient receives the full requested amount; Treasury receives the tax. UUID and global exemptions are honored.
+- Transfer idempotency checks the original transaction before recomputing tax, so a retry after bracket/exemption changes replays the committed result instead of recalculating a different tax.
+- Bank, market, shop and other domain-specific flows are not implicitly taxed by this rule; SALES/INCOME application points remain pending.
+- No builds/tests/simulations run.
