@@ -1272,6 +1272,30 @@ gui:
     entity-worlds:
       desc: "<gray>What it does: Entities are not limited in these worlds.\n<gray>Consequences: Empty list: applies everywhere."
       name: "<aqua>Worlds without limits"
+    mob-stack-radius:
+      desc: "<gray>What it does: Maximum distance between compatible creatures before merging.\\n<gray>Consequences: Larger radii can increase candidate checks and merge farther-apart mobs."
+      name: "<aqua>Mob merge radius"
+    mob-stack-max:
+      desc: "<gray>What it does: Maximum creatures represented by one entity.\\n<gray>Consequences: Higher values concentrate more rewards into one death."
+      name: "<aqua>Maximum mobs per stack"
+    mob-stack-batch:
+      desc: "<gray>What it does: Maximum candidates processed in each batch.\\n<gray>Consequences: Larger batches do more work per tick; keep the limit moderate."
+      name: "<aqua>Candidates per batch"
+    mob-stack-drops:
+      desc: "<gray>What it does: Multiplies drops by stack size.\\n<gray>Consequences: Disabled: drops correspond to one creature."
+      name: "<aqua>Multiply drops"
+    mob-stack-experience:
+      desc: "<gray>What it does: Multiplies experience by stack size.\\n<gray>Consequences: Disabled: experience corresponds to one creature."
+      name: "<aqua>Multiply experience"
+    mob-stack-worlds:
+      desc: "<gray>What it does: Excludes these worlds from virtual mob stacking.\\n<gray>Consequences: Useful for farm, event or special-mechanics worlds."
+      name: "<aqua>Worlds excluded from stacking"
+    mob-stack-disabled-types:
+      desc: "<gray>What it does: Entity types that can never be stacked.\\n<gray>Consequences: Keep bosses, villagers and special-mechanic entities excluded."
+      name: "<aqua>Excluded entity types"
+    mob-stack-reasons:
+      desc: "<gray>What it does: Spawn reasons that are eligible for stacking.\\n<gray>Consequences: An empty list does not enable spawn reasons automatically."
+      name: "<aqua>Allowed spawn reasons"
     feed-saturation:
       desc: "<gray>What it does: Saturation granted by /feed (0-20).\n<gray>Consequences: High values keep the food bar full longer."
       name: "<aqua>/feed saturation"
