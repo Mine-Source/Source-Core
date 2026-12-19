@@ -749,6 +749,11 @@ public final class PlayerWarpsModule implements Module {
                 else sender.sendMessage(Component.text("El catálogo visual solo está disponible dentro del juego.", NamedTextColor.RED));
                 return;
             }
+            if (args.length == 1 && args[0].equalsIgnoreCase("favorites")) {
+                if (sender instanceof Player player) openFavorites(player);
+                else sender.sendMessage(Component.text("Los favoritos requieren un jugador.", NamedTextColor.RED));
+                return;
+            }
             String sort = args.length == 0 ? "popular" : args[0].toLowerCase(Locale.ROOT);
             String categoryFilter = null;
             if ("category".equals(sort) && args.length == 2) {
@@ -796,10 +801,36 @@ public final class PlayerWarpsModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return List.of("gui", "popular", "rated", "new", "category").stream()
+            if (args.length == 1) return List.of("gui", "favorites", "popular", "rated", "new", "category").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
             return List.of();
         }
+    }
+
+    private void openFavorites(Player viewer) {
+        UUID playerId = viewer.getUniqueId();
+        plugin.database().supply(connection -> {
+            List<CatalogEntry> entries = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT w.name,w.owner_name,w.description,w.category,w.icon,w.visits,w.favorites,"
+                            + "COALESCE(w.rating_sum*1.0/NULLIF(w.rating_count,0),0),w.rating_count "
+                            + "FROM sourcecore_warp_player_favorites f JOIN sourcecore_warp_player_warps w ON w.id=f.warp_id "
+                            + "WHERE f.player_uuid=? AND w.is_public=1 AND w.active=1 AND w.suspended=0 "
+                            + "ORDER BY f.created_at DESC LIMIT 200")) {
+                query.setString(1, playerId.toString());
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) entries.add(new CatalogEntry(rows.getString(1), rows.getString(2),
+                            rows.getString(3), rows.getString(4), rows.getString(5), rows.getLong(6),
+                            rows.getInt(7), rows.getDouble(8), rows.getInt(9)));
+                }
+            }
+            return List.copyOf(entries);
+        }).whenComplete((entries, failure) -> plugin.runSync(() -> {
+            if (!viewer.isOnline()) return;
+            if (failure != null) viewer.sendMessage(Component.text("No se pudieron cargar tus favoritos.", NamedTextColor.RED));
+            else if (entries.isEmpty()) viewer.sendMessage(Component.text("Todavía no tienes player warps favoritos.", NamedTextColor.GRAY));
+            else new PlayerWarpCatalogMenu(viewer, entries).open();
+        }));
     }
 
     private record CatalogEntry(String name, String owner, String description, String category, String icon,
