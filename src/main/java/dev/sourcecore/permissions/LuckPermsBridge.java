@@ -234,7 +234,7 @@ public final class LuckPermsBridge {
     private static String validatePermission(String raw) {
         String permission = raw == null ? "" : raw.trim();
         if (permission.isEmpty() || permission.length() > 128
-                || !permission.matches("[A-Za-z0-9_*.-]+")) {
+                || !permission.matches("[A-Za-z0-9_*.:/-]+")) {
             throw new IllegalArgumentException("Permiso inválido.");
         }
         return permission;
