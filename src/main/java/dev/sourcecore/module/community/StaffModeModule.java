@@ -454,7 +454,8 @@ public final class StaffModeModule implements Module, Listener {
             sender.sendMessage(Component.text("El jugador debe estar conectado para una recuperación segura.", NamedTextColor.RED));
             return;
         }
-        plugin.database().supply(connection -> readSession(connection, target.getUniqueId()))
+        UUID targetId = target.getUniqueId();
+        plugin.database().supply(connection -> readSession(connection, targetId))
                 .whenComplete((session, failure) -> plugin.runSync(() -> {
                     if (failure != null) {
                         sender.sendMessage(Component.text("No se pudo leer el respaldo staff.", NamedTextColor.RED));
@@ -504,8 +505,10 @@ public final class StaffModeModule implements Module, Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
-        if (event.getWhoClicked() instanceof Player player && activeStaff.contains(player.getUniqueId())
-                && (event.getClickedInventory() == null || event.getClickedInventory() == player.getInventory())) event.setCancelled(true);
+        if (!(event.getWhoClicked() instanceof Player player) || !activeStaff.contains(player.getUniqueId())) return;
+        boolean staffMenu = "Staff - Teletransporte".equals(event.getView().getTitle());
+        if (!staffMenu || event.isShiftClick() || event.getClickedInventory() == null
+                || event.getClickedInventory() == player.getInventory()) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
