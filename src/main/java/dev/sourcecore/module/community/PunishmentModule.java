@@ -45,6 +45,9 @@ public final class PunishmentModule implements Module, Listener {
     private record Punishment(String id, UUID target, String targetName, String type,
                               String reason, long createdAt, Long expiresAt, boolean active) { }
 
+    public record PunishmentEntry(String id, UUID target, String targetName, String type, String reason,
+                                  long createdAt, Long expiresAt, boolean active) { }
+
     private final SourceCorePlugin plugin;
     private final ConcurrentHashMap<UUID, Punishment> activeMutes = new ConcurrentHashMap<>();
     private final Set<UUID> loadingPlayers = ConcurrentHashMap.newKeySet();
@@ -178,6 +181,42 @@ public final class PunishmentModule implements Module, Listener {
                         "punishment.enforce-ban", id.toString(), "SUCCESS", "punishment=" + ban.id());
             }
         }));
+    }
+
+    public boolean isMuted(UUID playerId) {
+        if (playerId == null) return false;
+        Punishment mute = activeMutes.get(playerId);
+        if (mute == null) return false;
+        if (mute.expiresAt() != null && mute.expiresAt() <= System.currentTimeMillis()) {
+            activeMutes.remove(playerId, mute);
+            deactivate(mute.id(), null, "temporary punishment expired");
+            return false;
+        }
+        return true;
+    }
+
+    public CompletableFuture<List<PunishmentEntry>> history(UUID target, int requestedLimit) {
+        if (target == null) return CompletableFuture.completedFuture(List.of());
+        int limit = Math.max(1, Math.min(100, requestedLimit));
+        return plugin.database().supply(connection -> {
+            List<PunishmentEntry> entries = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id,target_uuid,target_name,type,reason,created_at,expires_at,active "
+                            + "FROM sourcecore_punishments WHERE target_uuid=? ORDER BY created_at DESC LIMIT ?")) {
+                query.setString(1, target.toString());
+                query.setInt(2, limit);
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) {
+                        long rawExpiry = rows.getLong(7);
+                        Long expiry = rows.wasNull() ? null : rawExpiry;
+                        entries.add(new PunishmentEntry(rows.getString(1), UUID.fromString(rows.getString(2)),
+                                rows.getString(3), rows.getString(4), rows.getString(5), rows.getLong(6),
+                                expiry, rows.getInt(8) == 1));
+                    }
+                }
+            }
+            return List.copyOf(entries);
+        });
     }
 
     private void expireStale() {
