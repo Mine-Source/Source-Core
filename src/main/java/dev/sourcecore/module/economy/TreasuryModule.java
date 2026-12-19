@@ -352,6 +352,105 @@ public final class TreasuryModule implements Module, Listener {
                         }));
                 return;
             }
+            if (args[0].equalsIgnoreCase("tax")) {
+                if (!sender.hasPermission("sourcecore.economy.treasury.admin")) {
+                    sender.sendMessage(Component.text("No tienes permiso.", NamedTextColor.RED));
+                    return;
+                }
+                if (args.length == 3 && args[2].equalsIgnoreCase("exemptions")) {
+                    service.taxExemptions().whenComplete((exemptions, failure) -> plugin.runSync(() -> {
+                        if (failure != null) error(sender, failure);
+                        else exemptions.forEach(exemption -> sender.sendMessage(Component.text(
+                                "#" + exemption.id() + " " + exemption.subject() + " | " + exemption.kind()
+                                        + " | " + exemption.note(), NamedTextColor.YELLOW)));
+                    }));
+                    return;
+                }
+                if (args.length == 5 && args[2].equalsIgnoreCase("brackets")) {
+                    service.taxBrackets(args[3], args[4].toLowerCase(java.util.Locale.ROOT))
+                            .whenComplete((brackets, failure) -> plugin.runSync(() -> {
+                                if (failure != null) error(sender, failure);
+                                else if (brackets.isEmpty()) sender.sendMessage(Component.text("No hay tramos fiscales configurados.", NamedTextColor.GRAY));
+                                else brackets.forEach(bracket -> sender.sendMessage(Component.text(
+                                        "#" + bracket.id() + " " + bracket.kind() + " " + bracket.currency()
+                                                + " desde " + bracket.minimum() + " al " + bracket.ratePercent() + "%",
+                                        NamedTextColor.YELLOW)));
+                            }));
+                    return;
+                }
+                if (args.length == 7 && args[2].equalsIgnoreCase("set")) {
+                    BigDecimal minimum, rate;
+                    try {
+                        minimum = new BigDecimal(args[5]);
+                        rate = new BigDecimal(args[6]);
+                    } catch (NumberFormatException invalid) {
+                        sender.sendMessage(Component.text("Umbral o porcentaje inválido.", NamedTextColor.RED));
+                        return;
+                    }
+                    service.createTaxBracket(args[3], args[4].toLowerCase(java.util.Locale.ROOT), minimum, rate)
+                            .whenComplete((bracket, failure) -> plugin.runSync(() -> {
+                                if (failure != null) error(sender, failure);
+                                else {
+                                    sender.sendMessage(Component.text("Tramo fiscal creado #" + bracket.id(), NamedTextColor.GREEN));
+                                    if (plugin.audit() != null) plugin.audit().record(sender instanceof Player p ? p.getUniqueId() : null,
+                                            sender.getName(), "treasury.tax.bracket.create", Long.toString(bracket.id()),
+                                            "SUCCESS", bracket.kind() + " " + bracket.currency() + " " + bracket.minimum() + " " + bracket.ratePercent());
+                                }
+                            }));
+                    return;
+                }
+                if (args.length == 4 && args[2].equalsIgnoreCase("remove")) {
+                    long id;
+                    try { id = Long.parseLong(args[3]); }
+                    catch (NumberFormatException invalid) {
+                        sender.sendMessage(Component.text("ID de tramo inválido.", NamedTextColor.RED));
+                        return;
+                    }
+                    service.deleteTaxBracket(id).whenComplete((changed, failure) -> plugin.runSync(() -> {
+                        if (failure != null) error(sender, failure);
+                        else sender.sendMessage(Component.text(changed ? "Tramo fiscal eliminado." : "Tramo no encontrado.",
+                                changed ? NamedTextColor.GREEN : NamedTextColor.RED));
+                    }));
+                    return;
+                }
+                if (args.length >= 5 && args[2].equalsIgnoreCase("exempt")) {
+                    String note = String.join(" ", java.util.Arrays.copyOfRange(args, 5, args.length));
+                    service.createTaxExemption(args[3], args[4], note).whenComplete((exemption, failure) -> plugin.runSync(() -> {
+                        if (failure != null) error(sender, failure);
+                        else {
+                            sender.sendMessage(Component.text("Exención fiscal creada #" + exemption.id(), NamedTextColor.GREEN));
+                            if (plugin.audit() != null) plugin.audit().record(sender instanceof Player p ? p.getUniqueId() : null,
+                                    sender.getName(), "treasury.tax.exemption.create", Long.toString(exemption.id()),
+                                    "SUCCESS", exemption.subject() + " " + exemption.kind());
+                        }
+                    }));
+                    return;
+                }
+                if (args.length == 4 && args[2].equalsIgnoreCase("unexempt")) {
+                    long id;
+                    try { id = Long.parseLong(args[3]); }
+                    catch (NumberFormatException invalid) {
+                        sender.sendMessage(Component.text("ID de exención inválido.", NamedTextColor.RED));
+                        return;
+                    }
+                    service.deleteTaxExemption(id).whenComplete((changed, failure) -> plugin.runSync(() -> {
+                        if (failure != null) error(sender, failure);
+                        else sender.sendMessage(Component.text(changed ? "Exención retirada." : "Exención no encontrada.",
+                                changed ? NamedTextColor.GREEN : NamedTextColor.RED));
+                    }));
+                    return;
+                }
+                if (args.length == 5 && args[2].equalsIgnoreCase("calculate")) {
+                    String playerName = args[3];
+                    String kind = args[4];
+                    String currency = args[5].toLowerCase(java.util.Locale.ROOT);
+                    sender.sendMessage(Component.text("Uso: /treasury tax calculate <jugador> <kind> <moneda>", NamedTextColor.YELLOW));
+                    return;
+                }
+                sender.sendMessage(Component.text("Uso: /treasury tax brackets <kind> <moneda> | set <kind> <moneda> <umbral> <porcentaje> "
+                        + "| remove <id> | exemptions | exempt <uuid|*> <kind|*> <nota> | unexempt <id>", NamedTextColor.YELLOW));
+                return;
+            }
             if (args[0].equalsIgnoreCase("projects")) {
                 if (!(sender instanceof Player player)) {
                     service.projects().whenComplete((projects, failure) -> plugin.runSync(() -> {
@@ -693,7 +792,7 @@ public final class TreasuryModule implements Module, Listener {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("balance", "deposit", "budgets", "budget", "payout", "collected", "subsidies", "subsidy", "rewards", "reward", "projects", "project"));
+            if (args.length == 1) return filter(args[0], List.of("balance", "deposit", "budgets", "budget", "payout", "collected", "subsidies", "subsidy", "rewards", "reward", "projects", "project", "tax"));
             if (args.length == 2 && args[0].equalsIgnoreCase("collected")) {
                 return filter(args[1], plugin.api().economy().currencies().stream().map(info -> info.id()).toList());
             }
