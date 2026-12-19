@@ -73,7 +73,15 @@ public final class PlayerWarpsModule implements Module {
                 case "private", "public" -> visibility(player, args, args[0].equalsIgnoreCase("public"));
                 case "price" -> price(player, args);
                 case "favorite", "fav" -> toggleFavorite(player, args);
-                case "favorites" -> listFavorites(player);
+                case "favorites" -> {
+                    if (args.length == 2 && args[1].equalsIgnoreCase("gui")) openFavorites(player);
+                    else if (args.length == 1) listFavorites(player);
+                    else player.sendMessage(Component.text("Uso: /pwarp favorites [gui]", NamedTextColor.YELLOW));
+                }
+                case "gui" -> {
+                    if (args.length == 1) openCatalog(player, "popular");
+                    else player.sendMessage(Component.text("Uso: /pwarp gui", NamedTextColor.YELLOW));
+                }
                 case "rate" -> rateWarp(player, args);
                 case "description", "category", "icon" -> updateMetadata(player, args, args[0].toLowerCase(Locale.ROOT));
                 default -> visit(player, args[0]);
@@ -733,7 +741,7 @@ public final class PlayerWarpsModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return List.of("set", "delete", "private", "public", "price", "favorite", "favorites", "rate", "description", "category", "icon", "list").stream()
+            if (args.length == 1) return List.of("set", "delete", "private", "public", "price", "favorite", "favorites", "gui", "rate", "description", "category", "icon", "list").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
             return List.of();
         }
