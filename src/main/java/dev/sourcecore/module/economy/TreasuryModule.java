@@ -1,0 +1,319 @@
+package dev.sourcecore.module.economy;
+
+import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.api.EconomyAccounts;
+import dev.sourcecore.command.SimpleCommand;
+import dev.sourcecore.core.Module;
+import dev.sourcecore.core.ServiceRegistry;
+import dev.sourcecore.economy.TreasuryService;
+import dev.sourcecore.economy.TreasuryService.Budget;
+import dev.sourcecore.gui.ItemBuilder;
+import dev.sourcecore.gui.Menu;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Material;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/** Treasury overview, player deposits, admin budgets and audited payouts. */
+public final class TreasuryModule implements Module {
+    private final SourceCorePlugin plugin;
+    private TreasuryService service;
+    private ServiceRegistry.RegistrationHandle registration;
+
+    public TreasuryModule(SourceCorePlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    @Override public String id() { return "treasury"; }
+    @Override public Set<String> dependencies() { return Set.of("economy"); }
+
+    @Override
+    public void enable() {
+        service = new TreasuryService(plugin, plugin.api().economyLedger());
+        registration = plugin.services().register(TreasuryService.class, service, id());
+        plugin.commands().register(id(), new TreasuryCommand());
+    }
+
+    @Override
+    public void disable() {
+        if (registration != null) {
+            registration.close();
+            registration = null;
+        }
+        plugin.commands().unregisterAll(id());
+        service = null;
+    }
+
+    public TreasuryService service() { return service; }
+
+    private void open(Player player) {
+        service.balances().whenComplete((balances, failure) -> plugin.runSync(() -> {
+            if (failure != null) {
+                error(player, failure);
+                return;
+            }
+            new TreasuryMenu(player, balances).open();
+        }));
+    }
+
+    private void openBudgets(Player player) {
+        service.budgets().whenComplete((budgets, failure) -> plugin.runSync(() -> {
+            if (failure != null) error(player, failure);
+            else new BudgetMenu(player, budgets).open();
+        }));
+    }
+
+    private void deposit(Player player, String currency) {
+        plugin.menus().input().prompt(player, "Cantidad a depositar en " + currency, raw -> {
+            BigDecimal amount;
+            try {
+                amount = new BigDecimal(raw);
+                if (amount.signum() <= 0) throw new NumberFormatException();
+            } catch (NumberFormatException invalid) {
+                player.sendMessage(Component.text("Cantidad inválida.", NamedTextColor.RED));
+                open(player);
+                return;
+            }
+            String operationId = "treasury-deposit:" + UUID.randomUUID();
+            service.deposit(player.getUniqueId(), currency, amount, operationId)
+                    .whenComplete((result, failure) -> plugin.runSync(() -> {
+                        if (failure != null) error(player, failure);
+                        else {
+                            player.sendMessage(Component.text("Depósito realizado: "
+                                    + plugin.api().economy().format(currency, amount), NamedTextColor.GREEN));
+                            if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                                    "treasury.deposit", currency, "SUCCESS", amount.toPlainString());
+                        }
+                        open(player);
+                    }));
+        }, () -> open(player));
+    }
+
+    private void createBudget(Player player) {
+        plugin.menus().input().prompt(player, "Nombre del presupuesto", name ->
+                plugin.menus().input().prompt(player, "Cantidad asignada (" + plugin.api().economy().defaultCurrency() + ")", raw -> {
+                    BigDecimal amount;
+                    try {
+                        amount = new BigDecimal(raw);
+                        if (amount.signum() <= 0) throw new NumberFormatException();
+                    } catch (NumberFormatException invalid) {
+                        player.sendMessage(Component.text("Cantidad inválida.", NamedTextColor.RED));
+                        openBudgets(player);
+                        return;
+                    }
+                    String currency = plugin.api().economy().defaultCurrency();
+                    service.createBudget(name, currency, amount).whenComplete((budget, failure) -> plugin.runSync(() -> {
+                        if (failure != null) error(player, failure);
+                        else {
+                            player.sendMessage(Component.text("Presupuesto creado: " + budget.name()
+                                    + " (#" + budget.id() + ")", NamedTextColor.GREEN));
+                            if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                                    "treasury.budget.create", Long.toString(budget.id()), "SUCCESS",
+                                    budget.name() + " " + budget.allocated() + " " + budget.currency());
+                        }
+                        openBudgets(player);
+                    }));
+                }, () -> openBudgets(player)), () -> openBudgets(player));
+    }
+
+    private void error(CommandSender sender, Throwable failure) {
+        Throwable cause = failure;
+        while (cause.getCause() != null && cause != cause.getCause()) cause = cause.getCause();
+        String message = cause.getMessage();
+        plugin.getLogger().warning("Treasury operation failed: " + (message == null ? cause.getClass().getSimpleName() : message));
+        sender.sendMessage(Component.text("No se pudo completar la operación de tesorería: "
+                + (message == null ? "error interno" : message), NamedTextColor.RED));
+    }
+
+    private final class TreasuryCommand extends SimpleCommand {
+        private TreasuryCommand() {
+            super(plugin, "treasury", "sourcecore.economy.treasury.use");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            if (args.length == 0 || args[0].equalsIgnoreCase("balance")) {
+                if (!(sender instanceof Player player)) {
+                    sender.sendMessage(Component.text("Usa /treasury balances desde consola.", NamedTextColor.YELLOW));
+                    return;
+                }
+                open(player);
+                return;
+            }
+            if (args[0].equalsIgnoreCase("budgets")) {
+                if (!sender.hasPermission("sourcecore.economy.treasury.admin")) {
+                    sender.sendMessage(Component.text("No tienes permiso.", NamedTextColor.RED));
+                    return;
+                }
+                if (sender instanceof Player player) openBudgets(player);
+                else service.budgets().whenComplete((budgets, failure) -> {
+                    if (failure != null) error(sender, failure);
+                    else budgets.forEach(budget -> sender.sendMessage(Component.text(
+                            "#" + budget.id() + " " + budget.name() + " | " + budget.remaining()
+                                    + "/" + budget.allocated() + " " + budget.currency(), NamedTextColor.YELLOW)));
+                });
+                return;
+            }
+            if (args[0].equalsIgnoreCase("budget") && args.length == 5
+                    && args[1].equalsIgnoreCase("create")) {
+                if (!sender.hasPermission("sourcecore.economy.treasury.admin")) {
+                    sender.sendMessage(Component.text("No tienes permiso.", NamedTextColor.RED));
+                    return;
+                }
+                BigDecimal allocation;
+                try { allocation = new BigDecimal(args[4]); }
+                catch (NumberFormatException invalid) {
+                    sender.sendMessage(Component.text("Cantidad inválida.", NamedTextColor.RED));
+                    return;
+                }
+                service.createBudget(args[2], args[3].toLowerCase(java.util.Locale.ROOT), allocation)
+                        .whenComplete((budget, failure) -> plugin.runSync(() -> {
+                            if (failure != null) error(sender, failure);
+                            else {
+                                sender.sendMessage(Component.text("Presupuesto creado #" + budget.id(), NamedTextColor.GREEN));
+                                if (plugin.audit() != null) plugin.audit().record(sender instanceof Player p ? p.getUniqueId() : null,
+                                        sender.getName(), "treasury.budget.create", Long.toString(budget.id()),
+                                        "SUCCESS", budget.name() + " " + budget.allocated() + " " + budget.currency());
+                            }
+                        }));
+                return;
+            }
+            if (args[0].equalsIgnoreCase("payout") && args.length >= 4) {
+                if (!sender.hasPermission("sourcecore.economy.treasury.admin")) {
+                    sender.sendMessage(Component.text("No tienes permiso.", NamedTextColor.RED));
+                    return;
+                }
+                BigDecimal amount;
+                try { amount = new BigDecimal(args[3]); }
+                catch (NumberFormatException invalid) {
+                    sender.sendMessage(Component.text("Cantidad inválida.", NamedTextColor.RED));
+                    return;
+                }
+                long budgetId = 0;
+                int noteIndex = 4;
+                if (args.length >= 5) {
+                    try { budgetId = Long.parseLong(args[4]); noteIndex = 5; }
+                    catch (NumberFormatException ignored) { }
+                }
+                String note = args.length > noteIndex ? String.join(" ", java.util.Arrays.copyOfRange(args, noteIndex, args.length))
+                        : "admin payout";
+                UUID actor = sender instanceof Player p ? p.getUniqueId() : UUID.nameUUIDFromBytes("SourceCoreConsole".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                String operationId = "treasury-payout:" + UUID.randomUUID();
+                service.payout(actor, args[1], args[2].toLowerCase(java.util.Locale.ROOT), amount, budgetId, note, operationId)
+                        .whenComplete((result, failure) -> plugin.runSync(() -> {
+                            if (failure != null) error(sender, failure);
+                            else {
+                                sender.sendMessage(Component.text("Pago de tesorería realizado.", NamedTextColor.GREEN));
+                                if (plugin.audit() != null) plugin.audit().record(sender instanceof Player p ? p.getUniqueId() : null,
+                                        sender.getName(), "treasury.payout", args[1], "SUCCESS",
+                                        amount.toPlainString() + " " + args[2] + " | " + note + " | budget=" + budgetId);
+                            }
+                        }));
+                return;
+            }
+            if (args[0].equalsIgnoreCase("collected") && args.length >= 2) {
+                if (!sender.hasPermission("sourcecore.economy.treasury.admin")) {
+                    sender.sendMessage(Component.text("No tienes permiso.", NamedTextColor.RED));
+                    return;
+                }
+                long since = System.currentTimeMillis() - 86_400_000L;
+                service.collected(args[1].toLowerCase(java.util.Locale.ROOT), since)
+                        .whenComplete((amount, failure) -> plugin.runSync(() -> {
+                            if (failure != null) error(sender, failure);
+                            else sender.sendMessage(Component.text("Recaudado en 24h: "
+                                    + plugin.api().economy().format(args[1], amount), NamedTextColor.GOLD));
+                        }));
+                return;
+            }
+            sender.sendMessage(Component.text("Uso: /treasury | budgets | budget create <nombre> <moneda> <asignación> "
+                    + "| payout <jugador> <moneda> <cantidad> [budgetId] [nota] | collected <moneda>", NamedTextColor.YELLOW));
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            if (args.length == 1) return filter(args[0], List.of("balance", "budgets", "budget", "payout", "collected"));
+            if (args.length == 2 && args[0].equalsIgnoreCase("collected")) {
+                return filter(args[1], plugin.api().economy().currencies().stream().map(info -> info.id()).toList());
+            }
+            if (args.length == 3 && args[0].equalsIgnoreCase("budget")) {
+                return filter(args[2], plugin.api().economy().currencies().stream().map(info -> info.id()).toList());
+            }
+            return List.of();
+        }
+    }
+
+    private final class TreasuryMenu extends Menu {
+        private final Map<String, BigDecimal> balances;
+
+        private TreasuryMenu(Player viewer, Map<String, BigDecimal> balances) {
+            super(plugin, viewer, 6);
+            this.balances = balances;
+        }
+
+        @Override protected Component title() { return Component.text("Tesorería", NamedTextColor.GOLD); }
+
+        @Override
+        protected void build() {
+            int slot = 10;
+            for (var currency : plugin.api().economy().currencies()) {
+                if (slot > 34) break;
+                BigDecimal balance = balances.getOrDefault(currency.id(), BigDecimal.ZERO);
+                ItemStack item = ItemBuilder.of(Material.GOLD_INGOT)
+                        .name(Component.text(currency.name() + " · " + currency.id(), NamedTextColor.GOLD))
+                        .lore(List.of(Component.text("Saldo: " + plugin.api().economy().format(currency.id(), balance), NamedTextColor.YELLOW),
+                                Component.text("Clic para depositar dinero.", NamedTextColor.GRAY)))
+                        .build();
+                String id = currency.id();
+                set(slot++, item, click -> deposit(viewer, id));
+            }
+            if (viewer.hasPermission("sourcecore.economy.treasury.admin")) {
+                set(40, ItemBuilder.of(Material.WRITABLE_BOOK)
+                        .name(Component.text("Presupuestos", NamedTextColor.AQUA))
+                        .lore(Component.text("Consultar y crear presupuestos.", NamedTextColor.GRAY)).build(),
+                        click -> openBudgets(viewer));
+            }
+            closeButton(49);
+            fillEmpty();
+        }
+    }
+
+    private final class BudgetMenu extends Menu {
+        private final List<Budget> budgets;
+
+        private BudgetMenu(Player viewer, List<Budget> budgets) {
+            super(plugin, viewer, 6);
+            this.budgets = budgets;
+        }
+
+        @Override protected Component title() { return Component.text("Presupuestos de tesorería", NamedTextColor.GOLD); }
+
+        @Override
+        protected void build() {
+            int slot = 10;
+            for (Budget budget : budgets) {
+                if (slot > 43) break;
+                set(slot++, ItemBuilder.of(Material.BOOK)
+                        .name(Component.text("#" + budget.id() + " · " + budget.name(), NamedTextColor.YELLOW))
+                        .lore(List.of(
+                                Component.text("Asignado: " + plugin.api().economy().format(budget.currency(), budget.allocated()), NamedTextColor.GRAY),
+                                Component.text("Gastado: " + plugin.api().economy().format(budget.currency(), budget.spent()), NamedTextColor.GRAY),
+                                Component.text("Disponible: " + plugin.api().economy().format(budget.currency(), budget.remaining()), NamedTextColor.GREEN)))
+                        .build(), null);
+            }
+            set(49, ItemBuilder.of(Material.EMERALD)
+                    .name(Component.text("Crear presupuesto", NamedTextColor.GREEN))
+                    .build(), click -> createBudget(viewer));
+            backButton(45, () -> open(viewer));
+            closeButton(53);
+            fillEmpty();
+        }
+    }
+}
