@@ -209,7 +209,7 @@ public final class BazaarService {
                 if (amount.signum() > 0) ledger.refundPartialInTransaction(connection, order.escrowId(),
                         amount, "bazaar-cancel:" + order.id(), "bazaar order cancellation");
             } else {
-                String itemData = MailboxService.encode(new ItemStack(material(order.product())));
+                String itemData = encodeMaterial(material(order.product()));
                 MailboxService.addWithin(connection, UUID.fromString(order.owner()), itemData, remaining,
                         "bazaar-order-cancel", "bazaar-cancel-delivery:" + order.id());
             }
@@ -492,6 +492,13 @@ public final class BazaarService {
                 + ",instr(" + column + ",'.')+1) ELSE '' END";
         return "length(" + integer + ") " + direction + "," + integer + " " + direction
                 + "," + fraction + " " + direction;
+    }
+
+    private static String encodeMaterial(Material material) {
+        byte[] bytes = new ItemStack(material).serializeAsBytes();
+        if (bytes.length == 0 || bytes.length > 1_048_576)
+            throw new IllegalArgumentException("Bazaar item payload exceeds one MiB.");
+        return java.util.Base64.getEncoder().encodeToString(bytes);
     }
 
     private static long count(Connection connection, String sql, Object... args) throws SQLException {

@@ -90,8 +90,9 @@ public final class TradeModule implements Module, Listener {
                 }
                 default -> {
                     if (args.length != 1) { usage(sender); return; }
-                    Player target = findOnline(sender, args[0]);
-                    if (target != null) service.request(player, target);
+                    Player target = Bukkit.getPlayerExact(args[0]);
+                    if (target == null) player.sendMessage(Component.text("Ese jugador no está conectado.", NamedTextColor.RED));
+                    else service.request(player, target);
                 }
             }
         }
@@ -99,10 +100,13 @@ public final class TradeModule implements Module, Listener {
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
             if (args.length == 1) {
-                return filter(args[0], List.of("accept", "deny", "item", "remove", "money",
-                        "acceptoffer", "confirm", "cancel")).isEmpty()
-                        ? onlineNames(sender, args[0]) : filter(args[0], List.of("accept", "deny", "item",
-                        "remove", "money", "acceptoffer", "confirm", "cancel"));
+                List<String> commands = List.of("accept", "deny", "item", "remove", "money", "acceptoffer", "confirm", "cancel");
+                List<String> matched = filter(args[0], commands);
+                if (!matched.isEmpty()) return matched;
+                String prefix = args[0].toLowerCase(java.util.Locale.ROOT);
+                return Bukkit.getOnlinePlayers().stream().map(Player::getName)
+                        .filter(name -> name.toLowerCase(java.util.Locale.ROOT).startsWith(prefix))
+                        .sorted(String.CASE_INSENSITIVE_ORDER).toList();
             }
             if (args.length == 2 && args[0].equalsIgnoreCase("money"))
                 return filter(args[1], plugin.api().economy().currencies().stream().map(c -> c.id()).toList());
