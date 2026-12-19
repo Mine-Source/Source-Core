@@ -687,11 +687,20 @@ public final class ServerWarpsModule implements Module {
                         if (row.next()) return -1;
                     }
                 }
+                int removed;
                 try (PreparedStatement delete = connection.prepareStatement(
                         "DELETE FROM sourcecore_warp_server_warps WHERE name_key=?")) {
                     delete.setString(1, key);
-                    return delete.executeUpdate();
+                    removed = delete.executeUpdate();
                 }
+                if (removed == 1) {
+                    try (PreparedStatement favorites = connection.prepareStatement(
+                            "DELETE FROM sourcecore_warp_server_favorites WHERE warp_name=?")) {
+                        favorites.setString(1, key);
+                        favorites.executeUpdate();
+                    }
+                }
+                return removed;
             }).whenComplete((deleted, failure) -> plugin.runSync(() -> {
                 if (failure != null) sender.sendMessage(Component.text("No se pudo eliminar el warp.", NamedTextColor.RED));
                 else if (deleted == -1) sender.sendMessage(Component.text(
