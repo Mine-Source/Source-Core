@@ -995,3 +995,9 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Portal entry/arrival effects are bounded and enum-validated. Portal region height is checked against the loaded world when creating new regions.
 - Server-warp favorites and player-warp rating/favorite operations capture UUIDs before asynchronous database work; server-warp permission checks are evaluated on the main thread.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Auction-house GUI
+
+- Added /ah gui [category] [sort] as a searchable paginated catalog. Left-click opens the existing listing detail command; right-click toggles the persistent favorite.
+- The GUI remains read/favorite-only; listing creation, buy-now, cancellation and expiry settlement remain disabled until durable item custody and delivery recovery are implemented.
+- No builds/tests/simulations run.
