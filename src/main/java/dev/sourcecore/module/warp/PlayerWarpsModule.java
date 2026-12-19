@@ -565,13 +565,14 @@ public final class PlayerWarpsModule implements Module {
                 return;
             }
             plugin.database().transaction(connection -> {
-                String warpOwner;
+                String warpId, warpOwner;
                 try (PreparedStatement ownerQuery = connection.prepareStatement(
-                        "SELECT owner_uuid FROM sourcecore_warp_player_warps WHERE name_key=?")) {
+                        "SELECT id,owner_uuid FROM sourcecore_warp_player_warps WHERE name_key=?")) {
                     ownerQuery.setString(1, key);
                     try (ResultSet row = ownerQuery.executeQuery()) {
                         if (!row.next()) return 0;
-                        warpOwner = row.getString(1);
+                        warpId = row.getString(1);
+                        warpOwner = row.getString(2);
                     }
                 }
                 if (!admin && !ownerId.toString().equals(warpOwner)) return 0;
@@ -586,12 +587,22 @@ public final class PlayerWarpsModule implements Module {
                     }
                 }
                 try (PreparedStatement delete = connection.prepareStatement(
-                        "DELETE FROM sourcecore_warp_player_warps WHERE name_key=? AND (owner_uuid=? OR ?)")) {
-                    delete.setString(1, key);
+                        "DELETE FROM sourcecore_warp_player_warps WHERE id=? AND (owner_uuid=? OR ?)")) {
+                    delete.setString(1, warpId);
                     delete.setString(2, ownerId.toString());
                     delete.setBoolean(3, admin);
-                    return delete.executeUpdate();
+                    int removed = delete.executeUpdate();
+                    if (removed != 1) return 0;
                 }
+                try (PreparedStatement favorites = connection.prepareStatement(
+                        "DELETE FROM sourcecore_warp_player_favorites WHERE warp_id=?")) {
+                    favorites.setString(1, warpId); favorites.executeUpdate();
+                }
+                try (PreparedStatement ratings = connection.prepareStatement(
+                        "DELETE FROM sourcecore_warp_player_ratings WHERE warp_id=?")) {
+                    ratings.setString(1, warpId); ratings.executeUpdate();
+                }
+                return 1;
             }).whenComplete((deleted, failure) -> plugin.runSync(() -> {
                 if (failure != null) player.sendMessage(Component.text("No se pudo eliminar el warp.", NamedTextColor.RED));
                 else if (deleted == -1) player.sendMessage(Component.text(
