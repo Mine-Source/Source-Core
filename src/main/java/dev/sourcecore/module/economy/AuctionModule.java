@@ -32,7 +32,6 @@ import java.util.Set;
 public final class AuctionModule implements Module {
     private final SourceCorePlugin plugin;
     private AuctionService service;
-    private ServiceRegistry.RegistrationHandle registration;
     private AuctionBidCoordinator bids;
     private dev.sourcecore.core.ServiceRegistry.RegistrationHandle registration;
     private BukkitTask expiryTask;
@@ -68,6 +67,7 @@ public final class AuctionModule implements Module {
 
     @Override
     public void disable() {
+        if (expiryTask != null) { expiryTask.cancel(); expiryTask = null; }
         if (registration != null) { registration.close(); registration = null; }
         service = null;
         bids = null;
