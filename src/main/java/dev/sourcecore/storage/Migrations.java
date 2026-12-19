@@ -667,7 +667,15 @@ public final class Migrations {
                             + "id INTEGER PRIMARY KEY AUTOINCREMENT,suggestion_id INTEGER NOT NULL REFERENCES sourcecore_suggestions(id) ON DELETE CASCADE,"
                             + "author_uuid TEXT,author_name TEXT NOT NULL,text TEXT NOT NULL,created_at INTEGER NOT NULL)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_suggestion_comments "
-                            + "ON sourcecore_suggestion_comments(suggestion_id,id ASC)"))
+                            + "ON sourcecore_suggestion_comments(suggestion_id,id ASC)")),
+            new Migration(71, List.of(
+                    "ALTER TABLE sourcecore_admin_imports ADD COLUMN reports INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_admin_imports ADD COLUMN report_comments INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_admin_imports ADD COLUMN helpop_tickets INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_admin_imports ADD COLUMN helpop_messages INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_admin_imports ADD COLUMN suggestions INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_admin_imports ADD COLUMN suggestion_votes INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_admin_imports ADD COLUMN suggestion_comments INTEGER NOT NULL DEFAULT 0"))
     );
 
     private Migrations() {
