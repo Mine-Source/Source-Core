@@ -245,12 +245,21 @@ public final class PermissionsModule implements Module {
                                     : Component.text("No se pudo actualizar: " + safeFailure(failure), NamedTextColor.RED))));
                 }
                 case "user" -> {
-                    if (args.length != 4 || !(args[3].equalsIgnoreCase("add") || args[3].equalsIgnoreCase("remove"))) {
-                        usage(sender); return;
-                    }
+                    if (args.length != 3 && args.length != 4) { usage(sender); return; }
                     Player target = findOnline(sender, args[1]);
                     if (target == null) return;
                     UUID targetId = target.getUniqueId();
+                    if (args.length == 3 && args[2].equalsIgnoreCase("list")) {
+                        current.userGroups(targetId).whenComplete((groups, failure) -> plugin.runSync(() -> {
+                            if (failure != null) sender.sendMessage(Component.text("No se pudieron consultar los grupos.", NamedTextColor.RED));
+                            else sender.sendMessage(Component.text("Grupos de " + target.getName() + ": "
+                                    + (groups.isEmpty() ? "ninguno" : String.join(", ", groups)), NamedTextColor.YELLOW));
+                        }));
+                        return;
+                    }
+                    if (!args[3].equalsIgnoreCase("add") && !args[3].equalsIgnoreCase("remove")) {
+                        usage(sender); return;
+                    }
                     boolean add = args[3].equalsIgnoreCase("add");
                     current.setUserGroup(targetId, args[2], add).whenComplete((ignored, failure) -> plugin.runSync(() ->
                             sender.sendMessage(failure == null ? Component.text("Grupo actualizado para " + target.getName() + ".", NamedTextColor.GREEN)
@@ -266,8 +275,10 @@ public final class PermissionsModule implements Module {
             if (args.length == 2 && Set.of("delete", "grant", "deny", "remove").contains(args[0].toLowerCase(Locale.ROOT)))
                 return filter(args[1], currentGroups());
             if (args.length == 2 && args[0].equalsIgnoreCase("user")) return onlineNames(sender, args[1]);
-            if (args.length == 3 && args[0].equalsIgnoreCase("user")) return filter(args[2], currentGroups());
-            if (args.length == 4 && args[0].equalsIgnoreCase("user")) return filter(args[3], List.of("add", "remove"));
+            if (args.length == 3 && args[0].equalsIgnoreCase("user"))
+                return filter(args[2], List.of("list", "add", "remove"));
+            if (args.length == 4 && args[0].equalsIgnoreCase("user"))
+                return filter(args[3], List.of("add", "remove"));
             return List.of();
         }
 
