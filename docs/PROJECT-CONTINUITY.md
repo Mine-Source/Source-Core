@@ -1207,3 +1207,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Tax application points now: SALES on Market purchases; TRANSFER on player-to-player ledger transfers; INCOME on direct player-account deposits; WEALTH on the optional periodic assessment.
 - Non-player deposits and other domain-specific flows are not automatically taxed unless they explicitly use the tax-aware hook.
 - No builds/tests/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-19 — income withholding on Treasury/escrow payouts
+
+- Non-player-to-player transfers into player accounts now apply INCOME withholding inside EconomyLedger.transferInTransaction. Treasury payouts, recurring subsidies, project funding and similar transfers credit net to the player while Treasury retains tax.
+- Escrow settlement to player beneficiaries applies INCOME tax atomically; escrow refunds remain untaxed.
+- Idempotent replay uses gross = recorded net + tax for income-withheld transfers, so bracket changes cannot alter a committed retry.
+- Tax application points: TRANSFER on player-to-player transfers, INCOME on deposits and non-player payouts/escrow settlements, SALES on Market purchases, WEALTH on optional scheduled assessments.
+- No builds/tests/simulations/merge performed.
