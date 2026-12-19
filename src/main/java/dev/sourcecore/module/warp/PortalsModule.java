@@ -397,7 +397,8 @@ public final class PortalsModule implements Module {
             if ("WARP".equals(type)) {
                 try (PreparedStatement update = connection.prepareStatement(
                         "UPDATE sourcecore_warp_server_warps SET visits=visits+1 "
-                                + "WHERE name_key=? AND visibility='PUBLIC' AND cooldown=0 AND max_uses=0")) {
+                                + "WHERE name_key=? AND lower(visibility)='public' AND cooldown=0 AND max_uses=0 "
+                                + "AND CAST(COALESCE(cost,'0') AS NUMERIC)=0")) {
                     update.setString(1, destinationKey);
                     if (update.executeUpdate() != 1) return false;
                 }
@@ -412,7 +413,8 @@ public final class PortalsModule implements Module {
             }
             try (PreparedStatement update = connection.prepareStatement(
                     "UPDATE sourcecore_warp_player_warps SET visits=visits+1 "
-                            + "WHERE name_key=? AND is_public=1 AND active=1 AND suspended=0 AND cooldown=0 AND max_uses=0")) {
+                            + "WHERE name_key=? AND is_public=1 AND active=1 AND suspended=0 AND cooldown=0 AND max_uses=0 "
+                            + "AND CAST(COALESCE(price,'0') AS NUMERIC)=0")) {
                 update.setString(1, destinationKey);
                 return update.executeUpdate() == 1;
             }
