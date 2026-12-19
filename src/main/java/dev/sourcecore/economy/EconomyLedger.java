@@ -179,7 +179,7 @@ public final class EconomyLedger implements EconomyService {
         // A retry must replay the tax amount recorded by the original operation, even if brackets
         // or exemptions changed after the first successful commit.
         try (PreparedStatement existing = connection.prepareStatement(
-                "SELECT from_account,to_account,currency_id,amount,reason,operation_type,legacy_id "
+                "SELECT from_account,to_account,currency_id,amount,reason,operation_type,fee,legacy_id "
                         + "FROM sourcecore_economy_transactions WHERE operation_id=?")) {
             existing.setString(1, op);
             try (ResultSet row = existing.executeQuery()) {
@@ -188,7 +188,8 @@ public final class EconomyLedger implements EconomyService {
                             && currency.id().equals(row.getString(3))
                             && amount.compareTo(new BigDecimal(row.getString(4))) == 0
                             && safeReason.equals(row.getString(5)) && "TRANSFER".equals(row.getString(6))
-                            && row.getString(7) == null;
+                            && BigDecimal.ZERO.compareTo(new BigDecimal(row.getString(7))) == 0
+                            && row.getString(8) == null;
                     if (!same) throw new SQLException("Idempotency key reused for a different economy transfer.");
                     return EconomyOperationResult.ALREADY_APPLIED;
                 }
