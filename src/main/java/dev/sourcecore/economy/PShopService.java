@@ -405,7 +405,7 @@ public final class PShopService {
 
     private record ListingRecovery(String operationId, String token) { }
 
-    public CompletableFuture<Boolean> updateOwnerShop(UUID owner, String rawName, String rawDescription, boolean open) {
+    public CompletableFuture<Boolean> updateOwnerShop(UUID owner, String rawName, String rawDescription, Boolean open) {
         if (owner == null) return CompletableFuture.completedFuture(false);
         final String name;
         final String description;
@@ -420,11 +420,12 @@ public final class PShopService {
         }
         return plugin.database().transaction(connection -> {
             try (PreparedStatement update = connection.prepareStatement(
-                    "UPDATE sourcecore_economy_pshops SET name=?,description=?,open=? "
+                    "UPDATE sourcecore_economy_pshops SET name=?,description=?,open=COALESCE(?,open) "
                             + "WHERE id=(SELECT id FROM sourcecore_economy_pshops WHERE owner=? ORDER BY id DESC LIMIT 1)")) {
                 update.setString(1, name);
                 update.setString(2, description);
-                update.setInt(3, open ? 1 : 0);
+                if (open == null) update.setNull(3, java.sql.Types.INTEGER);
+                else update.setInt(3, open ? 1 : 0);
                 update.setString(4, owner.toString());
                 return update.executeUpdate() > 0;
             }
