@@ -140,14 +140,14 @@ public final class PermissionsModule implements Module {
         }
 
         @Override protected Component title() {
-            return Component.text("SourceCore - Grupos", NamedTextColor.DARK_AQUA);
+            return plugin.messenger().component(viewer, "gui.permissions.groups-title");
         }
 
         @Override protected List<String> entries() { return groups; }
         @Override protected ItemStack icon(String group) {
             return ItemBuilder.of(Material.NAME_TAG)
                     .name(Component.text(group, NamedTextColor.GREEN))
-                    .lore(List.of(Component.text("Clic para administrar permisos", NamedTextColor.GRAY)))
+                    .lore(List.of(plugin.messenger().component(viewer, "gui.permissions.group-help")))
                     .build();
         }
 
@@ -159,8 +159,8 @@ public final class PermissionsModule implements Module {
         }
 
         @Override protected void extraButtons() {
-            set(46, ItemBuilder.of(Material.ANVIL).name(Component.text("Crear grupo", NamedTextColor.GREEN))
-                    .lore(List.of(Component.text("Crear un nuevo rango en LuckPerms", NamedTextColor.GRAY))).build(), click ->
+            set(46, ItemBuilder.of(Material.ANVIL).name(plugin.messenger().component(viewer, "gui.permissions.create-group"))
+                    .lore(List.of(plugin.messenger().component(viewer, "gui.permissions.create-group-lore"))).build(), click ->
                     plugin.menus().input().prompt(viewer, "permissions.group-name",
                             input -> createFromGui(viewer, input), this::open));
         }
@@ -182,7 +182,8 @@ public final class PermissionsModule implements Module {
         }
 
         @Override protected Component title() {
-            return Component.text("Permisos - " + group, NamedTextColor.DARK_AQUA);
+            return plugin.messenger().component(viewer, "gui.permissions.group-title",
+                    dev.sourcecore.lang.Messenger.p("group", group));
         }
 
         @Override protected List<LuckPermsBridge.PermissionEntry> entries() { return entries; }
@@ -192,9 +193,10 @@ public final class PermissionsModule implements Module {
         @Override protected ItemStack icon(LuckPermsBridge.PermissionEntry entry) {
             return ItemBuilder.of(entry.value() ? Material.LIME_DYE : Material.RED_DYE)
                     .name(Component.text(entry.permission(), entry.value() ? NamedTextColor.GREEN : NamedTextColor.RED))
-                    .lore(List.of(Component.text("Valor: " + (entry.value() ? "permitido" : "denegado"), NamedTextColor.GRAY),
-                            Component.text("Clic izquierdo: eliminar nodo", NamedTextColor.YELLOW),
-                            Component.text("Clic derecho: invertir valor", NamedTextColor.YELLOW)))
+                    .lore(List.of(plugin.messenger().component(viewer, entry.value()
+                                    ? "gui.permissions.allowed" : "gui.permissions.denied"),
+                            plugin.messenger().component(viewer, "gui.permissions.remove-node"),
+                            plugin.messenger().component(viewer, "gui.permissions.toggle-node")))
                     .build();
         }
 
@@ -216,11 +218,12 @@ public final class PermissionsModule implements Module {
         }
 
         @Override protected void extraButtons() {
-            set(46, ItemBuilder.of(Material.WRITABLE_BOOK).name(Component.text("Añadir permiso", NamedTextColor.GREEN))
-                    .lore(List.of(Component.text("Escribe un nodo de permiso", NamedTextColor.GRAY))).build(), click ->
+            set(46, ItemBuilder.of(Material.WRITABLE_BOOK).name(plugin.messenger().component(viewer, "gui.permissions.add-permission"))
+                    .lore(List.of(plugin.messenger().component(viewer, "gui.permissions.add-permission-lore"))).build(), click ->
                     plugin.menus().input().prompt(viewer, "permissions.permission-node",
                             input -> addPermissionFromGui(viewer, group, groups, input), () -> openGroup(viewer, group, groups)));
-            set(52, ItemBuilder.of(Material.PAPER).name(Component.text("Grupo: " + group, NamedTextColor.AQUA)).build());
+            set(52, ItemBuilder.of(Material.PAPER).name(plugin.messenger().component(viewer,
+                    "gui.permissions.group-label", dev.sourcecore.lang.Messenger.p("group", group))).build());
         }
 
         @Override protected Supplier<Menu> parent() { return () -> new GroupMenu(viewer, groups); }
