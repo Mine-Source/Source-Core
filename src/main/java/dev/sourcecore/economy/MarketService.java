@@ -383,7 +383,7 @@ public final class MarketService {
         try (PreparedStatement query = connection.prepareStatement(
                 "SELECT p.id,p.market,p.category,p.material,p.item_data,p.name,p.buy_price,p.stock,p.max_stock,"
                         + "p.restock_per_hour,p.last_restock,p.discount_pct,p.limit_per_player,p.limit_hours,"
-                        + "p.permission,p.active,m.permission "
+                        + "p.permission,p.active,m.permission,m.currency,m.tax_pct,m.discount_pct "
                         + "FROM sourcecore_economy_market_products p JOIN sourcecore_economy_markets m ON m.id=p.market "
                         + "WHERE p.id=?")) {
             query.setInt(1, id);
