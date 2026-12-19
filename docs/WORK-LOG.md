@@ -934,3 +934,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Bid reservation now accepts only explicit APPLIED/ALREADY_APPLIED escrow results; unknown outcomes stay recoverable rather than applying an unfunded bid.
 - Auction-row compare-and-set now revalidates listing type, current bid, start price, buy-now price, currency, bid count, end time and current escrow in the same transaction that inserts the bid and advances the journal.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Minion lifecycle and economy bounds
+
+- Minion removal now cleans terminal operation, upgrade, fuel, collection and purchase journal rows atomically after all unresolved/manual-review guards pass.
+- Minion creation, upgrades and refueling now validate currency identifiers, exact currency precision and a bounded maximum total price before recording an economic operation.
+- No builds/tests/simulations run.
