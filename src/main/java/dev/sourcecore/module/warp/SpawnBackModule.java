@@ -11,13 +11,11 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -25,7 +23,6 @@ import java.util.concurrent.ConcurrentHashMap;
 /** Spawn, back and top travel utilities migrated from the SourceWarp domain. */
 public final class SpawnBackModule extends AbstractModule implements Listener {
     private record SavedLocation(String world, double x, double y, double z, float yaw, float pitch) { }
-    private final Map<UUID, Location> backLocations = new ConcurrentHashMap<>();
     private volatile boolean active;
 
     public SpawnBackModule(SourceCorePlugin plugin) {
@@ -43,7 +40,6 @@ public final class SpawnBackModule extends AbstractModule implements Listener {
     protected void stop() {
         active = false;
         org.bukkit.event.HandlerList.unregisterAll(this);
-        backLocations.clear();
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -51,7 +47,6 @@ public final class SpawnBackModule extends AbstractModule implements Listener {
         if (!active || event.getTo() == null || event.getFrom().getWorld() == null) return;
         Player player = event.getPlayer();
         Location previous = event.getFrom().clone();
-        backLocations.put(player.getUniqueId(), previous);
         persistBack(player.getUniqueId(), previous);
     }
 
@@ -68,7 +63,7 @@ public final class SpawnBackModule extends AbstractModule implements Listener {
         plugin.database().transaction(connection -> {
             try (PreparedStatement update = connection.prepareStatement(
                     "INSERT INTO sourcecore_warp_back(owner,world,x,y,z,yaw,pitch,updated_at) "
-                            + "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(player_uuid) DO UPDATE SET "
+                            + "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(owner) DO UPDATE SET "
                             + "world=excluded.world,x=excluded.x,y=excluded.y,z=excluded.z,"
                             + "yaw=excluded.yaw,pitch=excluded.pitch,updated_at=excluded.updated_at")) {
                 update.setString(1, player.toString());
@@ -104,7 +99,7 @@ public final class SpawnBackModule extends AbstractModule implements Listener {
                 }
             }).whenComplete((saved, failure) -> plugin.runSync(() -> {
                 if (!player.isOnline()) return;
-                World world = saved == null ? null : Bukkit.getWorld(UUID.fromString(saved.world()));
+                World world = saved == null ? null : Bukkit.getWorld(saved.world());
                 Location destination = saved == null ? player.getWorld().getSpawnLocation() : world == null ? null
                         : new Location(world, saved.x(), saved.y(), saved.z(), saved.yaw(), saved.pitch());
                 if (failure != null || destination == null) {
