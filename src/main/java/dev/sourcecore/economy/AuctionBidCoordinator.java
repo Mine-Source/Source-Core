@@ -73,6 +73,11 @@ public final class AuctionBidCoordinator {
                                     .thenCompose(changed -> CompletableFuture.failedFuture(
                                             new IllegalStateException("Saldo insuficiente para pujar.")));
                         }
+                        if (result != EconomyOperationResult.APPLIED
+                                && result != EconomyOperationResult.ALREADY_APPLIED) {
+                            return CompletableFuture.failedFuture(
+                                    new IllegalStateException("La reserva de fondos no fue confirmada; la operación requiere recuperación."));
+                        }
                         return journal.transition(operationId, AuctionOperationJournal.State.PREPARED,
                                 AuctionOperationJournal.State.FUNDS_RESERVED, null)
                                 .thenCompose(changed -> {
@@ -229,7 +234,8 @@ public final class AuctionBidCoordinator {
             try (PreparedStatement update = connection.prepareStatement(
                     "UPDATE sourcecore_economy_auctions SET current_bid=?,bidder=?,bidder_name=?,"
                             + "bid_count=bid_count+1,ends=?,extensions=?,current_escrow_id=? "
-                            + "WHERE id=? AND state='ACTIVE' AND ends>? AND bid_count=? AND current_escrow_id IS ?")) {
+                            + "WHERE id=? AND state='ACTIVE' AND ends>? AND bid_count=? AND current_escrow_id IS ? "
+                            + "AND current_bid IS ? AND start_price=? AND buy_now IS ? AND currency=?")) {
                 update.setString(1, amount.toPlainString());
                 update.setString(2, bidder.toString());
                 update.setString(3, bidderName);
@@ -240,6 +246,10 @@ public final class AuctionBidCoordinator {
                 update.setLong(8, now);
                 update.setInt(9, snapshot.bidCount());
                 update.setString(10, snapshot.currentEscrowId());
+                update.setString(11, snapshot.currentBid() == null ? null : snapshot.currentBid().toPlainString());
+                update.setString(12, snapshot.startPrice().toPlainString());
+                update.setString(13, snapshot.buyNow() == null ? null : snapshot.buyNow().toPlainString());
+                update.setString(14, snapshot.currency());
                 if (update.executeUpdate() != 1) return false;
             }
             try (PreparedStatement insert = connection.prepareStatement(
