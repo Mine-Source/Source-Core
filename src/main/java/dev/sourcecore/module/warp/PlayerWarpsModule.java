@@ -831,6 +831,13 @@ public final class PlayerWarpsModule implements Module {
 
         @Override protected List<CatalogEntry> entries() { return entries; }
 
+        @Override protected boolean searchable() { return true; }
+
+        @Override protected String searchText(CatalogEntry entry) {
+            return entry.name() + " " + entry.owner() + " " + entry.category() + " "
+                    + (entry.description() == null ? "" : entry.description());
+        }
+
         @Override protected ItemStack icon(CatalogEntry entry) {
             org.bukkit.Material material = org.bukkit.Material.matchMaterial(entry.icon());
             if (material == null || !material.isItem() || material.isAir()) material = org.bukkit.Material.ENDER_PEARL;
