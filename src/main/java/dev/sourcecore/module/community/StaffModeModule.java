@@ -101,7 +101,22 @@ public final class StaffModeModule implements Module, Listener {
         for (UUID id : Set.copyOf(activeStaff)) {
             Player player = Bukkit.getPlayer(id);
             Session session = sessions.get(id);
-            if (player != null && session != null) restoreSession(player, session, true);
+            if (player == null || session == null) continue;
+            plugin.database().transaction(connection -> {
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE sourcecore_staff_mode_sessions SET state='RESTORING',updated_at=? WHERE player_uuid=?")) {
+                    update.setLong(1, System.currentTimeMillis());
+                    update.setString(2, id.toString());
+                    update.executeUpdate();
+                }
+                return null;
+            }).whenComplete((ignored, failure) -> plugin.runSync(() -> {
+                if (failure != null) {
+                    plugin.getLogger().log(Level.SEVERE, "Could not mark staff session for safe shutdown restore: " + id, failure);
+                    return;
+                }
+                if (player.isOnline()) restoreSession(player, session, true);
+            }));
         }
         activeStaff.clear();
         loading.clear();
@@ -408,7 +423,7 @@ public final class StaffModeModule implements Module, Listener {
                 }));
     }
 
-    private Session readSession(java.sql.Connection connection, UUID id) throws Exception {
+    private Session readSession(java.sql.Connection connection, UUID id) throws java.sql.SQLException {
         try (PreparedStatement query = connection.prepareStatement(
                 "SELECT player_uuid,player_name,snapshot_data,game_mode,allow_flight,flying,invulnerable,"
                         + "collidable,can_pickup,state FROM sourcecore_staff_mode_sessions WHERE player_uuid=?")) {
