@@ -10,6 +10,7 @@ import java.math.RoundingMode;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -56,7 +57,7 @@ public final class TreasuryService {
     public CompletableFuture<EconomyOperationResult> payout(UUID actor, String targetName, String currency,
                                                              BigDecimal amount, long budgetId, String note,
                                                              String operationId) {
-        if (actor == null || targetName == null || targetName.isBlank() || targetName.length() > 32) {
+        if (actor == null || targetName == null || targetName.isBlank() || targetName.length() > 32 || budgetId < 0) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid payout target."));
         }
         String op = operationId(operationId);
@@ -83,7 +84,7 @@ public final class TreasuryService {
                 }
                 EconomyOperationResult result = ledger.transferInTransaction(connection,
                         EconomyAccounts.treasury(), targetAccount, currency, amount, op,
-                        "treasury payout: " + reason);
+                        "treasury payout by " + actor + ": " + reason);
                 if (result == EconomyOperationResult.APPLIED && budget != null) {
                     BigDecimal spent = budget.spent().add(normalize(currency, amount));
                     try (PreparedStatement update = connection.prepareStatement(
@@ -106,19 +107,20 @@ public final class TreasuryService {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Budget allocation is outside the allowed range."));
         }
         return plugin.database().transaction(connection -> {
+            long createdAt = System.currentTimeMillis();
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT INTO sourcecore_economy_treasury_budgets(name,currency,allocated,spent,created) "
-                            + "VALUES(?,?,?,'0',?)", PreparedStatement.RETURN_GENERATED_KEYS)) {
+                            + "VALUES(?,?,?,'0',?)")) {
                 insert.setString(1, normalizedName);
                 insert.setString(2, currency);
                 insert.setString(3, amount.toPlainString());
-                insert.setLong(4, System.currentTimeMillis());
+                insert.setLong(4, createdAt);
                 insert.executeUpdate();
-                try (ResultSet keys = insert.getGeneratedKeys()) {
-                    if (!keys.next()) throw new SQLException("Could not obtain treasury budget ID.");
-                    return new Budget(keys.getLong(1), normalizedName, currency, amount, BigDecimal.ZERO,
-                            System.currentTimeMillis());
-                }
+            }
+            try (Statement query = connection.createStatement();
+                 ResultSet row = query.executeQuery("SELECT last_insert_rowid()")) {
+                if (!row.next()) throw new SQLException("Could not obtain treasury budget ID.");
+                return new Budget(row.getLong(1), normalizedName, currency, amount, BigDecimal.ZERO, createdAt);
             }
         });
     }
@@ -136,6 +138,9 @@ public final class TreasuryService {
     }
 
     public CompletableFuture<BigDecimal> collected(String currency, long since) {
+        if (currency == null || plugin.api().economy().currency(currency).isEmpty()) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Unknown treasury currency."));
+        }
         return plugin.database().supply(connection -> {
             BigDecimal total = BigDecimal.ZERO;
             try (PreparedStatement query = connection.prepareStatement(
