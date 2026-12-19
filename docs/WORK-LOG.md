@@ -1346,3 +1346,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added GUI workflows to update a product's price and stock, alongside the existing purchase and product-creation flows.
 - Both changes use the transactional CompanyService methods, which re-check company membership and the PRODUCTS permission inside the database transaction; the GUI does not grant authority by itself.
 - No builds, tests, simulations, or runtime checks were run.
+
+## 2026-12-19 — Company catalogue safety and management
+
+- Added a product detail GUI with a permission-checked price-edit workflow and paginated catalogue navigation.
+- Static review found that the prior stock setter changed database quantities without proving inventory custody. Removed that setter and its GUI action rather than allowing stock to be created without corresponding items. Stock replenishment remains pending until it uses a durable inventory-removal journal.
+- No builds, tests, simulations, or runtime checks were run.
