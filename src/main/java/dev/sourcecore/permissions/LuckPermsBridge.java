@@ -85,7 +85,7 @@ public final class LuckPermsBridge {
             if (!(rawNodes instanceof Collection<?> nodes)) return List.of();
             List<PermissionEntry> result = new ArrayList<>();
             for (Object node : nodes) {
-                if (!node.getClass().getName().endsWith(".PermissionNode")) continue;
+                if (!isNodeType(node, "net.luckperms.api.node.types.PermissionNode")) continue;
                 result.add(new PermissionEntry(String.valueOf(invoke(node, "getPermission")),
                         Boolean.TRUE.equals(invoke(node, "getValue"))));
             }
@@ -148,7 +148,7 @@ public final class LuckPermsBridge {
             if (!(rawNodes instanceof Collection<?> nodes)) return List.of();
             List<String> groups = new ArrayList<>();
             for (Object node : nodes) {
-                if (node.getClass().getName().endsWith(".InheritanceNode")) {
+                if (isNodeType(node, "net.luckperms.api.node.types.InheritanceNode")) {
                     groups.add(String.valueOf(invoke(node, "getGroupName")));
                 }
             }
@@ -166,6 +166,14 @@ public final class LuckPermsBridge {
             return invoke(builder, "build");
         } catch (ReflectiveOperationException failure) {
             throw new IllegalStateException("LuckPerms node builder is unavailable.", failure);
+        }
+    }
+
+    private boolean isNodeType(Object node, String typeName) {
+        try {
+            return Class.forName(typeName, true, apiLoader).isInstance(node);
+        } catch (ClassNotFoundException failure) {
+            throw new IllegalStateException("LuckPerms node type is unavailable: " + typeName, failure);
         }
     }
 
