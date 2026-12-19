@@ -56,6 +56,9 @@ commands:
   tpdeny:
     description: "Rechaza la solicitud de teletransporte pendiente."
     usage: "/tpdeny"
+  permissions:
+    description: "Administra grupos y nodos de permisos de LuckPerms."
+    usage: "/permissions [gui|groups|create|delete|grant|deny|remove|user]"
   tpcancel:
     description: "Cancela tu solicitud de teletransporte saliente."
     usage: "/tpcancel"
