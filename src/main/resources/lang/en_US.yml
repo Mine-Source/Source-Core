@@ -56,9 +56,12 @@ commands:
   tpdeny:
     description: "Deny the pending teleport request."
     usage: "/tpdeny"
+  ah:
+    description: "Browse the auction house and manage your favorites."
+    usage: "/ah [list|gui|view|bid|favorite|favorites|review]"
   permissions:
     description: "Manage LuckPerms groups and permission nodes."
-    usage: "/permissions [gui|groups|create|delete|grant|deny|remove|user]"
+    usage: "/permissions [gui|groups|create|delete|grant|deny|remove|user]
   tpcancel:
     description: "Cancel your outgoing teleport request."
     usage: "/tpcancel"
