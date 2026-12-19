@@ -58,13 +58,16 @@ public final class TreasuryModule implements Module, Listener {
         subsidyTask = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, () -> {
             TreasuryService current = service;
             if (!active || current == null || !subsidyRunInFlight.compareAndSet(false, true)) return;
-            current.processDueSubsidies().whenComplete((count, failure) -> {
+            current.processDueSubsidies().thenCombine(current.processDueProjects(1),
+                    (subsidies, projects) -> new int[]{subsidies, projects}).whenComplete((counts, failure) -> {
                 subsidyRunInFlight.set(false);
                 if (!active) return;
                 if (failure != null) plugin.getLogger().log(java.util.logging.Level.SEVERE,
-                        "Treasury recurring subsidy scheduler failed.", failure);
-                else if (count != null && count > 0) plugin.getLogger().info(
-                        "Treasury recurring subsidies processed: " + count);
+                        "Treasury recurring payment/project scheduler failed.", failure);
+                else {
+                    if (counts[0] > 0) plugin.getLogger().info("Treasury recurring subsidies processed: " + counts[0]);
+                    if (counts[1] > 0) plugin.getLogger().info("Treasury projects resolved/funded: " + counts[1]);
+                }
             });
         }, 20L * 60L, 20L * 60L);
     }
