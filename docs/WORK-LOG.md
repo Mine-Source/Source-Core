@@ -1067,3 +1067,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Treasury module is registered, depends on Economy, enabled by default, and has separate player/admin permissions.
 - Legacy subsidies, automated rewards, tax policy, and voting projects are still pending; this is not full Treasury parity yet.
 - No build/tests/simulations run.
+
+## 2026-12-19 — Recurring treasury subsidies
+
+- Added migration 59 with retry scheduling and last-error fields for legacy treasury subsidies.
+- TreasuryService now creates, lists, pauses/resumes and processes recurring PLAYER/COMPANY subsidies with validated UUID/company account IDs, currency precision, 60-minute to 30-day intervals and optional budget caps.
+- Scheduled execution processes a bounded batch of 20 due subsidies sequentially. Each payment, budget spend and last-paid update share one SQLite transaction and a deterministic per-period ledger operation ID.
+- Insufficient treasury funds or budget allocation defers the next attempt for one hour with a stored error; corrupt subsidy rows are disabled and preserved for manual repair. Per-row failures do not stop the rest of the batch.
+- TreasuryModule runs the scheduler asynchronously once per minute with overlap protection and provides GUI/commands to create, list, pause and resume subsidies.
+- No builds/tests/simulations run.
