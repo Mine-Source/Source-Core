@@ -1224,3 +1224,11 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - No Treasury liquidity dependency. Legacy Java-serialized item payloads fail closed; version-aware ItemStack bytes and material fallback are supported.
 - Pending player-shop parity: create shops/listings from inventory, shop editing/manager controls, and safe legacy custom-item migration.
 - No builds/tests/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-19 — money-only traders
+
+- Migration 66 adds trader operation receipts.
+- TraderService/TraderModule provide GUI trader browsing, admin creation and money-only offers with max-use, cooldown and global-stock limits.
+- Cost debit, reward payout (net of INCOME tax), stock/use updates and receipt are atomic. Operation IDs make retries idempotent.
+- Item-based offers and command execution are rejected, including imported records with cost_item/cost_item2/res_item/command payloads. NPC binding and item trade journals remain pending.
+- No builds/tests/simulations/merge performed.
