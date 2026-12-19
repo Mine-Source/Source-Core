@@ -12,6 +12,7 @@ import dev.sourcecore.gui.ItemBuilder;
 import dev.sourcecore.gui.Menu;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -24,6 +25,7 @@ import java.util.UUID;
 public final class PShopModule implements Module {
     private final SourceCorePlugin plugin;
     private PShopService service;
+    private PShopListingListener listingListener;
     private ServiceRegistry.RegistrationHandle registration;
 
     public PShopModule(SourceCorePlugin plugin) {
@@ -37,6 +39,9 @@ public final class PShopModule implements Module {
     public void enable() {
         service = new PShopService(plugin, plugin.api().economyLedger());
         registration = plugin.services().register(PShopService.class, service, id());
+        listingListener = new PShopListingListener(service);
+        Bukkit.getPluginManager().registerEvents(listingListener, plugin);
+        for (Player online : Bukkit.getOnlinePlayers()) service.recoverPlayer(online);
         plugin.commands().register(id(), new PShopCommand());
     }
 
@@ -47,6 +52,10 @@ public final class PShopModule implements Module {
             registration = null;
         }
         plugin.commands().unregisterAll(id());
+        if (listingListener != null) {
+            listingListener.unregister();
+            listingListener = null;
+        }
         service = null;
     }
 
