@@ -96,6 +96,10 @@ public final class AuctionBidCoordinator {
         });
     }
 
+    public CompletableFuture<List<AuctionOperationJournal.Operation>> manualReview(int limit) {
+        return journal.manualReview(limit);
+    }
+
     /** Replays all unfinished bid operations after startup; each side effect has a stable idempotency key. */
     public CompletableFuture<Integer> recover() {
         return recoverBatch(0, 0L, "");
