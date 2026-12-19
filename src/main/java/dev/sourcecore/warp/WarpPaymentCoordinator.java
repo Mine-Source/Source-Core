@@ -229,27 +229,35 @@ public final class WarpPaymentCoordinator {
 
     public CompletableFuture<Integer> recover() {
         if (!recoveryInFlight.compareAndSet(false, true)) return CompletableFuture.completedFuture(0);
-        CompletableFuture<Integer> recovery = plugin.database().supply(connection -> {
+        long staleBefore = System.currentTimeMillis() - 300_000L;
+        CompletableFuture<Integer> recovery = recoverBatch(0, "", staleBefore);
+        return recovery.whenComplete((ignored, failure) -> recoveryInFlight.set(false));
+    }
+
+    private CompletableFuture<Integer> recoverBatch(int total, String afterOperationId, long staleBefore) {
+        return plugin.database().supply(connection -> {
             List<Operation> operations = new ArrayList<>();
             List<String> corruptIds = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT operation_id,owner_uuid,warp_name,escrow_id,amount,currency,beneficiary_account,target_type,state "
                             + "FROM sourcecore_warp_payment_operations WHERE state IN "
                             + "('PREPARED','RESERVED','TELEPORTING','TELEPORTED','REFUND_PENDING') "
-                            + "AND updated_at<=? ORDER BY created_at ASC LIMIT 500")) {
-                query.setLong(1, System.currentTimeMillis() - 300_000L);
+                            + "AND updated_at<=? AND operation_id>? ORDER BY operation_id ASC LIMIT 500")) {
+                query.setLong(1, staleBefore);
+                query.setString(2, afterOperationId == null ? "" : afterOperationId);
                 try (ResultSet rows = query.executeQuery()) {
-                while (rows.next()) {
-                    try {
-                        operations.add(new Operation(rows.getString(1), UUID.fromString(rows.getString(2)),
-                                rows.getString(3), rows.getString(4), new BigDecimal(rows.getString(5)),
-                                rows.getString(6), rows.getString(7), rows.getString(8), rows.getString(9)));
-                    } catch (RuntimeException corrupt) {
-                        String corruptId = rows.getString(1);
-                        if (corruptId != null && !corruptId.isBlank()) corruptIds.add(corruptId);
-                        plugin.getLogger().log(Level.SEVERE, "Corrupt warp payment journal row; preserved for manual review.", corrupt);
+                    while (rows.next()) {
+                        String operationId = rows.getString(1);
+                        try {
+                            operations.add(new Operation(operationId, UUID.fromString(rows.getString(2)),
+                                    rows.getString(3), rows.getString(4), new BigDecimal(rows.getString(5)),
+                                    rows.getString(6), rows.getString(7), rows.getString(8), rows.getString(9)));
+                        } catch (RuntimeException corrupt) {
+                            if (operationId != null && !operationId.isBlank()) corruptIds.add(operationId);
+                            plugin.getLogger().log(Level.SEVERE,
+                                    "Corrupt warp payment journal row; preserved for manual review.", corrupt);
+                        }
                     }
-                }
                 }
             }
             try (PreparedStatement quarantine = connection.prepareStatement(
@@ -265,21 +273,21 @@ public final class WarpPaymentCoordinator {
             }
             return operations;
         }).thenCompose(operations -> {
-            CompletableFuture<Integer> recovered = CompletableFuture.completedFuture(0);
+            CompletableFuture<Integer> batch = CompletableFuture.completedFuture(0);
             for (Operation operation : operations) {
-                recovered = recovered.thenCompose(count -> recoverOne(operation)
-                        .handle((done, failure) -> {
-                            if (failure != null) {
-                                plugin.getLogger().log(Level.SEVERE, "Could not recover paid warp operation "
-                                        + operation.id() + "; it remains journaled.", unwrap(failure));
-                                return count;
-                            }
-                            return count + (Boolean.TRUE.equals(done) ? 1 : 0);
-                        }));
+                batch = batch.thenCompose(count -> recoverOne(operation).handle((done, failure) -> {
+                    if (failure != null) {
+                        plugin.getLogger().log(Level.SEVERE, "Could not recover paid warp operation "
+                                + operation.id() + "; it remains journaled.", unwrap(failure));
+                        return count;
+                    }
+                    return count + (Boolean.TRUE.equals(done) ? 1 : 0);
+                }));
             }
-            return recovered;
+            if (operations.size() < 500) return batch.thenApply(count -> total + count);
+            String nextCursor = operations.get(operations.size() - 1).id();
+            return batch.thenCompose(count -> recoverBatch(total + count, nextCursor, staleBefore));
         });
-        return recovery.whenComplete((ignored, failure) -> recoveryInFlight.set(false));
     }
 
     private CompletableFuture<Boolean> recoverOne(Operation operation) {
