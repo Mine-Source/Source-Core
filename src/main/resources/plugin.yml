@@ -157,6 +157,9 @@ permissions:
   sourcecore.economy.analytics:
     description: Consultar circulación, inflación y concentración económica
     default: op
+  sourcecore.economy.sinks.admin:
+    description: Recargar la configuración de sumideros económicos
+    default: op
   sourcecore.warp.warp.use:
     description: Consultar y usar warps públicos
     default: true
