@@ -2,6 +2,7 @@ package dev.sourcecore.chat;
 
 import dev.sourcecore.SourceCorePlugin;
 import org.bukkit.entity.Player;
+import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -63,20 +64,31 @@ public final class DiscordWebhookBridge implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onChat(AsyncPlayerChatEvent event) {
         if (endpoint == null) return;
-        Player player = event.getPlayer();
-        if (player.hasMetadata("sourceadmin:vanished")) return;
-
-        long now = System.currentTimeMillis();
-        Long previous = lastSent.put(player.getUniqueId(), now);
-        if (previous != null && now - previous < 750L) return;
-
+        UUID playerId = event.getPlayer().getUniqueId();
+        String playerName = event.getPlayer().getName();
+        String rawMessage = event.getMessage();
         if (pending.incrementAndGet() > MAX_PENDING) {
             pending.decrementAndGet();
             return;
         }
+        plugin.runSync(() -> {
+            Player online = Bukkit.getPlayer(playerId);
+            if (online == null || !online.isOnline() || online.hasMetadata("sourceadmin:vanished")) {
+                pending.decrementAndGet();
+                return;
+            }
+            long now = System.currentTimeMillis();
+            Long previous = lastSent.put(playerId, now);
+            if (previous != null && now - previous < 750L) {
+                pending.decrementAndGet();
+                return;
+            }
+            send(playerName, rawMessage);
+        });
+    }
 
-        String message = event.getMessage();
-        message = message.replace("@everyone", "@\u200Beveryone")
+    private void send(String playerName, String rawMessage) {
+        String message = rawMessage.replace("@everyone", "@\u200Beveryone")
                 .replace("@here", "@\u200Bhere")
                 .replaceAll("[\\p{Cntrl}&&[^\\n\\t]]", "").trim();
         if (message.isEmpty()) {
@@ -84,16 +96,14 @@ public final class DiscordWebhookBridge implements Listener {
             return;
         }
         if (message.length() > MAX_CONTENT) message = message.substring(0, MAX_CONTENT);
-
-        String body = "{\"username\":\"" + json(username) + "\",\"content\":\"**"
-                + json(player.getName()) + "**: " + json(message)
-                + "\",\"allowed_mentions\":{\"parse\":[]}}";
+        String body = "{\\\"username\\\":\\\"" + json(username) + "\\",\\\"content\\\":\\\"**"
+                + json(playerName) + "**: " + json(message)
+                + "\\",\\\"allowed_mentions\\\":{\\\"parse\\\":[]}}";
         HttpRequest request = HttpRequest.newBuilder(endpoint)
                 .timeout(Duration.ofSeconds(5))
                 .header("Content-Type", "application/json; charset=utf-8")
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
                 .build();
-
         client.sendAsync(request, HttpResponse.BodyHandlers.discarding())
                 .whenComplete((response, failure) -> {
                     pending.decrementAndGet();
