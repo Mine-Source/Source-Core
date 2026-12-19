@@ -597,7 +597,12 @@ public final class Migrations {
                             + "invulnerable INTEGER NOT NULL,collidable INTEGER NOT NULL,can_pickup INTEGER NOT NULL,"
                             + "state TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,last_error TEXT)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_staff_mode_state "
-                            + "ON sourcecore_staff_mode_sessions(state,updated_at)"))
+                            + "ON sourcecore_staff_mode_sessions(state,updated_at)")),
+            new Migration(61, List.of(
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_rewards_trigger "
+                            + "ON sourcecore_economy_rewards(active,trigger_type,trigger_key,id)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_reward_cooldowns_player "
+                            + "ON sourcecore_economy_reward_cooldowns(player,last)"))
     );
 
     private Migrations() {
