@@ -76,8 +76,12 @@ public final class PortalsModule implements Module {
                     || (destRef != null && destRef.length() > 128)
                     || (destWorld != null && destWorld.length() > 64)
                     || (commands != null && commands.length() > 8192)
+                    || (fillType != null && fillType.length() > 32)
                     || (fillMaterial != null && fillMaterial.length() > 64)
-                    || (particle != null && particle.length() > 64)) return false;
+                    || (particle != null && particle.length() > 64)
+                    || (particleMode != null && particleMode.length() > 32)
+                    || (soundEnter != null && soundEnter.length() > 64)
+                    || (soundArrive != null && soundArrive.length() > 64)) return false;
             try {
                 long volume = Math.multiplyExact(Math.multiplyExact((long) maxX - minX + 1L,
                         (long) maxY - minY + 1L), (long) maxZ - minZ + 1L);
@@ -88,11 +92,12 @@ public final class PortalsModule implements Module {
                 return false;
             }
             String type = destType == null ? "" : destType.toUpperCase(Locale.ROOT);
-            if (!List.of("NONE", "SPAWN", "WORLD_SPAWN", "LOCATION", "WARP", "PLAYER_WARP",
-                    "SERVER_WARP", "PLAYER").contains(type)) return false;
+            if (!List.of("NONE", "SPAWN", "WORLD_SPAWN", "LOCATION", "WARP", "PLAYER_WARP").contains(type)) return false;
             if ("LOCATION".equals(type) && (destWorld == null || destWorld.isBlank()
                     || destX == null || destY == null || destZ == null || destYaw == null || destPitch == null
                     || !Double.isFinite(destX) || !Double.isFinite(destY) || !Double.isFinite(destZ)
+                    || Math.abs(destX) > 30_000_000 || Math.abs(destZ) > 30_000_000
+                    || destY < -4096 || destY > 4096
                     || !Float.isFinite(destYaw) || !Float.isFinite(destPitch))) return false;
             return true;
         }
