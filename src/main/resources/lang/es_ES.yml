@@ -56,6 +56,9 @@ commands:
   tpdeny:
     description: "Rechaza la solicitud de teletransporte pendiente."
     usage: "/tpdeny"
+  punish:
+    description: "Administra sanciones persistentes."
+    usage: "/punish [ban|tempban|mute|tempmute|warn|kick|history|gui|pardon|unban|unmute]"
   ah:
     description: "Consulta la casa de subastas y administra tus favoritos."
     usage: "/ah [list|gui|view|bid|favorite|favorites [gui]|review]"
