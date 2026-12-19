@@ -190,6 +190,11 @@ public final class PortalsModule implements Module {
                                     + "'; database row is preserved and requires administrator correction.");
                             continue;
                         }
+                        if (loaded.stream().anyMatch(existing -> portal.overlaps(existing))) {
+                            plugin.getLogger().severe("Skipping overlapping portal '" + portal.name()
+                                    + "'; its database row is preserved and requires administrator correction.");
+                            continue;
+                        }
                         loaded.add(portal);
                     } catch (RuntimeException corrupt) {
                         plugin.getLogger().log(Level.SEVERE, "Skipping corrupt portal row; source data remains preserved.", corrupt);
