@@ -93,11 +93,11 @@ public final class AuctionBidCoordinator {
 
     /** Replays all unfinished bid operations after startup; each side effect has a stable idempotency key. */
     public CompletableFuture<Integer> recover() {
-        return recoverBatch(0);
+        return recoverBatch(0, 0L, "");
     }
 
-    private CompletableFuture<Integer> recoverBatch(int total) {
-        return journal.recoverable(250).thenCompose(operations -> {
+    private CompletableFuture<Integer> recoverBatch(int total, long afterCreatedAt, String afterOperationId) {
+        return journal.recoverable(250, afterCreatedAt, afterOperationId).thenCompose(operations -> {
             if (operations.isEmpty()) return CompletableFuture.completedFuture(total);
             CompletableFuture<RecoveryBatch> batch = CompletableFuture.completedFuture(new RecoveryBatch(0, 0));
             for (AuctionOperationJournal.Operation operation : operations) {
@@ -113,11 +113,9 @@ public final class AuctionBidCoordinator {
             }
             return batch.thenCompose(result -> {
                 int recoveredTotal = total + result.recovered();
-                // Do not spin forever on the same unresolved first page; a later recovery pass can retry it.
-                if (operations.size() < 250 || result.unresolved() > 0) {
-                    return CompletableFuture.completedFuture(recoveredTotal);
-                }
-                return recoverBatch(recoveredTotal);
+                if (operations.size() < 250) return CompletableFuture.completedFuture(recoveredTotal);
+                AuctionOperationJournal.Operation last = operations.get(operations.size() - 1);
+                return recoverBatch(recoveredTotal, last.createdAt(), last.operationId());
             });
         });
     }
