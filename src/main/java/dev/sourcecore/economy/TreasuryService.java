@@ -49,6 +49,10 @@ public final class TreasuryService {
     public record Reward(long id, String name, String triggerType, String triggerKey, String currency,
                          BigDecimal amount, String source, int cooldownSeconds, boolean active) { }
 
+    public record Project(long id, String name, String description, String currency, BigDecimal cost,
+                          String payeeType, String payeeId, String creator, long createdAt, long votingEnds,
+                          String status, int yesVotes, int noVotes) { }
+
     public CompletableFuture<Map<String, BigDecimal>> balances() {
         List<CurrencyInfo> currencies = new ArrayList<>(plugin.api().economy().currencies());
         List<CompletableFuture<BigDecimal>> reads = currencies.stream()
@@ -421,6 +425,271 @@ public final class TreasuryService {
         } catch (ArithmeticException invalidPrecision) {
             throw new IllegalArgumentException("Amount exceeds currency precision.", invalidPrecision);
         }
+    }
+
+    public CompletableFuture<List<Project>> projects() {
+        return plugin.database().supply(connection -> {
+            List<Project> result = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id,name,description,currency,cost,payee_type,payee_id,creator,created,voting_ends,status,yes_votes,no_votes "
+                            + "FROM sourcecore_economy_treasury_projects "
+                            + "ORDER BY CASE status WHEN 'VOTING' THEN 0 WHEN 'APPROVED' THEN 1 ELSE 2 END,id DESC LIMIT 100");
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) {
+                    try { result.add(mapProject(rows)); }
+                    catch (RuntimeException corrupt) {
+                        plugin.getLogger().warning("Skipping corrupt treasury project row " + rows.getLong(1) + ".");
+                    }
+                }
+            }
+            return List.copyOf(result);
+        });
+    }
+
+    public CompletableFuture<Project> createProject(UUID creator, String creatorName, boolean admin,
+                                                     String name, String description, String currency,
+                                                     BigDecimal cost, String payeeName, int votingHours,
+                                                     int maxOpenProposals) {
+        if (creator == null || creatorName == null || creatorName.isBlank()) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Project creator is required."));
+        }
+        String normalizedName = safeText(name, 48);
+        String normalizedDescription = safeText(description, 300);
+        if (normalizedName.isBlank() || normalizedDescription.isBlank()
+                || votingHours < 1 || votingHours > 720 || maxOpenProposals < 1 || maxOpenProposals > 20) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid treasury project details."));
+        }
+        BigDecimal normalizedCost;
+        try { normalizedCost = normalize(currency, cost); }
+        catch (RuntimeException invalid) { return CompletableFuture.failedFuture(invalid); }
+        if (normalizedCost.compareTo(new BigDecimal("1000000000000")) > 0) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Project cost exceeds the allowed maximum."));
+        }
+        CompletableFuture<UUID> payeeFuture;
+        if (admin && payeeName != null && !payeeName.isBlank()) {
+            payeeFuture = plugin.api().economy().player(payeeName).thenCompose(player -> player
+                    .map(value -> CompletableFuture.completedFuture(value.uuid()))
+                    .orElseGet(() -> CompletableFuture.failedFuture(
+                            new IllegalArgumentException("Project payee has not joined this server."))));
+        } else {
+            payeeFuture = CompletableFuture.completedFuture(creator);
+        }
+        return payeeFuture.thenCompose(payee -> plugin.database().transaction(connection -> {
+            if (!admin) {
+                try (PreparedStatement count = connection.prepareStatement(
+                        "SELECT COUNT(*) FROM sourcecore_economy_treasury_projects WHERE creator=? AND status='VOTING'")) {
+                    count.setString(1, creator.toString());
+                    try (ResultSet row = count.executeQuery()) {
+                        if (row.next() && row.getInt(1) >= maxOpenProposals) {
+                            throw new IllegalArgumentException("You have reached the open treasury proposal limit.");
+                        }
+                    }
+                }
+            }
+            long now = System.currentTimeMillis();
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_economy_treasury_projects(name,description,currency,cost,payee_type,payee_id,creator,created,voting_ends,status,yes_votes,no_votes) "
+                            + "VALUES(?,?,?,?, 'PLAYER',?,?,?,?, 'VOTING',0,0)")) {
+                insert.setString(1, normalizedName);
+                insert.setString(2, normalizedDescription);
+                insert.setString(3, currency);
+                insert.setString(4, normalizedCost.toPlainString());
+                insert.setString(5, payee.toString());
+                insert.setString(6, creator.toString());
+                insert.setLong(7, now);
+                insert.setLong(8, now + votingHours * 3_600_000L);
+                insert.executeUpdate();
+            }
+            try (Statement query = connection.createStatement();
+                 ResultSet row = query.executeQuery("SELECT last_insert_rowid()")) {
+                if (!row.next()) throw new SQLException("Could not obtain treasury project ID.");
+                return new Project(row.getLong(1), normalizedName, normalizedDescription, currency,
+                        normalizedCost, "PLAYER", payee.toString(), creator.toString(), now,
+                        now + votingHours * 3_600_000L, "VOTING", 0, 0);
+            }
+        }));
+    }
+
+    public CompletableFuture<Boolean> voteProject(UUID voter, long projectId, boolean yes) {
+        if (voter == null || projectId <= 0) return CompletableFuture.completedFuture(false);
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT status,voting_ends FROM sourcecore_economy_treasury_projects WHERE id=?")) {
+                query.setLong(1, projectId);
+                try (ResultSet row = query.executeQuery()) {
+                    if (!row.next() || !"VOTING".equals(row.getString(1))
+                            || row.getLong(2) <= System.currentTimeMillis()) return false;
+                }
+            }
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_economy_treasury_votes(project_id,voter,vote,ts) VALUES(?,?,?,?) "
+                            + "ON CONFLICT(project_id,voter) DO UPDATE SET vote=excluded.vote,ts=excluded.ts")) {
+                insert.setLong(1, projectId);
+                insert.setString(2, voter.toString());
+                insert.setInt(3, yes ? 1 : 0);
+                insert.setLong(4, System.currentTimeMillis());
+                insert.executeUpdate();
+            }
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_economy_treasury_projects SET "
+                            + "yes_votes=(SELECT COUNT(*) FROM sourcecore_economy_treasury_votes WHERE project_id=? AND vote=1),"
+                            + "no_votes=(SELECT COUNT(*) FROM sourcecore_economy_treasury_votes WHERE project_id=? AND vote=0) "
+                            + "WHERE id=?")) {
+                update.setLong(1, projectId);
+                update.setLong(2, projectId);
+                update.setLong(3, projectId);
+                update.executeUpdate();
+            }
+            return true;
+        });
+    }
+
+    public CompletableFuture<Boolean> decideProject(long projectId, boolean approve, UUID actor, String actorName) {
+        if (projectId <= 0 || actorName == null || actorName.isBlank()) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid project decision."));
+        }
+        return plugin.database().transaction(connection -> {
+            Project project;
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id,name,description,currency,cost,payee_type,payee_id,creator,created,voting_ends,status,yes_votes,no_votes "
+                            + "FROM sourcecore_economy_treasury_projects WHERE id=?")) {
+                query.setLong(1, projectId);
+                try (ResultSet row = query.executeQuery()) {
+                    if (!row.next()) return false;
+                    project = mapProject(row);
+                }
+            }
+            if (List.of("FUNDED", "REJECTED").contains(project.status())) return false;
+            if (!approve) {
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE sourcecore_economy_treasury_projects SET status='REJECTED' WHERE id=?")) {
+                    update.setLong(1, projectId);
+                    update.executeUpdate();
+                }
+            } else {
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE sourcecore_economy_treasury_projects SET status='APPROVED' WHERE id=?")) {
+                    update.setLong(1, projectId);
+                    update.executeUpdate();
+                }
+                fundProject(connection, project);
+            }
+            if (plugin.audit() != null) plugin.audit().record(actor, actorName,
+                    approve ? "treasury.project.approve" : "treasury.project.reject",
+                    Long.toString(projectId), "SUCCESS", project.name());
+            return true;
+        });
+    }
+
+    public CompletableFuture<Integer> processDueProjects(int minimumVotes) {
+        int requiredVotes = Math.max(1, Math.min(100_000, minimumVotes));
+        long now = System.currentTimeMillis();
+        return plugin.database().supply(connection -> {
+            List<Long> ids = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id FROM sourcecore_economy_treasury_projects WHERE status='APPROVED' "
+                            + "OR (status='VOTING' AND voting_ends<=?) ORDER BY voting_ends,id LIMIT 20")) {
+                query.setLong(1, now);
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) ids.add(rows.getLong(1));
+                }
+            }
+            return ids;
+        }).thenCompose(ids -> {
+            CompletableFuture<Integer> processed = CompletableFuture.completedFuture(0);
+            for (long id : ids) {
+                processed = processed.thenCompose(count -> resolveProject(id, requiredVotes).handle((changed, failure) -> {
+                    if (failure != null) {
+                        plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                "Treasury project " + id + " resolution failed; it remains recoverable.", failure);
+                        return count;
+                    }
+                    return Boolean.TRUE.equals(changed) ? count + 1 : count;
+                }));
+            }
+            return processed;
+        });
+    }
+
+    private CompletableFuture<Boolean> resolveProject(long id, int minimumVotes) {
+        return plugin.database().transaction(connection -> {
+            Project project;
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id,name,description,currency,cost,payee_type,payee_id,creator,created,voting_ends,status,yes_votes,no_votes "
+                            + "FROM sourcecore_economy_treasury_projects WHERE id=?")) {
+                query.setLong(1, id);
+                try (ResultSet row = query.executeQuery()) {
+                    if (!row.next()) return false;
+                    project = mapProject(row);
+                }
+            }
+            if ("FUNDED".equals(project.status()) || "REJECTED".equals(project.status())) return false;
+            if ("VOTING".equals(project.status())) {
+                if (project.votingEnds() > System.currentTimeMillis()) return false;
+                int yes = 0, no = 0;
+                try (PreparedStatement tally = connection.prepareStatement(
+                        "SELECT COALESCE(SUM(CASE WHEN vote=1 THEN 1 ELSE 0 END),0),"
+                                + "COALESCE(SUM(CASE WHEN vote=0 THEN 1 ELSE 0 END),0) "
+                                + "FROM sourcecore_economy_treasury_votes WHERE project_id=?")) {
+                    tally.setLong(1, id);
+                    try (ResultSet row = tally.executeQuery()) {
+                        if (row.next()) { yes = row.getInt(1); no = row.getInt(2); }
+                    }
+                }
+                if (yes <= no || yes + no < minimumVotes) {
+                    try (PreparedStatement reject = connection.prepareStatement(
+                            "UPDATE sourcecore_economy_treasury_projects SET status='REJECTED',yes_votes=?,no_votes=? WHERE id=?")) {
+                        reject.setInt(1, yes); reject.setInt(2, no); reject.setLong(3, id);
+                        reject.executeUpdate();
+                    }
+                    return true;
+                }
+                try (PreparedStatement approve = connection.prepareStatement(
+                        "UPDATE sourcecore_economy_treasury_projects SET status='APPROVED',yes_votes=?,no_votes=? WHERE id=?")) {
+                    approve.setInt(1, yes); approve.setInt(2, no); approve.setLong(3, id);
+                    approve.executeUpdate();
+                }
+            }
+            return fundProject(connection, project);
+        });
+    }
+
+    private boolean fundProject(java.sql.Connection connection, Project project) throws SQLException {
+        String target;
+        try {
+            target = switch (project.payeeType()) {
+                case "PLAYER" -> EconomyAccounts.player(project.payeeId());
+                case "COMPANY" -> EconomyAccounts.company(project.payeeId());
+                default -> throw new IllegalArgumentException("Unknown project payee type.");
+            };
+        } catch (RuntimeException invalid) {
+            try (PreparedStatement review = connection.prepareStatement(
+                    "UPDATE sourcecore_economy_treasury_projects SET status='MANUAL_REVIEW' WHERE id=?")) {
+                review.setLong(1, project.id());
+                review.executeUpdate();
+            }
+            throw new SQLException("Project payee is invalid; moved to MANUAL_REVIEW.", invalid);
+        }
+        EconomyOperationResult result = ledger.transferInTransaction(connection, EconomyAccounts.treasury(),
+                target, project.currency(), project.cost(), "treasury-project:" + project.id(),
+                "treasury project: " + project.name());
+        if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) {
+            return false;
+        }
+        try (PreparedStatement update = connection.prepareStatement(
+                "UPDATE sourcecore_economy_treasury_projects SET status='FUNDED' WHERE id=?")) {
+            update.setLong(1, project.id());
+            update.executeUpdate();
+        }
+        if (plugin.audit() != null) plugin.audit().record(null, "SourceCore",
+                "treasury.project.funded", Long.toString(project.id()), "SUCCESS", project.name());
+        return true;
+    }
+
+    private static Project mapProject(ResultSet row) throws SQLException {
+        return new Project(row.getLong(1), row.getString(2), row.getString(3), row.getString(4),
+                decimal(row.getString(5)), row.getString(6), row.getString(7), row.getString(8),
+                row.getLong(9), row.getLong(10), row.getString(11), row.getInt(12), row.getInt(13));
     }
 
     public CompletableFuture<Reward> createReward(String name, String triggerType, String triggerKey,
