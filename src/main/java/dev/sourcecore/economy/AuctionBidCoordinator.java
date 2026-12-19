@@ -307,9 +307,14 @@ public final class AuctionBidCoordinator {
             throw new IllegalArgumentException("Esta publicación no admite pujas.");
         }
         if (snapshot.ends() <= System.currentTimeMillis()) throw new IllegalArgumentException("La subasta terminó.");
+        BigDecimal maximumPrice = new BigDecimal("1000000000000");
         if (snapshot.startPrice() == null || snapshot.startPrice().signum() <= 0
-                || (snapshot.currentBid() != null && snapshot.currentBid().signum() <= 0)
-                || (snapshot.buyNow() != null && snapshot.buyNow().signum() <= 0)) {
+                || snapshot.startPrice().compareTo(maximumPrice) > 0
+                || (snapshot.currentBid() != null && (snapshot.currentBid().signum() <= 0
+                || snapshot.currentBid().compareTo(maximumPrice) > 0))
+                || (snapshot.buyNow() != null && (snapshot.buyNow().signum() <= 0
+                || snapshot.buyNow().compareTo(maximumPrice) > 0))
+                || amount.compareTo(maximumPrice) > 0) {
             throw new IllegalStateException("La subasta contiene precios inválidos y requiere revisión.");
         }
         if (snapshot.seller().equals(bidder)) throw new IllegalArgumentException("No puedes pujar por tu propia publicación.");
