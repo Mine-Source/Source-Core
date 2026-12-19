@@ -35,6 +35,7 @@ modules:
   vault: true
   auction-house: true
   economy-analytics: true
+  economy-sinks: true
   player-utilities: true
   player-info: true
   preferences: true
