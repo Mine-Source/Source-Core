@@ -295,6 +295,65 @@ public final class CompanyService {
         });
     }
 
+
+    public CompletableFuture<Void> setSalary(UUID actor, String id, UUID target,
+            BigDecimal rawSalary, boolean admin) {
+        String key = companyId(id);
+        if (actor == null || target == null || rawSalary == null || rawSalary.signum() < 0
+                || rawSalary.compareTo(new BigDecimal("1000000000000")) > 0) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid company salary."));
+        }
+        return plugin.database().transaction(connection -> {
+            Company company = requireCompany(connection, key);
+            requireMember(connection, key, actor, "SALARY", admin);
+            Member employee = member(connection, key, target);
+            if (employee == null) throw new IllegalArgumentException("Company member does not exist.");
+            BigDecimal salary = normalize(company.currency(), rawSalary);
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE " + MEMBERS + " SET salary=? WHERE company=? AND uuid=?")) {
+                update.setString(1, salary.toPlainString());
+                update.setString(2, key);
+                update.setString(3, target.toString());
+                if (update.executeUpdate() != 1) throw new SQLException("Company salary was not updated.");
+            }
+            return null;
+        });
+    }
+
+    public CompletableFuture<Void> toggleFlag(UUID actor, String id, UUID target,
+            String rawFlag, boolean admin) {
+        String key = companyId(id);
+        String flag = rawFlag == null ? "" : rawFlag.trim().toUpperCase(Locale.ROOT);
+        if (actor == null || target == null
+                || !List.of("HIRE", "FIRE", "SALARY", "PRODUCTS", "FINANCE",
+                        "DIVIDENDS", "ACCOUNTING", "SELL").contains(flag)) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid company permission flag."));
+        }
+        return plugin.database().transaction(connection -> {
+            requireCompany(connection, key);
+            Member manager = requireMember(connection, key, actor, null, admin);
+            if (!"CEO".equals(manager.role()) && !admin)
+                throw new IllegalArgumentException("Only the CEO can change member permissions.");
+            Member employee = member(connection, key, target);
+            if (employee == null || "CEO".equals(employee.role()))
+                throw new IllegalArgumentException("Company member cannot be modified.");
+            java.util.LinkedHashSet<String> flags = new java.util.LinkedHashSet<>();
+            for (String current : employee.flags().split(",")) {
+                String normalized = current.trim().toUpperCase(Locale.ROOT);
+                if (!normalized.isEmpty()) flags.add(normalized);
+            }
+            if (!flags.remove(flag)) flags.add(flag);
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE " + MEMBERS + " SET flags=? WHERE company=? AND uuid=?")) {
+                update.setString(1, String.join(",", flags));
+                update.setString(2, key);
+                update.setString(3, target.toString());
+                if (update.executeUpdate() != 1) throw new SQLException("Company permissions were not updated.");
+            }
+            return null;
+        });
+    }
+
     public CompletableFuture<Void> disband(UUID actor, String id, boolean admin) {
         String key = companyId(id);
         return plugin.database().transaction(connection -> {
