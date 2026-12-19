@@ -1201,3 +1201,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added /pshop edit <name> <description...> and /pshop open. Visibility-only updates preserve existing custom name/description; closing remains available through /pshop close.
 - Shop metadata writes target only the owner's most recent shop and validate bounded text. Open/close/edit/listing creation are audited.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Audit coverage for permission administration
+
+- Added shared audit entries for LuckPerms group create/delete, user-group add/remove, and group permission grant/deny/remove operations.
+- Instrumented both GUI callbacks and command paths, recording actor UUID/name, target group or player, operation, success/failure and bounded details.
+- No build/tests/simulations run.
