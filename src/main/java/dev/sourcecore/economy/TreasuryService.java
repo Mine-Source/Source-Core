@@ -33,6 +33,10 @@ public final class TreasuryService {
         public BigDecimal remaining() { return allocated.subtract(spent); }
     }
 
+    public record Subsidy(long id, String name, String targetType, String targetId, String currency,
+                          BigDecimal amount, int intervalMinutes, long lastPaid, boolean active,
+                          long budgetId, long nextAttemptAt, String lastError) { }
+
     public CompletableFuture<Map<String, BigDecimal>> balances() {
         List<CurrencyInfo> currencies = new ArrayList<>(plugin.api().economy().currencies());
         List<CompletableFuture<BigDecimal>> reads = currencies.stream()
@@ -155,6 +159,207 @@ public final class TreasuryService {
             }
             return total;
         });
+    }
+
+    public CompletableFuture<Subsidy> createSubsidy(String name, String targetType, String targetId,
+                                                         String currency, BigDecimal amount,
+                                                         int intervalMinutes, long budgetId) {
+        String normalizedName = safeText(name, 48);
+        String type = targetType == null ? "" : targetType.trim().toUpperCase(Locale.ROOT);
+        String destination = targetId == null ? "" : targetId.trim();
+        if (normalizedName.isBlank() || !List.of("PLAYER", "COMPANY").contains(type)
+                || destination.isBlank() || destination.length() > 64
+                || intervalMinutes < 60 || intervalMinutes > 43_200 || budgetId < 0) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid treasury subsidy configuration."));
+        }
+        if ("PLAYER".equals(type)) {
+            try { destination = UUID.fromString(destination).toString(); }
+            catch (IllegalArgumentException invalid) {
+                return CompletableFuture.failedFuture(new IllegalArgumentException("Player subsidy target must be a UUID."));
+            }
+        } else if (!destination.matches("[A-Za-z0-9._:-]{1,64}")) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid company subsidy target."));
+        }
+        final String target = destination;
+        final BigDecimal normalizedAmount;
+        try { normalizedAmount = normalize(currency, amount); }
+        catch (RuntimeException invalid) { return CompletableFuture.failedFuture(invalid); }
+        if (normalizedAmount.compareTo(new BigDecimal("1000000000000")) > 0) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Subsidy amount exceeds the allowed maximum."));
+        }
+        return plugin.database().transaction(connection -> {
+            if (budgetId > 0) {
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT currency,allocated,spent FROM sourcecore_economy_treasury_budgets WHERE id=?")) {
+                    query.setLong(1, budgetId);
+                    try (ResultSet row = query.executeQuery()) {
+                        if (!row.next()) throw new IllegalArgumentException("Subsidy budget not found.");
+                        if (!currency.equals(row.getString(1))) throw new IllegalArgumentException("Subsidy budget currency mismatch.");
+                        BigDecimal remaining = new BigDecimal(row.getString(2)).subtract(new BigDecimal(row.getString(3)));
+                        if (remaining.compareTo(normalizedAmount) < 0) {
+                            throw new IllegalArgumentException("Budget does not have enough remaining allocation for one subsidy cycle.");
+                        }
+                    }
+                }
+            }
+            long now = System.currentTimeMillis();
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO sourcecore_economy_subsidies(name,target_type,target_id,currency,amount,interval_min,last_paid,active,budget_id,next_attempt_at) "
+                            + "VALUES(?,?,?,?,?,?,0,1,?,0)", Statement.RETURN_GENERATED_KEYS)) {
+                insert.setString(1, normalizedName);
+                insert.setString(2, type);
+                insert.setString(3, target);
+                insert.setString(4, currency);
+                insert.setString(5, normalizedAmount.toPlainString());
+                insert.setInt(6, intervalMinutes);
+                insert.setLong(7, budgetId);
+                insert.executeUpdate();
+            }
+            try (Statement query = connection.createStatement();
+                 ResultSet row = query.executeQuery("SELECT last_insert_rowid()")) {
+                if (!row.next()) throw new SQLException("Could not obtain subsidy ID.");
+                return new Subsidy(row.getLong(1), normalizedName, type, target, currency,
+                        normalizedAmount, intervalMinutes, 0L, true, budgetId, 0L, null);
+            }
+        });
+    }
+
+    public CompletableFuture<List<Subsidy>> subsidies() {
+        return plugin.database().supply(connection -> {
+            List<Subsidy> result = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id,name,target_type,target_id,currency,amount,interval_min,last_paid,active,budget_id,next_attempt_at,last_error "
+                            + "FROM sourcecore_economy_subsidies ORDER BY id DESC LIMIT 100");
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) result.add(mapSubsidy(rows));
+            }
+            return List.copyOf(result);
+        });
+    }
+
+    public CompletableFuture<Boolean> setSubsidyActive(long id, boolean active) {
+        if (id <= 0) return CompletableFuture.completedFuture(false);
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_economy_subsidies SET active=?,next_attempt_at=0 WHERE id=?")) {
+                update.setInt(1, active ? 1 : 0);
+                update.setLong(2, id);
+                return update.executeUpdate() == 1;
+            }
+        });
+    }
+
+    public CompletableFuture<Integer> processDueSubsidies() {
+        long now = System.currentTimeMillis();
+        return plugin.database().supply(connection -> {
+            List<Long> ids = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id FROM sourcecore_economy_subsidies WHERE active=1 AND next_attempt_at<=? "
+                            + "AND (last_paid=0 OR last_paid<=?-(interval_min*60000)) ORDER BY last_paid ASC LIMIT 20")) {
+                query.setLong(1, now);
+                query.setLong(2, now);
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) ids.add(rows.getLong(1));
+                }
+            }
+            return ids;
+        }).thenCompose(ids -> {
+            CompletableFuture<Integer> processed = CompletableFuture.completedFuture(0);
+            for (long id : ids) {
+                processed = processed.thenCompose(count -> processSubsidy(id)
+                        .thenApply(paid -> paid ? count + 1 : count));
+            }
+            return processed;
+        });
+    }
+
+    private CompletableFuture<Boolean> processSubsidy(long id) {
+        long now = System.currentTimeMillis();
+        return plugin.database().transaction(connection -> {
+            Subsidy subsidy;
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id,name,target_type,target_id,currency,amount,interval_min,last_paid,active,budget_id,next_attempt_at,last_error "
+                            + "FROM sourcecore_economy_subsidies WHERE id=?")) {
+                query.setLong(1, id);
+                try (ResultSet row = query.executeQuery()) {
+                    if (!row.next()) return false;
+                    subsidy = mapSubsidy(row);
+                }
+            }
+            if (!subsidy.active() || subsidy.nextAttemptAt() > now
+                    || subsidy.lastPaid() > 0 && subsidy.lastPaid() > now - subsidy.intervalMinutes() * 60_000L) return false;
+            String targetAccount;
+            try {
+                targetAccount = switch (subsidy.targetType()) {
+                    case "PLAYER" -> EconomyAccounts.player(subsidy.targetId());
+                    case "COMPANY" -> EconomyAccounts.company(subsidy.targetId());
+                    default -> throw new IllegalArgumentException("Unknown subsidy target type.");
+                };
+                normalize(subsidy.currency(), subsidy.amount());
+            } catch (RuntimeException invalid) {
+                deferSubsidy(connection, id, now, "Invalid target/currency/amount: " + safeText(invalid.getMessage(), 160));
+                return false;
+            }
+            Budget budget = null;
+            if (subsidy.budgetId() > 0) {
+                try (PreparedStatement query = connection.prepareStatement(
+                        "SELECT id,name,currency,allocated,spent,created FROM sourcecore_economy_treasury_budgets WHERE id=?")) {
+                    query.setLong(1, subsidy.budgetId());
+                    try (ResultSet row = query.executeQuery()) {
+                        if (!row.next()) {
+                            deferSubsidy(connection, id, now, "Configured treasury budget no longer exists.");
+                            return false;
+                        }
+                        budget = map(row);
+                    }
+                }
+                if (!subsidy.currency().equals(budget.currency())
+                        || budget.remaining().compareTo(subsidy.amount()) < 0) {
+                    deferSubsidy(connection, id, now, "Treasury budget has insufficient remaining allocation.");
+                    return false;
+                }
+            }
+            long period = Math.max(0L, now / (subsidy.intervalMinutes() * 60_000L));
+            String operationId = "treasury-subsidy:" + id + ":" + period;
+            EconomyOperationResult result = ledger.transferInTransaction(connection, EconomyAccounts.treasury(),
+                    targetAccount, subsidy.currency(), subsidy.amount(), operationId, "treasury subsidy " + subsidy.name());
+            if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                deferSubsidy(connection, id, now, "Treasury balance is insufficient.");
+                return false;
+            }
+            if (result == EconomyOperationResult.APPLIED && budget != null) {
+                BigDecimal spent = budget.spent().add(subsidy.amount());
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE sourcecore_economy_treasury_budgets SET spent=? WHERE id=?")) {
+                    update.setString(1, spent.toPlainString());
+                    update.setLong(2, budget.id());
+                    if (update.executeUpdate() != 1) throw new SQLException("Could not update subsidy budget.");
+                }
+            }
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_economy_subsidies SET last_paid=?,next_attempt_at=0,last_error=NULL WHERE id=?")) {
+                update.setLong(1, now);
+                update.setLong(2, id);
+                update.executeUpdate();
+            }
+            return result == EconomyOperationResult.APPLIED;
+        });
+    }
+
+    private static void deferSubsidy(java.sql.Connection connection, long id, long now, String error) throws SQLException {
+        try (PreparedStatement update = connection.prepareStatement(
+                "UPDATE sourcecore_economy_subsidies SET next_attempt_at=?,last_error=? WHERE id=?")) {
+            update.setLong(1, now + 3_600_000L);
+            update.setString(2, safeText(error, 200));
+            update.setLong(3, id);
+            update.executeUpdate();
+        }
+    }
+
+    private static Subsidy mapSubsidy(ResultSet row) throws SQLException {
+        return new Subsidy(row.getLong(1), row.getString(2), row.getString(3), row.getString(4),
+                row.getString(5), new BigDecimal(row.getString(6)), row.getInt(7), row.getLong(8),
+                row.getInt(9) == 1, row.getLong(10), row.getLong(11), row.getString(12));
     }
 
     private BigDecimal normalize(String currencyId, BigDecimal amount) {
