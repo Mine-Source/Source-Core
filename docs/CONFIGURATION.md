@@ -613,4 +613,4 @@ Particle and arrow-trail item values must be Bukkit particle enum names that do 
 - Install LuckPerms to activate the SourceCore `/permissions` group/rank management command and searchable GUI.
 - SourceCore treats LuckPerms as an optional soft dependency. Without it, the rest of SourceCore continues normally and permission administration reports that the provider is unavailable.
 - Grant staff the `sourcecore.admin.permissions` permission (operator by default). The GUI supports group creation, permission-node add/remove/allow/deny; commands also support user group add/remove/list.
-- SourceCore does not store a second copy of LuckPerms groups or permissions. LuckPerms remains the source of truth.
+- SourceCore does not store a second copy of LuckPerms groups or permissions. LuckPerms remains the source of truth. The GUI edits global permission nodes only; context-scoped nodes are left untouched.
