@@ -855,7 +855,7 @@ public final class PlayerWarpsModule implements Module {
         }
 
         @Override protected ItemStack icon(CatalogEntry entry) {
-            org.bukkit.Material material = org.bukkit.Material.matchMaterial(entry.icon());
+            org.bukkit.Material material = entry.icon() == null ? null : org.bukkit.Material.matchMaterial(entry.icon());
             if (material == null || !material.isItem() || material.isAir()) material = org.bukkit.Material.ENDER_PEARL;
             return ItemBuilder.of(material)
                     .name(Component.text(entry.name(), NamedTextColor.GREEN))
