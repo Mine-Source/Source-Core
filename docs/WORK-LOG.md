@@ -1194,3 +1194,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Fixed virtual production at full storage. Previously the cycle journal advanced while SQL clamped stored output to capacity, silently discarding resources.
 - Production now verifies available capacity before consuming a cycle. If the complete output cannot fit, that cycle remains due and is retried after collection; it is not marked STORED or skipped.
 - No build/tests/simulations run.
+
+## 2026-12-19 — Player-shop owner management
+
+- Exposed owner listing creation already backed by a persistent inventory-token journal through /pshop list <price> [currency].
+- Added /pshop edit <name> <description...> and /pshop open. Visibility-only updates preserve existing custom name/description; closing remains available through /pshop close.
+- Shop metadata writes target only the owner's most recent shop and validate bounded text. Open/close/edit/listing creation are audited.
+- No builds/tests/simulations run.
