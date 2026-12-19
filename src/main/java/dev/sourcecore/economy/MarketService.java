@@ -241,6 +241,10 @@ public final class MarketService {
             if (market == null || !market.enabled()) throw new IllegalArgumentException("Market is closed or disabled.");
             if (!isOpen(market, now)) throw new IllegalStateException("Market is currently closed.");
             if (expected.buyPrice().signum() <= 0) throw new IllegalStateException("Product is not for sale.");
+            if (expected.stock() < -1 || expected.maxStock() < -1 || expected.restockPerHour() < 0
+                    || expected.limitPerPlayer() < 0 || expected.limitHours() < 0) {
+                throw new IllegalStateException("Product stock/limit configuration is invalid.");
+            }
             CurrencyInfo currency = plugin.api().economy().currency(market.currency())
                     .orElseThrow(() -> new IllegalArgumentException("Market currency is not registered."));
             BigDecimal discount = expected.discountPercent().add(market.discountPercent());
@@ -257,6 +261,9 @@ public final class MarketService {
                     "SALES", market.currency(), subtotal, player);
             BigDecimal tax = marketTax.add(progressiveTax).setScale(currency.decimals(), RoundingMode.HALF_UP);
             if (subtotal.signum() <= 0) throw new IllegalArgumentException("Final market price must be positive.");
+            if (tax.compareTo(subtotal) > 0) {
+                throw new IllegalArgumentException("Combined market and progressive sales tax exceeds the purchase subtotal.");
+            }
             EconomyOperationResult result = ledger.transferWithTaxInTransaction(connection,
                     EconomyAccounts.player(player), EconomyAccounts.treasury(), market.currency(), subtotal,
                     operationId, "market purchase " + productId, tax);
