@@ -300,8 +300,8 @@ public final class MarketModule implements Module {
                 Material material = Material.matchMaterial(product.material());
                 if (material == null || !material.isItem() || material.isAir()) material = Material.BARRIER;
                 String stock = product.stock() < 0 ? "Ilimitado" : Integer.toString(product.stock());
-                BigDecimal discount = product.discountPercent().add(market.discountPercent());
-                int decimals = plugin.api().economy().currency(market.currency()).map(info -> info.decimals()).orElse(2);
+                BigDecimal discount = product.discountPercent().add(product.marketDiscountPercent());
+                int decimals = plugin.api().economy().currency(product.marketCurrency()).map(info -> info.decimals()).orElse(2);
                 BigDecimal finalPrice = discount.signum() < 0 || discount.compareTo(BigDecimal.valueOf(100)) > 0
                         ? BigDecimal.ZERO
                         : product.buyPrice().multiply(BigDecimal.valueOf(100).subtract(discount))
@@ -310,7 +310,7 @@ public final class MarketModule implements Module {
                         .name(Component.text(product.name(), NamedTextColor.YELLOW))
                         .lore(List.of(
                                 Component.text(finalPrice.signum() <= 0 ? "Precio no válido"
-                                        : "Precio: " + plugin.api().economy().format(market.currency(), finalPrice), NamedTextColor.GOLD),
+                                        : "Precio: " + plugin.api().economy().format(product.marketCurrency(), finalPrice), NamedTextColor.GOLD),
                                 Component.text("Stock: " + stock, NamedTextColor.GRAY),
                                 Component.text("Impuesto adicional: " + product.marketTaxPercent() + "%", NamedTextColor.GRAY),
                                 Component.text("Clic para comprar.", NamedTextColor.GREEN)))
