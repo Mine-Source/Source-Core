@@ -1,0 +1,95 @@
+package dev.sourcecore.admin;
+
+import dev.sourcecore.SourceCorePlugin;
+import org.bukkit.Bukkit;
+import org.bukkit.command.CommandSender;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.server.ServerCommandEvent;
+import org.bukkit.plugin.Plugin;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * Optional command adapter for established punishment providers.
+ * Routing is disabled by default. Only validated punishment verbs, player names and durations
+ * are forwarded, and the target provider is always namespaced to avoid command collisions.
+ */
+public final class ExternalPunishmentCommandRouter implements Listener {
+    private static final Set<String> VERBS = Set.of(
+            "ban", "tempban", "mute", "tempmute", "unban", "unmute", "warn", "kick");
+    private static final String PLAYER = "[A-Za-z0-9_]{1,16}";
+    private static final String DURATION = "[0-9]{1,6}[smhdwMy]?";
+    private final SourceCorePlugin plugin;
+
+    public ExternalPunishmentCommandRouter(SourceCorePlugin plugin) {
+        this.plugin = java.util.Objects.requireNonNull(plugin, "plugin");
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onPlayerCommand(PlayerCommandPreprocessEvent event) {
+        if (!event.getPlayer().hasPermission("sourcecore.admin.punishments.use")
+                && !event.getPlayer().hasPermission("sourcecore.admin")) return;
+        String original = event.getMessage();
+        String command = route(original);
+        if (command == null) return;
+        event.setCancelled(true);
+        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onConsoleCommand(ServerCommandEvent event) {
+        String command = route(event.getCommand());
+        if (command == null) return;
+        event.setCommand(command);
+    }
+
+    private String route(String raw) {
+        if (raw == null || raw.isBlank() || raw.length() > 512
+                || raw.indexOf('\n') >= 0 || raw.indexOf('\r') >= 0
+                || raw.indexOf(';') >= 0 || raw.chars().anyMatch(Character::isISOControl)) return null;
+        String value = raw.trim();
+        if (value.startsWith("/")) value = value.substring(1);
+        String[] parts = value.split("\\s+", 4);
+        if (parts.length < 2) return null;
+        String verb = parts[0].toLowerCase(Locale.ROOT);
+        if (!VERBS.contains(verb)) return null;
+        if (!parts[1].matches(PLAYER)) return null;
+        if (verb.equals("tempban") || verb.equals("tempmute")) {
+            if (parts.length < 3 || !parts[2].matches(DURATION)) return null;
+        }
+        String provider = selectedProvider();
+        if (provider == null) return null;
+        Plugin installed = Bukkit.getPluginManager().getPlugin(provider.pluginName());
+        if (installed == null || !installed.isEnabled()) return null;
+        return provider.commandNamespace() + ":" + verb + " " + value.substring(value.indexOf(' ') + 1);
+    }
+
+    private Provider selectedProvider() {
+        String mode = plugin.configs().get("config.yml")
+                .getString("admin.punishments.provider", "SOURCECORE")
+                .trim().toUpperCase(Locale.ROOT);
+        if (mode.equals("SOURCECORE") || mode.isBlank()) return null;
+        List<Provider> order = switch (mode) {
+            case "LITEBANS" -> List.of(new Provider("LiteBans", "litebans"));
+            case "ADVANCEDBAN", "ADVANCEDBANS" -> List.of(new Provider("AdvancedBan", "advancedban"));
+            case "LIBERTYBANS" -> List.of(new Provider("LibertyBans", "libertybans"));
+            case "AUTO" -> List.of(
+                    new Provider("LiteBans", "litebans"),
+                    new Provider("AdvancedBan", "advancedban"),
+                    new Provider("LibertyBans", "libertybans"));
+            default -> List.of();
+        };
+        for (Provider provider : order) {
+            Plugin installed = Bukkit.getPluginManager().getPlugin(provider.pluginName());
+            if (installed != null && installed.isEnabled()) return provider;
+        }
+        return null;
+    }
+
+    private record Provider(String pluginName, String commandNamespace) { }
+}

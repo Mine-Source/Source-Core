@@ -3,6 +3,7 @@ package dev.sourcecore;
 import dev.sourcecore.api.SourceCoreApi;
 import dev.sourcecore.api.SourceCoreApiImpl;
 import dev.sourcecore.admin.AdminLegacyImporter;
+import dev.sourcecore.admin.ExternalPunishmentCommandRouter;
 import dev.sourcecore.audit.AuditService;
 import dev.sourcecore.module.cosmetics.CosmeticsModule;
 import dev.sourcecore.command.CommandRegistry;
@@ -212,6 +213,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules = new ModuleManager(this);
 
         Bukkit.getPluginManager().registerEvents(new CoreListener(this), this);
+        Bukkit.getPluginManager().registerEvents(new ExternalPunishmentCommandRouter(this), this);
         // Reward recovery stays active even if the optional merge engine is disabled.
         Bukkit.getPluginManager().registerEvents(new MobStackingRecoveryListener(this), this);
 
