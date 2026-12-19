@@ -1292,3 +1292,10 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - ChatLegacyImporter imports UUID-keyed ignored-player relationships from Source-Chat/data.yml into sourcecore_chat_ignores. It refuses name-derived/ambiguous identity mode, symlinks, malformed/oversized files and excessive rows; the legacy YAML remains untouched.
 - SocialChatModule queues the importer before registering chat commands. Repeated startup is idempotent; a changed legacy file after import is preserved and requires manual reconciliation.
 - No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-19 — SourceChat text-mail migration
+
+- ChatLegacyImporter now imports text-only messages from Source-Chat/mail.yml to sourcecore_chat_mail, preserving UUIDs, sender/recipient names, timestamp, read state and sender-deleted state.
+- Item attachments and unfinished attachment transactions are not imported because the core mailbox does not yet implement the legacy attachment claim protocol. Those rows remain intact in the original mail.yml and are counted in a warning.
+- Mail migration has its own fingerprint marker in sourcecore_chat_imports and refuses name-derived identities, malformed/oversized files and source changes after import.
+- No builds/tests/simulations run.
