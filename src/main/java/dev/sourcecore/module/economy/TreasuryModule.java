@@ -110,11 +110,13 @@ public final class TreasuryModule implements Module {
             service.deposit(player.getUniqueId(), currency, amount, operationId)
                     .whenComplete((result, failure) -> plugin.runSync(() -> {
                         if (failure != null) error(player, failure);
-                        else {
-                            player.sendMessage(Component.text("Depósito realizado: "
+                        else if (result == dev.sourcecore.api.SourceCoreApi.EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                            player.sendMessage(Component.text("No tienes saldo suficiente para este depósito.", NamedTextColor.RED));
+                        } else {
+                            player.sendMessage(Component.text("Depósito procesado (" + result + "): "
                                     + plugin.api().economy().format(currency, amount) + " | ID: " + operationId, NamedTextColor.GREEN));
                             if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
-                                    "treasury.deposit", currency, "SUCCESS", amount.toPlainString());
+                                    "treasury.deposit", currency, "SUCCESS", amount.toPlainString() + " | " + operationId);
                         }
                         open(player);
                     }));
