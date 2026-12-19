@@ -132,7 +132,13 @@ public final class AuctionOperationJournal {
 
     /** Oldest-first bounded recovery queue. Terminal operations are never returned. */
     public CompletableFuture<List<Operation>> recoverable(int requestedLimit) {
+        return recoverable(requestedLimit, 0L, "");
+    }
+
+    /** Cursor-based recovery page so unresolved early rows cannot starve later operations. */
+    public CompletableFuture<List<Operation>> recoverable(int requestedLimit, long afterCreatedAt, String afterOperationId) {
         int limit = Math.max(1, Math.min(250, requestedLimit));
+        String cursor = afterOperationId == null ? "" : afterOperationId;
         return plugin.database().supply(connection -> {
             List<Operation> operations = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
@@ -140,8 +146,12 @@ public final class AuctionOperationJournal {
                             + "expected_bid_count,state,created_at,updated_at,last_error "
                             + "FROM sourcecore_economy_auction_operations "
                             + "WHERE kind='BID' AND state NOT IN ('REFUNDED','COMPLETED','MANUAL_REVIEW') "
+                            + "AND (created_at>? OR (created_at=? AND operation_id>?)) "
                             + "ORDER BY created_at ASC,operation_id ASC LIMIT ?")) {
-                query.setInt(1, limit);
+                query.setLong(1, Math.max(0L, afterCreatedAt));
+                query.setLong(2, Math.max(0L, afterCreatedAt));
+                query.setString(3, cursor);
+                query.setInt(4, limit);
                 try (ResultSet rows = query.executeQuery()) {
                     while (rows.next()) {
                         String operationId = rows.getString("operation_id");
