@@ -220,6 +220,14 @@ permissions:
   sourcecore.cosmetics.admin:
     description: Recargar y administrar el catálogo de cosméticos
     default: op
+  sourcecore.games.use:
+    description: Acceder a los minijuegos y al perfil de estadísticas
+    default: true
+  sourcecore.games.admin:
+    description: Administrar eventos, arenas y configuración de minijuegos
+    default: op
+    children:
+      sourcecore.games.use: true
   sourcecore.admin:
     description: Todos los permisos administrativos de SourceCore
     default: op

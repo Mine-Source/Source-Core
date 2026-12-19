@@ -12,6 +12,7 @@ modules:
   punishments: true
   permissions: true
   cosmetics: true
+  games: true
   chat: true
   chat-filters: true
   homes: true

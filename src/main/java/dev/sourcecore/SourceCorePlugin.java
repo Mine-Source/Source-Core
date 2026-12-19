@@ -235,6 +235,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules.register(new TraderModule(this));
         modules.register(new VaultModule(this));
         modules.register(new AuctionModule(this));
+        modules.register(new GamesModule(this));
         modules.register(new PlayerUtilitiesModule(this));
         modules.register(new PlayerInfoModule(this));
         modules.register(new PreferencesModule(this));
