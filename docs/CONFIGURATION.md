@@ -547,6 +547,22 @@ A stock value of `-1` means unlimited stock. Purchases validate market hours/day
 Current scope is safe material-based buying. The module does not yet implement selling items back to markets, player-owned shop payouts, rotations, or safe conversion of legacy Java-serialized custom item payloads. Products with unsupported legacy custom item data fail closed without charging the buyer.
 
 
+
+### Traders
+
+Open traders with `/trader` or `/trader <id>`. Admins can create traders and money-only offers:
+
+```text
+/trader create <id> <name> [permission]
+/trader offer add <traderId> <cost> <costCurrency|-> <reward> <rewardCurrency|-> <maxUses> <globalStock|-1> <cooldownSeconds>
+/trader offer enable <offerId>
+/trader offer disable <offerId>
+/trader enable <id>
+/trader disable <id>
+```
+
+Money-only trades atomically apply cost debit, reward payout, global stock, per-player use/cooldown state and a durable operation receipt. Player rewards are net of INCOME tax. Offers requiring items or command execution are deliberately unavailable until they have a safe inventory journal and command allowlist; imported offers with those payloads fail closed.
+
 ### Player-owned shops
 
 The player-shop browser is available with `/pshop`; open a shop with `/pshop <shopId>`. Purchase a listing with `/pshop buy <listingId> <quantity> [operationId]`. This currently operates on existing imported player-shop records and stock; it does not yet create shops or listings from a player's inventory.
