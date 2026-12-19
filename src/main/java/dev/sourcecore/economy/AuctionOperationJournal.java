@@ -195,6 +195,32 @@ public final class AuctionOperationJournal {
         });
     }
 
+    public CompletableFuture<List<Operation>> manualReview(int requestedLimit) {
+        int limit = Math.max(1, Math.min(100, requestedLimit));
+        return plugin.database().supply(connection -> {
+            List<Operation> operations = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT operation_id,auction_id,kind,actor,escrow_id,previous_escrow_id,amount,currency,payload_hash,"
+                            + "expected_bid_count,state,created_at,updated_at,last_error "
+                            + "FROM sourcecore_economy_auction_operations WHERE state='MANUAL_REVIEW' "
+                            + "ORDER BY updated_at ASC,operation_id ASC LIMIT ?")) {
+                query.setInt(1, limit);
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) {
+                        String operationId = rows.getString("operation_id");
+                        try {
+                            operations.add(map(operationId, rows));
+                        } catch (SQLException | RuntimeException corrupt) {
+                            plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                    "Auction manual-review row is malformed and remains preserved: " + operationId, corrupt);
+                        }
+                    }
+                }
+            }
+            return List.copyOf(operations);
+        });
+    }
+
     private static Operation map(String id, ResultSet row) throws SQLException {
         String rawAmount = row.getString("amount");
         int expected = row.getInt("expected_bid_count");
