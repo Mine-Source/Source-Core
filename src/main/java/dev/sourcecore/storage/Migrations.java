@@ -683,7 +683,10 @@ public final class Migrations {
                             + "ON sourcecore_chat_mail(legacy_source,legacy_id) "
                             + "WHERE legacy_source IS NOT NULL AND legacy_id IS NOT NULL")),
             new Migration(73, List.of(
-                    "ALTER TABLE sourcecore_admin_imports ADD COLUMN preferences INTEGER NOT NULL DEFAULT 0"))
+                    "ALTER TABLE sourcecore_admin_imports ADD COLUMN preferences INTEGER NOT NULL DEFAULT 0")),
+            new Migration(74, List.of(
+                    "ALTER TABLE sourcecore_admin_imports ADD COLUMN inventory_snapshots INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE sourcecore_admin_imports ADD COLUMN snapshot_items INTEGER NOT NULL DEFAULT 0"))
     );
 
     private Migrations() {
