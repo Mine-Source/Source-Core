@@ -32,6 +32,7 @@ import java.util.UUID;
  * community history, notes and audit records without changing the original database.
  */
 public final class AdminLegacyImporter {
+    private static final String SOURCE_ADMIN_ITEMS_HEADER = "SOURCEADMIN-ITEMS-V1\\n";
     private static final int MAX_ROWS_PER_TABLE = 500_000;
     private static final long MAX_TOTAL_ROWS = 200_000L;
 

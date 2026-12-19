@@ -71,6 +71,7 @@ public final class StaffModeModule implements Module, Listener {
     private final SourceCorePlugin plugin;
     private final NamespacedKey toolKey;
     private final NamespacedKey sourceAdminToolKey = new NamespacedKey("sourceadmin", "staff_tool");
+    private final NamespacedKey sourceAdminVanishKey = new NamespacedKey("sourceadmin", "vanished");
     private final Set<UUID> activeStaff = ConcurrentHashMap.newKeySet();
     private final Set<UUID> loading = ConcurrentHashMap.newKeySet();
     private final ConcurrentHashMap<UUID, Session> sessions = new ConcurrentHashMap<>();
@@ -214,7 +215,7 @@ public final class StaffModeModule implements Module, Listener {
             if (item != null && !item.getType().isAir() && !isStaffTool(item)) return false;
         }
         ItemStack offhand = inventory.getItemInOffHand();
-        if (offhand != null && !offhand.getType().isAir() && toolId(offhand) == null) return false;
+        if (offhand != null && !offhand.getType().isAir() && !isStaffTool(offhand)) return false;
         ItemStack cursor = player.getItemOnCursor();
         return cursor == null || cursor.getType().isAir() || isStaffTool(cursor);
     }
@@ -401,9 +402,11 @@ public final class StaffModeModule implements Module, Listener {
         activeStaff.remove(player.getUniqueId());
         sessions.remove(player.getUniqueId());
         if (session.vanishedBefore()) {
+            player.getPersistentDataContainer().set(sourceAdminVanishKey, PersistentDataType.BYTE, (byte) 1);
             player.setSleepingIgnored(true);
             hideStaffFromPlayers(player);
         } else {
+            player.getPersistentDataContainer().remove(sourceAdminVanishKey);
             player.setSleepingIgnored(false);
             showStaff(player);
         }
