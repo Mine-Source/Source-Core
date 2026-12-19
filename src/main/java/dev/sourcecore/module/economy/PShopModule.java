@@ -177,7 +177,7 @@ public final class PShopModule implements Module {
                     player.sendMessage(Component.text("No tienes permiso para administrar tu tienda.", NamedTextColor.RED));
                     return;
                 }
-                service.updateOwnerShop(player.getUniqueId(), "Tienda", "", true)
+                service.updateOwnerShop(player.getUniqueId(), null, null, true)
                         .whenComplete((updated, failure) -> plugin.runSync(() -> {
                             if (failure != null) error(player, failure);
                             else if (Boolean.TRUE.equals(updated)) {
