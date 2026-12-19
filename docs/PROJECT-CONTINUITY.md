@@ -1061,3 +1061,15 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Portal destinations that route through server/player warps now reject paid destinations and any destination with its own cooldown or max-use restriction; those policies cannot be bypassed by entering a portal.
 - Successful routes increment the destination warp's visit statistics; server-warp per-player usage is recorded as well. Player-warp cooldown/max-use columns are checked before allowing the route.
 - No builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-19 — current working state
+
+- Repository: Mine-Source/Source-Core. PR #21 remains open, Draft, unmerged. Branch: integration/unified-platform-foundation. Code head at checkpoint: 0d44e7de737101e3a5ae62555b64a993acdcb39d.
+- Migrations are sequential through 55. Migrations 53-54 index player/server warp favorites; migration 55 indexes auction recovery/manual-review queues.
+- Warp runtime now includes regional portals with world-indexed cache, hard-bounded throttle/cooldown/in-flight maps, strict row validation, overlap prevention, custom/world spawn fallback, location routes, free unlimited server/player warp routes, route usage accounting, portal escrow fees and staff recovery. Paid or limited/cooldown destinations are rejected. Imported arbitrary portal commands/fills remain disabled.
+- Server/player warp catalogs include searchable paginated GUIs, favorites, player-warp ratings/metadata/category sorting, and cleanup of child favorite/usage rows.
+- Auction house has browse/favorite GUI and staff manual-review visibility. Bid escrow operations use keyset recovery, corrupt-row quarantine, strict amount bounds and expanded compare-and-set validation. Listing creation, buy-now, cancellation and expiry settlement remain unimplemented.
+- Added optional LuckPerms 5.x administration with reflection isolation (no compile-time or shaded API), group/rank GUI, permanent global permission-node editing, user group add/remove/list commands. Context-scoped and temporary nodes are deliberately left untouched.
+- Minion purchase/upgrade/fuel prices are currency-precision bounded; settled child journals are cleaned atomically on removal. SQLite performs a best-effort WAL checkpoint on orderly shutdown.
+- Do not run builds/tests/simulations until programming freeze, per user direction. No build/test/soak/compatibility QA has been run on this checkpoint.
+- Still outstanding: full Source-Games and Source-Cosmetics parity, Discord transport, moderation/punishment provider adapters, full auction item custody/listing lifecycle, world-interactive minions, then final static/build/test/fuzz/performance/Paper+Spigot QA. Do not merge main without explicit approval.
