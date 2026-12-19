@@ -263,13 +263,13 @@ public final class AdminLegacyImporter {
                         if ("REJECTED".equalsIgnoreCase(rows.getString(8))
                                 || "DUPLICATE".equalsIgnoreCase(rows.getString(8))) {
                             String prefix = "Legacy status: " + rows.getString(8) + ". ";
-                            resolution = bounded(prefix + (resolution == null ? "" : resolution), 512, prefix.trim());
+                            resolution = boundedText(prefix + (resolution == null ? "" : resolution), 512, prefix.trim());
                         }
                         reports.add(new Report(rows.getLong(1), reporter,
                                 bounded(rows.getString(3), 64, reporter.toString()), target,
                                 bounded(rows.getString(5), 64, target.toString()),
                                 bounded(rows.getString(6), 128, "Legacy report"),
-                                boundedNullableText(rows.getString(7), 2000) == null ? "" : bounded(rows.getString(7), 2000, ""),
+                                boundedNullableText(rows.getString(7), 2000) == null ? "" : boundedText(rows.getString(7), 2000, ""),
                                 status, parseUuid(rows.getString(9)), boundedNullable(rows.getString(10), 64),
                                 world, x, y, z, created, updated, resolution, rows.getInt(18) != 0));
                     } catch (RuntimeException invalid) {
