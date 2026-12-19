@@ -570,23 +570,6 @@ public final class CompanyService {
         });
     }
 
-    public CompletableFuture<Void> setProductStock(UUID actor, long productId, int stock, boolean admin) {
-        if (actor == null || productId <= 0 || stock < 0 || stock > 1_000_000_000) {
-            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid company product stock."));
-        }
-        return plugin.database().transaction(connection -> {
-            Product product = loadProduct(connection, productId);
-            requireMember(connection, product.companyId(), actor, "PRODUCTS", admin);
-            try (PreparedStatement update = connection.prepareStatement(
-                    "UPDATE sourcecore_economy_company_products SET stock=? WHERE id=? AND active=1")) {
-                update.setInt(1, stock);
-                update.setLong(2, productId);
-                if (update.executeUpdate() != 1) throw new SQLException("Company product stock was not updated.");
-            }
-            return null;
-        });
-    }
-
     public CompletableFuture<Void> removeProduct(UUID actor, long productId, boolean admin) {
         if (actor == null || productId <= 0) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid company product."));
