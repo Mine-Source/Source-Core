@@ -225,6 +225,27 @@ public final class MinionService {
         });
     }
 
+    private CompletableFuture<Void> deferRecovery(String table, String idColumn, String id, Throwable failure) {
+        if (!List.of("sourcecore_minion_collections", "sourcecore_minion_fuel_operations",
+                "sourcecore_minion_operations", "sourcecore_minion_upgrades", "sourcecore_minion_purchases").contains(table)
+                || !List.of("collection_id", "operation_id", "purchase_id").contains(idColumn)
+                || id == null || id.isBlank()) return CompletableFuture.completedFuture(null);
+        Throwable cause = unwrap(failure);
+        String message = cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
+        String lastError = message.length() > 512 ? message.substring(0, 512) : message;
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE " + table + " SET updated_at=?,last_error=? WHERE " + idColumn
+                            + "=? AND state NOT IN ('COMPLETED','REFUNDED','DELIVERED','MANUAL_REVIEW')")) {
+                update.setLong(1, System.currentTimeMillis());
+                update.setString(2, lastError);
+                update.setString(3, id);
+                update.executeUpdate();
+            }
+            return null;
+        });
+    }
+
     private static Throwable unwrap(Throwable failure) {
         Throwable current = failure;
         while (current.getCause() != null && current.getCause() != current) current = current.getCause();
@@ -416,13 +437,15 @@ public final class MinionService {
     }
 
     private CompletableFuture<Integer> recoverCollections() {
+        long staleBefore = System.currentTimeMillis() - 300_000L;
         return plugin.database().supply(connection -> {
             List<Collection> pending = new ArrayList<>();
             List<String> invalidCollections = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT collection_id,owner,resource,amount FROM sourcecore_minion_collections "
-                            + "WHERE state='PREPARED' ORDER BY created_at ASC LIMIT ?")) {
-                query.setInt(1, MAX_BATCH);
+                            + "WHERE state='PREPARED' AND updated_at<? ORDER BY created_at ASC LIMIT ?")) {
+                query.setLong(1, staleBefore);
+                query.setInt(2, MAX_BATCH);
                 try (ResultSet rows = query.executeQuery()) {
                     while (rows.next()) {
                         String collectionId = rows.getString(1);
@@ -625,6 +648,7 @@ public final class MinionService {
     }
 
     private CompletableFuture<Integer> recoverFuelPurchases() {
+        long staleBefore = System.currentTimeMillis() - 300_000L;
         return plugin.database().supply(connection -> {
             List<FuelRecovery> pending = new ArrayList<>();
             List<String> invalid = new ArrayList<>();
@@ -1079,10 +1103,11 @@ public final class MinionService {
             List<String> invalidPurchases = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT purchase_id,escrow_id,state FROM sourcecore_minion_purchases "
-                            + "WHERE state IN ('PREPARED','RESERVED','CREATED') AND created_at<? "
+                            + "WHERE state IN ('PREPARED','RESERVED','CREATED') AND created_at<? AND updated_at<? "
                             + "ORDER BY created_at ASC LIMIT ?")) {
                 query.setLong(1, staleBefore);
-                query.setInt(2, MAX_BATCH);
+                query.setLong(2, staleBefore);
+                query.setInt(3, MAX_BATCH);
                 try (ResultSet rows = query.executeQuery()) {
                     while (rows.next()) {
                         String purchaseId = rows.getString(1);
@@ -1173,9 +1198,10 @@ public final class MinionService {
             List<String> invalid = new ArrayList<>();
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT operation_id,owner,currency,cost,target_level,amount_per_cycle,interval_seconds,storage_capacity FROM sourcecore_minion_upgrades "
-                            + "WHERE state='PREPARED' AND created_at<? ORDER BY created_at ASC LIMIT ?")) {
+                            + "WHERE state='PREPARED' AND created_at<? AND updated_at<? ORDER BY created_at ASC LIMIT ?")) {
                 query.setLong(1, staleBefore);
-                query.setInt(2, MAX_BATCH);
+                query.setLong(2, staleBefore);
+                query.setInt(3, MAX_BATCH);
                 try (ResultSet rows = query.executeQuery()) {
                     while (rows.next()) {
                         String operationId = rows.getString(1);
@@ -1249,8 +1275,9 @@ public final class MinionService {
             try (PreparedStatement query = connection.prepareStatement(
                     "SELECT o.operation_id,o.minion_id,o.cycle,m.owner,m.type,m.amount_per_cycle,m.interval_seconds "
                             + "FROM sourcecore_minion_operations o LEFT JOIN sourcecore_minions m ON m.id=o.minion_id "
-                            + "WHERE o.state='PREPARED' ORDER BY o.created_at ASC LIMIT ?")) {
-                query.setInt(1, MAX_BATCH);
+                            + "WHERE o.state='PREPARED' AND o.updated_at<? ORDER BY o.created_at ASC LIMIT ?")) {
+                query.setLong(1, staleBefore);
+                query.setInt(2, MAX_BATCH);
                 try (ResultSet rows = query.executeQuery()) {
                     while (rows.next()) {
                         String operationId = rows.getString(1);
