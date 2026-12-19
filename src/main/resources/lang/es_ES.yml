@@ -1721,6 +1721,8 @@ gui:
       name: "<green>Añadir miembro"
       lore:
         - "<gray>Introduce un nombre de jugador."
+  punishments:
+    history-title: "<dark_red>Sanciones - <player>"
   permissions:
     groups-title: "<dark_aqua>SourceCore - Grupos"
     create-group: "<green>Crear grupo"
