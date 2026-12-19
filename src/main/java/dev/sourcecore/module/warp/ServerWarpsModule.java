@@ -460,6 +460,7 @@ public final class ServerWarpsModule implements Module {
                 }
             }
         }).whenComplete((snapshot, lookupFailure) -> plugin.runSync(() -> {
+            if (!player.isOnline()) return;
             if (lookupFailure != null) {
                 player.sendMessage(Component.text("No se pudo consultar el warp.", NamedTextColor.RED));
                 return;
@@ -490,6 +491,7 @@ public final class ServerWarpsModule implements Module {
                 }
                 return true;
             }).whenComplete((added, failure) -> plugin.runSync(() -> {
+                if (!player.isOnline()) return;
                 if (failure != null) player.sendMessage(Component.text("No se pudo actualizar el favorito.", NamedTextColor.RED));
                 else if (added == null) player.sendMessage(Component.text("El acceso al warp cambió; vuelve a intentarlo.", NamedTextColor.RED));
                 else {
@@ -518,6 +520,7 @@ public final class ServerWarpsModule implements Module {
             }
             return List.copyOf(favorites);
         }).whenComplete((favorites, failure) -> plugin.runSync(() -> {
+            if (!player.isOnline()) return;
             if (failure != null) player.sendMessage(Component.text("No se pudieron cargar tus favoritos.", NamedTextColor.RED));
             else {
                 List<String> visible = favorites.stream().filter(warp -> visibleTo(player, warp))
