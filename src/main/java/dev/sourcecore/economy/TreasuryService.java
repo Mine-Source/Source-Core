@@ -668,11 +668,25 @@ public final class TreasuryService {
                 review.setLong(1, project.id());
                 review.executeUpdate();
             }
-            throw new SQLException("Project payee is invalid; moved to MANUAL_REVIEW.", invalid);
+            plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                    "Treasury project " + project.id() + " has an invalid payee; preserved for manual review.", invalid);
+            return false;
         }
-        EconomyOperationResult result = ledger.transferInTransaction(connection, EconomyAccounts.treasury(),
-                target, project.currency(), project.cost(), "treasury-project:" + project.id(),
-                "treasury project: " + project.name());
+        EconomyOperationResult result;
+        try {
+            result = ledger.transferInTransaction(connection, EconomyAccounts.treasury(),
+                    target, project.currency(), project.cost(), "treasury-project:" + project.id(),
+                    "treasury project: " + project.name());
+        } catch (RuntimeException invalidTransfer) {
+            try (PreparedStatement review = connection.prepareStatement(
+                    "UPDATE sourcecore_economy_treasury_projects SET status='MANUAL_REVIEW' WHERE id=?")) {
+                review.setLong(1, project.id());
+                review.executeUpdate();
+            }
+            plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                    "Treasury project " + project.id() + " has invalid currency/cost data; preserved for manual review.", invalidTransfer);
+            return false;
+        }
         if (result == EconomyOperationResult.INSUFFICIENT_FUNDS) {
             return false;
         }
