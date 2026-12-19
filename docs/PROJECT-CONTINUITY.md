@@ -1273,3 +1273,9 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Branch: integration/unified-platform-foundation. Latest code change: preserve due production cycles when virtual storage is full.
 - Minion cycle processing now reads current storage/capacity, only journals and advances a production cycle when the full cycle output fits. Full storage leaves the cycle due for retry after collection; no generated resources are silently truncated.
 - QA remains deferred until programming freeze; no builds/tests/simulations run.
+
+## Resume checkpoint — 2026-12-19 — player-shop owner controls
+
+- Added /pshop edit <name> <description...> and /pshop open. /pshop close remains supported. Reopening a closed shop preserves its custom name and description; editing does not implicitly reopen a closed shop.
+- Existing /pshop list <price> [currency] creates a listing from the held stack using the durable inventory token/journal flow. These commands are audited.
+- No builds/tests/simulations run.
