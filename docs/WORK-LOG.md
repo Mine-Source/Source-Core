@@ -1330,3 +1330,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Charges use the shared economy ledger and stable idempotency operation IDs per interval bucket. Shop upkeep failure closes the affected shop; company and inactivity operations fail without direct balance edits.
 - Online players are excluded from inactivity decay. Inactivity processing is bounded per pass, and all configured percentages/amounts/intervals are clamped. No separate sink ledger or migration was added.
 - No tests, builds, simulations or runtime checks were run.
+
+
+## 2026-12-19 — SourceChat literal FAQ chatbots
+
+- Added the chatbots module with exact, starts-with and contains literal matching; bounded triggers, matches, responses, text sizes and per-player cooldowns.
+- Responses are private to the matching player and use the SourceCore localization/MiniMessage pipeline. Cooldown state is concurrency-safe and cleared on quit/disable.
+- Legacy SourceChat chat-bots.yml is copied once without changing the source file or overwriting SourceCore configuration. No regular expressions, console commands, public bot speech or external AI calls are used.
+- Invalid permissions/triggers are ignored; malformed response formatting falls back to literal text. The module depends on chat-filters and is independently configurable.
+- No tests, builds, simulations or runtime checks were run.
