@@ -11,19 +11,6 @@ on:
         description: Sustained load duration in minutes (max 20)
         required: false
         default: "10"
-  pull_request:
-    paths:
-      - "src/**"
-      - "pom.xml"
-      - ".github/workflows/load-test.yml"
-      - "test/load/**"
-  push:
-    branches: ["**"]
-    paths:
-      - "src/**"
-      - "pom.xml"
-      - ".github/workflows/load-test.yml"
-      - "test/load/**"
 
 permissions:
   contents: read
