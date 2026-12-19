@@ -92,6 +92,10 @@ public final class AnnouncementsModule extends AbstractModule {
             plugin.getLogger().warning("No se pudo crear la carpeta announcements/.");
             return;
         }
+        if (Files.isSymbolicLink(directory.toPath()) || !directory.isDirectory()) {
+            plugin.getLogger().warning("La carpeta announcements/ no es segura; el módulo no cargará archivos.");
+            return;
+        }
         importLegacyGroups();
         File defaultFile = new File(directory, "server.yml");
         if (!defaultFile.exists()) {
@@ -99,10 +103,6 @@ public final class AnnouncementsModule extends AbstractModule {
             catch (IllegalArgumentException missingResource) {
                 plugin.getLogger().warning("No existe el recurso announcements/server.yml.");
             }
-        }
-        if (Files.isSymbolicLink(directory.toPath()) || !directory.isDirectory()) {
-            plugin.getLogger().warning("La carpeta announcements/ no es segura; el módulo no cargará archivos.");
-            return;
         }
         File[] files = directory.listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".yml"));
         if (files == null) return;
@@ -138,6 +138,7 @@ public final class AnnouncementsModule extends AbstractModule {
         if (legacyFiles == null) return;
         java.util.Arrays.sort(legacyFiles, Comparator.comparing(File::getName));
         int copied = 0;
+        boolean importFailed = false;
         for (File source : legacyFiles) {
             if (copied >= MAX_GROUPS || Files.isSymbolicLink(source.toPath())
                     || !source.isFile() || source.length() <= 0 || source.length() > MAX_FILE_BYTES
@@ -148,9 +149,11 @@ public final class AnnouncementsModule extends AbstractModule {
                 Files.copy(source.toPath(), target);
                 copied++;
             } catch (IOException failure) {
+                importFailed = true;
                 plugin.getLogger().warning("No se pudo importar el anuncio legado " + source.getName() + ": " + failure.getMessage());
             }
         }
+        if (importFailed) return;
         try {
             Files.writeString(marker, "copied=" + copied);
             if (copied > 0) plugin.getLogger().info("Se importaron " + copied
