@@ -646,7 +646,13 @@ public final class Migrations {
                             + "ON sourcecore_economy_pshop_listing_ops(owner,state,created_at)")),
             new Migration(68, List.of(
                     "CREATE TABLE IF NOT EXISTS sourcecore_chat_imports ("
-                            + "source_key TEXT PRIMARY KEY,fingerprint TEXT NOT NULL,imported_at INTEGER NOT NULL,records INTEGER NOT NULL)"))
+                            + "source_key TEXT PRIMARY KEY,fingerprint TEXT NOT NULL,imported_at INTEGER NOT NULL,records INTEGER NOT NULL)")),
+            new Migration(69, List.of(
+                    "ALTER TABLE sourcecore_player_notes ADD COLUMN edited_at INTEGER",
+                    "ALTER TABLE sourcecore_player_notes ADD COLUMN edited_by TEXT",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_admin_imports ("
+                            + "source_key TEXT PRIMARY KEY,fingerprint TEXT NOT NULL,imported_at INTEGER NOT NULL,"
+                            + "punishments INTEGER NOT NULL,notes INTEGER NOT NULL,audit_entries INTEGER NOT NULL)"))
     );
 
     private Migrations() {
