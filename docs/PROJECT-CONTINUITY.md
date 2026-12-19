@@ -960,3 +960,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Imported commands/fill/insecure metadata are preserved but not executed/applied. Enter/arrival sounds and particles use validated Bukkit enums and a 64-particle cap; arbitrary commands and block fills remain disabled pending an allowlisted executor and reversible effect budget.
 - Migration 52 adds portal cost currency and durable payment target_type.
 - No tests/builds/simulations/merge performed.
+
+## 2026-12-19 — Player-warp discovery and social ranking
+
+- Added persistent /pwarp favorite <name> toggle and /pwarp favorites list, backed by the existing favorites table. Favorite counters are recomputed from source rows; migration 53 adds the reverse lookup index.
+- Added /pwarp rate <name> <1-5> with one rating per player/warp, owner self-rating blocked, and aggregate rating sum/count recomputed transactionally.
+- /pwarps [popular|rated|new] now provides stable catalog sorting and rating/favorite metrics.
+- /pwarps gui opens a paginated public catalog with visit and favorite actions.
+- Deleting a player warp now deletes its favorite and rating rows in the same SQLite transaction after payment reconciliation checks.
+- No builds/tests/simulations run.
