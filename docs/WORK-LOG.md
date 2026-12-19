@@ -1013,3 +1013,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 
 - Group detail GUI now supports assigning/removing the selected LuckPerms group from an online player. Player names are resolved locally and provider calls remain asynchronous; the GUI does not perform network profile lookups.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Minion recovery backoff
+
+- Minion purchase, upgrade, fuel, production-delivery and collection recovery now scans only stale journal rows. Failed operations update their retry timestamp/error and are deferred for a bounded backoff window, preventing one broken row from starving later recovery work.
+- Journal rows remain durable; repeated failures are not silently deleted or marked complete.
+- No builds/tests/simulations run.
