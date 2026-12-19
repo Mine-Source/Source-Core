@@ -1231,3 +1231,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - All imported rows and the marker commit in one SourceCore transaction. If the source changes after import, automatic replay is refused for manual reconciliation. The legacy database and its WAL are never modified.
 - Reports, HelpOP tickets/comments and suggestions/votes remain to be migrated in a later pass.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — SourceAdmin community history migration
+
+- Extended migration 70 with report notification state, HelpOP category/message notification state, suggestion notification state, and namespaced report/suggestion comment tables. Migration 71 expands the SourceAdmin import marker with per-domain counts.
+- AdminLegacyImporter now imports reports and comments, HelpOP tickets and messages, suggestions, votes and comments in addition to punishments, player notes and audit history.
+- Legacy parent IDs are mapped to new SourceCore-generated IDs inside the same transaction; child records are attached through those mappings. Statuses are normalized to the SourceCore lifecycle while preserving legacy rejected/duplicate outcomes in resolution text.
+- All imported records and the logical source fingerprint marker commit atomically. Unsupported/malformed rows are skipped and remain untouched in the source database.
+- Still pending from SourceAdmin: preferences, inventory snapshots, staff-mode recovery state and external-provider punishment history.
+- No builds/tests/simulations run.
