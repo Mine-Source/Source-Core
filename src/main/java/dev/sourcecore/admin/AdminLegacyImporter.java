@@ -93,19 +93,37 @@ public final class AdminLegacyImporter {
             int punishmentCount = importPunishments(connection, snapshot.punishments());
             int noteCount = importNotes(connection, snapshot.notes());
             int auditCount = importAudit(connection, snapshot.audit());
+            Map<Long, Long> reportIds = importReports(connection, snapshot.reports());
+            int reportCommentCount = importReportComments(connection, reportIds, snapshot.reportComments());
+            Map<Long, Long> ticketIds = importTickets(connection, snapshot.tickets());
+            int ticketMessageCount = importTicketMessages(connection, ticketIds, snapshot.ticketMessages());
+            Map<Long, Long> suggestionIds = importSuggestions(connection, snapshot.suggestions());
+            int suggestionVoteCount = importSuggestionVotes(connection, suggestionIds, snapshot.suggestionVotes());
+            int suggestionCommentCount = importSuggestionComments(connection, suggestionIds, snapshot.suggestionComments());
             try (PreparedStatement marker = connection.prepareStatement(
-                    "INSERT INTO sourcecore_admin_imports(source_key,fingerprint,imported_at,punishments,notes,audit_entries) "
-                            + "VALUES(?,?,?,?,?,?)")) {
+                    "INSERT INTO sourcecore_admin_imports(source_key,fingerprint,imported_at,punishments,notes,audit_entries,"
+                            + "reports,report_comments,helpop_tickets,helpop_messages,suggestions,suggestion_votes,suggestion_comments) "
+                            + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
                 marker.setString(1, snapshot.sourceKey());
                 marker.setString(2, snapshot.fingerprint());
                 marker.setLong(3, System.currentTimeMillis());
                 marker.setInt(4, punishmentCount);
                 marker.setInt(5, noteCount);
                 marker.setInt(6, auditCount);
+                marker.setInt(7, reportIds.size());
+                marker.setInt(8, reportCommentCount);
+                marker.setInt(9, ticketIds.size());
+                marker.setInt(10, ticketMessageCount);
+                marker.setInt(11, suggestionIds.size());
+                marker.setInt(12, suggestionVoteCount);
+                marker.setInt(13, suggestionCommentCount);
                 marker.executeUpdate();
             }
             plugin.getLogger().info("Imported SourceAdmin records: punishments=" + punishmentCount
-                    + ", notes=" + noteCount + ", audit=" + auditCount
+                    + ", notes=" + noteCount + ", audit=" + auditCount + ", reports=" + reportIds.size()
+                    + ", report-comments=" + reportCommentCount + ", HelpOP=" + ticketIds.size()
+                    + ", HelpOP-messages=" + ticketMessageCount + ", suggestions=" + suggestionIds.size()
+                    + ", votes=" + suggestionVoteCount + ", suggestion-comments=" + suggestionCommentCount
                     + ". The original SourceAdmin database was left untouched.");
             return null;
         }).join();
