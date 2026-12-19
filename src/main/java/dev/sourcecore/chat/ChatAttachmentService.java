@@ -10,6 +10,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
@@ -163,6 +164,14 @@ public final class ChatAttachmentService implements Listener {
                         sender.getInventory().setItemInMainHand(mark(original, token));
                         sender.saveData();
                     } catch (RuntimeException failure) {
+                        if (containsToken(sender, token)) {
+                            removeToken(sender, token);
+                            try { sender.saveData(); }
+                            catch (RuntimeException rollbackFailure) {
+                                // The PREPARED journal remains so join recovery can reconcile the inventory marker.
+                                return CompletableFuture.completedFuture(false);
+                            }
+                        }
                         return deletePrepared(mailId).thenApply(ignored -> false);
                     }
                     return setState(mailId, "SEND_PREPARED", "SEND_MARKED", token)
@@ -481,7 +490,10 @@ public final class ChatAttachmentService implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
-        if (isMarked(event.getCurrentItem()) || isMarked(event.getCursor())) event.setCancelled(true);
+        int hotbar = event.getHotbarButton();
+        boolean hotbarItem = hotbar >= 0 && hotbar < event.getWhoClicked().getInventory().getSize()
+                && isMarked(event.getWhoClicked().getInventory().getItem(hotbar));
+        if (isMarked(event.getCurrentItem()) || isMarked(event.getCursor()) || hotbarItem) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -496,6 +508,11 @@ public final class ChatAttachmentService implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInventoryPickup(InventoryPickupItemEvent event) {
+        if (isMarked(event.getItem().getItemStack())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onEntityPickup(EntityPickupItemEvent event) {
         if (isMarked(event.getItem().getItemStack())) event.setCancelled(true);
     }
 

@@ -160,6 +160,12 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
                     count.setString(1, recipientId.toString());
                     try (ResultSet row = count.executeQuery()) { if (row.next() && row.getInt(1) >= 100) return false; }
                 }
+                try (PreparedStatement total = connection.prepareStatement(
+                        "SELECT COUNT(*) FROM sourcecore_chat_mail")) {
+                    try (ResultSet row = total.executeQuery()) {
+                        if (row.next() && row.getInt(1) >= 5000) return false;
+                    }
+                }
                 try (PreparedStatement insert = connection.prepareStatement(
                         "INSERT INTO sourcecore_chat_mail(sender_uuid,sender_name,recipient_uuid,recipient_name,message,created_at) "
                                 + "VALUES(?,?,?,?,?,?)")) {
