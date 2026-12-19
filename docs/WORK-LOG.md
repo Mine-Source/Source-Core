@@ -1188,3 +1188,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added `SourceCoreApi.TraderIntegrationService` with asynchronous `resolveNpc(npcKey)`.
 - SourceCoreApiImpl dynamically resolves TraderService through the core service registry; unavailable Traders module returns an empty Optional.
 - Registered the facade as a core-owned service and documented provider-neutral integration without Citizens coupling.
+
+## 2026-12-19 — Minion storage conservation
+
+- Fixed virtual production at full storage. Previously the cycle journal advanced while SQL clamped stored output to capacity, silently discarding resources.
+- Production now verifies available capacity before consuming a cycle. If the complete output cannot fit, that cycle remains due and is retried after collection; it is not marked STORED or skipped.
+- No build/tests/simulations run.
