@@ -178,6 +178,26 @@ public final class AuctionModule implements Module {
                         }));
                 return;
             }
+            if (args[0].equalsIgnoreCase("review") && args.length == 1) {
+                if (!sender.hasPermission("sourcecore.economy.auction.admin")) {
+                    sender.sendMessage(Component.text("No tienes permiso para revisar operaciones de subasta.", org.bukkit.ChatColor.RED));
+                    return;
+                }
+                bids.manualReview(50).whenComplete((operations, failure) -> plugin.runSync(() -> {
+                    if (failure != null) {
+                        sender.sendMessage(Component.text("No se pudo consultar la cola de revisión.", org.bukkit.ChatColor.RED));
+                        return;
+                    }
+                    sender.sendMessage(Component.text("Operaciones de subasta en revisión manual (" + operations.size() + "):"));
+                    for (var operation : operations) {
+                        sender.sendMessage(Component.text(operation.operationId() + " | subasta #" + operation.auctionId()
+                                + " | actor " + operation.actor() + " | " + operation.amount() + " "
+                                + operation.currency() + " | " + operation.state()
+                                + (operation.lastError() == null ? "" : " | " + operation.lastError())));
+                    }
+                }));
+                return;
+            }
             if (args[0].equalsIgnoreCase("favorites")) {
                 Player player = requirePlayer(sender);
                 if (player == null) return;
@@ -197,7 +217,7 @@ public final class AuctionModule implements Module {
                         }));
                 return;
             }
-            sender.sendMessage(Component.text("Uso: /ah [list [categoría]|view <id>|bid <id> <cantidad>|favorite <id>|favorites]"));
+            sender.sendMessage(Component.text("Uso: /ah [list [categoría]|gui [categoría] [sort]|view <id>|bid <id> <cantidad>|favorite <id>|favorites|review]"));
         }
 
         private static final class AuctionMenu extends PagedMenu<AuctionService.Listing> {
@@ -259,7 +279,7 @@ public final class AuctionModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("list", "gui", "view", "bid", "favorite", "favorites"));
+            if (args.length == 1) return filter(args[0], List.of("list", "gui", "view", "bid", "favorite", "favorites", "review"));
             if (args.length == 2 && (args[0].equalsIgnoreCase("list") || args[0].equalsIgnoreCase("gui")))
                 return filter(args[1], List.of("all", "blocks", "weapons", "armor", "tools", "food", "misc"));
             if (args.length == 3 && args[0].equalsIgnoreCase("gui"))
