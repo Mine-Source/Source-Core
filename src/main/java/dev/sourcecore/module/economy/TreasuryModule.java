@@ -1,6 +1,7 @@
 package dev.sourcecore.module.economy;
 
 import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.api.EconomyAccounts;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
 import dev.sourcecore.core.ServiceRegistry;
