@@ -1261,3 +1261,9 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Tax application: TRANSFER on direct player-to-player transfers; INCOME on player deposits, non-player payouts and escrow settlements; SALES on market/player-shop purchases and WEALTH on optional periodic assessments. Public TaxService preview API added.
 - Added LUMBERJACK/OAK_LOG and FISHER/COD virtual minions with config costs and localized GUI.
 - SourceCore PR #21 remains open and unmerged. No builds, tests, simulations or final QA have been run; testing remains intentionally deferred until programming freeze.
+
+## Resume checkpoint — 2026-12-19 — public NPC trader API
+
+- SourceCoreApi exposes TraderIntegrationService.resolveNpc(npcKey), backed by TraderService.traderForNpc.
+- The resolver is provider-neutral and returns Optional.empty when no binding exists or Traders is disabled.
+- Registered as a core-owned service; third-party NPC providers can resolve traders without a Citizens dependency.
