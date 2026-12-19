@@ -188,7 +188,13 @@ public final class ChatBotsModule extends AbstractModule implements Listener {
                     }
                     return now;
                 });
-                if (cooldowns.size() > 16_384) cooldowns.entrySet().removeIf(entry -> now - entry.getValue() > 3_600_000L);
+                if (cooldowns.size() > 16_384) {
+                    cooldowns.entrySet().removeIf(entry -> now - entry.getValue() > 3_600_000L);
+                    int excess = cooldowns.size() - 16_384;
+                    if (excess > 0) cooldowns.entrySet().stream()
+                            .sorted(Map.Entry.comparingByValue()).limit(excess)
+                            .forEach(entry -> cooldowns.remove(entry.getKey(), entry.getValue()));
+                }
             }
             if (!cooling.get()) {
                 UUID playerId = player.getUniqueId();
