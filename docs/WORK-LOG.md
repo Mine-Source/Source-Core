@@ -1086,3 +1086,13 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Rewards with insufficient treasury funds do not consume cooldown. Unknown-currency and corrupt rows are excluded from the cache; successful payouts are audited.
 - Added reward listing/toggle GUI and staff commands to create, list, enable and disable reward definitions.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Community Treasury projects and voting
+
+- Added migration 62 indexes for project resolution and vote tallies.
+- TreasuryService supports player proposals, one mutable vote per UUID, vote tally reconciliation, expiry resolution, staff approve/reject and automatic funding.
+- A passed proposal moves to APPROVED and remains recoverable if treasury funds are temporarily insufficient. Funding uses stable operation ID treasury-project:<id>; ledger transfer and FUNDED state commit atomically.
+- Failed vote thresholds become REJECTED. Invalid payee/currency/cost data moves the project to MANUAL_REVIEW without deleting its record or retrying indefinitely.
+- TreasuryModule adds proposal creation, project listing, yes/no voting and staff decisions, plus a GUI to review and vote. Project access is visible to all players.
+- Automatic resolution is included in the bounded once-per-minute Treasury scheduler.
+- No builds/tests/simulations run.
