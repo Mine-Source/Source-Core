@@ -1291,7 +1291,7 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 ## 2026-12-19 — SourceCosmetics animated particle patterns
 
 - Restored the twelve deterministic legacy animation patterns (aurora, orbit, spiral, halo, wings, runes, inferno, frost, galaxy, hearts, volt, totem) in the unified cosmetics effect loop.
-- Particle and arrow-trail catalog validation now accepts only known anim: patterns or Bukkit particles with a Void payload. Unknown values remain disabled without deleting ownership.
+- Particle and arrow-trail catalog validation now accepts only known anim: patterns or Bukkit Particle enum values. Unknown values remain disabled without deleting ownership.
 - Arrow trails retain the selected effect string so animated trails can be rendered in-flight and on impact. Animation work is capped per player/projectile and skips unloaded chunks; it never force-loads terrain.
 - Added default catalog examples and explicit animation enable/budget settings in cosmetics.yml.
 - No tests, builds, simulations or runtime checks were run.
