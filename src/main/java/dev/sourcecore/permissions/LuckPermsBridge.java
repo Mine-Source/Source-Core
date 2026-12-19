@@ -21,9 +21,11 @@ import java.util.function.Consumer;
  */
 public final class LuckPermsBridge {
     private final Object api;
+    private final ClassLoader apiLoader;
 
-    private LuckPermsBridge(Object api) {
+    private LuckPermsBridge(Object api, ClassLoader apiLoader) {
         this.api = api;
+        this.apiLoader = apiLoader;
     }
 
     public static Optional<LuckPermsBridge> detect() {
@@ -33,7 +35,7 @@ public final class LuckPermsBridge {
             Class<?> provider = Class.forName("net.luckperms.api.LuckPermsProvider", true,
                     plugin.getClass().getClassLoader());
             Object api = provider.getMethod("get").invoke(null);
-            return Optional.of(new LuckPermsBridge(api));
+            return Optional.of(new LuckPermsBridge(api, plugin.getClass().getClassLoader()));
         } catch (ReflectiveOperationException | LinkageError unavailable) {
             return Optional.empty();
         }
@@ -156,10 +158,9 @@ public final class LuckPermsBridge {
 
     public record PermissionEntry(String permission, boolean value) { }
 
-    private static Object buildNode(String className, String value, Boolean flag) {
+    private Object buildNode(String className, String value, Boolean flag) {
         try {
-            ClassLoader loader = LuckPermsBridge.class.getClassLoader();
-            Class<?> type = Class.forName(className, true, loader);
+            Class<?> type = Class.forName(className, true, apiLoader);
             Object builder = type.getMethod("builder", String.class).invoke(null, value);
             if (flag != null) builder = invoke(builder, "value", flag);
             return invoke(builder, "build");
