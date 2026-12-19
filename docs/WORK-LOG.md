@@ -940,3 +940,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Minion removal now cleans terminal operation, upgrade, fuel, collection and purchase journal rows atomically after all unresolved/manual-review guards pass.
 - Minion creation, upgrades and refueling now validate currency identifiers, exact currency precision and a bounded maximum total price before recording an economic operation.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Payment recovery pagination and quarantine
+
+- Warp-payment recovery now scans stale journal rows using a stable operation-ID keyset cursor, isolates individual failures and continues past corrupt rows after quarantining them as MANUAL_REVIEW.
+- Auction-bid recovery pages expose the source-row cursor separately from valid operations, so malformed journal rows are quarantined without starving later rows.
+- No builds/tests/simulations run.
