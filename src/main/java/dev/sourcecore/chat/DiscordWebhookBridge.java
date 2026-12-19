@@ -24,6 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class DiscordWebhookBridge implements Listener {
     private static final int MAX_PENDING = 24;
     private static final int MAX_CONTENT = 1900;
+
     private final SourceCorePlugin plugin;
     private final HttpClient client;
     private final URI endpoint;
@@ -34,12 +35,12 @@ public final class DiscordWebhookBridge implements Listener {
     public DiscordWebhookBridge(SourceCorePlugin plugin) {
         this.plugin = java.util.Objects.requireNonNull(plugin, "plugin");
         String raw = plugin.configs().get("chat.yml").getString("discord.webhook-url", "").trim();
-        this.endpoint = validate(raw);
+        endpoint = validate(raw);
         if (endpoint == null) {
-            plugin.getLogger().warning("Discord webhook is enabled but its URL is invalid; outbound Discord mirroring is disabled.");
+            plugin.getLogger().warning("Discord webhook is enabled but its URL is invalid; outbound mirroring is disabled.");
         }
-        this.username = safeUsername(plugin.configs().get("chat.yml").getString("discord.username", "Minecraft"));
-        this.client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
+        username = safeUsername(plugin.configs().get("chat.yml").getString("discord.username", "Minecraft"));
+        client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
                 .followRedirects(HttpClient.Redirect.NEVER).build();
     }
 
@@ -60,28 +61,31 @@ public final class DiscordWebhookBridge implements Listener {
         }
     }
 
-    @EventHandler
-    public void onQuit(PlayerQuitEvent event) {
-        lastSent.remove(event.getPlayer().getUniqueId());
-    }
-
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onChat(AsyncChatEvent event) {
         if (endpoint == null) return;
         Player player = event.getPlayer();
         if (player.hasMetadata("sourceadmin:vanished")) return;
+
         long now = System.currentTimeMillis();
         Long previous = lastSent.put(player.getUniqueId(), now);
         if (previous != null && now - previous < 750L) return;
+
         if (pending.incrementAndGet() > MAX_PENDING) {
             pending.decrementAndGet();
             return;
         }
+
         String message = PlainTextComponentSerializer.plainText().serialize(event.message());
-        message = message.replace("@everyone", "@\u200beveryone").replace("@here", "@\u200bhere")
+        message = message.replace("@everyone", "@\u200Beveryone")
+                .replace("@here", "@\u200Bhere")
                 .replaceAll("[\\p{Cntrl}&&[^\\n\\t]]", "").trim();
-        if (message.isEmpty()) { pending.decrementAndGet(); return; }
+        if (message.isEmpty()) {
+            pending.decrementAndGet();
+            return;
+        }
         if (message.length() > MAX_CONTENT) message = message.substring(0, MAX_CONTENT);
+
         String body = "{\"username\":\"" + json(username) + "\",\"content\":\"**"
                 + json(player.getName()) + "**: " + json(message)
                 + "\",\"allowed_mentions\":{\"parse\":[]}}";
@@ -90,22 +94,29 @@ public final class DiscordWebhookBridge implements Listener {
                 .header("Content-Type", "application/json; charset=utf-8")
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
                 .build();
+
         client.sendAsync(request, HttpResponse.BodyHandlers.discarding())
                 .whenComplete((response, failure) -> {
                     pending.decrementAndGet();
                     if (failure != null) {
-                        plugin.getLogger().warning("Discord webhook delivery failed: " + failure.getClass().getSimpleName());
+                        plugin.getLogger().warning("Discord webhook delivery failed: "
+                                + failure.getClass().getSimpleName());
                     } else if (response.statusCode() < 200 || response.statusCode() >= 300) {
                         plugin.getLogger().warning("Discord webhook returned HTTP " + response.statusCode() + ".");
                     }
                 });
     }
 
-    private static String safeUsername(String value) {
-        if (value == null) return "Minecraft";
-        String clean = value.replaceAll("[\\p{Cntrl}]", "").trim();
-        if (clean.isEmpty()) return "Minecraft";
-        return clean.substring(0, Math.min(80, clean.length()));
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        lastSent.remove(event.getPlayer().getUniqueId());
+    }
+
+    private static String safeUsername(String raw) {
+        if (raw == null) return "Minecraft";
+        String value = raw.replaceAll("[\\p{Cntrl}]", "").trim();
+        if (value.isEmpty()) return "Minecraft";
+        return value.substring(0, Math.min(80, value.length()));
     }
 
     private static String json(String value) {
