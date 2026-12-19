@@ -194,8 +194,8 @@ public final class PlayerWarpsModule implements Module {
                         delete.executeUpdate();
                     }
                     try (PreparedStatement update = connection.prepareStatement(
-                            "UPDATE sourcecore_warp_player_warps SET favorites=MAX(0,favorites-1) WHERE id=?")) {
-                        update.setString(1, id); update.executeUpdate();
+                            "UPDATE sourcecore_warp_player_warps SET favorites=(SELECT COUNT(*) FROM sourcecore_warp_player_favorites WHERE warp_id=?) WHERE id=?")) {
+                        update.setString(1, id); update.setString(2, id); update.executeUpdate();
                     }
                     return false;
                 }
@@ -207,8 +207,8 @@ public final class PlayerWarpsModule implements Module {
                     insert.executeUpdate();
                 }
                 try (PreparedStatement update = connection.prepareStatement(
-                        "UPDATE sourcecore_warp_player_warps SET favorites=favorites+1 WHERE id=?")) {
-                    update.setString(1, id); update.executeUpdate();
+                        "UPDATE sourcecore_warp_player_warps SET favorites=(SELECT COUNT(*) FROM sourcecore_warp_player_favorites WHERE warp_id=?) WHERE id=?")) {
+                    update.setString(1, id); update.setString(2, id); update.executeUpdate();
                 }
                 return true;
             }).whenComplete((added, failure) -> plugin.runSync(() -> {
@@ -289,11 +289,10 @@ public final class PlayerWarpsModule implements Module {
                     upsert.executeUpdate();
                 }
                 try (PreparedStatement update = connection.prepareStatement(
-                        "UPDATE sourcecore_warp_player_warps SET rating_sum=MAX(0,rating_sum+?),"
-                                + "rating_count=MAX(0,rating_count+?) WHERE id=?")) {
-                    update.setInt(1, rating - (previous == null ? 0 : previous));
-                    update.setInt(2, previous == null ? 1 : 0);
-                    update.setString(3, id);
+                        "UPDATE sourcecore_warp_player_warps SET "
+                                + "rating_sum=(SELECT COALESCE(SUM(stars),0) FROM sourcecore_warp_player_ratings WHERE warp_id=?),"
+                                + "rating_count=(SELECT COUNT(*) FROM sourcecore_warp_player_ratings WHERE warp_id=?) WHERE id=?")) {
+                    update.setString(1, id); update.setString(2, id); update.setString(3, id);
                     update.executeUpdate();
                 }
                 return 1;
