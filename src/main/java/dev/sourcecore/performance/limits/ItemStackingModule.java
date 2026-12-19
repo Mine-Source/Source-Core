@@ -162,9 +162,10 @@ public final class ItemStackingModule extends AbstractModule implements Listener
         queueScheduled = false;
         int now = (int) Platform.currentTick();
         int processed = 0;
+        int checksPerTask = plugin.performanceBudget().scaleWork(CHECKS_PER_TASK, 8);
         try {
             while (!pendingChecks.isEmpty() && now - pendingChecks.peek().dueTick() >= 0
-                    && processed < CHECKS_PER_TASK) {
+                    && processed < checksPerTask) {
                 UUID id = pendingChecks.poll().id();
                 try {
                     mergeById(id);

@@ -71,12 +71,27 @@ public final class DashboardMenu extends Menu {
                 () -> new SetupWizard(plugin, viewer).open());
         button(25, "sourcecore.reload", Material.SUGAR, "gui.dashboard.reload", () -> {
             List<String> errors = plugin.reloadAll();
+            if (plugin.audit() != null) {
+                plugin.audit().record(viewer.getUniqueId(), viewer.getName(), "config.reload", "all",
+                        errors.isEmpty() ? "SUCCESS" : "FAILURE",
+                        errors.isEmpty() ? "Reloaded from dashboard." : String.join("; ", errors));
+            }
             if (errors.isEmpty()) {
                 msg().ok(viewer, "system.reloaded");
             } else {
                 msg().error(viewer, "system.reload-failed", Messenger.p("errors", String.join("; ", errors)));
             }
             refresh();
+        });
+        button(26, "sourcecore.audit", Material.WRITABLE_BOOK, "gui.dashboard.audit",
+                () -> AuditMenu.openFor(plugin, viewer));
+        button(27, "sourcecore.warp.home.use", Material.RED_BED, "gui.dashboard.homes", () -> {
+            dev.sourcecore.warp.HomeService homes = plugin.services().find(dev.sourcecore.warp.HomeService.class).orElse(null);
+            if (homes == null) {
+                msg().error(viewer, "errors.module-disabled", Messenger.p("module", "homes"));
+            } else {
+                HomesMenu.openFor(plugin, viewer, homes);
+            }
         });
         closeButton(40);
     }

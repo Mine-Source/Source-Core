@@ -289,6 +289,14 @@ public final class Database implements AutoCloseable {
     private synchronized void closeConnection() {
         try {
             if (connection != null && !connection.isClosed()) {
+                if (wal && connectionFailure == null) {
+                    try (Statement checkpoint = connection.createStatement()) {
+                        checkpoint.execute("PRAGMA wal_checkpoint(TRUNCATE)");
+                    } catch (SQLException checkpointFailure) {
+                        // Checkpoint failure must never prevent connection shutdown; SQLite keeps the WAL recoverable.
+                        logger.log(Level.WARNING, "No se pudo completar el checkpoint WAL al cerrar SQLite.", checkpointFailure);
+                    }
+                }
                 connection.close();
             }
         } catch (SQLException ex) {

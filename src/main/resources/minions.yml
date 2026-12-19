@@ -1,0 +1,36 @@
+# SourceCore virtual minions.
+# Minions are database records: they do not spawn entities or keep chunks loaded.
+limits:
+  per-player: 5
+production:
+  interval-seconds: 300
+  amount-per-cycle: 1
+  # Maximum cycles simulated for each minion after a long absence.
+  max-catchup-cycles: 288
+  # Bounded work per minion on each scheduler pass to avoid burst load.
+  max-cycles-per-pass: 4
+
+# Every minion purchase is held in economy escrow and settled to the server treasury.
+costs:
+  currency: coins
+  miner: "1000"
+  farmer: "1500"
+  lumberjack: "2000"
+  fisher: "2500"
+
+upgrades:
+  max-level: 5
+  base-cost: "500"
+  cost-multiplier: "2"
+
+storage:
+  # Stored resources are virtual inventory units, not world entities.
+  base-capacity: 576
+  per-level-increase: 288
+
+fuel:
+  # Optional virtual fuel measured in production time and paid through the shared economy ledger.
+  enabled: false
+  currency: coins
+  cost-per-hour: "25"
+  max-hours-per-refuel: 168

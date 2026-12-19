@@ -49,6 +49,15 @@ cleanup:
   # Materiales que la limpieza nunca elimina.
   # Materiales adicionales configurables; los recursos valiosos habituales se protegen con protect-valuable-items.
   exclude-items: []
+  # Opt-in only. Uses the same protected-item rules, bounded preview and batched execution.
+  auto:
+    enabled: false
+    interval-minutes: 30
+    countdown-seconds: 30
+    world: "" # Empty = all loaded worlds; set a world name to scope cleanup.
+    items: true
+    mobs:
+      - HOSTILE
 
 optimization:
   # Distancias recomendadas por perfil para el Asesor de Optimización.
@@ -71,3 +80,27 @@ optimization:
     general-purpose:
       view-distance: 8
       simulation-distance: 6
+
+ 
+adaptive:
+  # Solo reduce trabajo interno de SourceCore; no cambia reglas del juego ni elimina entidades.
+  enabled: true
+  degraded-mspt: 42.0
+  critical-mspt: 48.0
+  recover-mspt: 30.0
+  degraded-tps: 18.0
+  critical-tps: 12.0
+  recover-tps: 19.5
+  degraded-heap-percent: 85.0
+  critical-heap-percent: 92.0
+  recover-heap-percent: 80.0
+  degraded-gc-percent: 15.0
+  critical-gc-percent: 25.0
+  recover-gc-percent: 8.0
+  degraded-cpu-load: 0.90
+  critical-cpu-load: 0.98
+  recover-cpu-load: 0.75
+  degraded-samples: 3
+  critical-samples: 2
+  recovery-samples: 5
+  minimum-tier-duration-seconds: 15

@@ -9,6 +9,9 @@ afk:
   self-now-afk: "<yellow>You are now AFK."
   tab-prefix: "<gray>[AFK] </gray>"
 alerts:
+  adaptive-normal: "<gray>Performance pressure has returned to normal. <white><reason></white>"
+  adaptive-degraded: "<yellow>Adaptive protection degraded: SourceCore is throttling its internal tasks. <white><reason></white>"
+  adaptive-critical: "<red>Adaptive protection critical: internal work is reduced and secondary diagnostics are deferred. <white><reason></white>"
   block-limit: "<gray>Limit for <white><block></white> (<limit>) reached at <white><world> [<x>, <z>]</white>."
   entity-limit: "<gray>Entity limit (<category>, <scope>) reached at <white><world> [<x>, <z>]</white>."
   gc-heavy: "<gray>Heavy GC: <yellow><gc>%</yellow> of the time (heap <heap>%)."
@@ -26,6 +29,7 @@ alerts:
   tps-critical: "<gray>Critical TPS: <red><tps></red> (recent average)."
   tps-warn: "<gray>Low TPS: <yellow><tps></yellow> (recent average)."
 cleanup:
+  auto-warning: "<yellow>Automatic cleanup in <white><seconds></white> seconds: up to <white><count></white> candidate entities. Protected items and mobs will be preserved."
   busy: "<red>A cleanup is already running."
   done: "<green>Cleanup finished: <white><items></white> items and <white><mobs></white> mobs removed."
   expired: "<red>The confirmation expired. Request the cleanup again."
@@ -38,7 +42,56 @@ cleanup:
   preview-total: "<gray>Total to remove: <white><count>"
   running: "<yellow>Cleaning <white><count></white> entities in batches..."
   too-many: "<red>The preview exceeds the safe limit of <white><limit></white> entities. Narrow the selection or split the cleanup."
+  preview-limit: "<yellow>Preview stopped at the safety limit: <white><limit></white> candidates or <white><scanned></white> scanned entities. Narrow the area or categories and preview again."
 commands:
+  tpa:
+    description: "Request to teleport to another player."
+    usage: "/tpa <player>"
+  tpahere:
+    description: "Request another player to teleport to you."
+    usage: "/tpahere <player>"
+  tpaccept:
+    description: "Accept the pending teleport request."
+    usage: "/tpaccept"
+  tpdeny:
+    description: "Deny the pending teleport request."
+    usage: "/tpdeny"
+  punish:
+    description: "Manage persistent moderation cases."
+    usage: "/punish [ban|tempban|mute|tempmute|warn|kick|history|gui|pardon|unban|unmute]"
+  ah:
+    description: "Browse the auction house and manage your favorites."
+    usage: "/ah [list|gui|view|bid|favorite|favorites [gui]|review]"
+  permissions:
+    description: "Manage LuckPerms groups and permission nodes."
+    usage: "/permissions [gui|groups|create|delete|grant|deny|remove|user]
+  tpcancel:
+    description: "Cancel your outgoing teleport request."
+    usage: "/tpcancel"
+  back:
+    description: "Return to your previous location."
+    usage: "/back"
+  spawn:
+    description: "Travel to this world's spawn point."
+    usage: "/spawn"
+  setspawn:
+    description: "Set this world's spawn point."
+    usage: "/setspawn [global|group:<group>]"
+  home:
+    description: "Teleport to one of your saved homes."
+    usage: "/home [name|list|favorite <name>]"
+  sethome:
+    description: "Save your current location as a home."
+    usage: "/sethome [name]"
+  delhome:
+    description: "Delete one of your saved homes."
+    usage: "/delhome <name>"
+  renamehome:
+    description: "Rename one of your saved homes."
+    usage: "/renamehome <old> <new>"
+  minion:
+    description: "Manage virtual minions and collect their production."
+    usage: "/minion [place|list|pause|resume|collect|refuel|upgrade|remove|help]"
   afk:
     description: "Toggles your AFK status."
     usage: "/afk"
@@ -105,6 +158,12 @@ commands:
   more:
     description: "Fills the item in your hand to a full stack."
     usage: "/more"
+  mailbox:
+    description: "Check and claim pending items from your mailbox."
+    usage: "/mailbox"
+  vault:
+    description: "Opens your personal item vault."
+    usage: "/vault [page|player] | /vault unlock <page> | /vault unlock <player> <page>"
   near:
     description: "Lists nearby players."
     usage: "/near [radio]"
@@ -141,12 +200,20 @@ commands:
   sourcecore:
     alerts-line: "<dark_gray>[<severity>/<category>] <gray><message>"
     alerts-none: "<gray>No alerts recorded."
+    audit-header: "<aqua>Audit log: <white><count> entries"
+    audit-empty: "<gray>No audit entries found."
+    audit-usage: "<yellow>Usage: /sourcecore audit [recent [amount]|player <player> [amount]]"
+    audit-player-not-found: "<red>Player <player> was not found in the player directory."
     chunk-info: "<aqua>Chunk <white><world> [<x>, <z>]</white>: <white><total></white> tracked entities"
     chunks-line: "<dark_gray> - <white><world> <gray>[<x>, <z>] <white><total> <gray>entities (<category>)"
     chunks-none: "<green>No chunks with entity build-up."
     chunks-usage: "<red>Usage: /sourcecore chunks info [world] [x] [z]"
     cleanup-usage: "<red>Usage: /sourcecore cleanup [items|mobs|preview|confirm]"
+    stacker-stats: "<gray>Merges: <white><merges></white> <dark_gray>| <gray>absorbed creatures: <white><members></white> <dark_gray>| <gray>queue: <white><pending></white> <dark_gray>| <gray>chunks to scan: <white><scan></white><newline><dark_gray>Spawn diagnostics: <white><diagnostics>"
+    stacker-scan: "<green>Incremental scan started: <white><chunks></white> loaded chunks queued."
+    stacker-usage: "<yellow>Usage: /sourcecore stacker [stats|scan]"
     description: "SourceCore administration panel."
+    sub.audit: "View administrative and security audit records."
     diagnose-header: "<aqua>Server diagnosis:"
     entities-line: "<dark_gray> - <gray><category>: <white><count>"
     entities-type-line: "<dark_gray>   <gray><type>: <white><count>"
@@ -186,6 +253,7 @@ commands:
       performance: "Performance panel (TPS, MSPT, memory...)."
       reload: "Reloads configuration and languages."
       settings: "In-game configuration editor."
+      stacker: "Virtual mob stacking controls and merge diagnostics."
       setup: "Opens the setup wizard."
     tracker-initializing: "<yellow>Entity tracking is initializing (<percent>%). Counts may be incomplete."
     unknown: "<red>Unknown subcommand: <white><sub></white>. Use <white>/sourcecore help</white>."
@@ -203,6 +271,18 @@ commands:
   world:
     description: "Shows information about a world."
     usage: "/world [mundo]"
+  balance:
+    description: "View your balance or another player's balances."
+    usage: "/balance [player] [currency]"
+  baltop:
+    description: "View the balance leaderboard."
+    usage: "/baltop [currency]"
+  pay:
+    description: "Send money to another player."
+    usage: "/pay <player> <amount> [currency]"
+  eco:
+    description: "Administer economy balances."
+    usage: "/eco <give|take|set|history> <player> <amount|currency> [currency]"
 diag:
   all-good: "<green>No performance problems detected."
   chunks-per-player: "<gray><yellow><chunks></yellow> chunks are loaded for <yellow><players></yellow> players (<ratio> per player). Lowering view distance may help."
@@ -239,7 +319,111 @@ errors:
   usage: "<red>Usage: <gray><usage>"
 general:
   prefix: "<dark_gray>[<gradient:#4facfe:#00f2fe>SourceCore</gradient>]</dark_gray> "
+tpa:
+  self: "<red>You cannot request a teleport to yourself."
+  ignored: "<red>That player does not accept teleport requests."
+  already-sent: "<red>You already have an outgoing request pending."
+  target-busy: "<red>That player already has a pending request."
+  busy: "<red>The request system is busy. Try again later."
+  cooldown: "<red>Wait <white><seconds></white>s before sending another request."
+  sent: "<green>Request sent to <white><player></white>."
+  received: "<yellow><player></yellow> wants to teleport to you. Use <click:run_command:'/tpaccept'><green>/tpaccept</green></click> or <click:run_command:'/tpdeny'><red>/tpdeny</red></click>. Expires in <seconds>s."
+  received-here: "<yellow><player></yellow> wants you to teleport to them. Use <click:run_command:'/tpaccept'><green>/tpaccept</green></click> or <click:run_command:'/tpdeny'><red>/tpdeny</red></click>. Expires in <seconds>s."
+  none: "<red>You have no pending requests."
+  expired: "<red>The teleport request expired."
+  expired-requester: "<red>Your teleport request expired."
+  requester-offline: "<red>The requester is no longer online."
+  unavailable: "<red>The teleport service is unavailable."
+  accepted: "<green>You accepted <white><player></white>'s request."
+  accepted-by: "<green><white><player></white> accepted your request."
+  denied: "<yellow>Request denied."
+  denied-requester: "<red><player> denied your request."
+  no-outgoing: "<red>You have no outgoing request to cancel."
+  cancelled: "<green>Request cancelled."
+  cancelled-by: "<red><player> cancelled the request."
+  requester-left: "<red><player> disconnected; the request was cancelled."
+  target-left: "<red><player> disconnected; the request was cancelled."
+homes:
+  name-prompt: "home name"
+  back-none: "<red>You do not have a previous location saved."
+  back-invalid-index: "<red>Invalid history index. Use /back <1-50>."
+  spawn-not-set: "<red>This world does not have a configured spawn point yet."
+  spawn-set: "<green>Spawn point updated: <white><key></white>."
+  spawn-invalid-key: "<red>Invalid key. Use global or group:<group>."
+  created: "<green>Home <white><name></white> saved."
+  deleted: "<green>Home <white><name></white> deleted."
+  renamed: "<green>Home renamed to <white><name></white>."
+  not-found: "<red>Home <white><name></white> was not found."
+  exists: "<red>You already have a home with that name."
+  invalid-name: "<red>Invalid name. Use letters, numbers, hyphens or underscores (max 32)."
+  limit-reached: "<red>You have reached your home limit."
+  world-denied: "<red>You cannot save homes in this world."
+  world-unavailable: "<red>The home's world is not loaded or no longer exists."
+  cross-world-disabled: "<red>Cross-world travel is disabled."
+  chunk-unavailable: "<red>The destination is not loaded and this server cannot load it without blocking the main thread."
+  no-safe-location: "<red>No safe location was found near that home."
+  teleported: "<green>Teleported to <white><name></white>."
+  teleport-failed: "<red>The server rejected the teleport."
+  teleport-pending: "<yellow>You already have a teleport in progress."
+  teleport-cancelled: "<yellow>Pending teleport cancelled."
+  operation-failed: "<red>The home operation could not be completed."
+  favorite-toggled: "<green>Home favorite updated: <white><name></white>."
 gui:
+  mob-stacking:
+    title: "<dark_aqua>Mob stacking"
+    number-prompt: "the new value"
+    pick-spawn-reason: "<dark_aqua>Allowed spawn reasons"
+    pick-entity: "<dark_aqua>Choose an entity type"
+    saved: "<green>Mob stacking settings saved."
+    radius:
+      name: "<aqua>Merge radius"
+      lore: "<gray>Merge radius: <white><value> blocks"
+    max-stack-size:
+      name: "<aqua>Maximum stack size"
+      lore: "<gray>Maximum mobs per group: <white><value>"
+    batch-size:
+      name: "<aqua>Batch size"
+      lore: "<gray>Checks per batch: <white><value>"
+    drops-on:
+      name: "<green>Multiply drops"
+      lore: "<gray>Multiply drops by group size.\n<green>Enabled"
+    drops-off:
+      name: "<red>Multiply drops"
+      lore: "<gray>Multiply drops by group size.\n<red>Disabled"
+    experience-on:
+      name: "<green>Multiply experience"
+      lore: "<gray>Multiply experience by group size.\n<green>Enabled"
+    experience-off:
+      name: "<red>Multiply experience"
+      lore: "<gray>Multiply experience by group size.\n<red>Disabled"
+    spawn-reasons:
+      name: "<aqua>Spawn reasons"
+      lore: "<gray>Allowed reasons: <white><count>\n<yellow>Select to toggle."
+    disabled-entities:
+      name: "<red>Excluded entities"
+      lore: "<gray>Excluded types: <white><count>\n<yellow>Select to toggle."
+    disabled-worlds:
+      name: "<red>Excluded worlds"
+      lore: "<gray>Excluded worlds: <white><count>\n<yellow>Select to toggle."
+  homes:
+    create:
+      name: "<green>Create home"
+      lore: "<gray>Save your current location."
+    confirm-delete:
+      title: "<dark_red>Delete home <name>?"
+      info:
+        name: "<yellow>Delete <white><name>"
+        lore: "<gray>This action cannot be undone."
+    entry:
+      name: "<aqua><name> <dark_gray><favorite>"
+      location: "<gray><world> <white><x>, <y>, <z>"
+      favorite: "<green>Favorite: right-click to unset."
+      normal: "<yellow>Right-click to set as favorite."
+    title: "<dark_aqua>Your homes"
+  audit:
+    entry:
+      name: "<aqua><action> <dark_gray>| <white><outcome>"
+    title: "<dark_aqua>Audit journal"
   alerts:
     clear:
       lore: "<gray>Deletes all stored alerts."
@@ -325,6 +509,10 @@ gui:
       name: "<white><world> <gray>[<x>, <z>]"
     title: "<dark_aqua>Chunk analyzer"
   cleanup:
+    auto-saved: "<green>Automatic cleanup settings saved."
+    auto:
+      name: "<gold>Automatic cleanup"
+      lore: "<gray>State: <state>\n<gray>Interval: <interval> min\n<gray>Countdown: <countdown> s\n<yellow>Click to toggle."
     all-worlds:
       lore: "<gray>Cleans every world."
       name: "<aqua>All worlds"
@@ -379,6 +567,12 @@ gui:
       name: "<yellow>Search"
     "yes": "yes"
   dashboard:
+    homes:
+      lore: "<gray>Save locations and return\n<gray>without forcing synchronous chunk loads."
+      name: "<red>Homes"
+    audit:
+      lore: "<gray>Administrative action history\n<gray>and security events."
+      name: "<light_purple>Audit journal"
     alerts:
       lore: "<gray>Alert history stored\n<gray>in the database."
       name: "<yellow>Alerts"
@@ -681,6 +875,9 @@ gui:
     removed: "<yellow><white><value></white> removed."
     text-prompt: "the value to add"
   modules:
+    mob-stacking:
+      desc: "<gray>Stacks compatible mobs into one logical entity while preserving rewards."
+      name: "<aqua>Mob stacking"
     afk:
       desc: "<gray>Timestamp-based idle detection, no per-player tasks."
       name: "<aqua>AFK"
@@ -750,6 +947,12 @@ gui:
     restart-needed: "<yellow>Restart the server for the changes to take effect."
     title: "<dark_aqua>Optimization"
   performance:
+    adaptive:
+      critical: "<red>Critical"
+      degraded: "<yellow>Degraded"
+      lore: "<gray>Internal work budget: <white><multiplier>%\n<gray>Reason: <white><reason>"
+      name: "<gold>Adaptive protection"
+      normal: "<green>Normal"
     chunks:
       lore: "<gray>Chunks with build-up."
       name: "<gold>Chunks"
@@ -1069,6 +1272,30 @@ gui:
     entity-worlds:
       desc: "<gray>What it does: Entities are not limited in these worlds.\n<gray>Consequences: Empty list: applies everywhere."
       name: "<aqua>Worlds without limits"
+    mob-stack-radius:
+      desc: "<gray>What it does: Maximum distance between compatible creatures before merging.\\n<gray>Consequences: Larger radii can increase candidate checks and merge farther-apart mobs."
+      name: "<aqua>Mob merge radius"
+    mob-stack-max:
+      desc: "<gray>What it does: Maximum creatures represented by one entity.\\n<gray>Consequences: Higher values concentrate more rewards into one death."
+      name: "<aqua>Maximum mobs per stack"
+    mob-stack-batch:
+      desc: "<gray>What it does: Maximum candidates processed in each batch.\\n<gray>Consequences: Larger batches do more work per tick; keep the limit moderate."
+      name: "<aqua>Candidates per batch"
+    mob-stack-drops:
+      desc: "<gray>What it does: Multiplies drops by stack size.\\n<gray>Consequences: Disabled: drops correspond to one creature."
+      name: "<aqua>Multiply drops"
+    mob-stack-experience:
+      desc: "<gray>What it does: Multiplies experience by stack size.\\n<gray>Consequences: Disabled: experience corresponds to one creature."
+      name: "<aqua>Multiply experience"
+    mob-stack-worlds:
+      desc: "<gray>What it does: Excludes these worlds from virtual mob stacking.\\n<gray>Consequences: Useful for farm, event or special-mechanics worlds."
+      name: "<aqua>Worlds excluded from stacking"
+    mob-stack-disabled-types:
+      desc: "<gray>What it does: Entity types that can never be stacked.\\n<gray>Consequences: Keep bosses, villagers and special-mechanic entities excluded."
+      name: "<aqua>Excluded entity types"
+    mob-stack-reasons:
+      desc: "<gray>What it does: Spawn reasons that are eligible for stacking.\\n<gray>Consequences: An empty list does not enable spawn reasons automatically."
+      name: "<aqua>Allowed spawn reasons"
     feed-saturation:
       desc: "<gray>What it does: Saturation granted by /feed (0-20).\n<gray>Consequences: High values keep the food bar full longer."
       name: "<aqua>/feed saturation"
@@ -1292,6 +1519,9 @@ gui:
     cleanup:
       lore: "<gray>Preview and confirmation\n<gray>before removing anything."
       name: "<green>Safe cleanup"
+    mob-stacking:
+      name: "<gold>Mob stacking"
+      lore: "<gray>Configure merging, rewards and mob safety filters."
     entity-limits:
       lore: "<gray>Maximum entities per chunk\n<gray>by category."
       name: "<gold>Category limits"
@@ -1442,6 +1672,101 @@ gui:
         lore: "<gray>Action limits: <white><rate>\n<gray>Oversized stacks: <white><oversized>\n<gray>Pearls: <white><pearl> s"
         name: "<aqua>Protections"
     title: "<dark_aqua>Setup <step>/<steps>"
+  bank:
+    loading:
+      name: "<yellow>Loading accounts"
+      lore:
+        - "<gray>Please wait."
+    title: "<gold>Bank"
+    account-title: "<gold>Account: <name>"
+    members-title: "<gold>Members: <name>"
+    statement-title: "<gold>Activity: <name>"
+    statement-line: "<white><type> · <amount>"
+    statement-note: "<gray><note>"
+    prompt-name: "bank account name"
+    prompt-amount: "amount"
+    prompt-target: "player name or bank ID"
+    prompt-confirm: "type confirm to close the account"
+    header:
+      name: "<gold>Bank"
+      lore:
+        - "<gray>Available accounts: <count>"
+    account:
+      name: "<yellow><name> <gray>(<id>)"
+      lore:
+        - "<gray>Balance: <balance>"
+        - "<gray>Currency: <currency> · Role: <role>"
+    create-personal:
+      name: "<green>Create personal account"
+      lore:
+        - "<gray>A private account owned by you."
+    create-shared:
+      name: "<aqua>Create shared account"
+      lore:
+        - "<gray>Invite members and manage access."
+    admin:
+      name: "<light_purple>Manage banks"
+      lore:
+        - "<gray>View all bank accounts."
+    deposit:
+      name: "<green>Deposit"
+      lore:
+        - "<gray>Add funds from your wallet."
+    withdraw:
+      name: "<yellow>Withdraw"
+      lore:
+        - "<gray>Move funds to your wallet."
+    transfer:
+      name: "<aqua>Transfer"
+      lore:
+        - "<gray>Send to another account or player."
+    members:
+      name: "<light_purple>Members"
+      lore:
+        - "<gray>Manage account members and roles."
+    statement:
+      name: "<blue>Activity"
+      lore:
+        - "<gray>View account transaction history."
+    interest:
+      name: "<gold>Interest"
+      lore:
+        - "<gray>Status: <enabled>"
+    close:
+      name: "<red>Close account"
+      lore:
+        - "<gray>Return the balance to its owner."
+    member:
+      name: "<yellow><name>"
+      lore:
+        - "<gray>Role: <role>"
+        - "<gray>Click: change role · right-click: remove"
+    add-member:
+      name: "<green>Add member"
+      lore:
+        - "<gray>Enter a player name."
+  punishments:
+    history-title: "<dark_red>Punishments - <player>"
+  permissions:
+    groups-title: "<dark_aqua>SourceCore - Groups"
+    create-group: "<green>Create group"
+    create-group-lore: "<gray>Create a new LuckPerms rank"
+    group-help: "<gray>Click to manage permissions"
+    group-title: "<dark_aqua>Permissions - <group>"
+    allowed: "<gray>Value: <green>allowed"
+    denied: "<gray>Value: <red>denied"
+    remove-node: "<yellow>Left-click: remove node"
+    toggle-node: "<yellow>Right-click: toggle value"
+    add-permission: "<green>Add permission"
+    add-permission-lore: "<gray>Enter a permission node"
+    group-label: "<aqua>Group: <group>"
+    group-name: "group name"
+    assign-player: "<green>Assign group to player"
+    assign-player-lore: "<gray>Add this group to an online player"
+    remove-player: "<red>Remove group from player"
+    remove-player-lore: "<gray>Remove this group from an online player"
+    player-name: "exact name of the online player"
+    permission-node: "permission node"
 guide:
   open-hint: "<yellow>Click to open"
   page:
@@ -1662,6 +1987,17 @@ server:
   rules:
     header: "<gradient:#4facfe:#00f2fe><bold>Server rules</bold></gradient>"
     lines: "<gray>1. Respect other players.\n<gray>2. Do not cheat or use exploits.\n<gray>3. Do not grief or steal.\n<gray>4. Follow staff instructions.\n<dark_gray>(Administrators can edit these rules in lang/en_US.yml)"
+  sleeping:
+    changed: "<green>playersSleepingPercentage for <world> set to <percentage>%."
+    current: "<gray>playersSleepingPercentage for <world>: <white><percentage>%"
+    failed: "<red>Could not change playersSleepingPercentage."
+    invalid: "<red>Percentage must be between 0 and 100."
+    world-unknown: "<red>That world does not exist or is not loaded."
+    worldrule-usage: "<yellow>Usage: /worldrule [world] <rule> [value]"
+    rule-unknown: "<red>Unknown gamerule: <rule>"
+    rule-current: "<gray><world> · <rule>: <white><value>"
+    rule-invalid: "<red>Invalid value for <rule>: <value>"
+    rule-changed: "<green><world> · <rule> set to <value>"
   world:
     border: "<gray>Border: <white><size> blocks"
     chunks: "<gray>Chunks: <white><chunks> <dark_gray>| <gray>Entities: <white><entities> <dark_gray>| <gray>Tiles: <white><tiles>"
@@ -1683,3 +2019,147 @@ system:
   reload-failed: "<red>Nothing was reloaded because of errors: <white><errors></white>"
   reloaded: "<green>Configuration and languages reloaded successfully."
   storage-restart-required: "<yellow>Storage settings changed. Restart the server to apply the new SQLite configuration.</yellow>"
+
+economy:
+  admin-adjusted: "<green>Applied <white><action></white> of <white><amount></white> to <white><player></white>."
+  admin-adjusted-target: "<yellow>An administrator applied <white><action></white> of <white><amount></white> to your account."
+  balance-header: "<aqua>Balances for <white><player></white>:"
+  balance-line: "<gray><currency>: <white><amount>"
+  currency-not-transferable: "<red>Currency <white><currency></white> does not allow transfers."
+  minimum-transfer: "<red>The minimum transfer is <white><amount></white>."
+  no-currencies: "<yellow>No currencies are configured."
+  pay-fees: "<gray>Fee: <white><fee></white> <dark_gray>| <gray>Tax: <white><tax>"
+  baltop-header: "<gold>Top balances · <currency>"
+  baltop-line: "<gray>#<rank> <white><player> <dark_gray>— <green><amount>"
+  baltop-empty: "<yellow>There are no balances to rank yet."
+  pay-received: "<green>You received <white><amount></white> from <white><player></white>."
+  pay-self: "<red>You cannot send money to yourself."
+  pay-sent: "<green>You sent <white><amount></white> to <white><player></white>."
+  history-header: "<gold>History for <white><player></white> · <currency>"
+  history-line: "<gray><type> <dark_gray>| <white><amount> <dark_gray>| <gray><from> → <gray><to> <dark_gray>| <gray><reason>"
+  history-empty: "<yellow>No recent transactions for <white><player></white> in <white><currency></white>."
+  unknown-currency: "<red>Unknown currency: <white><currency></white>."
+
+bank:
+  created: "<green>Created account <white><name></white>: <white><id></white>."
+  deposited: "<green>Deposited <white><amount></white> into the account."
+  withdrawn: "<green>Withdrew <white><amount></white> from the account."
+  transferred: "<green>Transferred <white><amount></white> to <white><target></white>."
+  closed: "<green>Bank account closed."
+  close-cancelled: "<yellow>Account closure cancelled."
+  not-found: "<red>Bank account not found."
+  invalid: "<red>Invalid bank account details."
+  limit: "<red>You reached the account or member limit."
+  no-withdraw: "<red>You cannot withdraw or transfer from this account."
+  currency-mismatch: "<red>Bank accounts use different currencies."
+  not-shared: "<red>Only shared accounts support members."
+  owner-fixed: "<red>The account owner cannot be changed."
+
+mailbox:
+  full: "<yellow>Your inventory is full. Remaining items stay in the mailbox."
+  delivered: "<green>Received <white><amount></white> item(s) from your mailbox."
+  empty: "<gray>You have no pending mailbox items."
+  pending: "<yellow>You have <white><amount></white> pending item(s). Attempting delivery."
+
+vault:
+  invalid-page: "<red>Invalid page. The vault supports up to <white><max></white> pages."
+  locked: "<yellow>Page <white><page></white> is locked. Price: <white><price></white>. Use <white>/vault unlock <page></white>."
+  busy: "<red>This vault is currently being used by <white><player></white>."
+  blacklisted: "<red>That item cannot be stored in the vault."
+  insufficient: "<red>You do not have enough balance to unlock that page."
+  unlocked: "<green>Unlocked vault page <white><page></white>."
+  already-unlocked: "<yellow>Vault page <white><page></white> was already unlocked."
+  save-error: "<red>This page could not be saved. Your previous stored data was preserved."
+  gui:
+    unavailable: "<dark_gray>—"
+    page-current: "<green>▶ Page <page>"
+    page-open: "<yellow>Page <page>"
+    page-locked: "<red>Page <page> · <price>"
+    close: "<red>Close"
+    invalid-item: "<red>Invalid stored item (preserved)"
+
+minions:
+  invalid-type: "<red>Invalid type. Use miner, farmer, lumberjack or fisher."
+  create-failed: "<red>Could not create minion: <detail>"
+  created: "<green><type> minion created. ID: <white><id>"
+  created-needs-fuel: "<green><type> minion created. ID: <white><id><yellow>. Refuel it with /minion refuel <id> <hours> to start production."
+  status-failed: "<red>Could not change minion state: <detail>"
+  paused: "<yellow>Minion paused."
+  resumed: "<green>Minion resumed."
+  not-found: "<red>Minion not found."
+  upgrade-failed: "<red>Could not upgrade minion: <detail>"
+  upgraded: "<green>Minion upgraded to level <white><level><green>."
+  remove-failed: "<red>Could not remove minion: <detail>"
+  removed: "<green>Minion removed."
+  query-failed: "<red>Could not load minions: <detail>"
+  collect-failed: "<red>Could not collect minion storage: <detail>"
+  collected: "<green>Collected <white><amount></white> units from your minion."
+  storage: "<gray>Stored: <white><stored>/<capacity>"
+  empty-storage: "<yellow>This minion has no stored resources."
+  refuel-failed: "<red>Could not refuel minion: <detail>"
+  refueled: "<green>Fuel added: <white><hours></white> hours."
+  gui:
+    title: "SourceCore - Minions"
+    minion-name: "<white><type> <gray>#<id>"
+    count: "<gold>Your minions: <white><count>"
+    description: "<gray>Virtual production without entities or loaded chunks."
+    active: "<green>Active"
+    paused: "<red>Paused"
+    production: "<gray>Production: <white><amount> <material>"
+    interval: "<gray>Every: <white><seconds>s"
+    location: "<gray>Location: <white><world> <x>, <y>, <z>"
+    fuel-unlimited: "<gray>Fuel: <green>unlimited"
+    fuel-empty: "<gray>Fuel: <red>empty"
+    fuel-hours: "<gray>Fuel remaining: <white><hours> h"
+    toggle: "<yellow>Left-click: pause/resume"
+    upgrade: "<aqua>Middle-click: upgrade"
+    remove: "<red>Right-click: remove"
+    create-miner: "<green>Create miner"
+    miner-description: "<gray>Automatically produces cobblestone."
+    create-farmer: "<green>Create farmer"
+    create-lumberjack: "<green>Create lumberjack"
+    lumberjack-description: "<gray>Automatically produces oak logs."
+    create-fisher: "<green>Create fisher"
+    fisher-description: "<gray>Automatically produces raw cod."
+    farmer-description: "<gray>Automatically produces wheat."
+    previous-page: "<yellow>Previous page"
+    next-page: "<yellow>Next page"
+    page: "<gray>Page <page>/<pages>"
+
+cosmetics:
+  usage: "<yellow>Usage: /cosmetics"
+  admin-usage: "<yellow>Usage: /cosmetics reload | grant <player> <type> <id> | revoke <player> <type> <id> | status <player> <type> <id>"
+  item-not-found: "<red>That cosmetic type or item does not exist in the catalog."
+  admin-no-change: "<yellow>No changes were made; check the player, ownership and cosmetic."
+  admin-status: "<yellow>Purchase for <player> / <item>: <state> · <amount> <currency> · operation <operation> · <error>"
+  admin-granted: "<green>Granted <item> to <player>."
+  admin-revoked: "<green>Revoked <item> from <player>."
+  reloaded: "<green>Cosmetics catalog reloaded."
+  purchased: "<green>Purchased: <item>."
+  equipped: "<green>Equipped: <item>."
+  unequipped: "<green>Cosmetic unequipped."
+  insufficient: "<red>You do not have enough balance to buy this cosmetic."
+  purchase-review: "<red>This purchase requires staff review. Do not retry; contact staff."
+  not-owned: "<red>You do not own this cosmetic."
+  category:
+    prefix: "Prefixes"
+    tag: "Tags"
+    namecolor: "Name color"
+    chatcolor: "Chat color"
+    joinmsg: "Join message"
+    quitmsg: "Quit message"
+    jointitle: "Join title"
+    glow: "Glow"
+    particle: "Particles"
+    arrowtrail: "Arrow trails"
+  gui:
+    title: "<gold>Cosmetics"
+    category-title: "<gold>Cosmetics · <category>"
+    owned: "<green>Owned"
+    equipped: "<aqua>Equipped"
+    price: "<yellow>Price: <price>"
+    click-action: "<gray>Click: buy/equip · Right click: unequip"
+    back: "<yellow>Back to categories"
+    previous: "<yellow>Previous page"
+    next: "<yellow>Next page"
+    unequip: "<red>Unequip selected category"

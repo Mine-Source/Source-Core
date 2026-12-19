@@ -1,0 +1,58 @@
+# ============================================================
+#  Minijuego: knockback
+#  Ajustes, recompensas y bloques peligrosos de este modo.
+# ============================================================
+
+enabled: true
+name: "<gradient:#f7971e:#ffd200><bold>Knockback FFA</bold></gradient>"
+
+min-players: 2
+max-players: 16
+# Duración máxima de la partida en segundos. Cada arena puede tener la suya.
+max-duration-seconds: 240
+rewards-enabled: true
+
+# Regenerar el mapa desde el guardado al terminar (ver Guardar mapa en la arena).
+reset-map: false
+
+# Qué pasa al pisar un bloque peligroso (arena -> Bloques peligrosos):
+#   none | checkpoint | spawn | eliminate
+on-hazard: spawn
+
+# Ajustes propios del minijuego
+kills-to-win: 10
+stick-knockback: 2
+
+rewards:
+  # Premio por participar (todos los jugadores que jugaron).
+  participation:
+    money: 25
+    points: 1
+    items: []
+    commands: []
+  # Premios por puesto. Un jugador con puesto sin configurar recibe el de participación.
+  positions:
+    1:
+      money: 500
+      points: 10
+      items:
+        - { material: DIAMOND, amount: 2 }
+      commands: []
+    2:
+      money: 250
+      points: 6
+      items: []
+      commands: []
+    3:
+      money: 100
+      points: 3
+      items: []
+      commands: []
+  # Premio aleatorio opcional.
+  random-bonus:
+    enabled: false
+    chance: 0.10
+    commands:
+      - { run: "give {player} minecraft:emerald 1", as: console }
+
+# Comandos de recompensa. as: console (como operador, sin dar OP) o player (como el jugador).

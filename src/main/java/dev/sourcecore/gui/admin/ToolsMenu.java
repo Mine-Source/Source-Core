@@ -35,6 +35,8 @@ public final class ToolsMenu extends Menu {
                 new CleanupMenu(plugin, viewer, module, module.defaultSelection(true, true)).open();
             });
         }
+        set(8, icon(Material.SHEEP_SPAWN_EGG, "gui.tools.mob-stacking"),
+                click -> new MobStackingMenu(plugin, viewer).open());
         set(11, icon(Material.ZOMBIE_HEAD, "gui.tools.entity-limits"),
                 click -> new LimitsEditorMenu(plugin, viewer, LimitsEditorMenu.Kind.ENTITY_CATEGORIES).open());
         set(12, icon(Material.SPAWNER, "gui.tools.entity-types"),

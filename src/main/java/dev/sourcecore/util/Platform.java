@@ -16,6 +16,7 @@ import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 
 import java.lang.reflect.Method;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Adaptador de capacidades opcionales del servidor. No enlaza estáticamente con métodos
@@ -24,6 +25,30 @@ import java.lang.reflect.Method;
 public final class Platform {
 
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
+
+    /**
+     * Loads a destination chunk without forcing a synchronous chunk load. Paper's asynchronous
+     * API is invoked reflectively; on Spigot an unloaded destination is rejected rather than
+     * blocking the main thread.
+     */
+    public static CompletableFuture<Boolean> loadChunkAsync(World world, int chunkX, int chunkZ) {
+        if (world == null) return CompletableFuture.failedFuture(new IllegalArgumentException("World is null."));
+        if (world.isChunkLoaded(chunkX, chunkZ)) return CompletableFuture.completedFuture(true);
+        try {
+            Method method = world.getClass().getMethod("getChunkAtAsync", int.class, int.class);
+            Object result = method.invoke(world, chunkX, chunkZ);
+            if (result instanceof CompletableFuture<?> future) {
+                return future.thenApply(chunk -> chunk != null);
+            }
+            return CompletableFuture.failedFuture(
+                    new IllegalStateException("Server async chunk loader returned an unsupported result."));
+        } catch (NoSuchMethodException unsupported) {
+            return CompletableFuture.failedFuture(new UnsupportedOperationException(
+                    "This server cannot asynchronously load an unloaded destination chunk; refusing a synchronous load."));
+        } catch (ReflectiveOperationException | LinkageError failure) {
+            return CompletableFuture.failedFuture(new IllegalStateException("Could not load destination chunk asynchronously.", failure));
+        }
+    }
 
     /** Convierte componentes Adventure al formato Bukkit clásico compatible con Spigot. */
     public static String legacy(Component component) {

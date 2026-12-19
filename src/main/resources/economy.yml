@@ -1,0 +1,77 @@
+# SourceCore economy configuration.
+# This file seeds the persistent currency registry only when the SQLite registry is empty.
+default-currency: coins
+min-transfer: "0.01"
+transfer-fee-percent: "0"
+currencies:
+  - id: coins
+    name: Coins
+    symbol: "$"
+    decimals: 2
+    start-balance: "100"
+    transferable: true
+    color: "&e"
+
+bank:
+  max-accounts: 5
+  max-members: 20
+  creation-fee: "0"
+  interest:
+    interval-minutes: 60
+    personal-percent: "0.5"
+    shared-percent: "0.25"
+    max-balance: "1000000"
+    source: SYSTEM
+
+personal-vault:
+  max-pages: 8
+  free-pages: 1
+  currency: coins
+  deny-shulker-boxes: true
+  blacklist:
+    - BEDROCK
+    - BARRIER
+    - COMMAND_BLOCK
+    - CHAIN_COMMAND_BLOCK
+    - REPEATING_COMMAND_BLOCK
+    - STRUCTURE_BLOCK
+    - STRUCTURE_VOID
+    - JIGSAW
+    - DEBUG_STICK
+  page-prices:
+    2: "1000"
+    3: "2000"
+    4: "4000"
+    5: "8000"
+    6: "16000"
+    7: "32000"
+    8: "64000"
+
+auction-house:
+  min-bid-increment-percent: "5"
+  anti-snipe:
+    window-seconds: 120
+    extend-seconds: 120
+    max-extensions: 10
+
+taxes:
+  wealth:
+    enabled: false
+    currency: coins
+    interval-hours: 24
+    minimum-balance: "10000"
+    batch-size: 100
+
+
+# Money sinks are intentionally disabled until the server owner configures them.
+sinks:
+  enabled: false
+  interval-minutes: 60
+  destination: TREASURY # TREASURY or BURN
+  shop-upkeep-per-day: "0"
+  company-upkeep-per-day: "0"
+  inactivity:
+    percent-per-day: "0"
+    after-days: 30
+    exempt-below: "0"
+    max-accounts-per-pass: 500

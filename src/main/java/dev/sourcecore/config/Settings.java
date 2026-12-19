@@ -99,6 +99,15 @@ public final class Settings {
         add(Setting.list("entity-reasons", "entities", LIM, "entity-limiter.limited-spawn-reasons", "SPAWN_REASON"));
         add(Setting.list("entity-exempt", "entities", LIM, "entity-limiter.exempt-types", "ENTITY_TYPE"));
         add(Setting.list("entity-worlds", "entities", LIM, "entity-limiter.disabled-worlds", "WORLD"));
+        // Apilado virtual de criaturas
+        add(Setting.decimal("mob-stack-radius", "entities", LIM, "mob-stacking.merge-radius", 1.0, 16.0, 0.5));
+        add(Setting.integer("mob-stack-max", "entities", LIM, "mob-stacking.max-stack-size", 2, 256, 2));
+        add(Setting.integer("mob-stack-batch", "entities", LIM, "mob-stacking.batch-size", 1, 256, 1));
+        add(Setting.bool("mob-stack-drops", "entities", LIM, "mob-stacking.multiply-drops"));
+        add(Setting.bool("mob-stack-experience", "entities", LIM, "mob-stacking.multiply-experience"));
+        add(Setting.list("mob-stack-worlds", "entities", LIM, "mob-stacking.disabled-worlds", "WORLD"));
+        add(Setting.list("mob-stack-disabled-types", "entities", LIM, "mob-stacking.disabled-entities", "ENTITY_TYPE"));
+        add(Setting.list("mob-stack-reasons", "entities", LIM, "mob-stacking.allowed-spawn-reasons", "SPAWN_REASON"));
 
         // Apilado de objetos
         add(Setting.decimal("item-stack-radius", "items", LIM, "item-stacking.radius", 0.5, 16.0, 0.5));

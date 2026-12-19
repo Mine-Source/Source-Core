@@ -2,14 +2,247 @@ name: SourceCore
 version: '${project.version}'
 main: dev.sourcecore.SourceCorePlugin
 api-version: '1.21'
-description: Utilidades modulares para Paper, Spigot y Purpur con rendimiento, protección y GUI de configuración.
+description: Utilidades modulares para Paper y Spigot con rendimiento, protección y GUI de configuración.
 author: SourceCore
-softdepend: [PlaceholderAPI, spark]
+softdepend: [PlaceholderAPI, spark, LuckPerms, CoreProtect]
 
 permissions:
+  sourcecore.report:
+    description: Enviar reportes de jugadores
+    default: true
+  sourcecore.reports.manage:
+    description: Consultar y resolver reportes de jugadores
+    default: op
+  sourcecore.helpop:
+    description: Abrir y responder solicitudes propias de soporte
+    default: true
+  sourcecore.helpop.manage:
+    description: Consultar, responder y cerrar tickets de soporte
+    default: op
+  sourcecore.suggest:
+    description: Enviar, consultar y votar sugerencias
+    default: true
+  sourcecore.suggestions.manage:
+    description: Cambiar el estado y responder sugerencias
+    default: op
+  sourcecore.admin.permissions:
+    description: Administrar grupos y permisos mediante LuckPerms
+    default: op
+  sourcecore.admin.coreprotect:
+    description: Consultar el historial de actividad de CoreProtect
+    default: op
+  sourcecore.admin.notes:
+    description: Crear, consultar y eliminar notas privadas de jugadores
+    default: op
+  sourcecore.admin.snapshots:
+    description: Crear, listar y restaurar snapshots de inventario
+    default: op
+  sourcecore.admin.freeze:
+    description: Inmovilizar y liberar jugadores
+    default: op
+  sourcecore.admin.freeze.bypass:
+    description: Omitir las restricciones de inmovilización
+    default: op
+  sourcecore.admin.punishments:
+    description: Aplicar, consultar y revocar sanciones de moderación
+    default: op
+  sourcecore.staffmode.use:
+    description: Activar o desactivar el modo staff
+    default: op
+  sourcecore.staffmode.see:
+    description: Ver a los miembros del staff en modo invisible
+    default: op
+  sourcecore.staffmode.admin:
+    description: Recuperar respaldos de inventario de staff
+    default: op
+  sourcecore.maintenance:
+    description: Activar y gestionar el modo mantenimiento
+    default: op
+  sourcecore.maintenance.bypass:
+    description: Entrar al servidor durante mantenimiento
+    default: op
+  sourcecore.chat.private:
+    description: Enviar y responder mensajes privados
+    default: true
+  sourcecore.chat.ignore:
+    description: Administrar la lista de jugadores ignorados
+    default: true
+  sourcecore.chat.mail:
+    description: Enviar y gestionar correo entre jugadores
+    default: true
+  sourcecore.chat.filter.bypass:
+    description: Omitir filtros y límites automáticos del chat
+    default: op
+  sourcecore.chat.channel:
+    description: Seleccionar y escribir en canales públicos
+    default: true
+  sourcecore.chat.channel.trade:
+    description: Leer y escribir en el canal de comercio
+    default: true
+  sourcecore.chat.channel.help:
+    description: Leer y escribir en el canal de ayuda
+    default: true
+  sourcecore.chat.staff:
+    description: Leer y enviar mensajes al chat privado del equipo
+    default: op
+  sourcecore.chat.announcements.manage:
+    description: Recargar la configuración de anuncios del servidor
+    default: op
+  sourcecore.chatbots.manage:
+    description: Recargar las respuestas automáticas del chat
+    default: op
   sourcecore.use:
     description: Acceso a /sourcecore help e info
     default: true
+  sourcecore.economy.use:
+    description: Consultar saldos y usar funciones básicas de economía
+    default: true
+  sourcecore.economy.pay:
+    description: Enviar dinero a otros jugadores
+    default: true
+  sourcecore.economy.mailbox:
+    description: Consultar y reclamar objetos pendientes del buzón
+    default: true
+  sourcecore.economy.others:
+    description: Consultar el saldo de otros jugadores
+    default: op
+  sourcecore.economy.admin:
+    description: Administrar saldos y operaciones económicas
+    default: op
+  sourcecore.economy.tax.exempt:
+    description: Exención de impuestos económicos
+    default: false
+  sourcecore.economy.bank.use:
+    description: Abrir el sistema bancario
+    default: true
+  sourcecore.economy.bank.create:
+    description: Crear cuentas bancarias
+    default: true
+  sourcecore.economy.bank.admin:
+    description: Administrar cuentas bancarias
+    default: op
+  sourcecore.economy.treasury.use:
+    description: Consultar tesorería y depositar fondos
+    default: true
+  sourcecore.economy.treasury.admin:
+    description: Administrar presupuestos y realizar pagos desde tesorería
+    default: op
+  sourcecore.economy.market.use:
+    description: Acceder a mercados y comprar productos
+    default: true
+  sourcecore.economy.market.admin:
+    description: Crear mercados y administrar su catálogo
+    default: op
+  sourcecore.economy.pshop.use:
+    description: Acceder a tiendas de jugadores y comprar productos
+    default: true
+  sourcecore.economy.pshop.manage:
+    description: Crear tiendas y publicar productos desde el inventario propio
+    default: true
+  sourcecore.economy.trader.use:
+    description: Acceder a comerciantes y realizar ofertas monetarias
+    default: true
+  sourcecore.economy.trader.admin:
+    description: Crear comerciantes y administrar sus ofertas
+    default: op
+  sourcecore.economy.vault.use:
+    description: Abrir y administrar la bóveda personal
+    default: true
+  sourcecore.economy.vault.admin:
+    description: Consultar y desbloquear gratuitamente bóvedas de otros jugadores
+    default: op
+  sourcecore.economy.auction.use:
+    description: Consultar publicaciones y administrar favoritos de la casa de subastas
+    default: true
+  sourcecore.economy.auction.admin:
+    description: Consultar operaciones de subasta en revisión manual
+    default: op
+  sourcecore.economy.analytics:
+    description: Consultar circulación, inflación y concentración económica
+    default: op
+  sourcecore.economy.sinks.admin:
+    description: Recargar la configuración de sumideros económicos
+    default: op
+  sourcecore.warp.warp.use:
+    description: Consultar y usar warps públicos
+    default: true
+  sourcecore.warp.warp.admin:
+    description: Crear, eliminar y administrar warps del servidor
+    default: op
+  sourcecore.warp.bypass.limit:
+    description: Omitir límites de uso por jugador en warps del servidor
+    default: op
+  sourcecore.warp.payment.admin:
+    description: Revisar y resolver pagos de warps interrumpidos
+    default: op
+  sourcecore.warp.portal.use:
+    description: Usar portales regionales de SourceCore
+    default: true
+  sourcecore.warp.portal.admin:
+    description: Crear y administrar portales regionales
+    default: op
+  sourcecore.warp.rtp.use:
+    description: Usar teletransporte aleatorio
+    default: true
+  sourcecore.warp.rtp.bypass:
+    description: Ignorar el cooldown de RTP
+    default: op
+  sourcecore.warp.playerwarp.use:
+    description: Consultar y visitar player warps
+    default: true
+  sourcecore.warp.playerwarp.create:
+    description: Crear player warps propios
+    default: true
+  sourcecore.warp.playerwarp.admin:
+    description: Administrar y eliminar player warps de otros
+    default: op
+  sourcecore.warp.playerwarp.unlimited:
+    description: No tener límite de player warps
+    default: false
+  sourcecore.warp.back.use:
+    description: Volver a tu ubicación anterior
+    default: true
+  sourcecore.warp.spawn.use:
+    description: Teletransportarse al spawn del mundo actual
+    default: true
+  sourcecore.warp.spawn.set:
+    description: Establecer el spawn del mundo actual
+    default: op
+  sourcecore.warp.tpa.use:
+    description: Enviar solicitudes de teletransporte
+    default: true
+  sourcecore.warp.tpa.accept:
+    description: Aceptar o rechazar solicitudes de teletransporte
+    default: true
+  sourcecore.warp.tpa.ignore:
+    description: Rechazar automáticamente solicitudes de teletransporte
+    default: false
+  sourcecore.warp.home.use:
+    description: Crear, listar y usar hogares personales
+    default: true
+  sourcecore.warp.home.unlimited:
+    description: No tener límite de hogares personales
+    default: op
+  sourcecore.minions.use:
+    description: Crear y administrar minions virtuales propios
+    default: true
+  sourcecore.audit:
+    description: Consultar el registro administrativo y de seguridad
+    default: op
+  sourcecore.cosmetics.use:
+    description: Consultar, comprar y equipar cosméticos propios
+    default: true
+  sourcecore.cosmetics.admin:
+    description: Recargar y administrar el catálogo de cosméticos
+    default: op
+  sourcecore.games.use:
+    description: Acceder a los minijuegos y al perfil de estadísticas
+    default: true
+  sourcecore.games.admin:
+    description: Administrar eventos, arenas y configuración de minijuegos
+    default: op
+    children:
+      sourcecore.games.use: true
   sourcecore.admin:
     description: Todos los permisos administrativos de SourceCore
     default: op
@@ -22,7 +255,15 @@ permissions:
       sourcecore.optimize: true
       sourcecore.diagnose: true
       sourcecore.cleanup: true
+      sourcecore.stacker: true
       sourcecore.alerts: true
+      sourcecore.audit: true
+      sourcecore.cosmetics.admin: true
+      sourcecore.warp.home.unlimited: true
+      sourcecore.warp.back.use: true
+      sourcecore.warp.spawn.set: true
+      sourcecore.warp.tpa.use: true
+      sourcecore.warp.tpa.accept: true
       sourcecore.language: true
       sourcecore.protection.bypass: true
       sourcecore.afk.exempt: true
@@ -60,6 +301,18 @@ permissions:
       sourcecore.repair: true
       sourcecore.more: true
       sourcecore.whois: true
+      sourcecore.economy.admin: true
+      sourcecore.economy.others: true
+      sourcecore.economy.vault.admin: true
+      sourcecore.admin.permissions: true
+      sourcecore.admin.punishments: true
+      sourcecore.staffmode.use: true
+      sourcecore.staffmode.see: true
+      sourcecore.staffmode.admin: true
+      sourcecore.economy.auction.admin: true
+      sourcecore.warp.portal.admin: true
+      sourcecore.warp.payment.admin: true
+      sourcecore.warp.playerwarp.admin: true
   sourcecore.setup:
     description: Asistente de configuración
     default: op
@@ -71,6 +324,9 @@ permissions:
     default: op
   sourcecore.performance:
     description: Paneles de rendimiento, entidades y chunks
+    default: op
+  sourcecore.stacker:
+    description: Consultar y administrar el apilamiento virtual de criaturas
     default: op
   sourcecore.optimize:
     description: Asesor de optimización
@@ -164,7 +420,12 @@ permissions:
   sourcecore.afk: {description: "/afk", default: true}
   sourcecore.sit: {description: "Sentarse en escaleras", default: true}
   sourcecore.serverinfo: {description: "/serverinfo", default: true}
+  sourcecore.world.gamerule: {description: "Consultar y cambiar gamerules por mundo", default: op}
   sourcecore.world: {description: "/world", default: true}
+  sourcecore.spawn: {description: "Teletransportarse al spawn del mundo", default: true}
+  sourcecore.spawn.set: {description: "Configurar el spawn del mundo actual", default: op}
+  sourcecore.back: {description: "Volver a la ubicación anterior", default: true}
+  sourcecore.top: {description: "Subir a la superficie segura", default: true}
   sourcecore.rules: {description: "/rules", default: true}
   sourcecore.help: {description: "/help", default: true}
   sourcecore.guide: {description: "/guide", default: true}

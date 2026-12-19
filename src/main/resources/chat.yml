@@ -1,0 +1,10 @@
+# SourceCore chat safety filters
+enabled: true
+max-message-length: 256
+block-links: false
+blocked-words: []
+caps-threshold-percent: 80
+caps-min-letters: 12
+message-cooldown-ms: 500
+duplicate-window-ms: 3000
+blocked-message: "<red>Tu mensaje fue bloqueado por el filtro de chat.</red>"

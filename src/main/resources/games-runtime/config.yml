@@ -1,0 +1,138 @@
+# ============================================================
+#  SourceGames - Configuración general
+#  Archivos del plugin:
+#    config.yml      este archivo (general, eventos, sonidos, logs, copias)
+#    menus.yml       diseño y iconos de los menús
+#    games/*.yml     cada minijuego: ajustes, recompensas y bloques peligrosos
+#    lang/*.yml      textos en español e inglés
+#    data/           datos del plugin (arenas, estadísticas, pendientes)  NO EDITAR A MANO
+#    logs/           registros de administración y de partidas
+#    backups/        copias automáticas de config.yml y arenas
+# ============================================================
+
+config-version: 3
+
+# Idioma de los textos: es o en. También se cambia desde Administración.
+language: es
+
+events:
+  enabled: false
+  # Intervalo entre eventos automáticos (minutos, al azar entre mínimo y máximo).
+  interval-min-minutes: 15
+  interval-max-minutes: 30
+  # Tiempo para inscribirse y cuenta regresiva (segundos).
+  signup-seconds: 45
+  countdown-seconds: 5
+  # Capacidad máxima por evento (además del límite de cada arena).
+  max-players: 32
+  # Mundos donde se permiten eventos automáticos. Vacío = todos los mundos con arenas.
+  allowed-worlds: []
+
+# Eventos a horas fijas, además de los automáticos. Hora en formato 24 h entre comillas.
+schedule:
+  enabled: false
+  times: ["20:00", "22:00"]
+
+# Destino al terminar la partida (también en Eventos -> Al terminar):
+#   original = vuelve a su posición original si estaba fuera de la arena
+#   lobby    = lobby general
+#   spawn    = spawn del servidor
+# Si el jugador no tiene posición original o estaba dentro de la arena, se usa match.fallback.
+match:
+  return-to: original
+  # Respaldo: lobby (lobby general) o command (ejecuta match.command como el jugador).
+  fallback: lobby
+  command: spawn
+
+# Lobby general (se pone desde Administración -> Lobby general).
+lobby:
+  # Protege el lobby: nadie rompe ni pone bloques cerca.
+  protect: true
+  # Radio en bloques alrededor de cada lobby.
+  radius: 25
+  # Sin daño, sin hambre, sin tirar objetos; una caída al vacío devuelve al lobby.
+  safe: true
+
+# Hora y clima de los mundos de juego.
+world-control:
+  enabled: false
+  # 0 amanecer, 6000 mediodía, 12000 atardecer, 18000 medianoche.
+  time: 6000
+  lock-time: true
+  # clear | rain | thunder
+  weather: clear
+  lock-weather: true
+  # Vacío = los mundos donde hay arenas.
+  worlds: []
+
+# Hologramas de inicio y meta sobre cada arena lista.
+holograms:
+  enabled: true
+  # event = solo mientras la arena está en uso (ahorra recursos). always = siempre visibles.
+  mode: event
+  height: 2.6
+
+# Barra de progreso del evento.
+bossbar:
+  enabled: true
+  # Colores: PINK, BLUE, RED, GREEN, YELLOW, PURPLE, WHITE
+  color: BLUE
+  # Estilos: SOLID, SEGMENTED_6, SEGMENTED_10, SEGMENTED_12, SEGMENTED_20
+  style: SOLID
+
+# Sonidos. sound: identificador de Minecraft, volume 0-2, pitch 0.5-2, enabled true/false.
+sounds:
+  announce:   { sound: "minecraft:block.bell.use", volume: 0.8, pitch: 1.0, enabled: true }
+  signup:     { sound: "minecraft:entity.experience_orb.pickup", volume: 0.8, pitch: 1.2, enabled: true }
+  countdown:  { sound: "minecraft:block.note_block.hat", volume: 0.9, pitch: 1.2, enabled: true }
+  start:      { sound: "minecraft:entity.wither.spawn", volume: 0.4, pitch: 1.4, enabled: true }
+  eliminated: { sound: "minecraft:entity.player.hurt", volume: 0.9, pitch: 0.9, enabled: true }
+  victory:    { sound: "minecraft:ui.toast.challenge_complete", volume: 1.0, pitch: 1.0, enabled: true }
+  defeat:     { sound: "minecraft:entity.villager.no", volume: 0.9, pitch: 1.0, enabled: true }
+  reward:     { sound: "minecraft:entity.player.levelup", volume: 0.7, pitch: 1.0, enabled: true }
+  checkpoint: { sound: "minecraft:block.note_block.pling", volume: 1.0, pitch: 1.5, enabled: true }
+  hazard:     { sound: "minecraft:block.anvil.land", volume: 0.6, pitch: 1.2, enabled: true }
+  notify:     { sound: "minecraft:block.amethyst_block.chime", volume: 0.7, pitch: 1.0, enabled: true }
+
+# Multiplicador de todas las recompensas (dinero, puntos, objetos y comandos).
+rewards:
+  multiplier: 1.0
+
+stats:
+  # Archivo de estadísticas (dentro de data/).
+  database-file: data/stats.db
+  # true = se guardan en segundo plano (recomendado).
+  async: true
+
+# true = al volver a entrar, el jugador recupera su inventario y posición de una partida interrumpida.
+session-recovery: true
+
+# Comandos permitidos a los jugadores durante una partida (los administradores con sourcegames.admin no tienen límite).
+#   all    = solo se permiten los comandos de "allowed" (más seguro)
+#   listed = se permiten todos, excepto los de "blocked" (por ejemplo fly, tp)
+# Escribe el nombre sin barra y en minúsculas.
+match-commands:
+  mode: all
+  allowed: [games, sg, sourcegames]
+  blocked: [fly, tp, tpa, tphere, home, back, spawn, msg, tell, kill]
+
+# Mapas regenerables (juegos con reset-map: true). Un mapa guardado no puede exceder max-blocks.
+maps:
+  max-blocks: 300000
+  # Bloques restaurados por tick (20 ticks = 1 segundo). Más bajo = menos lag, restauración más lenta.
+  restore-per-tick: 5000
+
+# Herramientas de administración.
+extras:
+  verify: true
+
+# Registros (carpeta logs/) y copias de seguridad (carpeta backups/).
+logs:
+  enabled: true
+backups:
+  enabled: true
+  # Cuántas copias conservar de cada archivo.
+  keep: 10
+
+# true = escribe en consola los cambios de fase de los eventos.
+debug: false

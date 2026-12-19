@@ -9,6 +9,9 @@ afk:
   self-now-afk: "<yellow>Ahora estás AFK."
   tab-prefix: "<gray>[AFK] </gray>"
 alerts:
+  adaptive-normal: "<gray>La carga volvió a un nivel normal. <white><reason></white>"
+  adaptive-degraded: "<yellow>Protección adaptativa degradada: SourceCore reduce sus tareas internas. <white><reason></white>"
+  adaptive-critical: "<red>Protección adaptativa crítica: se reduce trabajo interno y se aplazan diagnósticos secundarios. <white><reason></white>"
   block-limit: "<gray>Límite de <white><block></white> (<limit>) alcanzado en <white><world> [<x>, <z>]</white>."
   entity-limit: "<gray>Límite de entidades (<category>, <scope>) alcanzado en <white><world> [<x>, <z>]</white>."
   gc-heavy: "<gray>GC elevado: <yellow><gc>%</yellow> del tiempo (heap <heap>%)."
@@ -26,6 +29,7 @@ alerts:
   tps-critical: "<gray>TPS críticos: <red><tps></red> (media reciente)."
   tps-warn: "<gray>TPS bajos: <yellow><tps></yellow> (media reciente)."
 cleanup:
+  auto-warning: "<yellow>Limpieza automática en <white><seconds></white> segundos: hasta <white><count></white> entidades candidatas. Los objetos protegidos se conservarán."
   busy: "<red>Ya hay una limpieza en curso."
   done: "<green>Limpieza completada: <white><items></white> objetos y <white><mobs></white> mobs eliminados."
   expired: "<red>La confirmación expiró. Vuelve a solicitar la limpieza."
@@ -38,7 +42,56 @@ cleanup:
   preview-total: "<gray>Total a eliminar: <white><count>"
   running: "<yellow>Limpiando <white><count></white> entidades en lotes..."
   too-many: "<red>La vista previa supera el máximo seguro de <white><limit></white> entidades. Reduce el alcance o divide la limpieza."
+  preview-limit: "<yellow>Vista previa detenida por el límite seguro: <white><limit></white> candidatos o <white><scanned></white> entidades inspeccionadas. Reduce el área o las categorías y vuelve a previsualizar."
 commands:
+  tpa:
+    description: "Solicita teletransportarte a otro jugador."
+    usage: "/tpa <jugador>"
+  tpahere:
+    description: "Solicita que otro jugador venga a ti."
+    usage: "/tpahere <jugador>"
+  tpaccept:
+    description: "Acepta la solicitud de teletransporte pendiente."
+    usage: "/tpaccept"
+  tpdeny:
+    description: "Rechaza la solicitud de teletransporte pendiente."
+    usage: "/tpdeny"
+  punish:
+    description: "Administra sanciones persistentes."
+    usage: "/punish [ban|tempban|mute|tempmute|warn|kick|history|gui|pardon|unban|unmute]"
+  ah:
+    description: "Consulta la casa de subastas y administra tus favoritos."
+    usage: "/ah [list|gui|view|bid|favorite|favorites [gui]|review]"
+  permissions:
+    description: "Administra grupos y nodos de permisos de LuckPerms."
+    usage: "/permissions [gui|groups|create|delete|grant|deny|remove|user]"
+  tpcancel:
+    description: "Cancela tu solicitud de teletransporte saliente."
+    usage: "/tpcancel"
+  back:
+    description: "Vuelve a tu ubicación anterior."
+    usage: "/back"
+  spawn:
+    description: "Viaja al punto de aparición de este mundo."
+    usage: "/spawn"
+  setspawn:
+    description: "Establece el punto de aparición de este mundo."
+    usage: "/setspawn [global|group:<grupo>]"
+  home:
+    description: "Teletranspórtate a uno de tus hogares guardados."
+    usage: "/home [nombre|list|favorite <nombre>]"
+  sethome:
+    description: "Guarda tu ubicación actual como hogar."
+    usage: "/sethome [nombre]"
+  delhome:
+    description: "Elimina uno de tus hogares guardados."
+    usage: "/delhome <nombre>"
+  renamehome:
+    description: "Cambia el nombre de uno de tus hogares."
+    usage: "/renamehome <actual> <nuevo>"
+  minion:
+    description: "Administra tus minions virtuales y recoge su producción."
+    usage: "/minion [place|list|pause|resume|collect|refuel|upgrade|remove|help]"
   afk:
     description: "Activa o desactiva tu estado AFK."
     usage: "/afk"
@@ -105,6 +158,12 @@ commands:
   more:
     description: "Rellena el objeto de tu mano hasta el máximo de la pila."
     usage: "/more"
+  mailbox:
+    description: "Consulta y reclama los objetos pendientes de tu buzón."
+    usage: "/mailbox"
+  vault:
+    description: "Abre tu bóveda personal de objetos."
+    usage: "/vault [página|jugador] | /vault unlock <página> | /vault unlock <jugador> <página>"
   near:
     description: "Lista a los jugadores cercanos."
     usage: "/near [radio]"
@@ -141,12 +200,20 @@ commands:
   sourcecore:
     alerts-line: "<dark_gray>[<severity>/<category>] <gray><message>"
     alerts-none: "<gray>No hay alertas registradas."
+    audit-header: "<aqua>Registro de auditoría: <white><count> entradas"
+    audit-empty: "<gray>No hay entradas de auditoría."
+    audit-usage: "<yellow>Uso: /sourcecore audit [recent [cantidad]|player <jugador> [cantidad]]"
+    audit-player-not-found: "<red>No se encontró al jugador <player> en el historial de jugadores."
     chunk-info: "<aqua>Chunk <white><world> [<x>, <z>]</white>: <white><total></white> entidades seguidas"
     chunks-line: "<dark_gray> - <white><world> <gray>[<x>, <z>] <white><total> <gray>entidades (<category>)"
     chunks-none: "<green>No hay chunks con acumulación de entidades."
     chunks-usage: "<red>Uso: /sourcecore chunks info [mundo] [x] [z]"
     cleanup-usage: "<red>Uso: /sourcecore cleanup [items|mobs|preview|confirm]"
+    stacker-stats: "<gray>Fusiones: <white><merges></white> <dark_gray>| <gray>criaturas absorbidas: <white><members></white> <dark_gray>| <gray>cola: <white><pending></white> <dark_gray>| <gray>chunks por escanear: <white><scan></white><newline><dark_gray>Diagnóstico de aparición: <white><diagnostics>"
+    stacker-scan: "<green>Escaneo incremental iniciado: <white><chunks></white> chunks cargados en cola."
+    stacker-usage: "<yellow>Uso: /sourcecore stacker [stats|scan]"
     description: "Panel de administración de SourceCore."
+    sub.audit: "Consulta el registro de acciones administrativas y seguridad."
     diagnose-header: "<aqua>Diagnóstico del servidor:"
     entities-line: "<dark_gray> - <gray><category>: <white><count>"
     entities-type-line: "<dark_gray>   <gray><type>: <white><count>"
@@ -186,6 +253,7 @@ commands:
       performance: "Panel de rendimiento (TPS, MSPT, memoria...)."
       reload: "Recarga configuración e idiomas."
       settings: "Editor de configuración en la GUI."
+      stacker: "Apila mobs virtualmente y muestra estadísticas de fusión."
       setup: "Abre el asistente de configuración."
     tracker-initializing: "<yellow>El seguimiento de entidades se está inicializando (<percent>%). Los recuentos pueden estar incompletos."
     unknown: "<red>Subcomando desconocido: <white><sub></white>. Usa <white>/sourcecore help</white>."
@@ -203,6 +271,18 @@ commands:
   world:
     description: "Muestra información de un mundo."
     usage: "/world [mundo]"
+  balance:
+    description: "Consulta tus saldos o los de otro jugador."
+    usage: "/balance [jugador] [moneda]"
+  baltop:
+    description: "Consulta el ranking de saldos."
+    usage: "/baltop [moneda]"
+  pay:
+    description: "Envía dinero a otro jugador."
+    usage: "/pay <jugador> <cantidad> [moneda]"
+  eco:
+    description: "Administra saldos económicos."
+    usage: "/eco <give|take|set> <jugador> <cantidad> [moneda] | /eco history <jugador> [moneda]"
 diag:
   all-good: "<green>No se detectan problemas de rendimiento."
   chunks-per-player: "<gray>Hay <yellow><chunks></yellow> chunks cargados para <yellow><players></yellow> jugadores (<ratio> por jugador). Reducir la distancia de visión puede ayudar."
@@ -239,7 +319,111 @@ errors:
   usage: "<red>Uso: <gray><usage>"
 general:
   prefix: "<dark_gray>[<gradient:#4facfe:#00f2fe>SourceCore</gradient>]</dark_gray> "
+tpa:
+  self: "<red>No puedes solicitar teletransportarte a ti mismo."
+  ignored: "<red>Ese jugador no acepta solicitudes de teletransporte."
+  already-sent: "<red>Ya tienes una solicitud saliente pendiente."
+  target-busy: "<red>Ese jugador ya tiene una solicitud pendiente."
+  busy: "<red>El sistema de solicitudes está ocupado. Inténtalo más tarde."
+  cooldown: "<red>Espera <white><seconds></white> s antes de enviar otra solicitud."
+  sent: "<green>Solicitud enviada a <white><player></white>."
+  received: "<yellow><player></yellow> quiere teletransportarse hacia ti. Usa <click:run_command:'/tpaccept'><green>/tpaccept</green></click> o <click:run_command:'/tpdeny'><red>/tpdeny</red></click>. Expira en <seconds> s."
+  received-here: "<yellow><player></yellow> quiere que vayas hacia él. Usa <click:run_command:'/tpaccept'><green>/tpaccept</green></click> o <click:run_command:'/tpdeny'><red>/tpdeny</red></click>. Expira en <seconds> s."
+  none: "<red>No tienes solicitudes pendientes."
+  expired: "<red>La solicitud de teletransporte expiró."
+  expired-requester: "<red>Tu solicitud de teletransporte expiró."
+  requester-offline: "<red>Quien envió la solicitud ya no está conectado."
+  unavailable: "<red>El sistema de teletransporte no está disponible."
+  accepted: "<green>Aceptaste la solicitud de <white><player></white>."
+  accepted-by: "<green><white><player></white> aceptó tu solicitud."
+  denied: "<yellow>Solicitud rechazada."
+  denied-requester: "<red><player> rechazó tu solicitud."
+  no-outgoing: "<red>No tienes una solicitud saliente que cancelar."
+  cancelled: "<green>Solicitud cancelada."
+  cancelled-by: "<red><player> canceló la solicitud."
+  requester-left: "<red><player> se desconectó; la solicitud fue cancelada."
+  target-left: "<red><player> se desconectó; la solicitud fue cancelada."
+homes:
+  name-prompt: "nombre del hogar"
+  back-none: "<red>No tienes una ubicación anterior guardada."
+  back-invalid-index: "<red>Índice inválido. Usa /back <1-50>."
+  spawn-not-set: "<red>Este mundo todavía no tiene un punto de aparición configurado."
+  spawn-set: "<green>Punto de aparición actualizado: <white><key></white>."
+  spawn-invalid-key: "<red>Clave inválida. Usa global o group:<grupo>."
+  created: "<green>Hogar <white><name></white> guardado."
+  deleted: "<green>Hogar <white><name></white> eliminado."
+  renamed: "<green>Hogar renombrado a <white><name></white>."
+  not-found: "<red>No existe el hogar <white><name></white>."
+  exists: "<red>Ya tienes un hogar con ese nombre."
+  invalid-name: "<red>Nombre inválido. Usa letras, números, guiones o guiones bajos (máximo 32)."
+  limit-reached: "<red>Has alcanzado tu límite de hogares."
+  world-denied: "<red>No puedes guardar hogares en este mundo."
+  world-unavailable: "<red>El mundo de ese hogar no está cargado o ya no existe."
+  cross-world-disabled: "<red>Los viajes entre mundos están desactivados."
+  chunk-unavailable: "<red>El destino no está cargado y este servidor no puede cargarlo sin bloquear el hilo principal."
+  no-safe-location: "<red>No se encontró una ubicación segura cerca de ese hogar."
+  teleported: "<green>Teletransportado a <white><name></white>."
+  teleport-failed: "<red>El servidor rechazó el teletransporte."
+  teleport-pending: "<yellow>Ya tienes un teletransporte en curso."
+  teleport-cancelled: "<yellow>Teletransporte pendiente cancelado."
+  operation-failed: "<red>No se pudo completar la operación del hogar."
+  favorite-toggled: "<green>Preferencia de hogar actualizada: <white><name></white>."
 gui:
+  mob-stacking:
+    title: "<dark_aqua>Apilamiento de mobs"
+    number-prompt: "el nuevo valor"
+    pick-spawn-reason: "<dark_aqua>Motivos de aparición permitidos"
+    pick-entity: "<dark_aqua>Elige un tipo de entidad"
+    saved: "<green>Configuración de MobStacking guardada."
+    radius:
+      name: "<aqua>Radio de fusión"
+      lore: "<gray>Radio de fusión: <white><value> bloques"
+    max-stack-size:
+      name: "<aqua>Tamaño máximo"
+      lore: "<gray>Máximo de mobs por grupo: <white><value>"
+    batch-size:
+      name: "<aqua>Tamaño del lote"
+      lore: "<gray>Comprobaciones por lote: <white><value>"
+    drops-on:
+      name: "<green>Multiplicar drops"
+      lore: "<gray>Multiplica los objetos según el tamaño del grupo.\n<green>Activado"
+    drops-off:
+      name: "<red>Multiplicar drops"
+      lore: "<gray>Multiplica los objetos según el tamaño del grupo.\n<red>Desactivado"
+    experience-on:
+      name: "<green>Multiplicar experiencia"
+      lore: "<gray>Multiplica la experiencia según el tamaño del grupo.\n<green>Activado"
+    experience-off:
+      name: "<red>Multiplicar experiencia"
+      lore: "<gray>Multiplica la experiencia según el tamaño del grupo.\n<red>Desactivado"
+    spawn-reasons:
+      name: "<aqua>Motivos de aparición"
+      lore: "<gray>Motivos permitidos: <white><count>\n<yellow>Selecciona para alternar."
+    disabled-entities:
+      name: "<red>Entidades excluidas"
+      lore: "<gray>Tipos excluidos: <white><count>\n<yellow>Selecciona para alternar."
+    disabled-worlds:
+      name: "<red>Mundos excluidos"
+      lore: "<gray>Mundos excluidos: <white><count>\n<yellow>Selecciona para alternar."
+  homes:
+    create:
+      name: "<green>Crear hogar"
+      lore: "<gray>Guarda tu ubicación actual."
+    confirm-delete:
+      title: "<dark_red>¿Eliminar el hogar <name>?"
+      info:
+        name: "<yellow>Eliminar <white><name>"
+        lore: "<gray>Esta acción no se puede deshacer."
+    entry:
+      name: "<aqua><name> <dark_gray><favorite>"
+      location: "<gray><world> <white><x>, <y>, <z>"
+      favorite: "<green>Favorito: clic derecho para quitar."
+      normal: "<yellow>Clic derecho para marcar como favorito."
+    title: "<dark_aqua>Tus hogares"
+  audit:
+    entry:
+      name: "<aqua><action> <dark_gray>| <white><outcome>"
+    title: "<dark_aqua>Registro de auditoría"
   alerts:
     clear:
       lore: "<gray>Elimina todas las alertas guardadas."
@@ -325,6 +509,10 @@ gui:
       name: "<white><world> <gray>[<x>, <z>]"
     title: "<dark_aqua>Analizador de chunks"
   cleanup:
+    auto-saved: "<green>Configuración de limpieza automática guardada."
+    auto:
+      name: "<gold>Limpieza automática"
+      lore: "<gray>Estado: <state>\n<gray>Intervalo: <interval> min\n<gray>Cuenta atrás: <countdown> s\n<yellow>Clic para activar o desactivar."
     all-worlds:
       lore: "<gray>Limpia en todos los mundos."
       name: "<aqua>Todos los mundos"
@@ -379,6 +567,12 @@ gui:
       name: "<yellow>Buscar"
     "yes": "sí"
   dashboard:
+    homes:
+      lore: "<gray>Guarda ubicaciones y vuelve\n<gray>a ellas sin cargar chunks a la fuerza."
+      name: "<red>Hogares"
+    audit:
+      lore: "<gray>Historial de acciones administrativas\n<gray>y eventos de seguridad."
+      name: "<light_purple>Auditoría"
     alerts:
       lore: "<gray>Historial de alertas guardado\n<gray>en la base de datos."
       name: "<yellow>Alertas"
@@ -681,6 +875,9 @@ gui:
     removed: "<yellow><white><value></white> eliminado."
     text-prompt: "el valor a añadir"
   modules:
+    mob-stacking:
+      desc: "<gray>Apila mobs compatibles en una sola entidad lógica y conserva sus recompensas."
+      name: "<aqua>Apilado de mobs"
     afk:
       desc: "<gray>Detección de inactividad por marcas de tiempo, sin tareas por jugador."
       name: "<aqua>AFK"
@@ -750,6 +947,12 @@ gui:
     restart-needed: "<yellow>Reinicia el servidor para que los cambios surtan efecto."
     title: "<dark_aqua>Optimización"
   performance:
+    adaptive:
+      critical: "<red>Crítico"
+      degraded: "<yellow>Degradado"
+      lore: "<gray>Trabajo interno: <white><multiplier>%\n<gray>Motivo: <white><reason>"
+      name: "<gold>Protección adaptativa"
+      normal: "<green>Normal"
     chunks:
       lore: "<gray>Chunks con acumulación."
       name: "<gold>Chunks"
@@ -1069,6 +1272,30 @@ gui:
     entity-worlds:
       desc: "<gray>Qué hace: En estos mundos no se limitan las entidades.\n<gray>Consecuencias: Lista vacía: se aplica en todos."
       name: "<aqua>Mundos sin límites"
+    mob-stack-radius:
+      desc: "<gray>Qué hace: Distancia máxima entre criaturas compatibles para fusionarlas.\\n<gray>Consecuencias: Radios mayores pueden aumentar las comprobaciones y unir mobs más separados."
+      name: "<aqua>Radio de fusión de mobs"
+    mob-stack-max:
+      desc: "<gray>Qué hace: Máximo de criaturas representadas por una entidad.\\n<gray>Consecuencias: Valores altos concentran más recompensas en una sola muerte."
+      name: "<aqua>Máximo de mobs por pila"
+    mob-stack-batch:
+      desc: "<gray>Qué hace: Máximo de candidatos procesados en cada lote.\\n<gray>Consecuencias: Lotes mayores hacen más trabajo por tick; mantén un límite moderado."
+      name: "<aqua>Candidatos por lote"
+    mob-stack-drops:
+      desc: "<gray>Qué hace: Multiplica los drops según el tamaño de la pila.\\n<gray>Consecuencias: Desactivado: los drops corresponden a una sola criatura."
+      name: "<aqua>Multiplicar drops"
+    mob-stack-experience:
+      desc: "<gray>Qué hace: Multiplica la experiencia según el tamaño de la pila.\\n<gray>Consecuencias: Desactivado: la experiencia corresponde a una sola criatura."
+      name: "<aqua>Multiplicar experiencia"
+    mob-stack-worlds:
+      desc: "<gray>Qué hace: Excluye estos mundos del apilamiento virtual.\\n<gray>Consecuencias: Útil para mundos de granjas, eventos o mecánicas especiales."
+      name: "<aqua>Mundos excluidos del apilamiento"
+    mob-stack-disabled-types:
+      desc: "<gray>Qué hace: Entidades que nunca pueden formar pilas.\\n<gray>Consecuencias: Mantén excluidos jefes, aldeanos y entidades con mecánicas especiales."
+      name: "<aqua>Tipos de entidad excluidos"
+    mob-stack-reasons:
+      desc: "<gray>Qué hace: Motivos de aparición que permiten entrar al apilamiento.\\n<gray>Consecuencias: Una lista vacía no habilita apariciones automáticamente."
+      name: "<aqua>Motivos de aparición permitidos"
     feed-saturation:
       desc: "<gray>Qué hace: Saturación que se concede con /feed (0-20).\n<gray>Consecuencias: Valores altos mantienen la barra llena más tiempo."
       name: "<aqua>Saturación de /feed"
@@ -1292,6 +1519,9 @@ gui:
     cleanup:
       lore: "<gray>Vista previa y confirmación\n<gray>antes de eliminar nada."
       name: "<green>Limpieza segura"
+    mob-stacking:
+      name: "<gold>Apilamiento de mobs"
+      lore: "<gray>Configura fusiones, recompensas y filtros de mobs."
     entity-limits:
       lore: "<gray>Entidades máximas por chunk\n<gray>según su categoría."
       name: "<gold>Límites por categoría"
@@ -1442,6 +1672,101 @@ gui:
         lore: "<gray>Límites de acciones: <white><rate>\n<gray>Pilas excesivas: <white><oversized>\n<gray>Perlas: <white><pearl> s"
         name: "<aqua>Protecciones"
     title: "<dark_aqua>Asistente <step>/<steps>"
+  bank:
+    loading:
+      name: "<yellow>Cargando cuentas"
+      lore:
+        - "<gray>Espera un momento."
+    title: "<gold>Banco"
+    account-title: "<gold>Cuenta: <name>"
+    members-title: "<gold>Miembros: <name>"
+    statement-title: "<gold>Movimientos: <name>"
+    statement-line: "<white><type> · <amount>"
+    statement-note: "<gray><note>"
+    prompt-name: "nombre de la cuenta"
+    prompt-amount: "cantidad"
+    prompt-target: "jugador o ID de banco"
+    prompt-confirm: "escribe confirm para cerrar la cuenta"
+    header:
+      name: "<gold>Banco"
+      lore:
+        - "<gray>Cuentas disponibles: <count>"
+    account:
+      name: "<yellow><name> <gray>(<id>)"
+      lore:
+        - "<gray>Saldo: <balance>"
+        - "<gray>Moneda: <currency> · Rol: <role>"
+    create-personal:
+      name: "<green>Crear cuenta personal"
+      lore:
+        - "<gray>Una cuenta privada a tu nombre."
+    create-shared:
+      name: "<aqua>Crear cuenta compartida"
+      lore:
+        - "<gray>Invita miembros y administra permisos."
+    admin:
+      name: "<light_purple>Administrar bancos"
+      lore:
+        - "<gray>Ver todas las cuentas."
+    deposit:
+      name: "<green>Depositar"
+      lore:
+        - "<gray>Agregar fondos desde tu cartera."
+    withdraw:
+      name: "<yellow>Retirar"
+      lore:
+        - "<gray>Enviar fondos a tu cartera."
+    transfer:
+      name: "<aqua>Transferir"
+      lore:
+        - "<gray>Enviar a otra cuenta o jugador."
+    members:
+      name: "<light_purple>Miembros"
+      lore:
+        - "<gray>Gestionar miembros y roles."
+    statement:
+      name: "<blue>Movimientos"
+      lore:
+        - "<gray>Consultar el historial de la cuenta."
+    interest:
+      name: "<gold>Intereses"
+      lore:
+        - "<gray>Estado: <enabled>"
+    close:
+      name: "<red>Cerrar cuenta"
+      lore:
+        - "<gray>Devuelve el saldo al propietario."
+    member:
+      name: "<yellow><name>"
+      lore:
+        - "<gray>Rol: <role>"
+        - "<gray>Clic: cambiar rol · clic derecho: quitar"
+    add-member:
+      name: "<green>Añadir miembro"
+      lore:
+        - "<gray>Introduce un nombre de jugador."
+  punishments:
+    history-title: "<dark_red>Sanciones - <player>"
+  permissions:
+    groups-title: "<dark_aqua>SourceCore - Grupos"
+    create-group: "<green>Crear grupo"
+    create-group-lore: "<gray>Crear un nuevo rango en LuckPerms"
+    group-help: "<gray>Clic para administrar permisos"
+    group-title: "<dark_aqua>Permisos - <group>"
+    allowed: "<gray>Valor: <green>permitido"
+    denied: "<gray>Valor: <red>denegado"
+    remove-node: "<yellow>Clic izquierdo: eliminar nodo"
+    toggle-node: "<yellow>Clic derecho: invertir valor"
+    add-permission: "<green>Añadir permiso"
+    add-permission-lore: "<gray>Escribe un nodo de permiso"
+    group-label: "<aqua>Grupo: <group>"
+    group-name: "nombre del grupo"
+    assign-player: "<green>Asignar grupo a jugador"
+    assign-player-lore: "<gray>Añadir este grupo a un jugador conectado"
+    remove-player: "<red>Quitar grupo a jugador"
+    remove-player-lore: "<gray>Retirar este grupo de un jugador conectado"
+    player-name: "nombre exacto del jugador conectado"
+    permission-node: "nodo de permiso"
 guide:
   open-hint: "<yellow>Clic para abrir"
   page:
@@ -1662,6 +1987,17 @@ server:
   rules:
     header: "<gradient:#4facfe:#00f2fe><bold>Reglas del servidor</bold></gradient>"
     lines: "<gray>1. Respeta a los demás jugadores.\n<gray>2. No uses trampas ni exploits.\n<gray>3. No hagas griefing ni robes.\n<gray>4. Sigue las indicaciones del personal.\n<dark_gray>(Los administradores pueden editar estas reglas en lang/es_ES.yml)"
+  sleeping:
+    changed: "<green>playersSleepingPercentage de <world> configurado en <percentage>%."
+    current: "<gray>playersSleepingPercentage de <world>: <white><percentage>%"
+    failed: "<red>No se pudo cambiar playersSleepingPercentage."
+    invalid: "<red>El porcentaje debe estar entre 0 y 100."
+    world-unknown: "<red>Ese mundo no existe o no está cargado."
+    worldrule-usage: "<yellow>Uso: /worldrule [mundo] <regla> [valor]"
+    rule-unknown: "<red>Regla desconocida: <rule>"
+    rule-current: "<gray><world> · <rule>: <white><value>"
+    rule-invalid: "<red>Valor inválido para <rule>: <value>"
+    rule-changed: "<green><world> · <rule> configurada en <value>"
   world:
     border: "<gray>Borde: <white><size> bloques"
     chunks: "<gray>Chunks: <white><chunks> <dark_gray>| <gray>Entidades: <white><entities> <dark_gray>| <gray>Tiles: <white><tiles>"
@@ -1683,3 +2019,147 @@ system:
   reload-failed: "<red>No se recargó nada porque hay errores: <white><errors></white>"
   reloaded: "<green>Configuración e idiomas recargados correctamente."
   storage-restart-required: "<yellow>Los ajustes de almacenamiento cambiaron. Reinicia el servidor para aplicar la configuración SQLite nueva.</yellow>"
+
+economy:
+  admin-adjusted: "<green>Se aplicó <white><action></white> por <white><amount></white> a <white><player></white>."
+  admin-adjusted-target: "<yellow>Un administrador aplicó <white><action></white> por <white><amount></white> a tu cuenta."
+  balance-header: "<aqua>Saldos de <white><player></white>:"
+  balance-line: "<gray><currency>: <white><amount>"
+  currency-not-transferable: "<red>La moneda <white><currency></white> no permite transferencias."
+  minimum-transfer: "<red>La transferencia mínima es <white><amount></white>."
+  no-currencies: "<yellow>No hay monedas configuradas."
+  pay-fees: "<gray>Comisión: <white><fee></white> <dark_gray>| <gray>Impuesto: <white><tax>"
+  baltop-header: "<gold>Mayores saldos · <currency>"
+  baltop-line: "<gray>#<rank> <white><player> <dark_gray>— <green><amount>"
+  baltop-empty: "<yellow>Aún no hay saldos para clasificar."
+  pay-received: "<green>Recibiste <white><amount></white> de <white><player></white>."
+  pay-self: "<red>No puedes enviarte dinero a ti mismo."
+  pay-sent: "<green>Enviaste <white><amount></white> a <white><player></white>."
+  history-header: "<gold>Historial de <white><player></white> · <currency>"
+  history-line: "<gray><type> <dark_gray>| <white><amount> <dark_gray>| <gray><from> → <gray><to> <dark_gray>| <gray><reason>"
+  history-empty: "<yellow>No hay movimientos recientes para <white><player></white> en <white><currency></white>."
+  unknown-currency: "<red>Moneda desconocida: <white><currency></white>."
+
+bank:
+  created: "<green>Cuenta <white><name></white> creada: <white><id></white>."
+  deposited: "<green>Depositaste <white><amount></white> en la cuenta."
+  withdrawn: "<green>Retiraste <white><amount></white> de la cuenta."
+  transferred: "<green>Transferiste <white><amount></white> a <white><target></white>."
+  closed: "<green>Cuenta bancaria cerrada."
+  close-cancelled: "<yellow>Cierre cancelado."
+  not-found: "<red>No se encontró esa cuenta bancaria."
+  invalid: "<red>Los datos de la cuenta no son válidos."
+  limit: "<red>Has alcanzado el límite de cuentas o miembros."
+  no-withdraw: "<red>No tienes permiso para retirar o transferir desde esta cuenta."
+  currency-mismatch: "<red>Las cuentas usan monedas diferentes."
+  not-shared: "<red>Solo las cuentas compartidas admiten miembros."
+  owner-fixed: "<red>No se puede cambiar el propietario de la cuenta."
+
+mailbox:
+  full: "<yellow>Tu inventario está lleno. Los objetos restantes siguen en el buzón."
+  delivered: "<green>Recibiste <white><amount></white> objeto(s) del buzón."
+  empty: "<gray>No tienes objetos pendientes en el buzón."
+  pending: "<yellow>Tienes <white><amount></white> objeto(s) pendientes. Intentando entregarlos."
+
+vault:
+  invalid-page: "<red>Página inválida. La bóveda admite hasta <white><max></white> páginas."
+  locked: "<yellow>La página <white><page></white> está bloqueada. Precio: <white><price></white>. Usa <white>/vault unlock <page></white>."
+  busy: "<red>La bóveda está siendo utilizada por <white><player></white>."
+  blacklisted: "<red>Ese objeto no se puede guardar en la bóveda."
+  insufficient: "<red>No tienes saldo suficiente para desbloquear esa página."
+  unlocked: "<green>Desbloqueaste la página <white><page></white> de la bóveda."
+  already-unlocked: "<yellow>La página <white><page></white> ya estaba desbloqueada."
+  save-error: "<red>No se pudo guardar esta página. Tus datos anteriores se conservaron."
+  gui:
+    unavailable: "<dark_gray>—"
+    page-current: "<green>▶ Página <page>"
+    page-open: "<yellow>Página <page>"
+    page-locked: "<red>Página <page> · <price>"
+    close: "<red>Cerrar"
+    invalid-item: "<red>Objeto almacenado inválido (conservado)"
+
+minions:
+  invalid-type: "<red>Tipo inválido. Usa miner, farmer, lumberjack o fisher."
+  create-failed: "<red>No se pudo crear: <detail>"
+  created: "<green>Minion <type> creado. ID: <white><id>"
+  created-needs-fuel: "<green>Minion <type> creado. ID: <white><id><yellow>. Recárgalo con /minion refuel <id> <hours> para producir."
+  status-failed: "<red>No se pudo cambiar el estado: <detail>"
+  paused: "<yellow>Minion pausado."
+  resumed: "<green>Minion reanudado."
+  not-found: "<red>No se encontró ese minion."
+  upgrade-failed: "<red>No se pudo mejorar: <detail>"
+  upgraded: "<green>Minion mejorado al nivel <white><level><green>."
+  remove-failed: "<red>No se pudo retirar: <detail>"
+  removed: "<green>Minion retirado."
+  query-failed: "<red>No se pudo consultar: <detail>"
+  collect-failed: "<red>No se pudo recoger el almacenamiento: <detail>"
+  collected: "<green>Recogiste <white><amount></white> unidades de tu minion."
+  storage: "<gray>Almacenado: <white><stored>/<capacity>"
+  empty-storage: "<yellow>Este minion no tiene recursos almacenados."
+  refuel-failed: "<red>No se pudo recargar: <detail>"
+  refueled: "<green>Combustible añadido: <white><hours></white> horas."
+  gui:
+    title: "SourceCore - Minions"
+    minion-name: "<white><type> <gray>#<id>"
+    count: "<gold>Tus minions: <white><count>"
+    description: "<gray>Producción virtual sin entidades ni chunks cargados."
+    active: "<green>Activo"
+    paused: "<red>Pausado"
+    production: "<gray>Producción: <white><amount> <material>"
+    interval: "<gray>Cada: <white><seconds>s"
+    location: "<gray>Ubicación: <white><world> <x>, <y>, <z>"
+    fuel-unlimited: "<gray>Combustible: <green>ilimitado"
+    fuel-empty: "<gray>Combustible: <red>agotado"
+    fuel-hours: "<gray>Combustible restante: <white><hours> h"
+    toggle: "<yellow>Clic izquierdo: pausar/reanudar"
+    upgrade: "<aqua>Clic central: mejorar"
+    remove: "<red>Clic derecho: retirar"
+    create-miner: "<green>Crear minero"
+    miner-description: "<gray>Produce adoquín automáticamente."
+    create-farmer: "<green>Crear granjero"
+    create-lumberjack: "<green>Crear leñador"
+    lumberjack-description: "<gray>Produce troncos de roble automáticamente."
+    create-fisher: "<green>Crear pescador"
+    fisher-description: "<gray>Produce bacalao crudo automáticamente."
+    farmer-description: "<gray>Produce trigo automáticamente."
+    previous-page: "<yellow>Página anterior"
+    next-page: "<yellow>Página siguiente"
+    page: "<gray>Página <page>/<pages>"
+
+cosmetics:
+  usage: "<yellow>Uso: /cosmetics"
+  admin-usage: "<yellow>Uso: /cosmetics reload | grant <jugador> <tipo> <id> | revoke <jugador> <tipo> <id> | status <jugador> <tipo> <id>"
+  item-not-found: "<red>No existe ese tipo o cosmético en el catálogo."
+  admin-no-change: "<yellow>No hubo cambios: revisa el jugador, la propiedad y el cosmético."
+  admin-status: "<yellow>Compra de <player> para <item>: <state> · <amount> <currency> · operación <operation> · <error>"
+  admin-granted: "<green>Se concedió <item> a <player>."
+  admin-revoked: "<green>Se retiró <item> a <player>."
+  reloaded: "<green>Catálogo de cosméticos recargado."
+  purchased: "<green>Has comprado: <item>."
+  equipped: "<green>Has equipado: <item>."
+  unequipped: "<green>Cosmético retirado."
+  insufficient: "<red>No tienes saldo suficiente para comprar este cosmético."
+  purchase-review: "<red>La compra requiere revisión administrativa. No vuelvas a intentarlo; contacta al staff."
+  not-owned: "<red>No tienes este cosmético."
+  category:
+    prefix: "Prefijos"
+    tag: "Etiquetas"
+    namecolor: "Color de nombre"
+    chatcolor: "Color de chat"
+    joinmsg: "Mensaje de entrada"
+    quitmsg: "Mensaje de salida"
+    jointitle: "Título de entrada"
+    glow: "Brillo"
+    particle: "Partículas"
+    arrowtrail: "Estelas de flechas"
+  gui:
+    title: "<gold>Cosméticos"
+    category-title: "<gold>Cosméticos · <category>"
+    owned: "<green>Comprado"
+    equipped: "<aqua>Equipado"
+    price: "<yellow>Precio: <price>"
+    click-action: "<gray>Clic: comprar/equipar · Clic derecho: retirar"
+    back: "<yellow>Volver a categorías"
+    previous: "<yellow>Página anterior"
+    next: "<yellow>Página siguiente"
+    unequip: "<red>Retirar cosmético equipado"

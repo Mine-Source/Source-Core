@@ -25,7 +25,10 @@ public final class Ui {
             Map.entry("redstone-limiter", Material.REDSTONE),
             Map.entry("block-limiter", Material.BARRIER),
             Map.entry("cleanup", Material.SPONGE),
-            Map.entry("protection", Material.SHIELD));
+            Map.entry("protection", Material.SHIELD),
+            Map.entry("permissions", Material.NAME_TAG),
+            Map.entry("punishments", Material.IRON_SWORD),
+            Map.entry("staff-mode", Material.SHIELD));
 
     private Ui() {
     }

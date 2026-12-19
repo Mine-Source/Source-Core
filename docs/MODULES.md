@@ -135,3 +135,13 @@ SourceCore **no**:
 - detecta todos los clientes modificados;
 - sustituye un anticheat, un firewall o una protección anti-exploit especializada;
 - garantiza protección frente a todos los exploits de Minecraft o de otros plugins.
+
+## Cosméticos unificados
+
+El módulo `cosmetics` ofrece un catálogo GUI con prefijos, tags, colores de nombre/chat, mensajes de entrada/salida, títulos de entrada, glow vanilla, partículas ambientales y estelas básicas de proyectiles. La propiedad y el cosmético equipado se guardan por UUID en SQLite; las compras usan el ledger compartido de SourceCore. Configura el catálogo en `cosmetics.yml`.
+
+`/cosmetics` abre la tienda. `/cosmetics reload` recarga el catálogo para administradores con `sourcecore.cosmetics.admin`.
+
+Con PlaceholderAPI están disponibles `%sourcecore_cosmetics_prefix%`, `%sourcecore_cosmetics_tag%`, `%sourcecore_cosmetics_namecolor%`, `%sourcecore_cosmetics_chatcolor%`, `%sourcecore_cosmetics_joinmsg%`, `%sourcecore_cosmetics_quitmsg%`, `%sourcecore_cosmetics_jointitle%`, `%sourcecore_cosmetics_glow%`, `%sourcecore_cosmetics_particle%` y `%sourcecore_cosmetics_arrowtrail%`.
+
+La importación inicial es de solo lectura sobre los archivos antiguos y conserva los archivos fuente. Los efectos de partículas, estelas de flechas, glow, loadouts y herramientas administrativas avanzadas del catálogo legado siguen pendientes de migración.

@@ -49,7 +49,11 @@ public final class ModulesMenu extends PagedMenu<Module> {
     @Override
     protected void onSelect(Module module, MenuItem.MenuClick click) {
         if (click.isRight()) {
-            new SettingsMenu(plugin, viewer, Ui.settingsCategory(module.id()), () -> new ModulesMenu(plugin, viewer)).open();
+            if (module.id().equals("mob-stacking")) {
+                new MobStackingMenu(plugin, viewer).open();
+            } else {
+                new SettingsMenu(plugin, viewer, Ui.settingsCategory(module.id()), () -> new ModulesMenu(plugin, viewer)).open();
+            }
             return;
         }
         boolean enable = !plugin.modules().isActive(module.id());
@@ -64,7 +68,13 @@ public final class ModulesMenu extends PagedMenu<Module> {
             return;
         }
         plugin.modules().reconcile();
-        if (enable && !plugin.modules().isActive(module.id())) {
+        boolean active = plugin.modules().isActive(module.id());
+        if (plugin.audit() != null) {
+            plugin.audit().record(viewer.getUniqueId(), viewer.getName(), "module." + (enable ? "enable" : "disable"),
+                    module.id(), active == enable ? "SUCCESS" : "FAILURE",
+                    "requested=" + enable + ", active=" + active + ", source=gui");
+        }
+        if (enable && !active) {
             msg().error(viewer, "gui.modules.failed", Messenger.p("module", module.id()));
         } else {
             msg().ok(viewer, enable ? "gui.modules.enabled" : "gui.modules.disabled", Messenger.p("module", module.id()));

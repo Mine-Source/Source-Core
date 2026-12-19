@@ -10,6 +10,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import org.bukkit.Bukkit;
+import org.bukkit.GameRule;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -31,7 +32,8 @@ public final class ServerUtilitiesModule extends AbstractModule {
 
     @Override
     protected void start() {
-        commands(new ServerInfoCommand(), new WorldCommand(), new RulesCommand(), new HelpCommand());
+        commands(new ServerInfoCommand(), new WorldCommand(), new RulesCommand(),
+                new SleepingPercentageCommand(), new WorldRuleCommand(), new HelpCommand());
     }
 
     private final class ServerInfoCommand extends SimpleCommand {
@@ -124,6 +126,163 @@ public final class ServerUtilitiesModule extends AbstractModule {
             for (String line : plugin.localization().lines(m.language(sender), "server.rules.lines")) {
                 dev.sourcecore.util.Platform.send(sender, plugin.localization().parse(line));
             }
+        }
+    }
+
+    private final class SleepingPercentageCommand extends SimpleCommand {
+        SleepingPercentageCommand() {
+            super(ServerUtilitiesModule.this.plugin, "sleepingpercentage", "sourcecore.world.gamerule");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            World world;
+            int valueIndex;
+            if (args.length == 0) {
+                world = sender instanceof Player player ? player.getWorld()
+                        : Bukkit.getWorlds().stream().findFirst().orElse(null);
+                valueIndex = -1;
+            } else if (args.length == 1) {
+                Integer parsed = parse(args[0]);
+                if (parsed != null) {
+                    world = sender instanceof Player player ? player.getWorld()
+                            : Bukkit.getWorlds().stream().findFirst().orElse(null);
+                    valueIndex = 0;
+                } else {
+                    world = Bukkit.getWorld(args[0]);
+                    valueIndex = -1;
+                }
+            } else {
+                world = Bukkit.getWorld(args[0]);
+                valueIndex = 1;
+            }
+            if (world == null) {
+                plugin.messenger().error(sender, "server.sleeping.world-unknown");
+                return;
+            }
+            if (valueIndex < 0) {
+                plugin.messenger().sendRaw(sender, "server.sleeping.current",
+                        Messenger.p("world", world.getName()),
+                        Messenger.p("percentage", world.getGameRuleValue(GameRule.PLAYERS_SLEEPING_PERCENTAGE)));
+                return;
+            }
+            Integer percentage = parse(args[valueIndex]);
+            if (percentage == null || percentage < 0 || percentage > 100) {
+                plugin.messenger().error(sender, "server.sleeping.invalid");
+                return;
+            }
+            if (!world.setGameRule(GameRule.PLAYERS_SLEEPING_PERCENTAGE, percentage)) {
+                plugin.messenger().error(sender, "server.sleeping.failed");
+                return;
+            }
+            plugin.messenger().sendRaw(sender, "server.sleeping.changed",
+                    Messenger.p("world", world.getName()), Messenger.p("percentage", percentage));
+            if (plugin.audit() != null) plugin.audit().record(
+                    sender instanceof Player player ? player.getUniqueId() : null,
+                    sender.getName(), "world.gamerule.sleeping-percentage", world.getName(),
+                    "SUCCESS", Integer.toString(percentage));
+        }
+
+        private Integer parse(String value) {
+            try { return Integer.valueOf(value); }
+            catch (NumberFormatException ignored) { return null; }
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            if (args.length == 1) {
+                List<String> values = new ArrayList<>(Bukkit.getWorlds().stream().map(World::getName).toList());
+                values.addAll(List.of("0", "25", "50", "75", "100"));
+                return values.stream().filter(value -> value.toLowerCase(Locale.ROOT)
+                        .startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+            }
+            if (args.length == 2) return List.of("0", "25", "50", "75", "100");
+            return List.of();
+        }
+    }
+
+    private final class WorldRuleCommand extends SimpleCommand {
+        WorldRuleCommand() {
+            super(ServerUtilitiesModule.this.plugin, "worldrule", "sourcecore.world.gamerule");
+        }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            if (args.length == 0 || args.length > 3) {
+                plugin.messenger().error(sender, "server.sleeping.worldrule-usage");
+                return;
+            }
+            World world;
+            String ruleName;
+            String value = null;
+            if (args.length == 1) {
+                world = defaultWorld(sender);
+                ruleName = args[0];
+            } else if (args.length == 2 && Bukkit.getWorld(args[0]) != null) {
+                world = Bukkit.getWorld(args[0]);
+                ruleName = args[1];
+            } else if (args.length == 2) {
+                world = defaultWorld(sender);
+                ruleName = args[0];
+                value = args[1];
+            } else {
+                world = Bukkit.getWorld(args[0]);
+                ruleName = args[1];
+                value = args[2];
+            }
+            if (world == null) {
+                plugin.messenger().error(sender, "server.sleeping.world-unknown");
+                return;
+            }
+            GameRule<?> rule = null;
+            for (GameRule<?> candidate : GameRule.values()) {
+                if (candidate.getName().equalsIgnoreCase(ruleName)) {
+                    rule = candidate;
+                    break;
+                }
+            }
+            if (rule == null) {
+                plugin.messenger().error(sender, "server.sleeping.rule-unknown", Messenger.p("rule", ruleName));
+                return;
+            }
+            if (value == null) {
+                plugin.messenger().sendRaw(sender, "server.sleeping.rule-current",
+                        Messenger.p("world", world.getName()), Messenger.p("rule", rule.getName()),
+                        Messenger.p("value", world.getGameRuleValue(rule)));
+                return;
+            }
+            if (!world.setGameRuleValue(rule.getName(), value)) {
+                plugin.messenger().error(sender, "server.sleeping.rule-invalid",
+                        Messenger.p("rule", rule.getName()), Messenger.p("value", value));
+                return;
+            }
+            plugin.messenger().sendRaw(sender, "server.sleeping.rule-changed",
+                    Messenger.p("world", world.getName()), Messenger.p("rule", rule.getName()),
+                    Messenger.p("value", world.getGameRuleValue(rule)));
+            if (plugin.audit() != null) plugin.audit().record(
+                    sender instanceof Player player ? player.getUniqueId() : null,
+                    sender.getName(), "world.gamerule.change", world.getName(),
+                    "SUCCESS", rule.getName() + "=" + value);
+        }
+
+        private World defaultWorld(CommandSender sender) {
+            if (sender instanceof Player player) return player.getWorld();
+            return Bukkit.getWorlds().stream().findFirst().orElse(null);
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            if (args.length == 1) {
+                List<String> values = new ArrayList<>(Bukkit.getWorlds().stream().map(World::getName).toList());
+                for (GameRule<?> rule : GameRule.values()) values.add(rule.getName());
+                return values.stream().filter(value -> value.toLowerCase(Locale.ROOT)
+                        .startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+            }
+            if (args.length == 2 && Bukkit.getWorld(args[0]) != null) {
+                return java.util.Arrays.stream(GameRule.values()).map(rule -> rule.getName())
+                        .filter(value -> value.toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+            }
+            return List.of();
         }
     }
 

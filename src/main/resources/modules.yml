@@ -1,6 +1,42 @@
 # SourceCore - modules.yml
 # Cada módulo es independiente. Al desactivar uno se liberan sus comandos, listeners y tareas.
 modules:
+  reports: true
+  helpop: true
+  suggestions: true
+  maintenance: true
+  player-notes: true
+  player-snapshots: true
+  staff-mode: true
+  player-freeze: true
+  punishments: true
+  permissions: true
+  coreprotect: true
+  cosmetics: true
+  games: true
+  chat: true
+  announcements: true
+  chat-filters: true
+  chatbots: true
+  homes: true
+  spawn-back: true
+  warps: true
+  player-warps: true
+  warp-payments: true
+  portals: true
+  rtp: true
+  tpa: true
+  economy: true
+  minions: true
+  bank: true
+  treasury: true
+  market: true
+  player-shops: true
+  traders: true
+  vault: true
+  auction-house: true
+  economy-analytics: true
+  economy-sinks: true
   player-utilities: true
   player-info: true
   preferences: true
@@ -11,6 +47,8 @@ modules:
   performance: true
   entity-limiter: true
   item-stacking: true
+  # Cambia el comportamiento de aparición y recompensas; requiere activación explícita.
+  mob-stacking: false
   redstone-limiter: true
   # Desactivado por defecto: solo tiene sentido en servidores que quieran limitar bloques.
   block-limiter: false

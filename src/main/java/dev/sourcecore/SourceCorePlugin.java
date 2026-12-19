@@ -2,22 +2,64 @@ package dev.sourcecore;
 
 import dev.sourcecore.api.SourceCoreApi;
 import dev.sourcecore.api.SourceCoreApiImpl;
+import dev.sourcecore.admin.AdminLegacyImporter;
+import dev.sourcecore.audit.AuditService;
+import dev.sourcecore.module.cosmetics.CosmeticsModule;
 import dev.sourcecore.command.CommandRegistry;
 import dev.sourcecore.command.SourceCoreCommand;
 import dev.sourcecore.config.ConfigManager;
 import dev.sourcecore.config.Settings;
 import dev.sourcecore.core.CoreListener;
 import dev.sourcecore.core.ModuleManager;
+import dev.sourcecore.core.ServiceRegistry;
+import dev.sourcecore.economy.EconomyLegacyImporter;
+import dev.sourcecore.warp.WarpLegacyImporter;
+import dev.sourcecore.warp.WarpPaymentCoordinator;
+import dev.sourcecore.performance.PerformanceBudget;
 import dev.sourcecore.gui.MenuManager;
 import dev.sourcecore.integration.PapiHook;
 import dev.sourcecore.lang.Localization;
 import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.module.afk.AfkModule;
+import dev.sourcecore.module.community.ReportModule;
+import dev.sourcecore.module.community.HelpopModule;
+import dev.sourcecore.module.community.SuggestionModule;
+import dev.sourcecore.module.community.MaintenanceModule;
+import dev.sourcecore.module.community.PlayerNotesModule;
+import dev.sourcecore.module.community.PlayerSnapshotsModule;
+import dev.sourcecore.module.community.StaffModeModule;
+import dev.sourcecore.module.community.PlayerFreezeModule;
+import dev.sourcecore.module.community.PunishmentModule;
+import dev.sourcecore.module.admin.PermissionsModule;
+import dev.sourcecore.module.admin.CoreProtectModule;
+import dev.sourcecore.module.chat.SocialChatModule;
+import dev.sourcecore.module.chat.AnnouncementsModule;
+import dev.sourcecore.module.chat.ChatFilterModule;
+import dev.sourcecore.module.chat.ChatBotsModule;
+import dev.sourcecore.module.economy.EconomyModule;
+import dev.sourcecore.module.economy.BankModule;
+import dev.sourcecore.module.economy.AuctionModule;
+import dev.sourcecore.module.economy.EconomyAnalyticsModule;
+import dev.sourcecore.module.economy.EconomySinksModule;
+import dev.sourcecore.module.economy.VaultModule;
+import dev.sourcecore.module.economy.TreasuryModule;
+import dev.sourcecore.module.economy.MarketModule;
+import dev.sourcecore.module.economy.PShopModule;
+import dev.sourcecore.module.economy.TraderModule;
 import dev.sourcecore.module.guide.GuideModule;
 import dev.sourcecore.module.interactions.InteractionsModule;
 import dev.sourcecore.module.playerinfo.PlayerInfoModule;
 import dev.sourcecore.module.playerutils.PlayerUtilitiesModule;
 import dev.sourcecore.module.preferences.PreferencesModule;
+import dev.sourcecore.module.minion.MinionModule;
+import dev.sourcecore.module.warp.HomesModule;
+import dev.sourcecore.module.warp.ServerWarpsModule;
+import dev.sourcecore.module.warp.RtpModule;
+import dev.sourcecore.module.warp.PlayerWarpsModule;
+import dev.sourcecore.module.warp.WarpPaymentsModule;
+import dev.sourcecore.module.warp.PortalsModule;
+import dev.sourcecore.module.warp.TpaModule;
+import dev.sourcecore.module.warp.SpawnBackModule;
 import dev.sourcecore.module.serverutils.ServerUtilitiesModule;
 import dev.sourcecore.performance.AlertService;
 import dev.sourcecore.performance.EntityTracker;
@@ -25,6 +67,8 @@ import dev.sourcecore.performance.PerformanceModule;
 import dev.sourcecore.performance.limits.BlockLimiterModule;
 import dev.sourcecore.performance.limits.EntityLimiterModule;
 import dev.sourcecore.performance.limits.ItemStackingModule;
+import dev.sourcecore.performance.limits.MobStackingModule;
+import dev.sourcecore.performance.limits.MobStackingRecoveryListener;
 import dev.sourcecore.performance.limits.RedstoneLimiterModule;
 import dev.sourcecore.performance.cleanup.CleanupModule;
 import dev.sourcecore.protection.ProtectionModule;
@@ -39,6 +83,7 @@ import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.sql.SQLException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -52,6 +97,8 @@ public final class SourceCorePlugin extends JavaPlugin {
 
     private ConfigManager configs;
     private Database database;
+    private AuditService audit;
+    private WarpPaymentCoordinator warpPayments;
     private Localization localization;
     private Messenger messenger;
     private PlayerService players;
@@ -61,13 +108,19 @@ public final class SourceCorePlugin extends JavaPlugin {
     private MenuManager menus;
     private EntityTracker tracker;
     private ModuleManager modules;
+    private ServiceRegistry services;
+    private PerformanceBudget performanceBudget;
     private SourceCoreApiImpl api;
     private PapiHook papiHook;
     private StorageSettings activeStorageSettings;
     private volatile boolean storageRestartPending;
+    private volatile BigDecimal economyMinTransfer = new BigDecimal("0.01");
+    private volatile BigDecimal economyTransferFeePercent = BigDecimal.ZERO;
 
     @Override
     public void onEnable() {
+        services = new ServiceRegistry();
+        performanceBudget = new PerformanceBudget();
         configs = new ConfigManager(this);
         List<String> errors = configs.loadAll();
         validateSettings();
@@ -118,8 +171,20 @@ public final class SourceCorePlugin extends JavaPlugin {
                 getLogger());
         try {
             database.open();
-        } catch (SQLException ex) {
-            getLogger().log(Level.SEVERE, "No se pudo abrir la base de datos SQLite. SourceCore se desactiva.", ex);
+            EconomyLegacyImporter.importIfPresent(this);
+            WarpLegacyImporter.importIfPresent(this);
+            try {
+                AdminLegacyImporter.importIfPresent(this);
+            } catch (Exception legacyAdminFailure) {
+                getLogger().log(Level.SEVERE,
+                        "SourceAdmin history import was skipped. Its original database remains untouched; "
+                                + "SourceCore will continue and the import can be retried after manual review.",
+                        legacyAdminFailure);
+            }
+            audit = new AuditService(this);
+            audit.start();
+        } catch (Exception ex) {
+            getLogger().log(Level.SEVERE, "No se pudo abrir SQLite o completar las importaciones heredadas de forma segura. SourceCore se desactiva para evitar iniciar con datos incompletos.", ex);
             database.close();
             Bukkit.getPluginManager().disablePlugin(this);
             return;
@@ -142,7 +207,45 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules = new ModuleManager(this);
 
         Bukkit.getPluginManager().registerEvents(new CoreListener(this), this);
+        // Reward recovery stays active even if the optional merge engine is disabled.
+        Bukkit.getPluginManager().registerEvents(new MobStackingRecoveryListener(this), this);
 
+        modules.register(new HomesModule(this));
+        modules.register(new SpawnBackModule(this));
+        modules.register(new ServerWarpsModule(this));
+        modules.register(new RtpModule(this));
+        modules.register(new PlayerWarpsModule(this));
+        modules.register(new WarpPaymentsModule(this));
+        modules.register(new PortalsModule(this));
+        modules.register(new TpaModule(this));
+        modules.register(new ReportModule(this));
+        modules.register(new HelpopModule(this));
+        modules.register(new SuggestionModule(this));
+        modules.register(new MaintenanceModule(this));
+        modules.register(new PlayerNotesModule(this));
+        modules.register(new PlayerSnapshotsModule(this));
+        modules.register(new StaffModeModule(this));
+        modules.register(new PlayerFreezeModule(this));
+        modules.register(new PunishmentModule(this));
+        modules.register(new PermissionsModule(this));
+        modules.register(new CosmeticsModule(this));
+        modules.register(new AnnouncementsModule(this));
+        modules.register(new SocialChatModule(this));
+        modules.register(new ChatFilterModule(this));
+        modules.register(new ChatBotsModule(this));
+        modules.register(new EconomyModule(this));
+        modules.register(new CoreProtectModule(this));
+        modules.register(new MinionModule(this));
+        modules.register(new BankModule(this));
+        modules.register(new TreasuryModule(this));
+        modules.register(new MarketModule(this));
+        modules.register(new PShopModule(this));
+        modules.register(new TraderModule(this));
+        modules.register(new VaultModule(this));
+        modules.register(new AuctionModule(this));
+        modules.register(new EconomyAnalyticsModule(this));
+        modules.register(new EconomySinksModule(this));
+        modules.register(new GamesModule(this));
         modules.register(new PlayerUtilitiesModule(this));
         modules.register(new PlayerInfoModule(this));
         modules.register(new PreferencesModule(this));
@@ -153,15 +256,19 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules.register(new PerformanceModule(this));
         modules.register(new EntityLimiterModule(this));
         modules.register(new ItemStackingModule(this));
+        modules.register(new MobStackingModule(this));
         modules.register(new RedstoneLimiterModule(this));
         modules.register(new BlockLimiterModule(this));
         modules.register(new CleanupModule(this));
         modules.register(new ProtectionModule(this));
 
+        refreshEconomyPolicy();
+        api = new SourceCoreApiImpl(this);
+        warpPayments = new WarpPaymentCoordinator(this);
+        registerCoreServices();
         commands.register("core", new SourceCoreCommand(this));
         modules.reconcile();
 
-        api = new SourceCoreApiImpl(this);
         getServer().getServicesManager().register(SourceCoreApi.class, api, this, ServicePriority.Normal);
 
         if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
@@ -191,6 +298,12 @@ public final class SourceCorePlugin extends JavaPlugin {
         cleanupOnDisable("servicios", () -> getServer().getServicesManager().unregisterAll(this));
         if (modules != null) {
             cleanupOnDisable("módulos", modules::disableAll);
+        }
+        if (audit != null) {
+            cleanupOnDisable("auditoría", audit::stop);
+        }
+        if (services != null) {
+            cleanupOnDisable("servicios internos", () -> services.unregisterOwner("core"));
         }
         if (commands != null) {
             cleanupOnDisable("comandos", () -> {
@@ -254,6 +367,7 @@ public final class SourceCorePlugin extends JavaPlugin {
             return errors;
         }
         validateSettings();
+        refreshEconomyPolicy();
         storageRestartPending = activeStorageSettings != null
                 && !activeStorageSettings.equals(storageSettingsSnapshot());
         if (storageRestartPending) {
@@ -264,6 +378,36 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules.reconcile();
         modules.reloadActive();
         return errors;
+    }
+
+    public BigDecimal economyMinTransfer() {
+        return economyMinTransfer;
+    }
+
+    public BigDecimal economyTransferFeePercent() {
+        return economyTransferFeePercent;
+    }
+
+    private void refreshEconomyPolicy() {
+        YamlConfiguration economy = configs.get("economy.yml");
+        try {
+            BigDecimal minimum = new BigDecimal(economy.getString("min-transfer", "0.01"));
+            if (minimum.signum() < 0) throw new NumberFormatException("negative minimum");
+            economyMinTransfer = minimum;
+        } catch (RuntimeException invalid) {
+            economyMinTransfer = new BigDecimal("0.01");
+            getLogger().warning("economy.yml min-transfer is invalid; using 0.01.");
+        }
+        try {
+            BigDecimal fee = new BigDecimal(economy.getString("transfer-fee-percent", "0"));
+            if (fee.signum() < 0 || fee.compareTo(BigDecimal.valueOf(100)) > 0) {
+                throw new NumberFormatException("fee outside 0..100");
+            }
+            economyTransferFeePercent = fee;
+        } catch (RuntimeException invalid) {
+            economyTransferFeePercent = BigDecimal.ZERO;
+            getLogger().warning("economy.yml transfer-fee-percent is invalid; using 0.");
+        }
     }
 
     /** Programa una devolución al hilo principal sin fallar si el plugin ya está apagándose. */
@@ -319,6 +463,7 @@ public final class SourceCorePlugin extends JavaPlugin {
 
     public ConfigManager configs() { return configs; }
     public Database database() { return database; }
+    public AuditService audit() { return audit; }
     public Localization localization() { return localization; }
     public Messenger messenger() { return messenger; }
     public PlayerService players() { return players; }
@@ -328,5 +473,31 @@ public final class SourceCorePlugin extends JavaPlugin {
     public MenuManager menus() { return menus; }
     public EntityTracker tracker() { return tracker; }
     public ModuleManager modules() { return modules; }
+    public ServiceRegistry services() { return services; }
+    public PerformanceBudget performanceBudget() { return performanceBudget; }
     public SourceCoreApiImpl api() { return api; }
+
+    private void registerCoreServices() {
+        services.register(ConfigManager.class, configs, "core");
+        services.register(Database.class, database, "core");
+        services.register(AuditService.class, audit, "core");
+        services.register(WarpPaymentCoordinator.class, warpPayments, "core");
+        services.register(Localization.class, localization, "core");
+        services.register(Messenger.class, messenger, "core");
+        services.register(PlayerService.class, players, "core");
+        services.register(AlertRepository.class, alertRepository, "core");
+        services.register(AlertService.class, alerts, "core");
+        services.register(CommandRegistry.class, commands, "core");
+        services.register(MenuManager.class, menus, "core");
+        services.register(EntityTracker.class, tracker, "core");
+        services.register(ModuleManager.class, modules, "core");
+        services.register(PerformanceBudget.class, performanceBudget, "core");
+        services.register(SourceCoreApi.class, api, "core");
+        services.register(SourceCoreApi.EconomyService.class, api.economy(), "core");
+        services.register(SourceCoreApi.TaxService.class, api.taxes(), "core");
+        services.register(SourceCoreApi.TraderIntegrationService.class, api.traders(), "core");
+        services.register(SourceCoreApi.ItemDeliveryService.class, api.itemDelivery(), "core");
+        services.register(SourceCoreApi.ModerationService.class, api.moderation(), "core");
+        services.register(SourceCoreApiImpl.class, api, "core");
+    }
 }

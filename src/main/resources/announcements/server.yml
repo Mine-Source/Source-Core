@@ -1,0 +1,29 @@
+group:
+  enabled: true
+  interval: 180
+  start-delay: 30
+  random: false
+  min-players: 1
+  permission: ""
+  worlds: []
+
+messages:
+  welcome:
+    enabled: true
+    priority: 2
+    chat:
+      - "<gold><bold>Mine-Source</bold></gold> <gray>·</gray> <white>¡Gracias por jugar con nosotros!</white>"
+      - "<gray>Consulta <yellow>/rules</yellow> para conocer las normas del servidor.</gray>"
+    condition:
+      min-players: 1
+      max-players: 0
+  community:
+    enabled: true
+    priority: 1
+    chat:
+      - "<aqua>¿Necesitas ayuda?</aqua> <gray>Usa <yellow>/helpop</yellow> para contactar con el equipo.</gray>"
+    actionbar: "<gray>Disfruta tu aventura en <gold><world></gold>.</gray>"
+    sound: ""
+    condition:
+      min-players: 1
+      max-players: 0

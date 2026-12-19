@@ -1,8 +1,10 @@
 package dev.sourcecore.integration;
 
 import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.cosmetics.CosmeticService;
 import dev.sourcecore.api.PerformanceSnapshot;
 import dev.sourcecore.module.afk.AfkModule;
+import dev.sourcecore.minion.MinionService;
 import dev.sourcecore.module.playerutils.PlayerUtilitiesModule;
 import dev.sourcecore.performance.PerformanceModule;
 import dev.sourcecore.storage.PlayerData;
@@ -29,7 +31,12 @@ import java.util.UUID;
 public final class PapiHook extends PlaceholderExpansion {
 
     private record PlayerSnapshot(String afk, String idleSeconds, String ping, String playtime,
-                                  String god, String language, String sounds) {
+                                  String god, String language, String sounds, String minionsCount,
+                                  String minionsActive, String minionsStored, String cosmeticPrefix,
+                                  String cosmeticTag, String cosmeticNameColor, String cosmeticChatColor,
+                                  String cosmeticJoinMessage, String cosmeticQuitMessage,
+                                  String cosmeticJoinTitle, String cosmeticGlow, String cosmeticParticle,
+                                  String cosmeticArrowTrail) {
     }
 
     private final SourceCorePlugin plugin;
@@ -86,6 +93,8 @@ public final class PapiHook extends PlaceholderExpansion {
         PlayerUtilitiesModule utilities = plugin.modules().active(PlayerUtilitiesModule.class);
         boolean playerInfo = plugin.modules().isActive("player-info");
         boolean preferences = plugin.modules().isActive("preferences");
+        MinionService minions = plugin.services().find(MinionService.class).orElse(null);
+        CosmeticService cosmetics = plugin.services().find(CosmeticService.class).orElse(null);
 
         Map<UUID, PlayerSnapshot> next = new HashMap<>();
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -98,7 +107,24 @@ public final class PapiHook extends PlaceholderExpansion {
             String language = preferences ? plugin.messenger().language(player) : null;
             PlayerData data = preferences ? plugin.players().get(id) : null;
             String sounds = preferences ? Boolean.toString(data == null || data.sounds()) : null;
-            next.put(id, new PlayerSnapshot(afkValue, idle, ping, playtime, god, language, sounds));
+            MinionService.MinionSummary minionSummary = minions == null ? null : minions.summary(id);
+            String minionCount = minionSummary == null ? null : Integer.toString(minionSummary.total());
+            String minionActive = minionSummary == null ? null : Integer.toString(minionSummary.active());
+            String minionStored = minionSummary == null ? null : Long.toString(minionSummary.stored());
+            String cosmeticPrefix = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.PREFIX);
+            String cosmeticTag = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.TAG);
+            String cosmeticNameColor = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.NAMECOLOR);
+            String cosmeticChatColor = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.CHATCOLOR);
+            String cosmeticJoinMessage = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.JOINMSG);
+            String cosmeticQuitMessage = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.QUITMSG);
+            String cosmeticJoinTitle = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.JOINTITLE);
+            String cosmeticGlow = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.GLOW);
+            String cosmeticParticle = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.PARTICLE);
+            String cosmeticArrowTrail = cosmetics == null ? null : cosmetics.value(player, CosmeticService.Type.ARROWTRAIL);
+            next.put(id, new PlayerSnapshot(afkValue, idle, ping, playtime, god, language, sounds,
+                    minionCount, minionActive, minionStored, cosmeticPrefix, cosmeticTag, cosmeticNameColor,
+                    cosmeticChatColor, cosmeticJoinMessage, cosmeticQuitMessage, cosmeticJoinTitle, cosmeticGlow,
+                    cosmeticParticle, cosmeticArrowTrail));
         }
         playerSnapshots = Map.copyOf(next);
 
@@ -136,6 +162,19 @@ public final class PapiHook extends PlaceholderExpansion {
             case "god" -> snapshot.god();
             case "language" -> snapshot.language();
             case "sounds" -> snapshot.sounds();
+            case "minions_count" -> snapshot.minionsCount();
+            case "minions_active" -> snapshot.minionsActive();
+            case "minions_stored" -> snapshot.minionsStored();
+            case "cosmetics_prefix" -> snapshot.cosmeticPrefix();
+            case "cosmetics_tag" -> snapshot.cosmeticTag();
+            case "cosmetics_namecolor" -> snapshot.cosmeticNameColor();
+            case "cosmetics_chatcolor" -> snapshot.cosmeticChatColor();
+            case "cosmetics_joinmsg" -> snapshot.cosmeticJoinMessage();
+            case "cosmetics_quitmsg" -> snapshot.cosmeticQuitMessage();
+            case "cosmetics_jointitle" -> snapshot.cosmeticJoinTitle();
+            case "cosmetics_glow" -> snapshot.cosmeticGlow();
+            case "cosmetics_particle" -> snapshot.cosmeticParticle();
+            case "cosmetics_arrowtrail" -> snapshot.cosmeticArrowTrail();
             default -> null;
         };
     }

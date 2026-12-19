@@ -18,10 +18,12 @@ import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.performance.Diagnostics;
 import dev.sourcecore.performance.OptimizationAdvisor;
 import dev.sourcecore.performance.PerformanceModule;
+import dev.sourcecore.performance.limits.MobStackingModule;
 import dev.sourcecore.performance.cleanup.CleanupMenu;
 import dev.sourcecore.performance.cleanup.CleanupModule;
 import dev.sourcecore.util.Chunks;
 import dev.sourcecore.util.EntityCategory;
+import dev.sourcecore.util.Platform;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.Bukkit;
@@ -43,7 +45,7 @@ import java.util.UUID;
 public final class SourceCoreCommand extends SimpleCommand {
 
     private static final List<String> SUBCOMMANDS = List.of("help", "setup", "reload", "modules", "performance", "optimize",
-            "diagnose", "entities", "chunks", "cleanup", "alerts", "language", "settings", "info");
+            "diagnose", "entities", "chunks", "cleanup", "alerts", "stacker", "language", "settings", "audit", "info");
 
     private record PendingOptimization(List<OptimizationAdvisor.Recommendation> items, long expiresAtNanos) {
     }
@@ -59,11 +61,19 @@ public final class SourceCoreCommand extends SimpleCommand {
         return plugin.messenger();
     }
 
+    private void recordAudit(CommandSender sender, String action, String target, String outcome, String details) {
+        if (plugin.audit() == null) return;
+        java.util.UUID actor = sender instanceof Player player ? player.getUniqueId() : null;
+        String actorName = sender.getName();
+        plugin.audit().record(actor, actorName, action, target, outcome, details);
+    }
+
     private static String permissionOf(String sub) {
         return switch (sub) {
             case "help", "info" -> "sourcecore.use";
             case "settings" -> "sourcecore.admin";
             case "entities", "chunks" -> "sourcecore.performance";
+            case "stacker" -> "sourcecore.stacker";
             default -> "sourcecore." + sub;
         };
     }
@@ -109,6 +119,7 @@ public final class SourceCoreCommand extends SimpleCommand {
             case "chunks" -> chunks(sender, rest);
             case "cleanup" -> cleanup(sender, rest);
             case "alerts" -> alerts(sender, rest);
+            case "stacker" -> stacker(sender, rest);
             case "language" -> language(sender, rest);
             case "settings" -> {
                 Player player = requirePlayer(sender);
@@ -116,6 +127,7 @@ public final class SourceCoreCommand extends SimpleCommand {
                     new SettingsCategoryMenu(plugin, player).open();
                 }
             }
+            case "audit" -> audit(sender, rest);
             default -> info(sender);
         }
     }
@@ -159,6 +171,8 @@ public final class SourceCoreCommand extends SimpleCommand {
 
     private void reload(CommandSender sender) {
         List<String> errors = plugin.reloadAll();
+        recordAudit(sender, "config.reload", "all", errors.isEmpty() ? "SUCCESS" : "FAILURE",
+                errors.isEmpty() ? "Configuration reloaded." : String.join("; ", errors));
         if (errors.isEmpty()) {
             msg().ok(sender, "system.reloaded");
             if (plugin.storageRestartPending()) {
@@ -210,11 +224,84 @@ public final class SourceCoreCommand extends SimpleCommand {
                 }
                 plugin.modules().reconcile();
                 boolean now = plugin.modules().isActive(args[1]);
+                recordAudit(sender, "module." + action, args[1], now == enable ? "SUCCESS" : "FAILURE",
+                        "requested=" + enable + ", active=" + now);
                 msg().ok(sender, now ? "commands.sourcecore.module-enabled" : "commands.sourcecore.module-disabled",
                         Messenger.p("module", args[1]));
             }
             default -> msg().error(sender, "commands.sourcecore.modules-usage");
         }
+    }
+
+    private void audit(CommandSender sender, String[] args) {
+        if (plugin.audit() == null) {
+            msg().error(sender, "errors.database");
+            return;
+        }
+        int limit = 20;
+        if (args.length == 0) {
+            showAudit(sender, null, limit);
+            return;
+        }
+        if (args[0].equalsIgnoreCase("recent")) {
+            if (args.length > 1) {
+                try { limit = Integer.parseInt(args[1]); }
+                catch (NumberFormatException invalid) { msg().send(sender, "commands.sourcecore.audit-usage"); return; }
+            }
+            showAudit(sender, null, limit);
+            return;
+        }
+        if (!args[0].equalsIgnoreCase("player") || args.length < 2 || args.length > 3) {
+            msg().send(sender, "commands.sourcecore.audit-usage");
+            return;
+        }
+        if (args.length > 2) {
+            try { limit = Integer.parseInt(args[2]); }
+            catch (NumberFormatException invalid) { msg().send(sender, "commands.sourcecore.audit-usage"); return; }
+        }
+        final int requested = Math.max(1, Math.min(100, limit));
+        String playerName = args[1];
+        Player online = Bukkit.getPlayerExact(playerName);
+        if (online != null) {
+            showAudit(sender, online.getUniqueId(), requested);
+            return;
+        }
+        java.util.UUID parsed;
+        try {
+            parsed = java.util.UUID.fromString(playerName);
+            showAudit(sender, parsed, requested);
+            return;
+        } catch (IllegalArgumentException ignored) {
+            // Fall through to the persistent player directory for offline names.
+        }
+        plugin.players().repository().findByName(playerName).whenComplete((found, failure) ->
+                plugin.runSync(() -> {
+                    if (failure != null) {
+                        msg().error(sender, "errors.database");
+                    } else if (found == null || found.isEmpty()) {
+                        msg().error(sender, "commands.sourcecore.audit-player-not-found", Messenger.p("player", playerName));
+                    } else {
+                        showAudit(sender, found.get().uuid(), requested);
+                    }
+                }));
+    }
+
+    private void showAudit(CommandSender sender, java.util.UUID actor, int requestedLimit) {
+        int limit = Math.max(1, Math.min(100, requestedLimit));
+        var query = actor == null ? plugin.audit().recent(limit) : plugin.audit().byActor(actor, limit);
+        query.whenComplete((entries, failure) -> plugin.runSync(() -> {
+            if (sender instanceof Player player && !player.isOnline()) return;
+            if (failure != null || entries == null) { msg().error(sender, "errors.database"); return; }
+            msg().send(sender, "commands.sourcecore.audit-header", Messenger.p("count", entries.size()));
+            if (entries.isEmpty()) { msg().send(sender, "commands.sourcecore.audit-empty"); return; }
+            java.time.format.DateTimeFormatter format = java.time.format.DateTimeFormatter
+                    .ofPattern("yyyy-MM-dd HH:mm:ss").withZone(java.time.ZoneId.systemDefault());
+            for (var entry : entries) {
+                String time = format.format(java.time.Instant.ofEpochMilli(entry.createdAt()));
+                sender.sendMessage(Component.text("[" + time + "] " + entry.outcome() + " "
+                        + entry.actorName() + " -> " + entry.action() + " (" + entry.target() + "): " + entry.details()));
+            }
+        }));
     }
 
     // ---- performance ----
@@ -317,6 +404,10 @@ public final class SourceCoreCommand extends SimpleCommand {
                                 Messenger.p("error", String.valueOf(ex.getMessage())));
                     }
                 }
+                recordAudit(sender, "optimization.apply", "configuration",
+                        applied == pending.items().size() ? "SUCCESS" : applied > 0 ? "FAILURE" : "FAILURE",
+                        "applied=" + applied + "/" + pending.items().size() + ", rules="
+                                + pending.items().stream().map(OptimizationAdvisor.Recommendation::id).toList());
                 if (applied > 0) {
                     msg().ok(sender, "gui.optimize.applied", Messenger.p("count", applied),
                             Messenger.p("backup", OptimizationAdvisor.backupDir(plugin).toString()));
@@ -362,6 +453,31 @@ public final class SourceCoreCommand extends SimpleCommand {
                 line = line.clickEvent(ClickEvent.suggestCommand(finding.command()));
             }
             dev.sourcecore.util.Platform.send(sender, line);
+        }
+    }
+
+    // ---- virtual mob stacking ----
+
+    private void stacker(CommandSender sender, String[] args) {
+        MobStackingModule module = plugin.modules().active(MobStackingModule.class);
+        if (module == null) {
+            msg().error(sender, "errors.module-disabled", Messenger.p("module", "mob-stacking"));
+            return;
+        }
+        String action = args.length == 0 ? "stats" : args[0].toLowerCase(Locale.ROOT);
+        switch (action) {
+            case "stats" -> msg().sendRaw(sender, "commands.sourcecore.stacker-stats",
+                    Messenger.p("merges", module.mergeOperations()),
+                    Messenger.p("members", module.mergedMembers()),
+                    Messenger.p("pending", module.pendingChecks()),
+                    Messenger.p("scan", module.pendingScanChunks()),
+                    Messenger.p("diagnostics", module.diagnostics()));
+            case "scan" -> {
+                int queued = module.scanLoadedChunks();
+                recordAudit(sender, "mob-stacking.scan", "loaded-chunks", "INFO", "queued=" + queued);
+                msg().sendRaw(sender, "commands.sourcecore.stacker-scan", Messenger.p("chunks", queued));
+            }
+            default -> msg().sendRaw(sender, "commands.sourcecore.stacker-usage");
         }
     }
 
@@ -513,7 +629,11 @@ public final class SourceCoreCommand extends SimpleCommand {
             case "items" -> module.request(sender, module.defaultSelection(true, false));
             case "mobs" -> module.request(sender, module.defaultSelection(false, true));
             case "preview" -> module.sendPreview(sender, module.defaultSelection(true, true));
-            case "confirm" -> module.confirm(sender);
+            case "confirm" -> {
+                recordAudit(sender, "cleanup.confirm", "world-entities", "INFO",
+                        "Manual cleanup confirmation requested.");
+                module.confirm(sender);
+            }
             default -> msg().error(sender, "commands.sourcecore.cleanup-usage");
         }
     }
@@ -524,8 +644,10 @@ public final class SourceCoreCommand extends SimpleCommand {
         if (args.length > 0 && args[0].equalsIgnoreCase("clear")) {
             plugin.alerts().clearHistory().whenComplete((ignored, error) -> plugin.runSync(() -> {
                 if (error == null) {
+                    recordAudit(sender, "alerts.clear", "all", "SUCCESS", "Alert history cleared.");
                     msg().ok(sender, "gui.alerts.cleared");
                 } else {
+                    recordAudit(sender, "alerts.clear", "all", "FAILURE", "Database error while clearing alert history.");
                     msg().error(sender, "errors.database");
                 }
             }));
@@ -597,6 +719,12 @@ public final class SourceCoreCommand extends SimpleCommand {
                 case "alerts" -> {
                     return filter(args[1], List.of("clear"));
                 }
+                case "audit" -> {
+                    return filter(args[1], List.of("recent", "player"));
+                }
+                case "stacker" -> {
+                    return filter(args[1], List.of("stats", "scan"));
+                }
                 case "performance", "diagnose" -> {
                     return filter(args[1], List.of("text"));
                 }
@@ -620,6 +748,9 @@ public final class SourceCoreCommand extends SimpleCommand {
         }
         if (args.length == 3 && sub.equals("chunks") && args[1].equalsIgnoreCase("info")) {
             return filter(args[2], worldNames());
+        }
+        if (args.length == 3 && sub.equals("audit") && args[1].equalsIgnoreCase("player")) {
+            return filter(args[2], Bukkit.getOnlinePlayers().stream().map(Player::getName).toList());
         }
         return List.of();
     }

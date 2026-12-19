@@ -1,0 +1,120 @@
+# Shared SourceCore cosmetics catalog. Values use MiniMessage where applicable.
+currency: coins
+auto-equip-after-purchase: true
+catalog:
+  prefix:
+    adventurer:
+      display: "Aventurero"
+      value: "<gold>[Aventurero]</gold> "
+      price: "500"
+      icon: NAME_TAG
+    veteran:
+      display: "Veterano"
+      value: "<dark_aqua>[Veterano]</dark_aqua> "
+      price: "1500"
+      icon: NAME_TAG
+  tag:
+    friendly:
+      display: "Amigable"
+      value: "<green>[Amigable]</green>"
+      price: "350"
+      icon: OAK_SIGN
+    builder:
+      display: "Constructor"
+      value: "<yellow>[Constructor]</yellow>"
+      price: "750"
+      icon: OAK_SIGN
+  namecolor:
+    aqua:
+      display: "Aqua"
+      value: "<aqua>"
+      price: "250"
+      icon: LIGHT_BLUE_DYE
+    gold:
+      display: "Oro"
+      value: "<gold>"
+      price: "500"
+      icon: GOLD_INGOT
+  chatcolor:
+    green:
+      display: "Verde"
+      value: "&a"
+      price: "250"
+      icon: GREEN_DYE
+    light_purple:
+      display: "Rosa"
+      value: "&d"
+      price: "250"
+      icon: PINK_DYE
+  joinmsg:
+    welcome:
+      display: "Bienvenida clásica"
+      value: "<green>¡<player> ha llegado al servidor!</green>"
+      price: "1000"
+      icon: OAK_DOOR
+  quitmsg:
+    farewell:
+      display: "Despedida clásica"
+      value: "<gray><player> ha salido del servidor.</gray>"
+      price: "1000"
+      icon: IRON_DOOR
+  jointitle:
+    welcome:
+      display: "Título de bienvenida"
+      value: "<gold>¡Bienvenido!</gold>"
+      subtitle: "<gray>Disfruta tu estancia</gray>"
+      price: "1200"
+      icon: ENCHANTED_BOOK
+  glow:
+    vanilla:
+      display: "Brillo vanilla"
+      value: "enabled"
+      price: "1500"
+      icon: GLOW_INK_SAC
+  particle:
+    hearts:
+      display: "Corazones"
+      value: "HEART"
+      price: "1800"
+      icon: FIREWORK_STAR
+    flame:
+      display: "Llamas"
+      value: "FLAME"
+      price: "1800"
+      icon: FIREWORK_STAR
+    aurora:
+      display: "Aurora"
+      value: "anim:aurora"
+      price: "3200"
+      icon: AMETHYST_SHARD
+    orbit:
+      display: "Órbita"
+      value: "anim:orbit"
+      price: "3600"
+      icon: ENDER_EYE
+  arrowtrail:
+    flame:
+      display: "Estela de fuego"
+      value: "FLAME"
+      price: "1200"
+      icon: ARROW
+    endrod:
+      display: "Estela brillante"
+      value: "END_ROD"
+      price: "1200"
+      icon: ARROW
+    volt:
+      display: "Estela eléctrica"
+      value: "anim:volt"
+      price: "2800"
+      icon: LIGHTNING_ROD
+effects:
+  particles:
+    enabled: true
+    count-per-player: 4
+  animations:
+    enabled: true
+    particles-per-player: 14
+  arrow-trails:
+    enabled: true
+    max-tracked-projectiles: 512

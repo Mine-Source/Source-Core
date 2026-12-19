@@ -1,0 +1,57 @@
+# ============================================================
+#  Minijuego: boxing
+#  Ajustes, recompensas y bloques peligrosos de este modo.
+# ============================================================
+
+enabled: true
+name: "<gradient:#f85032:#e73827><bold>Boxing</bold></gradient>"
+
+min-players: 2
+max-players: 2
+# Duración máxima de la partida en segundos. Cada arena puede tener la suya.
+max-duration-seconds: 120
+rewards-enabled: true
+
+# Regenerar el mapa desde el guardado al terminar (ver Guardar mapa en la arena).
+reset-map: false
+
+# Qué pasa al pisar un bloque peligroso (arena -> Bloques peligrosos):
+#   none | checkpoint | spawn | eliminate
+on-hazard: eliminate
+
+# Ajustes propios del minijuego
+hits-to-win: 100
+
+rewards:
+  # Premio por participar (todos los jugadores que jugaron).
+  participation:
+    money: 25
+    points: 1
+    items: []
+    commands: []
+  # Premios por puesto. Un jugador con puesto sin configurar recibe el de participación.
+  positions:
+    1:
+      money: 400
+      points: 8
+      items:
+        - { material: DIAMOND, amount: 2 }
+      commands: []
+    2:
+      money: 200
+      points: 4
+      items: []
+      commands: []
+    3:
+      money: 80
+      points: 2
+      items: []
+      commands: []
+  # Premio aleatorio opcional.
+  random-bonus:
+    enabled: false
+    chance: 0.10
+    commands:
+      - { run: "give {player} minecraft:emerald 1", as: console }
+
+# Comandos de recompensa. as: console (como operador, sin dar OP) o player (como el jugador).

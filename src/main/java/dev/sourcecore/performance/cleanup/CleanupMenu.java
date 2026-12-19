@@ -82,6 +82,26 @@ public final class CleanupMenu extends Menu {
             });
         }
 
+        boolean autoEnabled = plugin.configs().get("performance.yml").getBoolean("cleanup.auto.enabled", false);
+        set(19, iconGlow(Material.CLOCK, autoEnabled, "gui.cleanup.auto",
+                Messenger.p("interval", plugin.configs().get("performance.yml").getInt("cleanup.auto.interval-minutes", 30)),
+                Messenger.p("countdown", plugin.configs().get("performance.yml").getInt("cleanup.auto.countdown-seconds", 30)),
+                Messenger.c("state", msg().component(viewer, autoEnabled ? "gui.common.on" : "gui.common.off"))), click -> {
+            plugin.configs().get("performance.yml").set("cleanup.auto.enabled", !autoEnabled);
+            try {
+                plugin.configs().save("performance.yml");
+                module.reload();
+                msg().ok(viewer, "gui.cleanup.auto-saved");
+            } catch (java.io.IOException ex) {
+                if (!plugin.configs().reloadFiles(java.util.List.of("performance.yml")).isEmpty()) {
+                    plugin.getLogger().severe("No se pudo restaurar performance.yml en memoria después de un guardado fallido.");
+                }
+                module.reload();
+                msg().error(viewer, "errors.save-failed", Messenger.p("file", "performance.yml"));
+            }
+            refresh();
+        });
+
         set(22, icon(Material.LIME_CONCRETE, "gui.cleanup.execute", Messenger.p("count", preview.totalToRemove())), click -> {
             if (preview.totalToRemove() == 0) {
                 msg().error(viewer, "cleanup.nothing");

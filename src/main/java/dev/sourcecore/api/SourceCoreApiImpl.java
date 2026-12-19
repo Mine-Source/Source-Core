@@ -1,7 +1,14 @@
 package dev.sourcecore.api;
 
 import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.cosmetics.CosmeticService;
+import dev.sourcecore.economy.EconomyLedger;
+import dev.sourcecore.economy.EconomyCurrencyRegistry;
+import dev.sourcecore.economy.MailboxService;
+import dev.sourcecore.economy.TreasuryService;
+import dev.sourcecore.economy.TraderService;
 import dev.sourcecore.module.afk.AfkModule;
+import dev.sourcecore.module.community.PunishmentModule;
 import dev.sourcecore.module.playerutils.PlayerUtilitiesModule;
 import dev.sourcecore.module.preferences.PreferencesModule;
 import dev.sourcecore.performance.EntityTracker;
@@ -11,18 +18,123 @@ import dev.sourcecore.util.Chunks;
 import dev.sourcecore.util.Durations;
 import net.kyori.adventure.text.Component;
 import org.bukkit.World;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import org.bukkit.inventory.ItemStack;
 
 /** Implementación de {@link SourceCoreApi}. Cada servicio es seguro si su módulo está desactivado. */
 public final class SourceCoreApiImpl implements SourceCoreApi {
 
     private final SourceCorePlugin plugin;
+
+    private final ItemDeliveryService itemDelivery = new ItemDeliveryService() {
+        private MailboxService service() {
+            return plugin.services().find(MailboxService.class).orElse(null);
+        }
+
+        @Override
+        public boolean isAvailable() {
+            MailboxService service = service();
+            return service != null && service.isAvailable();
+        }
+
+        @Override
+        public CompletableFuture<Void> enqueue(UUID owner, ItemStack item, int amount, String source, String operationId) {
+            MailboxService service = service();
+            return service == null
+                    ? CompletableFuture.failedFuture(new IllegalStateException("The Economy mailbox module is not active."))
+                    : service.enqueue(owner, item, amount, source, operationId);
+        }
+
+        @Override
+        public CompletableFuture<Integer> pendingCount(UUID owner) {
+            MailboxService service = service();
+            return service == null
+                    ? CompletableFuture.failedFuture(new IllegalStateException("The Economy mailbox module is not active."))
+                    : service.pendingCount(owner);
+        }
+    };
+
+    private final CosmeticsService cosmetics = new CosmeticsService() {
+        private CosmeticService service() {
+            return plugin.services().find(CosmeticService.class).orElse(null);
+        }
+
+        private CosmeticService.Type type(String raw) {
+            if (raw == null) return null;
+            try { return CosmeticService.Type.valueOf(raw.trim().toUpperCase(java.util.Locale.ROOT)); }
+            catch (IllegalArgumentException invalid) { return null; }
+        }
+
+        @Override
+        public Optional<CosmeticInfo> equipped(Player player, String rawType) {
+            CosmeticService service = service();
+            CosmeticService.Type type = type(rawType);
+            if (service == null || type == null || player == null) return Optional.empty();
+            return service.equipped(player, type).map(item -> new CosmeticInfo(
+                    item.type().name().toLowerCase(java.util.Locale.ROOT), item.id(), item.display(),
+                    item.value(), item.subtitle(), item.permission(), item.enabled()));
+        }
+
+        @Override
+        public boolean owns(UUID owner, String rawType, String id) {
+            CosmeticService service = service();
+            CosmeticService.Type type = type(rawType);
+            return service != null && type != null && service.owns(owner, type, id);
+        }
+
+        @Override
+        public String value(Player player, String rawType) {
+            CosmeticService service = service();
+            CosmeticService.Type type = type(rawType);
+            return service == null || type == null || player == null ? "" : service.value(player, type);
+        }
+    };
+
+    private final ModerationService moderation = new ModerationService() {
+        private PunishmentModule service() {
+            return plugin.modules().active(PunishmentModule.class);
+        }
+
+        @Override
+        public boolean isMuted(UUID player) {
+            PunishmentModule service = service();
+            return service != null && service.isMuted(player);
+        }
+
+        @Override
+        public CompletableFuture<List<PunishmentInfo>> history(UUID player, int limit) {
+            PunishmentModule service = service();
+            if (service == null) return CompletableFuture.completedFuture(List.of());
+            return service.history(player, limit).thenApply(entries -> entries.stream()
+                    .map(entry -> new PunishmentInfo(entry.id(), entry.target(), entry.targetName(), entry.type(),
+                            entry.reason(), entry.createdAt(), entry.expiresAt(), entry.active()))
+                    .toList());
+        }
+    };
+
+    private final EconomyLedger economy;
+    private final EconomyCurrencyRegistry currencies;
+    private final TaxService taxes = (kind, currencyId, grossAmount, subject) -> {
+        TreasuryService treasury = plugin.services().find(TreasuryService.class).orElse(null);
+        return treasury == null
+                ? CompletableFuture.failedFuture(new IllegalStateException("Treasury tax service is disabled."))
+                : treasury.computeTax(kind, currencyId, grossAmount, subject);
+    };
+    private final TraderIntegrationService traders = npcKey -> {
+        TraderService service = plugin.services().find(TraderService.class).orElse(null);
+        return service == null ? CompletableFuture.completedFuture(Optional.empty())
+                : service.traderForNpc(npcKey);
+    };
     private final ModuleService modules = new ModuleService() {
         @Override
         public Collection<String> ids() {
@@ -191,6 +303,44 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
             return plugin.tracker().isPopulated();
         }
     };
+    private final PermissionService permissions = new PermissionService() {
+        @Override
+        public boolean has(CommandSender sender, String permission) {
+            return sender != null && permission != null && !permission.isBlank()
+                    && sender.hasPermission(permission.trim());
+        }
+
+        @Override
+        public boolean hasAny(CommandSender sender, Collection<String> permissions) {
+            if (sender == null || permissions == null || permissions.isEmpty()) {
+                return false;
+            }
+            for (String permission : permissions) {
+                if (has(sender, permission)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Override
+        public boolean hasAll(CommandSender sender, Collection<String> permissions) {
+            if (sender == null || permissions == null || permissions.isEmpty()) {
+                return false;
+            }
+            for (String permission : permissions) {
+                if (!has(sender, permission)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        @Override
+        public boolean isOperator(CommandSender sender) {
+            return sender != null && sender.isOp();
+        }
+    };
     private final UtilityService utilities = new UtilityService() {
         @Override
         public String formatDuration(long seconds) {
@@ -206,6 +356,8 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
 
     public SourceCoreApiImpl(SourceCorePlugin plugin) {
         this.plugin = plugin;
+        this.currencies = new EconomyCurrencyRegistry(plugin.database(), plugin.configs().get("economy.yml"));
+        this.economy = new EconomyLedger(plugin, plugin.database(), currencies);
     }
 
     @Override
@@ -251,5 +403,50 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
     @Override
     public UtilityService utilities() {
         return utilities;
+    }
+
+    @Override
+    public PermissionService permissions() {
+        return permissions;
+    }
+
+    @Override
+    public EconomyService economy() {
+        return economy;
+    }
+
+    @Override
+    public TaxService taxes() {
+        return taxes;
+    }
+
+    @Override
+    public TraderIntegrationService traders() {
+        return traders;
+    }
+
+    @Override
+    public ItemDeliveryService itemDelivery() {
+        return itemDelivery;
+    }
+
+    @Override
+    public CosmeticsService cosmetics() {
+        return cosmetics;
+    }
+
+    @Override
+    public ModerationService moderation() {
+        return moderation;
+    }
+
+    /** Internal module access to the transaction-scoped ledger implementation. */
+    public EconomyLedger economyLedger() {
+        return economy;
+    }
+
+    /** Internal module access to the canonical currency registry. */
+    public EconomyCurrencyRegistry currencyRegistry() {
+        return currencies;
     }
 }

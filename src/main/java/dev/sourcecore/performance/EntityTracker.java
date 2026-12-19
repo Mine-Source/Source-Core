@@ -239,7 +239,8 @@ public final class EntityTracker implements Listener {
 
     private long populateBudgetNanos() {
         long micros = plugin.configs().get("performance.yml").getLong("analyzer.tracker-populate-budget-micros", 1000L);
-        return Math.max(100L, Math.min(10_000L, micros)) * 1000L;
+        long configured = Math.max(100L, Math.min(10_000L, micros)) * 1000L;
+        return plugin.performanceBudget().scaleWorkNanos(configured, 100_000L);
     }
 
     private synchronized void finishPopulation() {
@@ -511,7 +512,8 @@ public final class EntityTracker implements Listener {
         }
         var config = plugin.configs().get("performance.yml");
         int cycle = Math.max(5, config.getInt("analyzer.tracker-cycle-ticks", 40));
-        long budget = Math.max(100L, Math.min(5000L, config.getLong("analyzer.tracker-budget-micros", 750L))) * 1000L;
+        long configuredBudget = Math.max(100L, Math.min(5000L, config.getLong("analyzer.tracker-budget-micros", 750L))) * 1000L;
+        long budget = plugin.performanceBudget().scaleWorkNanos(configuredBudget, 100_000L);
         int target = Math.min(Math.min(size, SYNC_HARD_CAP), Math.max(MIN_SYNC_BATCH, (size + cycle - 1) / cycle));
         long deadline = System.nanoTime() + budget;
         int processed = 0;

@@ -1,0 +1,57 @@
+# ============================================================
+#  Minijuego: sumo
+#  Ajustes, recompensas y bloques peligrosos de este modo.
+# ============================================================
+
+enabled: true
+name: "<gradient:#ff5f6d:#ffc371><bold>Sumo</bold></gradient>"
+
+min-players: 2
+max-players: 8
+# Duración máxima de la partida en segundos. Cada arena puede tener la suya.
+max-duration-seconds: 180
+rewards-enabled: true
+
+# Regenerar el mapa desde el guardado al terminar (ver Guardar mapa en la arena).
+reset-map: false
+
+# Qué pasa al pisar un bloque peligroso (arena -> Bloques peligrosos):
+#   none | checkpoint | spawn | eliminate
+on-hazard: eliminate
+
+# Ajustes propios del minijuego
+knockback-multiplier: 1.6
+
+rewards:
+  # Premio por participar (todos los jugadores que jugaron).
+  participation:
+    money: 25
+    points: 1
+    items: []
+    commands: []
+  # Premios por puesto. Un jugador con puesto sin configurar recibe el de participación.
+  positions:
+    1:
+      money: 500
+      points: 10
+      items:
+        - { material: DIAMOND, amount: 2 }
+      commands: []
+    2:
+      money: 250
+      points: 6
+      items: []
+      commands: []
+    3:
+      money: 100
+      points: 3
+      items: []
+      commands: []
+  # Premio aleatorio opcional.
+  random-bonus:
+    enabled: false
+    chance: 0.10
+    commands:
+      - { run: "give {player} minecraft:emerald 1", as: console }
+
+# Comandos de recompensa. as: console (como operador, sin dar OP) o player (como el jugador).
