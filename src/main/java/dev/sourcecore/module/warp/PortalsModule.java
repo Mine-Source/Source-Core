@@ -185,8 +185,8 @@ public final class PortalsModule implements Module {
                                 rows.getString(26), rows.getString(27), rows.getInt(28),
                                 rows.getString(29), rows.getString(30), rows.getFloat(31), rows.getFloat(32),
                                 rows.getString(33));
-                        if (!portal.valid()) {
-                            plugin.getLogger().severe("Skipping invalid portal '" + portal.name()
+                        if (!portal.valid() || !validFee(portal)) {
+                            plugin.getLogger().severe("Skipping invalid portal or fee configuration '" + portal.name()
                                     + "'; database row is preserved and requires administrator correction.");
                             continue;
                         }
@@ -490,6 +490,19 @@ public final class PortalsModule implements Module {
                 }
             }
         });
+    }
+
+    private boolean validFee(Portal portal) {
+        try {
+            BigDecimal amount = new BigDecimal(portal.cost() == null ? "0" : portal.cost());
+            if (amount.signum() == 0) return true;
+            var currency = plugin.api().economy().currency(portal.costCurrency());
+            if (currency.isEmpty()) return false;
+            amount.setScale(currency.get().decimals(), RoundingMode.UNNECESSARY);
+            return amount.signum() > 0 && amount.compareTo(new BigDecimal("1000000000000")) <= 0;
+        } catch (RuntimeException invalid) {
+            return false;
+        }
     }
 
     private static boolean same(Double left, Double right) {
@@ -935,8 +948,8 @@ public final class PortalsModule implements Module {
     }
 
     private void save(CommandSender sender, Portal portal, boolean update, Runnable afterSave) {
-        if (!portal.valid()) {
-            sender.sendMessage(Component.text("La configuración del portal contiene valores inválidos.", NamedTextColor.RED));
+        if (!portal.valid() || !validFee(portal)) {
+            sender.sendMessage(Component.text("La configuración del portal o su moneda/precio contiene valores inválidos.", NamedTextColor.RED));
             return;
         }
         String portalKey = key(portal.name());
