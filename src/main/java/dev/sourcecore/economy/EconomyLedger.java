@@ -179,30 +179,41 @@ public final class EconomyLedger implements EconomyService {
         // A retry must replay the tax amount recorded by the original operation, even if brackets
         // or exemptions changed after the first successful commit.
         try (PreparedStatement existing = connection.prepareStatement(
-                "SELECT from_account,to_account,currency_id,amount,reason,operation_type,fee,legacy_id "
+                "SELECT from_account,to_account,currency_id,amount,reason,operation_type,fee,tax,legacy_id "
                         + "FROM sourcecore_economy_transactions WHERE operation_id=?")) {
             existing.setString(1, op);
             try (ResultSet row = existing.executeQuery()) {
                 if (row.next()) {
+                    BigDecimal recordedAmount = new BigDecimal(row.getString(4));
+                    BigDecimal recordedTax = new BigDecimal(row.getString(8));
+                    boolean incomeTaxTransfer = to.startsWith("player:") && !from.startsWith("player:");
+                    BigDecimal recordedRequest = incomeTaxTransfer ? recordedAmount.add(recordedTax) : recordedAmount;
                     boolean same = from.equals(row.getString(1)) && to.equals(row.getString(2))
                             && currency.id().equals(row.getString(3))
-                            && amount.compareTo(new BigDecimal(row.getString(4))) == 0
+                            && amount.compareTo(recordedRequest) == 0
                             && safeReason.equals(row.getString(5)) && "TRANSFER".equals(row.getString(6))
                             && BigDecimal.ZERO.compareTo(new BigDecimal(row.getString(7))) == 0
-                            && row.getString(8) == null;
+                            && row.getString(9) == null;
                     if (!same) throw new SQLException("Idempotency key reused for a different economy transfer.");
                     return EconomyOperationResult.ALREADY_APPLIED;
                 }
             }
         }
         BigDecimal tax = BigDecimal.ZERO;
+        BigDecimal creditedAmount = amount;
         if (from.startsWith("player:") && to.startsWith("player:")) {
             UUID subject;
             try { subject = UUID.fromString(from.substring("player:".length())); }
             catch (IllegalArgumentException invalid) { throw new IllegalArgumentException("Invalid sender player account.", invalid); }
             tax = TreasuryService.computeTaxInTransaction(plugin, connection, "TRANSFER", currency.id(), amount, subject);
+        } else if (to.startsWith("player:")) {
+            UUID subject;
+            try { subject = UUID.fromString(to.substring("player:".length())); }
+            catch (IllegalArgumentException invalid) { throw new IllegalArgumentException("Invalid recipient player account.", invalid); }
+            tax = TreasuryService.computeTaxInTransaction(plugin, connection, "INCOME", currency.id(), amount, subject);
+            creditedAmount = amount.subtract(tax).setScale(currency.decimals(), java.math.RoundingMode.UNNECESSARY);
         }
-        return applyInTransaction(connection, from, to, currency, amount, op,
+        return applyInTransaction(connection, from, to, currency, creditedAmount, op,
                 safeReason, "TRANSFER", BigDecimal.ZERO, tax);
     }
 
