@@ -1232,3 +1232,9 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Cost debit, reward payout (net of INCOME tax), stock/use updates and receipt are atomic. Operation IDs make retries idempotent.
 - Item-based offers and command execution are rejected, including imported records with cost_item/cost_item2/res_item/command payloads. NPC binding and item trade journals remain pending.
 - No builds/tests/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-19 — NPC trader bindings
+
+- TraderService now exposes bindNpc/unbindNpc/traderForNpc over sourcecore_economy_trader_bindings.
+- Staff commands bind/unbind stable external NPC keys. External NPC plugins can resolve the key to a trader ID without SourceCore depending on Citizens or another NPC provider.
+- Live NPC provider adapters remain deferred; command-based trader access is available.
