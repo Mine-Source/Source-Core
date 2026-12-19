@@ -83,6 +83,6 @@ public final class CoreProtectHistoryMenu extends PagedMenu<CoreProtectService.A
 
     @Override
     protected Supplier<dev.sourcecore.gui.Menu> parent() {
-        return () -> null;
+        return () -> new ToolsMenu(plugin, viewer);
     }
 }
