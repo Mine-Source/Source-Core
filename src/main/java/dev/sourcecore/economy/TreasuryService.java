@@ -14,6 +14,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -205,7 +206,7 @@ public final class TreasuryService {
             long now = System.currentTimeMillis();
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT INTO sourcecore_economy_subsidies(name,target_type,target_id,currency,amount,interval_min,last_paid,active,budget_id,next_attempt_at) "
-                            + "VALUES(?,?,?,?,?,?,0,1,?,0)", Statement.RETURN_GENERATED_KEYS)) {
+                            + "VALUES(?,?,?,?,?,?,0,1,?,0)")) {
                 insert.setString(1, normalizedName);
                 insert.setString(2, type);
                 insert.setString(3, target);
@@ -266,8 +267,14 @@ public final class TreasuryService {
         }).thenCompose(ids -> {
             CompletableFuture<Integer> processed = CompletableFuture.completedFuture(0);
             for (long id : ids) {
-                processed = processed.thenCompose(count -> processSubsidy(id)
-                        .thenApply(paid -> paid ? count + 1 : count));
+                processed = processed.thenCompose(count -> processSubsidy(id).handle((paid, failure) -> {
+                    if (failure != null) {
+                        plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                                "Treasury subsidy " + id + " could not be processed; it remains due for retry.", failure);
+                        return count;
+                    }
+                    return Boolean.TRUE.equals(paid) ? count + 1 : count;
+                }));
             }
             return processed;
         });
@@ -343,6 +350,10 @@ public final class TreasuryService {
                 update.executeUpdate();
             }
             return result == EconomyOperationResult.APPLIED;
+        }).thenApply(paid -> {
+            if (paid && plugin.audit() != null) plugin.audit().record(null, "SourceCore",
+                    "treasury.subsidy", Long.toString(id), "SUCCESS", "recurring subsidy processed");
+            return paid;
         });
     }
 
