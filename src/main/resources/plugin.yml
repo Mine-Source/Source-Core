@@ -248,6 +248,7 @@ permissions:
       sourcecore.economy.others: true
       sourcecore.economy.vault.admin: true
       sourcecore.admin.permissions: true
+      sourcecore.admin.punishments: true
       sourcecore.economy.auction.admin: true
       sourcecore.warp.portal.admin: true
       sourcecore.warp.payment.admin: true
