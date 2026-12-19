@@ -686,7 +686,16 @@ public final class Migrations {
                     "ALTER TABLE sourcecore_admin_imports ADD COLUMN preferences INTEGER NOT NULL DEFAULT 0")),
             new Migration(74, List.of(
                     "ALTER TABLE sourcecore_admin_imports ADD COLUMN inventory_snapshots INTEGER NOT NULL DEFAULT 0",
-                    "ALTER TABLE sourcecore_admin_imports ADD COLUMN snapshot_items INTEGER NOT NULL DEFAULT 0"))
+                    "ALTER TABLE sourcecore_admin_imports ADD COLUMN snapshot_items INTEGER NOT NULL DEFAULT 0")),
+            new Migration(75, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_warps_spawn ("
+                            + "world_uuid TEXT PRIMARY KEY,x REAL NOT NULL,y REAL NOT NULL,z REAL NOT NULL,"
+                            + "yaw REAL NOT NULL,pitch REAL NOT NULL,updated_by TEXT NOT NULL,updated_at INTEGER NOT NULL)",
+                    "CREATE TABLE IF NOT EXISTS sourcecore_warp_back ("
+                            + "player_uuid TEXT PRIMARY KEY,world_uuid TEXT NOT NULL,x REAL NOT NULL,y REAL NOT NULL,z REAL NOT NULL,"
+                            + "yaw REAL NOT NULL,pitch REAL NOT NULL,updated_at INTEGER NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_warp_back_updated "
+                            + "ON sourcecore_warp_back(updated_at)"))
     );
 
     private Migrations() {
