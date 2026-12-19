@@ -148,6 +148,9 @@ permissions:
   sourcecore.economy.auction.admin:
     description: Consultar operaciones de subasta en revisión manual
     default: op
+  sourcecore.economy.analytics:
+    description: Consultar circulación, inflación y concentración económica
+    default: op
   sourcecore.warp.warp.use:
     description: Consultar y usar warps públicos
     default: true
