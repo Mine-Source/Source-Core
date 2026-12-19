@@ -52,6 +52,7 @@ public final class TreasuryModule implements Module, Listener {
         active = true;
         Bukkit.getPluginManager().registerEvents(this, plugin);
         service = new TreasuryService(plugin, plugin.api().economyLedger());
+        service.refreshRewards();
         registration = plugin.services().register(TreasuryService.class, service, id());
         plugin.commands().register(id(), new TreasuryCommand());
         subsidyTask = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, () -> {
