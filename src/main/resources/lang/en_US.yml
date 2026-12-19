@@ -1732,6 +1732,11 @@ gui:
     add-permission-lore: "<gray>Enter a permission node"
     group-label: "<aqua>Group: <group>"
     group-name: "group name"
+    assign-player: "<green>Assign group to player"
+    assign-player-lore: "<gray>Add this group to an online player"
+    remove-player: "<red>Remove group from player"
+    remove-player-lore: "<gray>Remove this group from an online player"
+    player-name: "exact name of the online player"
     permission-node: "permission node"
 guide:
   open-hint: "<yellow>Click to open"
