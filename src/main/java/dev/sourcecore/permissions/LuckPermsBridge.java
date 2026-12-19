@@ -90,7 +90,8 @@ public final class LuckPermsBridge {
             for (Object node : nodes) {
                 if (!isNodeType(node, "net.luckperms.api.node.types.PermissionNode")) continue;
                 Object contexts = invoke(node, "getContexts");
-                if (!Boolean.TRUE.equals(invoke(contexts, "isEmpty"))) continue;
+                if (!Boolean.TRUE.equals(invoke(contexts, "isEmpty"))
+                        || Boolean.TRUE.equals(invoke(node, "hasExpiry"))) continue;
                 result.add(new PermissionEntry(String.valueOf(invoke(node, "getPermission")),
                         Boolean.TRUE.equals(invoke(node, "getValue"))));
             }
