@@ -29,7 +29,9 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class MinionService {
     public enum Type {
         MINER(Material.COBBLESTONE),
-        FARMER(Material.WHEAT);
+        FARMER(Material.WHEAT),
+        LUMBERJACK(Material.OAK_LOG),
+        FISHER(Material.COD);
 
         private final Material output;
         Type(Material output) { this.output = output; }
