@@ -118,6 +118,12 @@ permissions:
   sourcecore.economy.treasury.admin:
     description: Administrar presupuestos y realizar pagos desde tesorería
     default: op
+  sourcecore.economy.market.use:
+    description: Acceder a mercados y comprar productos
+    default: true
+  sourcecore.economy.market.admin:
+    description: Crear mercados y administrar su catálogo
+    default: op
   sourcecore.economy.vault.use:
     description: Abrir y administrar la bóveda personal
     default: true
