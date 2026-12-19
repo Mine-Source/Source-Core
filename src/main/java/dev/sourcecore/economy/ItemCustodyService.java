@@ -118,13 +118,8 @@ public final class ItemCustodyService implements Listener {
             writeJournal(journal, new Journal(operation, true));
             int removed = removeTagged(player, id, amount);
             if (removed != amount || !savePlayer(player, "item reservation removal")) {
-                restorePartial(player, operation, removed);
-                if (!savePlayer(player, "item reservation rollback")) {
-                    plugin.getLogger().severe("Item operation rollback remains journaled for recovery: " + id);
-                } else {
-                    deleteJournal(journal);
-                    locked.remove(owner);
-                }
+                // Keep the marker and sidecar intact. Recovery compares the saved tagged amount
+                // with the baseline and refunds only the amount that was durably removed.
                 throw new IllegalStateException("Could not durably remove the reserved items.");
             }
             return operation;
@@ -247,13 +242,7 @@ public final class ItemCustodyService implements Listener {
             try {
                 Journal journal = readJournal(file);
                 if (!journal.operation().owner().equals(owner)) continue;
-                String state = stateForRecovery(journal.operation().operationId());
-                // The DB state is stored in this same SQLite connection; read it after parsing the sidecar.
-                result.add(new Journal(new ItemOperation(journal.operation().operationId(),
-                        journal.operation().owner(), journal.operation().itemData(),
-                        journal.operation().amount(), journal.operation().baseline(),
-                        journal.operation().source() + "|" + (state == null ? "PENDING" : state)),
-                        journal.baselineSaved()));
+                result.add(journal);
             } catch (IOException | RuntimeException corrupt) {
                 plugin.getLogger().log(java.util.logging.Level.SEVERE,
                         "Corrupt item custody journal retained for manual recovery: " + file.getName(), corrupt);
@@ -262,17 +251,9 @@ public final class ItemCustodyService implements Listener {
         return result;
     }
 
-    private String stateForRecovery(String operationId) throws SQLException {
-        // Placeholder only; the query is performed by recoverOne before any item is touched.
-        return null;
-    }
-
     private CompletableFuture<Void> recoverOne(Player player, Journal journal) {
         ItemOperation operation = journal.operation();
-        String sourceState = operation.source().substring(operation.source().indexOf('|') + 1);
-        String source = operation.source().substring(0, operation.source().indexOf('|'));
-        ItemOperation clean = new ItemOperation(operation.operationId(), operation.owner(), operation.itemData(),
-                operation.amount(), operation.baseline(), source);
+        ItemOperation clean = operation;
         return plugin.database().supply(connection -> state(connection, clean.operationId()))
                 .thenCompose(state -> onMain(() -> {
                     if (!player.isOnline()) return CompletableFuture.failedFuture(
@@ -404,17 +385,6 @@ public final class ItemCustodyService implements Listener {
         }
         player.getInventory().setStorageContents(contents);
         return amount - remaining;
-    }
-
-    private void restorePartial(Player player, ItemOperation operation, int removed) {
-        if (removed > 0) {
-            ItemStack template = decode(operation.itemData());
-            if (template != null) {
-                template.setAmount(removed);
-                player.getInventory().addItem(template);
-            }
-        }
-        stripToken(player, operation.operationId());
     }
 
     private int countToken(Player player, String id) {

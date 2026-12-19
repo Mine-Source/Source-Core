@@ -62,6 +62,7 @@ public final class EconomyModule implements Module, Listener {
         commands.add(new AdminEconomyCommand(plugin));
         commands.add(new MailboxCommand(plugin));
         plugin.commands().register(id(), commands.toArray(SimpleCommand[]::new));
+        for (Player online : Bukkit.getOnlinePlayers()) itemCustody.recover(online);
     }
 
     @Override
@@ -81,7 +82,6 @@ public final class EconomyModule implements Module, Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerJoin(PlayerJoinEvent event) {
-        if (itemCustody != null) itemCustody.recover(event.getPlayer());
         plugin.api().economy().initializePlayer(event.getPlayer().getUniqueId())
                 .whenComplete((ignored, failure) -> {
                     if (failure != null) {
