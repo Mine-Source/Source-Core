@@ -144,7 +144,27 @@ public final class BazaarService {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid Bazaar market order."));
         }
         return marketLimitPrice(product, side, amount)
-                .thenCompose(price -> place(player, product, side, amount, price, true));
+                .thenCompose(price -> runOnMain(() -> place(player, product, side, amount, price, true)));
+    }
+
+    private <T> CompletableFuture<T> runOnMain(java.util.function.Supplier<CompletableFuture<T>> action) {
+        CompletableFuture<T> result = new CompletableFuture<>();
+        plugin.runSync(() -> {
+            try {
+                CompletableFuture<T> work = action.get();
+                if (work == null) {
+                    result.completeExceptionally(new IllegalStateException("Bazaar operation returned no future."));
+                    return;
+                }
+                work.whenComplete((value, failure) -> {
+                    if (failure != null) result.completeExceptionally(failure);
+                    else result.complete(value);
+                });
+            } catch (Throwable failure) {
+                result.completeExceptionally(failure);
+            }
+        });
+        return result;
     }
 
     private CompletableFuture<BigDecimal> marketLimitPrice(String product, String side, int amount) {
