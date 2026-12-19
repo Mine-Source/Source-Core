@@ -71,6 +71,20 @@ public final class TraderService {
         });
     }
 
+    public CompletableFuture<Offer> offer(int offerId) {
+        if (offerId <= 0) return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid offer ID."));
+        return plugin.database().supply(connection -> {
+            Offer offer = loadOffer(connection, offerId);
+            if (offer == null) throw new IllegalArgumentException("Trader offer not found.");
+            return offer;
+        });
+    }
+
+    public static boolean isMoneyOnly(Offer offer) {
+        return offer != null && !hasItemOrCommandPayload(offer)
+                && (offer.costMoney().signum() > 0 || offer.resultMoney().signum() > 0);
+    }
+
     public CompletableFuture<Trader> trader(String id) {
         if (id == null || id.isBlank()) return CompletableFuture.failedFuture(new IllegalArgumentException("Trader ID is required."));
         return plugin.database().supply(connection -> {
