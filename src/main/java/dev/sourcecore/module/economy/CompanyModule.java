@@ -7,6 +7,7 @@ import dev.sourcecore.core.ServiceRegistry;
 import dev.sourcecore.economy.CompanyService;
 import dev.sourcecore.economy.CompanyService.Company;
 import dev.sourcecore.economy.CompanyService.Product;
+import dev.sourcecore.economy.CompanyService.Member;
 import dev.sourcecore.gui.ItemBuilder;
 import dev.sourcecore.gui.Menu;
 import net.kyori.adventure.text.Component;
@@ -114,12 +115,49 @@ public final class CompanyModule implements Module {
     }
 
     private void openMembers(Player player, String id) {
-        service.members(id).whenComplete((members, failure) -> plugin.runSync(() -> {
+        service.get(id).thenCombine(service.members(id), (company, members) ->
+                new Object[]{company, members}).whenComplete((data, failure) -> plugin.runSync(() -> {
             if (!active || !player.isOnline()) return;
             if (failure != null) { error(player, failure); return; }
-            new CompanyMembersMenu(player, id, members.stream()
-                    .map(member -> member.name() + " — " + member.role()).toList()).open();
+            Company company = (Company) data[0];
+            @SuppressWarnings("unchecked")
+            List<Member> members = (List<Member>) data[1];
+            new CompanyMembersMenu(player, id, company.currency(), members).open();
         }));
+    }
+
+    private void openMember(Player player, String companyId, String currency, Member member) {
+        new CompanyMemberMenu(player, companyId, currency, member).open();
+    }
+
+    private void promptSalary(Player player, String companyId, Member member) {
+        plugin.menus().input().prompt(player, "Nuevo salario de " + member.name(), raw -> {
+            BigDecimal salary;
+            try { salary = new BigDecimal(raw); if (salary.signum() < 0) throw new NumberFormatException(); }
+            catch (NumberFormatException invalid) {
+                player.sendMessage(Component.text("Salario inválido.", NamedTextColor.RED));
+                openMembers(player, companyId);
+                return;
+            }
+            service.setSalary(player.getUniqueId(), companyId, member.uuid(), salary,
+                    player.hasPermission("sourcecore.economy.company.admin"))
+                    .whenComplete((ignored, failure) -> plugin.runSync(() -> {
+                        if (!active || !player.isOnline()) return;
+                        if (failure != null) error(player, failure);
+                        else player.sendMessage(Component.text("Salario actualizado.", NamedTextColor.GREEN));
+                        openMembers(player, companyId);
+                    }));
+        }, () -> openMembers(player, companyId));
+    }
+
+    private void toggleMemberFlag(Player player, String companyId, Member member, String flag) {
+        service.toggleFlag(player.getUniqueId(), companyId, member.uuid(), flag,
+                player.hasPermission("sourcecore.economy.company.admin"))
+                .whenComplete((ignored, failure) -> plugin.runSync(() -> {
+                    if (!active || !player.isOnline()) return;
+                    if (failure != null) error(player, failure);
+                    openMembers(player, companyId);
+                }));
     }
 
 
@@ -453,19 +491,66 @@ public final class CompanyModule implements Module {
 
     private final class CompanyMembersMenu extends Menu {
         private final String companyId;
-        private final List<String> members;
-        private CompanyMembersMenu(Player viewer,String companyId,List<String> members) {
-            super(plugin,viewer,3); this.companyId=companyId; this.members=members;
+        private final String currency;
+        private final List<Member> members;
+        private CompanyMembersMenu(Player viewer, String companyId, String currency, List<Member> members) {
+            super(plugin, viewer, 3);
+            this.companyId = companyId;
+            this.currency = currency;
+            this.members = members;
         }
-        @Override protected Component title() { return Component.text("Miembros · "+companyId,NamedTextColor.GOLD); }
+        @Override protected Component title() { return Component.text("Miembros · " + companyId, NamedTextColor.GOLD); }
         @Override protected void build() {
-            int[] slots={10,11,12,13,14,15,16,19,20,21,22,23,24,25};
-            for(int i=0;i<Math.min(slots.length,members.size());i++) {
-                set(slots[i],ItemBuilder.of(Material.PLAYER_HEAD)
-                        .name(Component.text(members.get(i),NamedTextColor.YELLOW)).build(),null);
+            int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23,24,25};
+            for (int i = 0; i < Math.min(slots.length, members.size()); i++) {
+                Member member = members.get(i);
+                set(slots[i], ItemBuilder.of(Material.PLAYER_HEAD)
+                        .name(Component.text(member.name(), NamedTextColor.YELLOW))
+                        .lore(List.of(Component.text(member.role(), NamedTextColor.GRAY),
+                                Component.text("Salario: " + plugin.api().economy().format(currency, member.salary()), NamedTextColor.GREEN),
+                                Component.text("Pulsa para administrar", NamedTextColor.AQUA))).build(),
+                        click -> openMember(viewer, companyId, currency, member));
             }
-            set(18,ItemBuilder.of(Material.ARROW).name(Component.text("Volver",NamedTextColor.YELLOW)).build(),
-                    click -> openDetail(viewer,companyId));
+            set(18, ItemBuilder.of(Material.ARROW).name(Component.text("Volver", NamedTextColor.YELLOW)).build(),
+                    click -> openDetail(viewer, companyId));
+            closeButton(26);
+        }
+    }
+
+    private final class CompanyMemberMenu extends Menu {
+        private final String companyId;
+        private final String currency;
+        private final Member member;
+        private CompanyMemberMenu(Player viewer, String companyId, String currency, Member member) {
+            super(plugin, viewer, 3);
+            this.companyId = companyId;
+            this.currency = currency;
+            this.member = member;
+        }
+        @Override protected Component title() { return Component.text("Administrar · " + member.name(), NamedTextColor.GOLD); }
+        @Override protected void build() {
+            set(4, ItemBuilder.of(Material.PLAYER_HEAD)
+                    .name(Component.text(member.name(), NamedTextColor.YELLOW))
+                    .lore(List.of(Component.text("Cargo: " + member.role(), NamedTextColor.GRAY),
+                            Component.text("Salario: " + plugin.api().economy().format(currency, member.salary()), NamedTextColor.GREEN)))
+                    .build(), null);
+            if (!"CEO".equals(member.role())) {
+                set(10, ItemBuilder.of(Material.GOLD_INGOT).name(Component.text("Cambiar salario", NamedTextColor.GREEN))
+                        .lore(Component.text("Configurar la nómina del miembro", NamedTextColor.GRAY)).build(),
+                        click -> promptSalary(viewer, companyId, member));
+                String[] flags = {"HIRE","FIRE","SALARY","PRODUCTS","FINANCE","DIVIDENDS","ACCOUNTING","SELL"};
+                int[] slots = {11,12,13,14,15,16,19,20};
+                for (int i = 0; i < flags.length; i++) {
+                    String flag = flags[i];
+                    boolean enabled = member.has(flag);
+                    set(slots[i], ItemBuilder.of(enabled ? Material.LIME_DYE : Material.GRAY_DYE)
+                            .name(Component.text(flag, enabled ? NamedTextColor.GREEN : NamedTextColor.RED))
+                            .lore(Component.text(enabled ? "Activo · pulsa para revocar" : "Inactivo · pulsa para conceder", NamedTextColor.GRAY))
+                            .build(), click -> toggleMemberFlag(viewer, companyId, member, flag));
+                }
+            }
+            set(18, ItemBuilder.of(Material.ARROW).name(Component.text("Volver", NamedTextColor.YELLOW)).build(),
+                    click -> openMembers(viewer, companyId));
             closeButton(26);
         }
     }
