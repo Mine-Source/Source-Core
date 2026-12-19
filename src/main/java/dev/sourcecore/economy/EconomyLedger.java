@@ -822,7 +822,28 @@ public final class EconomyLedger implements EconomyService {
     private EconomyOperationResult replayTransferWithin(Connection connection, String from, String to,
             String currency, BigDecimal amount, String operationId, String transactionReason,
             String operationType) throws SQLException {
-        return transferWithin(connection, from, to, currency, amount, operationId, transactionReason, operationType);
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT from_account,to_account,currency_id,amount,reason,operation_type,fee,tax,legacy_id "
+                        + "FROM sourcecore_economy_transactions WHERE operation_id=?")) {
+            query.setString(1, operationId);
+            try (ResultSet row = query.executeQuery()) {
+                if (!row.next()) throw new SQLException("Escrow transaction replay record is missing.");
+                BigDecimal recordedAmount = new BigDecimal(row.getString(4));
+                BigDecimal recordedTax = new BigDecimal(row.getString(8));
+                BigDecimal expectedGross = "ESCROW_SETTLE".equals(operationType)
+                        && to.startsWith("player:") ? recordedAmount.add(recordedTax) : recordedAmount;
+                boolean same = from.equals(row.getString(1))
+                        && to.equals(row.getString(2))
+                        && currency.equals(row.getString(3))
+                        && amount.compareTo(expectedGross) == 0
+                        && transactionReason.equals(row.getString(5))
+                        && operationType.equals(row.getString(6))
+                        && BigDecimal.ZERO.compareTo(new BigDecimal(row.getString(7))) == 0
+                        && row.getString(9) == null;
+                if (!same) throw new SQLException("Escrow operation ID was reused with a different settlement.");
+                return EconomyOperationResult.ALREADY_APPLIED;
+            }
+        }
     }
 
     /**

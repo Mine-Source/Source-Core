@@ -143,13 +143,6 @@ public final class BazaarService {
         UUID owner = player.getUniqueId();
         String ownerName = player.getName();
         String escrowId = "bazaar-order-" + UUID.randomUUID();
-        CurrencyInfo currency;
-        try {
-            Product cached = plugin.services().find(BazaarService.class).isPresent() ? null : null;
-            currency = plugin.api().economy().currency(defaultCurrency()).orElse(null);
-        } catch (RuntimeException failure) {
-            currency = null;
-        }
         final ItemOperation itemOperation;
         if ("SELL".equals(side)) {
             Material material = material(productId);
@@ -167,6 +160,16 @@ public final class BazaarService {
             CurrencyInfo selected = plugin.api().economy().currency(product.currency())
                     .orElseThrow(() -> new IllegalArgumentException("Bazaar currency is not registered."));
             BigDecimal price = normalize(selected, rawPrice);
+            int orderLimit = Math.max(1, Math.min(100,
+                    plugin.configs().get("economy.yml").getInt("bazaar.max-orders", 28)));
+            try (PreparedStatement count = connection.prepareStatement(
+                    "SELECT COUNT(*) FROM " + ORDERS + " WHERE owner=? AND state='OPEN'")) {
+                count.setString(1, owner.toString());
+                try (ResultSet row = count.executeQuery()) {
+                    if (row.next() && row.getInt(1) >= orderLimit)
+                        throw new IllegalArgumentException("You have reached the open Bazaar order limit.");
+                }
+            }
             if ("BUY".equals(side)) {
                 BigDecimal reserve = normalize(selected, price.multiply(BigDecimal.valueOf(amount)));
                 EconomyOperationResult result = ledger.reserveInTransaction(connection, escrowId,
@@ -474,8 +477,6 @@ public final class BazaarService {
         return configured.signum() < 0 || configured.compareTo(BigDecimal.valueOf(25)) > 0
                 ? new BigDecimal("1.25") : configured;
     }
-
-    private String defaultCurrency() { return plugin.api().economy().defaultCurrency(); }
 
     private static BigDecimal normalize(CurrencyInfo currency, BigDecimal value) {
         return EconomyCurrencyRegistry.normalizeAmount(currency, value);

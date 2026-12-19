@@ -229,8 +229,43 @@ public final class BazaarModule implements Module {
                         }));
                 return;
             }
-            if (args[0].equalsIgnoreCase("orders") && args.length == 2) {
-                myOrders(requirePlayer(sender));
+            if (args[0].equalsIgnoreCase("orders") && args.length == 1) {
+                Player player = requirePlayer(sender);
+                if (player != null) myOrders(player);
+                return;
+            }
+            if (args[0].equalsIgnoreCase("product") && args.length >= 3) {
+                if (!sender.hasPermission("sourcecore.economy.bazaar.admin")) {
+                    sender.sendMessage(Component.text("No tienes permiso para administrar el Bazaar.", NamedTextColor.RED));
+                    return;
+                }
+                if (args[1].equalsIgnoreCase("remove") && args.length == 3) {
+                    service.removeProduct(args[2]).whenComplete((removed, failure) -> plugin.runSync(() -> {
+                        if (failure != null) sender.sendMessage(Component.text(
+                                "No se pudo retirar el producto: " + failure.getMessage(), NamedTextColor.RED));
+                        else sender.sendMessage(Component.text(Boolean.TRUE.equals(removed)
+                                ? "Producto desactivado." : "Producto no encontrado.", NamedTextColor.YELLOW));
+                    }));
+                    return;
+                }
+                if (args[1].equalsIgnoreCase("add") && args.length >= 3) {
+                    Material material = Material.matchMaterial(args[2]);
+                    if (material == null || !material.isItem() || material.isAir()) {
+                        sender.sendMessage(Component.text("Material inválido.", NamedTextColor.RED));
+                        return;
+                    }
+                    String name = args.length > 3
+                            ? String.join(" ", java.util.Arrays.copyOfRange(args, 3, args.length))
+                            : material.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
+                    service.addProduct(material.name(), name, "misc",
+                            plugin.api().economy().defaultCurrency()).whenComplete((ignored, failure) -> plugin.runSync(() -> {
+                        if (failure != null) sender.sendMessage(Component.text(
+                                "No se pudo guardar el producto: " + failure.getMessage(), NamedTextColor.RED));
+                        else sender.sendMessage(Component.text("Producto añadido al Bazaar.", NamedTextColor.GREEN));
+                    }));
+                    return;
+                }
+                usage(sender);
                 return;
             }
             usage(sender);
