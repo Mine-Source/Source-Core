@@ -267,7 +267,8 @@ public final class MarketService {
             BigDecimal subtotal = expected.buyPrice().multiply(BigDecimal.valueOf(quantity))
                     .multiply(BigDecimal.valueOf(100).subtract(discount))
                     .divide(BigDecimal.valueOf(100), currency.decimals(), RoundingMode.HALF_UP);
-            BigDecimal marketTax = subtotal.multiply(market.taxPercent())
+            boolean salesExempt = TreasuryService.isTaxExemptInTransaction(connection, "SALES", player);
+            BigDecimal marketTax = salesExempt ? BigDecimal.ZERO : subtotal.multiply(market.taxPercent())
                     .divide(BigDecimal.valueOf(100), currency.decimals(), RoundingMode.HALF_UP);
             BigDecimal progressiveTax = TreasuryService.computeTaxInTransaction(plugin, connection,
                     "SALES", market.currency(), subtotal, player);
