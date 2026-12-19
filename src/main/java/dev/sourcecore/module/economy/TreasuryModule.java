@@ -154,6 +154,61 @@ public final class TreasuryModule implements Module, Listener {
         }, () -> open(player));
     }
 
+    private void openProjects(Player player) {
+        service.projects().whenComplete((projects, failure) -> plugin.runSync(() -> {
+            if (failure != null) error(player, failure);
+            else new ProjectMenu(player, projects).open();
+        }));
+    }
+
+    private void createProject(Player player) {
+        plugin.menus().input().prompt(player, "Nombre de la propuesta", name ->
+                plugin.menus().input().prompt(player, "Moneda (" + plugin.api().economy().defaultCurrency() + ")", currency ->
+                        plugin.menus().input().prompt(player, "Coste solicitado", rawCost ->
+                                plugin.menus().input().prompt(player, "Duración de votación en horas (1-720)", rawHours ->
+                                        plugin.menus().input().prompt(player, "Descripción", description -> {
+                                            try {
+                                                BigDecimal cost = new BigDecimal(rawCost);
+                                                int hours = Integer.parseInt(rawHours);
+                                                service.createProject(player.getUniqueId(), player.getName(),
+                                                        player.hasPermission("sourcecore.economy.treasury.admin"),
+                                                        name, description, currency.toLowerCase(java.util.Locale.ROOT),
+                                                        cost, null, hours, 2).whenComplete((project, failure) -> plugin.runSync(() -> {
+                                                    if (failure != null) error(player, failure);
+                                                    else {
+                                                        player.sendMessage(Component.text("Propuesta creada #" + project.id(), NamedTextColor.GREEN));
+                                                        if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
+                                                                "treasury.project.create", Long.toString(project.id()), "SUCCESS", project.name());
+                                                    }
+                                                    openProjects(player);
+                                                }));
+                                            } catch (NumberFormatException invalid) {
+                                                player.sendMessage(Component.text("Coste u horas inválidos.", NamedTextColor.RED));
+                                                openProjects(player);
+                                            }
+                                        }, () -> openProjects(player)),
+                                () -> openProjects(player)), () -> openProjects(player)),
+                        () -> openProjects(player)), () -> openProjects(player));
+    }
+
+    private void voteProject(Player player, long id) {
+        plugin.menus().input().prompt(player, "Voto para la propuesta #" + id + ": escribe yes o no", raw -> {
+            if (!raw.equalsIgnoreCase("yes") && !raw.equalsIgnoreCase("no")
+                    && !raw.equalsIgnoreCase("si")) {
+                player.sendMessage(Component.text("Voto inválido. Usa yes o no.", NamedTextColor.RED));
+                openProjects(player);
+                return;
+            }
+            boolean yes = raw.equalsIgnoreCase("yes") || raw.equalsIgnoreCase("si");
+            service.voteProject(player.getUniqueId(), id, yes).whenComplete((changed, failure) -> plugin.runSync(() -> {
+                if (failure != null) error(player, failure);
+                else player.sendMessage(Component.text(changed ? "Voto registrado." : "La votación está cerrada.",
+                        changed ? NamedTextColor.GREEN : NamedTextColor.RED));
+                openProjects(player);
+            }));
+        }, () -> openProjects(player));
+    }
+
     private void openRewards(Player player) {
         service.rewards().whenComplete((rewards, failure) -> plugin.runSync(() -> {
             if (failure != null) error(player, failure);
@@ -669,6 +724,10 @@ public final class TreasuryModule implements Module, Listener {
                         .name(Component.text("Recompensas automáticas", NamedTextColor.GREEN))
                         .lore(Component.text("Configurar recompensas por actividad.", NamedTextColor.GRAY)).build(),
                         click -> openRewards(viewer));
+                set(46, ItemBuilder.of(Material.WRITABLE_BOOK)
+                        .name(Component.text("Proyectos comunitarios", NamedTextColor.AQUA))
+                        .lore(Component.text("Proponer y votar el uso de fondos.", NamedTextColor.GRAY)).build(),
+                        click -> openProjects(viewer));
             }
             closeButton(49);
             fillEmpty();
@@ -707,6 +766,9 @@ public final class TreasuryModule implements Module, Listener {
             set(48, ItemBuilder.of(Material.EMERALD)
                     .name(Component.text("Recompensas", NamedTextColor.GREEN))
                     .build(), click -> openRewards(viewer));
+            set(46, ItemBuilder.of(Material.WRITABLE_BOOK)
+                    .name(Component.text("Proyectos", NamedTextColor.AQUA))
+                    .build(), click -> openProjects(viewer));
             set(45, ItemBuilder.of(Material.ARROW)
                     .name(Component.text("Volver", NamedTextColor.YELLOW)).build(),
                     click -> TreasuryModule.this.open(viewer));
@@ -791,6 +853,49 @@ public final class TreasuryModule implements Module, Listener {
                             openRewards(viewer);
                         })));
             }
+            set(45, ItemBuilder.of(Material.ARROW).name(Component.text("Volver", NamedTextColor.YELLOW)).build(),
+                    click -> open(viewer));
+            closeButton(53);
+            fillEmpty();
+        }
+    }
+
+    private final class ProjectMenu extends Menu {
+        private final List<TreasuryService.Project> projects;
+
+        private ProjectMenu(Player viewer, List<TreasuryService.Project> projects) {
+            super(plugin, viewer, 6);
+            this.projects = projects;
+        }
+
+        @Override protected Component title() { return Component.text("Proyectos comunitarios", NamedTextColor.GOLD); }
+
+        @Override
+        protected void build() {
+            int slot = 10;
+            for (TreasuryService.Project project : projects) {
+                if (slot > 43) break;
+                String status = project.status();
+                List<Component> lore = List.of(
+                        Component.text(project.description(), NamedTextColor.GRAY),
+                        Component.text(plugin.api().economy().format(project.currency(), project.cost()), NamedTextColor.GOLD),
+                        Component.text("Votos: " + project.yesVotes() + " sí / " + project.noVotes() + " no", NamedTextColor.YELLOW),
+                        Component.text("Estado: " + status, NamedTextColor.AQUA),
+                        Component.text("Cierra: " + java.time.Instant.ofEpochMilli(project.votingEnds()), NamedTextColor.GRAY),
+                        Component.text("Clic para votar", NamedTextColor.GREEN));
+                set(slot++, ItemBuilder.of("VOTING".equals(status) ? Material.WRITABLE_BOOK : Material.BOOK)
+                        .name(Component.text("#" + project.id() + " · " + project.name(), NamedTextColor.YELLOW))
+                        .lore(lore).build(), click -> {
+                            if ("VOTING".equals(status) && project.votingEnds() > System.currentTimeMillis()) {
+                                voteProject(viewer, project.id());
+                            } else {
+                                viewer.sendMessage(Component.text("Este proyecto ya no acepta votos.", NamedTextColor.RED));
+                            }
+                        });
+            }
+            set(49, ItemBuilder.of(Material.EMERALD)
+                    .name(Component.text("Crear propuesta", NamedTextColor.GREEN)).build(),
+                    click -> createProject(viewer));
             set(45, ItemBuilder.of(Material.ARROW).name(Component.text("Volver", NamedTextColor.YELLOW)).build(),
                     click -> open(viewer));
             closeButton(53);
