@@ -147,6 +147,11 @@ Full feature parity is still pending. Cosmetics and Games have not yet been migr
 
 `SourceCoreApi.taxes().calculate(kind, currencyId, grossAmount, subjectUuid)` exposes the shared progressive tax calculator to other SourceCore modules and third-party plugins. It is a preview/calculation API only; transaction paths must still use the tax-aware ledger hooks so tax, balances and operation receipts commit atomically. The returned future fails while the Treasury module is disabled.
 
+
+### Public NPC trader resolver
+
+`SourceCoreApi.traders().resolveNpc(npcKey)` asynchronously resolves a stable NPC provider key to an enabled/registered trader ID. External NPC plugins can use this bridge without SourceCore linking against Citizens or another NPC implementation. An empty optional means no binding or the Traders module is unavailable.
+
 ## Optional PlaceholderAPI bridge
 
 The PAPI expansion is registered only when PlaceholderAPI is present. Placeholder requests read immutable snapshots; they do not query SQLite or touch mutable Bukkit state on the requesting thread.
