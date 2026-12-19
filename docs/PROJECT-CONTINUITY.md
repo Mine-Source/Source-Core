@@ -1172,3 +1172,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Funding uses treasury-project:<id> as an idempotent ledger operation and commits FUNDED state atomically. Corrupt payee/currency/cost records are preserved as MANUAL_REVIEW; failed vote outcomes become REJECTED.
 - Scheduler now handles recurring subsidies and project resolution in one bounded asynchronous run each minute.
 - Treasury remaining parity: wealth tax and external provider integrations; no builds/tests/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-19 — progressive tax and wealth tax
+
+- Migration 63 adds durable wealth-tax last-assessed records keyed by player UUID/currency.
+- TreasuryService supports progressive marginal brackets for SALES/INCOME/TRANSFER/WEALTH, exact-currency overrides plus wildcard fallback, UUID/global exemptions, tax previews and staff CRUD.
+- Wealth tax is the only tax kind currently automatically assessed. It is disabled by default in economy.yml; configure brackets first, then enable currency/interval/minimum-balance/batch-size.
+- Wealth-tax transfer and assessment state commit atomically; due players are processed in bounded batches and cannot be charged twice in the same interval after restart.
+- /treasury tax commands manage brackets/exemptions and preview a player's tax. Sales/income/transfer tax application points remain pending.
+- No builds/tests/simulations/merge performed.
