@@ -450,37 +450,55 @@ public final class ServerWarpsModule implements Module {
     private void toggleFavorite(Player player, String rawName) {
         String key = normalize(rawName);
         UUID playerId = player.getUniqueId();
-        WarpName cached = cachedNames.stream().filter(warp -> warp.key().equals(key)).findFirst().orElse(null);
-        if (cached == null || !visibleTo(player, cached)) {
-            player.sendMessage(Component.text("Ese warp no está disponible para tus favoritos.", NamedTextColor.RED));
-            return;
-        }
-        plugin.database().transaction(connection -> {
-            try (PreparedStatement exists = connection.prepareStatement(
-                    "SELECT 1 FROM sourcecore_warp_server_warps WHERE name_key=?")) {
-                exists.setString(1, key);
-                try (ResultSet row = exists.executeQuery()) { if (!row.next()) return null; }
+        plugin.database().supply(connection -> {
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT name,permission,visibility FROM sourcecore_warp_server_warps WHERE name_key=?")) {
+                query.setString(1, key);
+                try (ResultSet row = query.executeQuery()) {
+                    if (!row.next()) return null;
+                    return new WarpName(row.getString(1), key, row.getString(2), row.getString(3));
+                }
             }
-            try (PreparedStatement delete = connection.prepareStatement(
-                    "DELETE FROM sourcecore_warp_server_favorites WHERE player_uuid=? AND warp_name=?")) {
-                delete.setString(1, playerId.toString()); delete.setString(2, key);
-                if (delete.executeUpdate() > 0) return false;
+        }).whenComplete((snapshot, lookupFailure) -> plugin.runSync(() -> {
+            if (lookupFailure != null) {
+                player.sendMessage(Component.text("No se pudo consultar el warp.", NamedTextColor.RED));
+                return;
             }
-            try (PreparedStatement insert = connection.prepareStatement(
-                    "INSERT INTO sourcecore_warp_server_favorites(player_uuid,warp_name) VALUES(?,?)")) {
-                insert.setString(1, playerId.toString()); insert.setString(2, key);
-                insert.executeUpdate();
+            if (snapshot == null || !visibleTo(player, snapshot)) {
+                player.sendMessage(Component.text("Ese warp no está disponible para tus favoritos.", NamedTextColor.RED));
+                return;
             }
-            return true;
-        }).whenComplete((added, failure) -> plugin.runSync(() -> {
-            if (failure != null) player.sendMessage(Component.text("No se pudo actualizar el favorito.", NamedTextColor.RED));
-            else if (added == null) player.sendMessage(Component.text("Ese warp no existe.", NamedTextColor.RED));
-            else {
-                player.sendMessage(Component.text(Boolean.TRUE.equals(added)
-                        ? "Warp añadido a favoritos." : "Warp eliminado de favoritos.", NamedTextColor.GREEN));
-                if (plugin.audit() != null) plugin.audit().record(player.getUniqueId(), player.getName(),
-                        "warp.favorite", key, "SUCCESS", Boolean.TRUE.equals(added) ? "added" : "removed");
-            }
+            plugin.database().transaction(connection -> {
+                try (PreparedStatement verify = connection.prepareStatement(
+                        "SELECT name,permission,visibility FROM sourcecore_warp_server_warps WHERE name_key=?")) {
+                    verify.setString(1, key);
+                    try (ResultSet row = verify.executeQuery()) {
+                        if (!row.next() || !snapshot.name().equals(row.getString(1))
+                                || !java.util.Objects.equals(snapshot.permission(), row.getString(2))
+                                || !java.util.Objects.equals(snapshot.visibility(), row.getString(3))) return null;
+                    }
+                }
+                try (PreparedStatement delete = connection.prepareStatement(
+                        "DELETE FROM sourcecore_warp_server_favorites WHERE player_uuid=? AND warp_name=?")) {
+                    delete.setString(1, playerId.toString()); delete.setString(2, key);
+                    if (delete.executeUpdate() > 0) return false;
+                }
+                try (PreparedStatement insert = connection.prepareStatement(
+                        "INSERT INTO sourcecore_warp_server_favorites(player_uuid,warp_name) VALUES(?,?)")) {
+                    insert.setString(1, playerId.toString()); insert.setString(2, key);
+                    insert.executeUpdate();
+                }
+                return true;
+            }).whenComplete((added, failure) -> plugin.runSync(() -> {
+                if (failure != null) player.sendMessage(Component.text("No se pudo actualizar el favorito.", NamedTextColor.RED));
+                else if (added == null) player.sendMessage(Component.text("El acceso al warp cambió; vuelve a intentarlo.", NamedTextColor.RED));
+                else {
+                    player.sendMessage(Component.text(Boolean.TRUE.equals(added)
+                            ? "Warp añadido a favoritos." : "Warp eliminado de favoritos.", NamedTextColor.GREEN));
+                    if (plugin.audit() != null) plugin.audit().record(playerId, player.getName(),
+                            "warp.favorite", key, "SUCCESS", Boolean.TRUE.equals(added) ? "added" : "removed");
+                }
+            }));
         }));
     }
 
