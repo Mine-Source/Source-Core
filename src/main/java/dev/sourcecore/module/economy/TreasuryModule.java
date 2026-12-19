@@ -101,7 +101,7 @@ public final class TreasuryModule implements Module, Listener {
     public void onRewardMobKill(EntityDeathEvent event) {
         Player killer = event.getEntity().getKiller();
         if (active && service != null && killer != null) {
-            service.triggerRewards(killer.getUniqueId(), "MOB_KILL", event.getEntityType().name());
+            service.triggerRewards(killer.getUniqueId(), "MOB_KILL", event.getEntity().getType().name());
         }
     }
 
@@ -148,6 +148,13 @@ public final class TreasuryModule implements Module, Listener {
                         open(player);
                     }));
         }, () -> open(player));
+    }
+
+    private void openRewards(Player player) {
+        service.rewards().whenComplete((rewards, failure) -> plugin.runSync(() -> {
+            if (failure != null) error(player, failure);
+            else new RewardMenu(player, rewards).open();
+        }));
     }
 
     private void openSubsidies(Player player) {
@@ -556,6 +563,10 @@ public final class TreasuryModule implements Module, Listener {
                         .name(Component.text("Subsidios recurrentes", NamedTextColor.AQUA))
                         .lore(Component.text("Consultar y administrar pagos programados.", NamedTextColor.GRAY)).build(),
                         click -> openSubsidies(viewer));
+                set(44, ItemBuilder.of(Material.EMERALD)
+                        .name(Component.text("Recompensas automáticas", NamedTextColor.GREEN))
+                        .lore(Component.text("Configurar recompensas por actividad.", NamedTextColor.GRAY)).build(),
+                        click -> openRewards(viewer));
             }
             closeButton(49);
             fillEmpty();
@@ -591,6 +602,9 @@ public final class TreasuryModule implements Module, Listener {
             set(47, ItemBuilder.of(Material.CLOCK)
                     .name(Component.text("Subsidios recurrentes", NamedTextColor.AQUA))
                     .build(), click -> openSubsidies(viewer));
+            set(48, ItemBuilder.of(Material.EMERALD)
+                    .name(Component.text("Recompensas", NamedTextColor.GREEN))
+                    .build(), click -> openRewards(viewer));
             set(45, ItemBuilder.of(Material.ARROW)
                     .name(Component.text("Volver", NamedTextColor.YELLOW)).build(),
                     click -> TreasuryModule.this.open(viewer));
@@ -639,6 +653,44 @@ public final class TreasuryModule implements Module, Listener {
                     click -> createSubsidy(viewer));
             set(45, ItemBuilder.of(Material.ARROW).name(Component.text("Volver", NamedTextColor.YELLOW)).build(),
                     click -> openBudgets(viewer));
+            closeButton(53);
+            fillEmpty();
+        }
+    }
+
+    private final class RewardMenu extends Menu {
+        private final List<TreasuryService.Reward> rewards;
+
+        private RewardMenu(Player viewer, List<TreasuryService.Reward> rewards) {
+            super(plugin, viewer, 6);
+            this.rewards = rewards;
+        }
+
+        @Override protected Component title() { return Component.text("Recompensas automáticas", NamedTextColor.GOLD); }
+
+        @Override
+        protected void build() {
+            int slot = 10;
+            for (TreasuryService.Reward reward : rewards) {
+                if (slot > 43) break;
+                set(slot++, ItemBuilder.of(reward.active() ? Material.EMERALD : Material.GRAY_DYE)
+                        .name(Component.text("#" + reward.id() + " · " + reward.name(),
+                                reward.active() ? NamedTextColor.GREEN : NamedTextColor.GRAY))
+                        .lore(List.of(
+                                Component.text(reward.triggerType() + ": " + reward.triggerKey(), NamedTextColor.YELLOW),
+                                Component.text(plugin.api().economy().format(reward.currency(), reward.amount()), NamedTextColor.GOLD),
+                                Component.text("Cooldown: " + reward.cooldownSeconds() + "s", NamedTextColor.GRAY),
+                                Component.text("Clic para " + (reward.active() ? "pausar" : "activar"), NamedTextColor.AQUA)))
+                        .build(), click -> service.setRewardActive(reward.id(), !reward.active())
+                        .whenComplete((changed, failure) -> plugin.runSync(() -> {
+                            if (failure != null) error(viewer, failure);
+                            else viewer.sendMessage(Component.text(changed ? "Estado de recompensa actualizado." : "Recompensa no encontrada.",
+                                    changed ? NamedTextColor.GREEN : NamedTextColor.RED));
+                            openRewards(viewer);
+                        })));
+            }
+            set(45, ItemBuilder.of(Material.ARROW).name(Component.text("Volver", NamedTextColor.YELLOW)).build(),
+                    click -> open(viewer));
             closeButton(53);
             fillEmpty();
         }
