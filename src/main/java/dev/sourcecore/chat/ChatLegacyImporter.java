@@ -208,7 +208,7 @@ public final class ChatLegacyImporter {
                 if (yaml.getKeys(false).isEmpty()) return CompletableFuture.completedFuture(0);
                 throw new IOException("SourceChat/mail.yml has no valid messages list.");
             }
-            if (rows.size() > MAX_PLAYERS) throw new IOException("Source-Chat mail count exceeds the safe import bound.");
+            if (rows.size() > MAX_PLAYERS) throw new IOException("SourceChat mail count exceeds the safe import bound.");
             for (Object value : rows) {
                 if (!(value instanceof java.util.Map<?, ?> row)) continue;
                 Object attachment = row.get("attachment");
