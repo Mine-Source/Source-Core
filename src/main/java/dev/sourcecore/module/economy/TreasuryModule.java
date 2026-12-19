@@ -159,8 +159,7 @@ public final class TreasuryModule implements Module {
                                                         }, () -> openSubsidies(player)),
                                                 () -> openSubsidies(player)), () -> openSubsidies(player)),
                                         () -> openSubsidies(player)), () -> openSubsidies(player)),
-                                () -> openSubsidies(player)), () -> openSubsidies(player)),
-                () -> openSubsidies(player));
+                                () -> openSubsidies(player)), () -> openSubsidies(player));
     }
 
     private void createBudget(Player player) {
