@@ -1078,3 +1078,13 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 
 - Migration 56 adds a composite index matching the stale warp-payment keyset recovery predicate and ordering, complementing the existing state/updated_at index.
 - No builds/tests/simulations run.
+
+## Latest checkpoint — 2026-12-19 00:25 EST
+
+- Current code head: e845db860a12d58dd9d014a995934d11c2476125. PR #21 is still OPEN + DRAFT, mergeable according to GitHub, and unmerged. Main remains untouched.
+- Migration sequence is continuous through 56. New indexes cover auction manual-review/recovery scans and warp payment recovery cursor scans.
+- Portal validation now checks fee currency registration/precision, rejects invalid/overlapping active regions at runtime while preserving database rows, permits disabled overlapping regions, and blocks re-enabling an ambiguous region. Portal-routed warps are limited to public/free/unlimited/no-cooldown destinations and successful visits are counted.
+- Searchable favorites GUIs now exist for player warps (/pwarps favorites, /pwarp favorites gui), server warps (/warps favorites gui) and auctions (/ah favorites gui); text listing commands remain.
+- Auction staff can inspect quarantined operations via /ah review (operator permission sourcecore.economy.auction.admin); the view is read-only and deliberately does not guess settlement/refund decisions.
+- Optional LuckPerms 5.x GUI administration is registered and enabled by default; without LuckPerms the module degrades without preventing SourceCore startup.
+- No compile, test, simulation, soak, or Paper/Spigot QA has been run. Continue programming; defer all tests until programming freeze. Do not merge without explicit approval.
