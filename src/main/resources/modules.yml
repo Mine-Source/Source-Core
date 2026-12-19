@@ -15,6 +15,7 @@ modules:
   chat: true
   chat-filters: true
   homes: true
+  spawn-back: true
   warps: true
   player-warps: true
   warp-payments: true
