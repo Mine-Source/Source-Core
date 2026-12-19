@@ -1022,3 +1022,9 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Recovery pages use a stable (created_at, operation_id) keyset cursor, preventing unresolved older rows from causing infinite retry loops or starving later operations.
 - Unresolved operations remain durable and block new operations for their auction; no funds or item state is silently discarded.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Minion lifecycle and economy bounds
+
+- Minion removal now cleans terminal operation, upgrade, fuel, collection and purchase journal rows atomically after all unresolved/manual-review guards pass.
+- Minion creation, upgrades and refueling now validate currency identifiers, exact currency precision and a bounded maximum total price before recording an economic operation.
+- No builds/tests/simulations run.
