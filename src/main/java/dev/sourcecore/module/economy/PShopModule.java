@@ -190,13 +190,13 @@ public final class PShopModule implements Module {
             int slot = 10;
             for (Shop shop : shops) {
                 if (slot > 43) break;
-                Material icon = Material.matchMaterial(shop.icon());
+                Material icon = shop.icon() == null ? null : Material.matchMaterial(shop.icon());
                 if (icon == null || !icon.isItem() || icon.isAir()) icon = Material.CHEST;
                 set(slot++, ItemBuilder.of(icon)
                         .name(Component.text(shop.name(), NamedTextColor.YELLOW))
                         .lore(List.of(
-                                Component.text("Propietario: " + shop.ownerName(), NamedTextColor.GRAY),
-                                Component.text(shop.description(), NamedTextColor.DARK_GRAY),
+                                Component.text("Propietario: " + (shop.ownerName() == null ? "Desconocido" : shop.ownerName()), NamedTextColor.GRAY),
+                                Component.text(shop.description() == null ? "" : shop.description(), NamedTextColor.DARK_GRAY),
                                 Component.text("Moneda: " + shop.currency(), NamedTextColor.GOLD),
                                 Component.text("Clic para abrir", NamedTextColor.GREEN)))
                         .build(), click -> openShop(viewer, shop.id()));
@@ -223,15 +223,15 @@ public final class PShopModule implements Module {
             int slot = 10;
             for (Listing listing : listings) {
                 if (slot > 43) break;
-                Material material = Material.matchMaterial(listing.material());
+                Material material = listing.material() == null ? null : Material.matchMaterial(listing.material());
                 if (material == null || !material.isItem() || material.isAir()) material = Material.BARRIER;
                 set(slot++, ItemBuilder.of(material)
-                        .name(Component.text(listing.itemName(), NamedTextColor.YELLOW))
+                        .name(Component.text(listing.itemName() == null ? "Producto" : listing.itemName(), NamedTextColor.YELLOW))
                         .lore(List.of(
                                 Component.text("Precio: " + plugin.api().economy().format(listing.currency(), listing.price()), NamedTextColor.GOLD),
                                 Component.text("Stock: " + listing.stock(), NamedTextColor.GRAY),
                                 Component.text("Vendidos: " + listing.sold(), NamedTextColor.GRAY),
-                                Component.text("Propietario: " + listing.ownerName(), NamedTextColor.DARK_GRAY),
+                                Component.text("Propietario: " + (listing.ownerName() == null ? "Desconocido" : listing.ownerName()), NamedTextColor.DARK_GRAY),
                                 Component.text("Clic para comprar", NamedTextColor.GREEN)))
                         .build(), click -> promptBuy(viewer, listing));
             }
