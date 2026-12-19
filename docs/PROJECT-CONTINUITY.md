@@ -1044,3 +1044,9 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 
 - Migration 54 adds a reverse index on server-warp favorites by warp name, keeping deletion and visibility cleanup bounded as the personal favorites table grows.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Auction manual-review visibility
+
+- Added /ah review, gated by sourcecore.economy.auction.admin, to inspect quarantined bid operations and their durable error/state metadata. It is read-only; it does not guess whether funds should be settled or refunded.
+- Added an operator-only permission and localized command help in Spanish and English.
+- No builds/tests/simulations run.
