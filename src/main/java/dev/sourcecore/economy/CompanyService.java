@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 
 /**
  * Company accounts and membership migrated from Source-Economy onto SourceCore's
@@ -475,6 +477,15 @@ public final class CompanyService {
                     "company:" + company.id() + ":" + product.name(), operationId);
             book(connection, company.id(), "SALE", total, "product " + product.id() + " x" + quantity);
             return new ProductPurchase(payment, product.name(), company.currency(), total, quantity);
+        }).thenApply(result -> {
+            if (result.result() != EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                plugin.runSync(() -> {
+                    Player online = Bukkit.getPlayer(buyer);
+                    if (online != null) plugin.services().find(MailboxService.class)
+                            .ifPresent(mailbox -> mailbox.deliver(online));
+                });
+            }
+            return result;
         });
     }
 

@@ -136,6 +136,55 @@ public final class CompanyModule implements Module {
                 }));
     }
 
+
+    private void promptBuyProduct(Player player, String companyId, Product product) {
+        String itemData;
+        try {
+            org.bukkit.inventory.ItemStack template;
+            if (product.itemData() != null && !product.itemData().isBlank()) {
+                byte[] bytes = Base64.getDecoder().decode(product.itemData());
+                if (bytes.length == 0 || bytes.length > 1_048_576) throw new IllegalArgumentException("Payload inválido.");
+                template = org.bukkit.inventory.ItemStack.deserializeBytes(bytes);
+            } else {
+                Material material = Material.matchMaterial(product.material());
+                if (material == null || !material.isItem() || material.isAir()) throw new IllegalArgumentException("Material inválido.");
+                template = new org.bukkit.inventory.ItemStack(material);
+            }
+            if (template == null || template.getType().isAir() || !template.getType().isItem()
+                    || !template.getType().name().equalsIgnoreCase(product.material())) {
+                throw new IllegalArgumentException("El objeto del producto no es válido.");
+            }
+            template.setAmount(1);
+            itemData = Base64.getEncoder().encodeToString(template.serializeAsBytes());
+        } catch (RuntimeException invalid) {
+            player.sendMessage(Component.text("Este producto necesita una corrección antes de poder venderse.", NamedTextColor.RED));
+            plugin.getLogger().warning("Invalid company product item payload for product #" + product.id());
+            return;
+        }
+        final String payload = itemData;
+        plugin.menus().input().prompt(player, "Cantidad a comprar (1-64)", raw -> {
+            int quantity;
+            try { quantity = Integer.parseInt(raw); if (quantity < 1 || quantity > 64) throw new NumberFormatException(); }
+            catch (NumberFormatException invalid) {
+                player.sendMessage(Component.text("Cantidad inválida.", NamedTextColor.RED));
+                openProducts(player, companyId);
+                return;
+            }
+            String operationId = "company-purchase:" + player.getUniqueId() + ":" + product.id() + ":" + java.util.UUID.randomUUID();
+            service.buyProduct(player.getUniqueId(), product.id(), quantity, payload, operationId)
+                    .whenComplete((result, failure) -> plugin.runSync(() -> {
+                        if (!active || !player.isOnline()) return;
+                        if (failure != null) error(player, failure);
+                        else if (result.result() == dev.sourcecore.api.SourceCoreApi.EconomyOperationResult.INSUFFICIENT_FUNDS)
+                            player.sendMessage(Component.text("Saldo insuficiente.", NamedTextColor.RED));
+                        else player.sendMessage(Component.text("Compra completada: " + result.quantity()
+                                + "x " + result.name() + " por "
+                                + plugin.api().economy().format(result.currency(), result.total()), NamedTextColor.GREEN));
+                        openProducts(player, companyId);
+                    }));
+        }, () -> openProducts(player, companyId));
+    }
+
     private void promptAddProduct(Player player, String companyId) {
         plugin.menus().input().prompt(player, "Nombre del producto", name ->
                 plugin.menus().input().prompt(player, "Material de Minecraft (ej. DIAMOND)", materialName -> {
@@ -387,7 +436,8 @@ public final class CompanyModule implements Module {
                         .lore(List.of(Component.text("ID: #" + product.id(), NamedTextColor.DARK_GRAY),
                                 Component.text("Material: " + product.material(), NamedTextColor.GRAY),
                                 Component.text("Precio: " + plugin.api().economy().format(currency, product.price()), NamedTextColor.GREEN),
-                                Component.text("Stock: " + product.stock(), NamedTextColor.GRAY))).build(), null);
+                                Component.text("Stock: " + product.stock(), NamedTextColor.GRAY))).build(),
+                        click -> promptBuyProduct(viewer, companyId, product));
             }
             if (products.isEmpty()) {
                 set(13, ItemBuilder.of(Material.BARRIER).name(Component.text("Sin productos", NamedTextColor.RED)).build(), null);
