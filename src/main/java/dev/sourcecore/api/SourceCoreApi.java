@@ -49,6 +49,13 @@ public interface SourceCoreApi {
 
     EconomyService economy();
 
+    /** Progressive tax preview bridge; returns a failed future while Treasury is disabled. */
+    TaxService taxes();
+
+    interface TaxService {
+        CompletableFuture<BigDecimal> calculate(String kind, String currencyId, BigDecimal grossAmount, UUID subject);
+    }
+
     /** Optional cosmetics catalog and equipped profile bridge. */
     CosmeticsService cosmetics();
 
