@@ -1003,3 +1003,8 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 
 - Added /warps favorites gui as a searchable paginated catalog of the player's currently visible favorites; /warps favorites remains available as a text listing.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Auction favorites GUI
+
+- Added /ah favorites gui to open the searchable paginated auction menu filtered to the player's saved favorites; the text listing remains available.
+- No builds/tests/simulations run.
