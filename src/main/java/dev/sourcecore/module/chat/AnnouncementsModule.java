@@ -92,6 +92,7 @@ public final class AnnouncementsModule extends AbstractModule {
             plugin.getLogger().warning("No se pudo crear la carpeta announcements/.");
             return;
         }
+        importLegacyGroups();
         File defaultFile = new File(directory, "server.yml");
         if (!defaultFile.exists()) {
             try { plugin.saveResource("announcements/server.yml", false); }
@@ -119,6 +120,43 @@ public final class AnnouncementsModule extends AbstractModule {
             long delay = group.startDelay * 20L;
             long interval = group.interval * 20L;
             groupTasks.add(repeat(() -> deliverNext(group), delay, interval));
+        }
+    }
+
+
+    private void importLegacyGroups() {
+        java.nio.file.Path marker = directory.toPath().resolve("legacy-import-v1.done");
+        if (Files.exists(marker, LinkOption.NOFOLLOW_LINKS)) return;
+        java.nio.file.Path legacy = plugin.getDataFolder().toPath().getParent()
+                .resolve("SourceChat").resolve("announcements");
+        if (Files.isSymbolicLink(legacy) || !Files.isDirectory(legacy, LinkOption.NOFOLLOW_LINKS)) {
+            try { Files.writeString(marker, "no legacy announcement directory found"); }
+            catch (IOException failure) { plugin.getLogger().warning("No se pudo guardar el marcador de migración de anuncios."); }
+            return;
+        }
+        File[] legacyFiles = legacy.toFile().listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".yml"));
+        if (legacyFiles == null) return;
+        java.util.Arrays.sort(legacyFiles, Comparator.comparing(File::getName));
+        int copied = 0;
+        for (File source : legacyFiles) {
+            if (copied >= MAX_GROUPS || Files.isSymbolicLink(source.toPath())
+                    || !source.isFile() || source.length() <= 0 || source.length() > MAX_FILE_BYTES
+                    || !source.getName().matches("[A-Za-z0-9_-]{1,32}\\.yml")) continue;
+            java.nio.file.Path target = directory.toPath().resolve(source.getName()).normalize();
+            if (!target.getParent().equals(directory.toPath().normalize()) || Files.exists(target, LinkOption.NOFOLLOW_LINKS)) continue;
+            try {
+                Files.copy(source.toPath(), target);
+                copied++;
+            } catch (IOException failure) {
+                plugin.getLogger().warning("No se pudo importar el anuncio legado " + source.getName() + ": " + failure.getMessage());
+            }
+        }
+        try {
+            Files.writeString(marker, "copied=" + copied);
+            if (copied > 0) plugin.getLogger().info("Se importaron " + copied
+                    + " grupos de anuncios de SourceChat sin modificar los archivos originales.");
+        } catch (IOException failure) {
+            plugin.getLogger().warning("No se pudo guardar el marcador de migración de anuncios; los archivos existentes no se sobrescribirán.");
         }
     }
 
