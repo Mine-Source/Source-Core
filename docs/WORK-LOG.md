@@ -1238,7 +1238,7 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - AdminLegacyImporter now imports reports and comments, HelpOP tickets and messages, suggestions, votes and comments in addition to punishments, player notes and audit history.
 - Legacy parent IDs are mapped to new SourceCore-generated IDs inside the same transaction; child records are attached through those mappings. Statuses are normalized to the SourceCore lifecycle while preserving legacy rejected/duplicate outcomes in resolution text.
 - All imported records and the logical source fingerprint marker commit atomically. Unsupported/malformed rows are skipped and remain untouched in the source database.
-- Still pending from SourceAdmin: inventory snapshots, staff-mode recovery state and external-provider punishment history.
+- Still pending from SourceAdmin: staff-mode recovery state and external-provider punishment history.
 - No builds/tests/simulations run.
 
 ## 2026-12-19 — SourceAdmin importer completeness and text preservation
@@ -1270,4 +1270,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - AdminLegacyImporter migrates only un-restored inventory snapshots into SourceCore's normalized snapshot/item tables. Already-restored legacy snapshots remain consumed and are not re-exposed as restorable.
 - Portable SourceAdmin YAML inventory payloads are converted to version-aware Bukkit item bytes; legacy Paper NBT is converted through Paper's decoder when available. On Spigot, unsupported legacy NBT aborts the import before any writes and instructs operators to convert once on Paper.
 - Enforces row, blob, per-item and total-byte caps; hashes raw payloads into the source fingerprint; writes parent/items/import marker in one SourceCore transaction. Original SourceAdmin DB is read-only and untouched.
+- No build/tests/simulations run.
+
+## 2026-12-19 — SourceAdmin inventory snapshot migration
+
+- The SourceAdmin importer also migrates unrestored inventory snapshots from the portable SOURCEADMIN-ITEMS-V1 YAML codec into SourceCore's version-aware per-slot byte format.
+- Storage, armor and offhand slots are mapped explicitly; restored legacy snapshots remain consumed and are not imported as empty snapshots.
+- Legacy Paper NBT blobs are decoded only where the running server API supports the legacy decoder. The source database remains read-only and unchanged.
 - No build/tests/simulations run.
