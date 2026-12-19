@@ -66,6 +66,9 @@ public final class LuckPermsBridge {
 
     public CompletableFuture<Void> deleteGroup(String rawName) {
         String name = validateGroup(rawName);
+        if ("default".equals(name)) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("El grupo default no se puede eliminar."));
+        }
         Object manager = invoke(api, "getGroupManager");
         return future(invoke(manager, "loadGroup", name)).thenCompose(found -> {
             Object group = optionalValue(found);
