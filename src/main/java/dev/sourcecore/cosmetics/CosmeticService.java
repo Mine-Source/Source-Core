@@ -424,7 +424,7 @@ public final class CosmeticService implements Listener {
                     Player online = Bukkit.getPlayer(owner);
                     if (online != null) {
                         applyGlow(online);
-                        publishJoinTitleMetadata(online);
+                        publishJoinTitleMetadata(online, false);
                     }
                 });
             }
@@ -731,7 +731,7 @@ public final class CosmeticService implements Listener {
                 plugin.getLogger().log(Level.WARNING, "Could not load cosmetics for " + player.getName(), failure);
                 return;
             }
-            publishJoinTitleMetadata(player);
+            publishJoinTitleMetadata(player, true);
             Item title = equippedItem(player.getUniqueId(), Type.JOINTITLE);
             if (!plugin.modules().isActive("chat") && title != null && visibleTo(player, title)) {
                 Component main = plugin.localization().parse(title.value(), Placeholder.unparsed("player", player.getName()));
@@ -818,7 +818,7 @@ public final class CosmeticService implements Listener {
         }
     }
 
-    private void publishJoinTitleMetadata(Player player) {
+    private void publishJoinTitleMetadata(Player player, boolean announceJoin) {
         Item title = equippedItem(player.getUniqueId(), Type.JOINTITLE);
         if (title == null || !visibleTo(player, title)) {
             player.removeMetadata(JOINTITLE_METADATA, plugin);
@@ -835,11 +835,13 @@ public final class CosmeticService implements Listener {
         String audience = plugin.configs().get("cosmetics.yml").getString("titles.audience", "self");
         String resolvedAudience = "all".equalsIgnoreCase(audience) ? "all" : "self";
         player.setMetadata(JOINTITLE_AUDIENCE_METADATA, new FixedMetadataValue(plugin, resolvedAudience));
-        Bukkit.getPluginManager().callEvent(new CosmeticJoinTitleEvent(player,
-                Platform.legacy(main), title.subtitle().isBlank() ? ""
-                        : Platform.legacy(plugin.localization().parse(title.subtitle(),
-                                Placeholder.unparsed("player", player.getName()))),
-                resolvedAudience));
+        if (announceJoin) {
+            Bukkit.getPluginManager().callEvent(new CosmeticJoinTitleEvent(player,
+                    Platform.legacy(main), title.subtitle().isBlank() ? ""
+                            : Platform.legacy(plugin.localization().parse(title.subtitle(),
+                                    Placeholder.unparsed("player", player.getName()))),
+                    resolvedAudience));
+        }
     }
 
     private static Type parseType(String raw) {
