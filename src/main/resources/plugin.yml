@@ -127,6 +127,9 @@ permissions:
   sourcecore.economy.pshop.use:
     description: Acceder a tiendas de jugadores y comprar productos
     default: true
+  sourcecore.economy.pshop.manage:
+    description: Crear tiendas y publicar productos desde el inventario propio
+    default: true
   sourcecore.economy.trader.use:
     description: Acceder a comerciantes y realizar ofertas monetarias
     default: true
