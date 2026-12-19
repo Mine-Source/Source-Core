@@ -654,6 +654,177 @@ public final class EconomyLedger implements EconomyService {
     }
 
 
+    /** Reserve an escrow from an existing domain transaction. */
+    EconomyOperationResult reserveInTransaction(Connection connection, String rawEscrowId,
+            String rawOwner, String currencyId, BigDecimal rawAmount, String rawReason) throws SQLException {
+        String id = escrowId(rawEscrowId);
+        String owner = account(rawOwner);
+        if (managedEscrowAccount(owner)) throw new IllegalArgumentException("An escrow cannot own another escrow.");
+        CurrencyInfo currency = currencies.require(currencyId);
+        BigDecimal amount = EconomyCurrencyRegistry.normalizeAmount(currency, rawAmount);
+        String transactionReason = reason(rawReason);
+        try (PreparedStatement existing = connection.prepareStatement(
+                "SELECT owner_account,currency_id,amount,state FROM sourcecore_economy_escrows WHERE escrow_id=?")) {
+            existing.setString(1, id);
+            try (ResultSet row = existing.executeQuery()) {
+                if (row.next()) {
+                    boolean same = owner.equals(row.getString(1)) && currency.id().equals(row.getString(2))
+                            && amount.compareTo(new BigDecimal(row.getString(3))) == 0;
+                    if (!same) throw new SQLException("Escrow ID reused with different reservation details.");
+                    return EconomyOperationResult.ALREADY_APPLIED;
+                }
+            }
+        }
+        EconomyOperationResult transfer = transferWithin(connection, owner, "escrow:" + id, currency.id(),
+                amount, "escrow-reserve:" + id, transactionReason, "ESCROW_RESERVE");
+        if (transfer == EconomyOperationResult.INSUFFICIENT_FUNDS) return transfer;
+        long now = System.currentTimeMillis();
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT INTO sourcecore_economy_escrows(escrow_id,owner_account,beneficiary_account,"
+                        + "currency_id,amount,state,reason,created_at,updated_at) VALUES(?,?,NULL,?,?, 'HELD',?,?,?)")) {
+            insert.setString(1, id);
+            insert.setString(2, owner);
+            insert.setString(3, currency.id());
+            insert.setString(4, amount.toPlainString());
+            insert.setString(5, transactionReason);
+            insert.setLong(6, now);
+            insert.setLong(7, now);
+            insert.executeUpdate();
+        }
+        return transfer;
+    }
+
+    /** Settle part of an order escrow without releasing the remainder. */
+    EconomyOperationResult settlePartialInTransaction(Connection connection, String rawEscrowId,
+            String rawBeneficiary, BigDecimal rawAmount, String rawOperationId, String rawReason) throws SQLException {
+        String id = escrowId(rawEscrowId);
+        String beneficiary = account(rawBeneficiary);
+        if (managedEscrowAccount(beneficiary)) throw new IllegalArgumentException("Escrow funds cannot be settled into another escrow account.");
+        String operationId = operation(rawOperationId);
+        String transactionReason = reason(rawReason);
+        String owner;
+        String currencyId;
+        BigDecimal remaining;
+        String state;
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT owner_account,currency_id,amount,state FROM sourcecore_economy_escrows WHERE escrow_id=?")) {
+            query.setString(1, id);
+            try (ResultSet row = query.executeQuery()) {
+                if (!row.next()) throw new SQLException("Cannot settle an unknown escrow.");
+                owner = row.getString(1);
+                currencyId = row.getString(2);
+                remaining = new BigDecimal(row.getString(3));
+                state = row.getString(4);
+            }
+        }
+        if (!"HELD".equals(state)) {
+            if (transactionExists(connection, operationId)) return EconomyOperationResult.ALREADY_APPLIED;
+            throw new SQLException("Only held escrows can be partially settled.");
+        }
+        CurrencyInfo currency = currencies.require(currencyId);
+        BigDecimal amount = EconomyCurrencyRegistry.normalizeAmount(currency, rawAmount);
+        if (amount.signum() <= 0 || amount.compareTo(remaining) > 0)
+            throw new SQLException("Partial settlement exceeds the held escrow balance.");
+        if (transactionExists(connection, operationId)) {
+            return replayTransferWithin(connection, "escrow:" + id, beneficiary, currency.id(),
+                    amount, operationId, transactionReason, "ESCROW_SETTLE");
+        }
+        EconomyOperationResult transfer;
+        if (beneficiary.startsWith("player:")) {
+            UUID subject;
+            try { subject = UUID.fromString(beneficiary.substring("player:".length())); }
+            catch (IllegalArgumentException invalid) { throw new IllegalArgumentException("Invalid escrow beneficiary player account.", invalid); }
+            BigDecimal tax = TreasuryService.computeTaxInTransaction(plugin, connection,
+                    "INCOME", currency.id(), amount, subject);
+            BigDecimal net = amount.subtract(tax).setScale(currency.decimals(), java.math.RoundingMode.UNNECESSARY);
+            transfer = applyInTransaction(connection, "escrow:" + id, beneficiary, currency, net,
+                    operationId, transactionReason, "ESCROW_SETTLE", BigDecimal.ZERO, tax);
+        } else {
+            transfer = transferWithin(connection, "escrow:" + id, beneficiary, currency.id(),
+                    amount, operationId, transactionReason, "ESCROW_SETTLE");
+        }
+        if (transfer == EconomyOperationResult.INSUFFICIENT_FUNDS)
+            throw new SQLException("Escrow account is underfunded; partial settlement was cancelled.");
+        BigDecimal after = remaining.subtract(amount);
+        try (PreparedStatement update = connection.prepareStatement(
+                "UPDATE sourcecore_economy_escrows SET amount=?,beneficiary_account=?,state=?,updated_at=? "
+                        + "WHERE escrow_id=? AND state='HELD' AND amount=?")) {
+            update.setString(1, after.toPlainString());
+            update.setString(2, after.signum() == 0 ? beneficiary : null);
+            update.setString(3, after.signum() == 0 ? "SETTLED" : "HELD");
+            update.setLong(4, System.currentTimeMillis());
+            update.setString(5, id);
+            update.setString(6, remaining.toPlainString());
+            if (update.executeUpdate() != 1) throw new SQLException("Escrow balance changed during partial settlement.");
+        }
+        return transfer;
+    }
+
+    /** Refund part of a held escrow to its original owner. */
+    EconomyOperationResult refundPartialInTransaction(Connection connection, String rawEscrowId,
+            BigDecimal rawAmount, String rawOperationId, String rawReason) throws SQLException {
+        String id = escrowId(rawEscrowId);
+        String operationId = operation(rawOperationId);
+        String transactionReason = reason(rawReason);
+        String owner;
+        String currency;
+        BigDecimal remaining;
+        String state;
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT owner_account,currency_id,amount,state FROM sourcecore_economy_escrows WHERE escrow_id=?")) {
+            query.setString(1, id);
+            try (ResultSet row = query.executeQuery()) {
+                if (!row.next()) throw new SQLException("Cannot refund an unknown escrow.");
+                owner = row.getString(1);
+                currency = row.getString(2);
+                remaining = new BigDecimal(row.getString(3));
+                state = row.getString(4);
+            }
+        }
+        if (!"HELD".equals(state)) {
+            if (transactionExists(connection, operationId)) return EconomyOperationResult.ALREADY_APPLIED;
+            throw new SQLException("Only held escrows can be partially refunded.");
+        }
+        CurrencyInfo info = currencies.require(currency);
+        BigDecimal amount = EconomyCurrencyRegistry.normalizeAmount(info, rawAmount);
+        if (amount.signum() <= 0 || amount.compareTo(remaining) > 0)
+            throw new SQLException("Partial refund exceeds the held escrow balance.");
+        if (transactionExists(connection, operationId)) {
+            return replayTransferWithin(connection, "escrow:" + id, owner, currency,
+                    amount, operationId, transactionReason, "ESCROW_REFUND");
+        }
+        EconomyOperationResult transfer = transferWithin(connection, "escrow:" + id, owner,
+                currency, amount, operationId, transactionReason, "ESCROW_REFUND");
+        if (transfer == EconomyOperationResult.INSUFFICIENT_FUNDS)
+            throw new SQLException("Escrow account is underfunded; partial refund was cancelled.");
+        BigDecimal after = remaining.subtract(amount);
+        try (PreparedStatement update = connection.prepareStatement(
+                "UPDATE sourcecore_economy_escrows SET amount=?,beneficiary_account=NULL,state=?,updated_at=? "
+                        + "WHERE escrow_id=? AND state='HELD' AND amount=?")) {
+            update.setString(1, after.toPlainString());
+            update.setString(2, after.signum() == 0 ? "REFUNDED" : "HELD");
+            update.setLong(3, System.currentTimeMillis());
+            update.setString(4, id);
+            update.setString(5, remaining.toPlainString());
+            if (update.executeUpdate() != 1) throw new SQLException("Escrow balance changed during partial refund.");
+        }
+        return transfer;
+    }
+
+    private static boolean transactionExists(Connection connection, String operationId) throws SQLException {
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT 1 FROM sourcecore_economy_transactions WHERE operation_id=?")) {
+            query.setString(1, operationId);
+            try (ResultSet row = query.executeQuery()) { return row.next(); }
+        }
+    }
+
+    private EconomyOperationResult replayTransferWithin(Connection connection, String from, String to,
+            String currency, BigDecimal amount, String operationId, String transactionReason,
+            String operationType) throws SQLException {
+        return transferWithin(connection, from, to, currency, amount, operationId, transactionReason, operationType);
+    }
+
     /**
      * Reserves funds in a dedicated account and records the escrow in the same SQLite transaction.
      * The escrow account is inaccessible through ordinary direct transfers by callers that follow
