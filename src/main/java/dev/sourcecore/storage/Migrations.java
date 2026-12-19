@@ -720,7 +720,7 @@ public final class Migrations {
                             + "state TEXT NOT NULL DEFAULT 'AVAILABLE',imported_at INTEGER NOT NULL,claimed_at INTEGER,"
                             + "claim_operation_id TEXT,last_error TEXT,UNIQUE(legacy_source,legacy_id))",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_chat_mail_attachments_state "
-                            + "ON sourcecore_chat_mail_attachments(state,imported_at,mail_id)")),
+                            + "ON sourcecore_chat_mail_attachments(state,imported_at,mail_id)"))
     );
 
     private Migrations() {
