@@ -37,6 +37,7 @@ import dev.sourcecore.module.economy.BankModule;
 import dev.sourcecore.module.economy.AuctionModule;
 import dev.sourcecore.module.economy.VaultModule;
 import dev.sourcecore.module.economy.TreasuryModule;
+import dev.sourcecore.module.economy.MarketModule;
 import dev.sourcecore.module.guide.GuideModule;
 import dev.sourcecore.module.interactions.InteractionsModule;
 import dev.sourcecore.module.playerinfo.PlayerInfoModule;
@@ -216,6 +217,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules.register(new MinionModule(this));
         modules.register(new BankModule(this));
         modules.register(new TreasuryModule(this));
+        modules.register(new MarketModule(this));
         modules.register(new VaultModule(this));
         modules.register(new AuctionModule(this));
         modules.register(new PlayerUtilitiesModule(this));
