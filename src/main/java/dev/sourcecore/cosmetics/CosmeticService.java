@@ -14,6 +14,7 @@ import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Player;
+import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.scheduler.BukkitTask;
@@ -87,6 +88,12 @@ public final class CosmeticService implements Listener {
     private volatile boolean animationsEnabled = true;
     private volatile long animationTick;
     private volatile int maxTrackedProjectiles = 512;
+    private volatile boolean respectSourceGamesSession = true;
+    private volatile boolean hideWhenSourceAdminVanished = true;
+    private static final String JOINTITLE_SUBTITLE_METADATA = "sourcecosmetics:jointitle:subtitle";
+    private static final String JOINTITLE_AUDIENCE_METADATA = "sourcecosmetics:jointitle:audience";
+    private static final String SOURCE_GAMES_SESSION_METADATA = "sourcegames:active-session";
+    private static final String SOURCE_ADMIN_VANISH_METADATA = "sourceadmin:vanished";
     private BukkitTask effectsTask;
 
     private record ArrowTrail(AbstractArrow arrow, UUID owner, String effect) { }
@@ -146,6 +153,8 @@ public final class CosmeticService implements Listener {
         animationsEnabled = config.getBoolean("effects.animations.enabled", true);
         animationParticlesPerPlayer = Math.max(1, Math.min(24, config.getInt("effects.animations.particles-per-player", 14)));
         maxTrackedProjectiles = Math.max(1, Math.min(4096, config.getInt("effects.arrow-trails.max-tracked-projectiles", 512)));
+        respectSourceGamesSession = config.getBoolean("effects.respect-sourcegames-session", true);
+        hideWhenSourceAdminVanished = config.getBoolean("effects.hide-when-sourceadmin-vanished", true);
         Map<Type, Map<String, Item>> next = new EnumMap<>(Type.class);
         int total = 0;
         ConfigurationSection root = config.getConfigurationSection("catalog");
@@ -200,7 +209,8 @@ public final class CosmeticService implements Listener {
             effectsTask.cancel();
             effectsTask = null;
         }
-        if (running && (particlesEnabled || arrowTrailsEnabled)) {
+        boolean hasGlowCatalog = catalog.getOrDefault(Type.GLOW, Map.of()).values().stream().anyMatch(Item::enabled);
+        if (running && (particlesEnabled || arrowTrailsEnabled || hasGlowCatalog)) {
             effectsTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tickEffects, 5L, 5L);
         }
     }
@@ -208,20 +218,22 @@ public final class CosmeticService implements Listener {
     private void tickEffects() {
         if (!running) return;
         long phase = ++animationTick;
-        if (particlesEnabled) {
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                Item item = equippedItem(player.getUniqueId(), Type.PARTICLE);
-                if (item == null || !visibleTo(player, item)) continue;
-                Location location = player.getLocation();
-                if (location.getWorld() == null) continue;
-                if (isAnimation(item.value())) {
-                    if (animationsEnabled) spawnAnimated(location.getWorld(), location, item.value(), phase, animationParticlesPerPlayer);
-                } else {
-                    Particle particle = parseParticle(item.value());
-                    if (particle == null) continue;
-                    Location at = location.clone().add(0, 1.0, 0);
-                    at.getWorld().spawnParticle(particle, at, particlesPerPlayer, 0.25, 0.35, 0.25, 0.0);
-                }
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            // Reconcile glow on the same bounded task so game/vanish transitions take effect
+            // without allocating a task per player or interfering with unrelated metadata.
+            applyGlow(player);
+            if (!particlesEnabled || effectsSuppressed(player)) continue;
+            Item item = equippedItem(player.getUniqueId(), Type.PARTICLE);
+            if (item == null || !visibleTo(player, item)) continue;
+            Location location = player.getLocation();
+            if (location.getWorld() == null) continue;
+            if (isAnimation(item.value())) {
+                if (animationsEnabled) spawnAnimated(location.getWorld(), location, item.value(), phase, animationParticlesPerPlayer);
+            } else {
+                Particle particle = parseParticle(item.value());
+                if (particle == null) continue;
+                Location at = location.clone().add(0, 1.0, 0);
+                at.getWorld().spawnParticle(particle, at, particlesPerPlayer, 0.25, 0.35, 0.25, 0.0);
             }
         }
         if (arrowTrailsEnabled && !arrowTrails.isEmpty()) {
@@ -229,6 +241,11 @@ public final class CosmeticService implements Listener {
             while (iterator.hasNext()) {
                 ArrowTrail trail = iterator.next().getValue();
                 AbstractArrow arrow = trail.arrow();
+                Player owner = Bukkit.getPlayer(trail.owner());
+                if (owner != null && effectsSuppressed(owner)) {
+                    iterator.remove();
+                    continue;
+                }
                 if (!arrow.isValid() || arrow.isDead()) {
                     iterator.remove();
                     continue;
@@ -249,6 +266,12 @@ public final class CosmeticService implements Listener {
                 }
             }
         }
+    }
+
+    private boolean effectsSuppressed(Player player) {
+        return player == null
+                || (respectSourceGamesSession && player.hasMetadata(SOURCE_GAMES_SESSION_METADATA))
+                || (hideWhenSourceAdminVanished && player.hasMetadata(SOURCE_ADMIN_VANISH_METADATA));
     }
 
     private static boolean isAnimation(String value) {
@@ -394,7 +417,10 @@ public final class CosmeticService implements Listener {
                 profiles.put(owner, profile);
                 plugin.runSync(() -> {
                     Player online = Bukkit.getPlayer(owner);
-                    if (online != null) applyGlow(online);
+                    if (online != null) {
+                        applyGlow(online);
+                        publishJoinTitleMetadata(online);
+                    }
                 });
             }
         });
@@ -700,12 +726,19 @@ public final class CosmeticService implements Listener {
                 plugin.getLogger().log(Level.WARNING, "Could not load cosmetics for " + player.getName(), failure);
                 return;
             }
+            publishJoinTitleMetadata(player);
             Item title = equippedItem(player.getUniqueId(), Type.JOINTITLE);
-            if (title != null && visibleTo(player, title)) {
+            if (!plugin.modules().isActive("chat") && title != null && visibleTo(player, title)) {
                 Component main = plugin.localization().parse(title.value(), Placeholder.unparsed("player", player.getName()));
                 Component sub = title.subtitle().isBlank() ? Component.empty()
                         : plugin.localization().parse(title.subtitle(), Placeholder.unparsed("player", player.getName()));
-                player.sendTitle(Platform.legacy(main), Platform.legacy(sub), 10, 60, 10);
+                String audience = plugin.configs().get("cosmetics.yml").getString("titles.audience", "self");
+                if ("all".equalsIgnoreCase(audience)) {
+                    for (Player viewer : Bukkit.getOnlinePlayers()) viewer.sendTitle(
+                            Platform.legacy(main), Platform.legacy(sub), 10, 60, 10);
+                } else {
+                    player.sendTitle(Platform.legacy(main), Platform.legacy(sub), 10, 60, 10);
+                }
             }
         }));
         Item join = equippedItem(player.getUniqueId(), Type.JOINMSG);
@@ -721,6 +754,8 @@ public final class CosmeticService implements Listener {
         if (quit != null && visibleTo(player, quit)) event.setQuitMessage(Platform.legacy(plugin.localization().parse(quit.value(),
                 Placeholder.unparsed("player", player.getName()))));
         appliedGlow.remove(player.getUniqueId());
+        player.removeMetadata(JOINTITLE_SUBTITLE_METADATA, plugin);
+        player.removeMetadata(JOINTITLE_AUDIENCE_METADATA, plugin);
         profiles.remove(player.getUniqueId());
     }
 
@@ -731,6 +766,7 @@ public final class CosmeticService implements Listener {
         if (arrowTrails.size() >= maxTrackedProjectiles) return;
         Item item = equippedItem(shooter.getUniqueId(), Type.ARROWTRAIL);
         if (item == null || !visibleTo(shooter, item)) return;
+        if (effectsSuppressed(shooter)) return;
         if (validEffect(item.value())) arrowTrails.put(arrow.getUniqueId(), new ArrowTrail(arrow, shooter.getUniqueId(), item.value()));
     }
 
@@ -765,7 +801,7 @@ public final class CosmeticService implements Listener {
     }
 
     private void applyGlow(Player player) {
-        Item glow = equippedItem(player.getUniqueId(), Type.GLOW);
+        Item glow = effectsSuppressed(player) ? null : equippedItem(player.getUniqueId(), Type.GLOW);
         if (glow != null && visibleTo(player, glow)) {
             if (!player.isGlowing()) {
                 player.setGlowing(true);
@@ -774,6 +810,22 @@ public final class CosmeticService implements Listener {
         } else if (appliedGlow.remove(player.getUniqueId()) && player.isGlowing()) {
             player.setGlowing(false);
         }
+    }
+
+    private void publishJoinTitleMetadata(Player player) {
+        Item title = equippedItem(player.getUniqueId(), Type.JOINTITLE);
+        if (title == null || !visibleTo(player, title)) {
+            player.removeMetadata(JOINTITLE_SUBTITLE_METADATA, plugin);
+            player.removeMetadata(JOINTITLE_AUDIENCE_METADATA, plugin);
+            return;
+        }
+        if (title.subtitle().isBlank()) player.removeMetadata(JOINTITLE_SUBTITLE_METADATA, plugin);
+        else player.setMetadata(JOINTITLE_SUBTITLE_METADATA,
+                new FixedMetadataValue(plugin, Platform.legacy(plugin.localization().parse(title.subtitle(),
+                        Placeholder.unparsed("player", player.getName())))));
+        String audience = plugin.configs().get("cosmetics.yml").getString("titles.audience", "self");
+        player.setMetadata(JOINTITLE_AUDIENCE_METADATA, new FixedMetadataValue(plugin,
+                "all".equalsIgnoreCase(audience) ? "all" : "self"));
     }
 
     private static Type parseType(String raw) {

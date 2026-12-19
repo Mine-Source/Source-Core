@@ -9,6 +9,7 @@ import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
+import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
@@ -68,6 +69,7 @@ public final class GameSession {
             if (p == null) continue;
             snapshots.put(e.getKey(), e.getValue());
             alive.add(e.getKey());
+            p.setMetadata("sourcegames:active-session", new FixedMetadataValue(plugin.core(), matchId));
             players.add(p);
         }
         int index = 0;
@@ -110,6 +112,7 @@ public final class GameSession {
         plugin.messages().send(p, "eliminated", "game", game.plainName());
         plugin.sounds().play(p, "eliminated");
         p.setGameMode(GameMode.SPECTATOR);
+        p.removeMetadata("sourcegames:active-session", plugin.core());
         Location back = plugin.lobbyFor(arena);
         p.teleport(back != null ? back : arena.spawn(0));
         if (game.endsWhenOneLeft() && alive.size() <= 1) {
@@ -147,6 +150,10 @@ public final class GameSession {
         }
 
         List<UUID> participants = new ArrayList<>(snapshots.keySet());
+        for (UUID participant : participants) {
+            Player online = Bukkit.getPlayer(participant);
+            if (online != null) online.removeMetadata("sourcegames:active-session", plugin.core());
+        }
         Map<UUID, Integer> finalScores = new HashMap<>(scores);
         try {
             restoreAll();

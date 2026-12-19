@@ -37,6 +37,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.metadata.FixedMetadataValue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -243,6 +244,7 @@ public final class StaffModeModule implements Module, Listener {
         player.setCanPickupItems(false);
         activeStaff.add(player.getUniqueId());
         sessions.put(player.getUniqueId(), session);
+        player.setMetadata("sourceadmin:vanished", new FixedMetadataValue(plugin, true));
         hideStaffFromPlayers(player);
         if (persistActiveState) setState(player.getUniqueId(), "ACTIVE", null);
         player.sendMessage(Component.text("Modo staff activado. Tu inventario original está protegido.", NamedTextColor.GREEN));
@@ -284,7 +286,9 @@ public final class StaffModeModule implements Module, Listener {
                 player.getAllowFlight(), player.isFlying(), player.isInvulnerable(),
                 player.isCollidable(), player.getCanPickupItems(), originalLocation.getWorld().getName(),
                 originalLocation.getX(), originalLocation.getY(), originalLocation.getZ(),
-                originalLocation.getYaw(), originalLocation.getPitch(), false, "PENDING_ENABLE");
+                originalLocation.getYaw(), originalLocation.getPitch(),
+                player.getPersistentDataContainer().has(sourceAdminVanishKey, PersistentDataType.BYTE)
+                        || player.hasMetadata("sourceadmin:vanished"), "PENDING_ENABLE");
         loading.add(id);
         plugin.database().transaction(connection -> {
             try (PreparedStatement insert = connection.prepareStatement(
@@ -403,10 +407,12 @@ public final class StaffModeModule implements Module, Listener {
         sessions.remove(player.getUniqueId());
         if (session.vanishedBefore()) {
             player.getPersistentDataContainer().set(sourceAdminVanishKey, PersistentDataType.BYTE, (byte) 1);
+            player.setMetadata("sourceadmin:vanished", new FixedMetadataValue(plugin, true));
             player.setSleepingIgnored(true);
             hideStaffFromPlayers(player);
         } else {
             player.getPersistentDataContainer().remove(sourceAdminVanishKey);
+            player.removeMetadata("sourceadmin:vanished", plugin);
             player.setSleepingIgnored(false);
             showStaff(player);
         }
@@ -556,6 +562,9 @@ public final class StaffModeModule implements Module, Listener {
         activeStaff.remove(id);
         sessions.remove(id);
         loading.remove(id);
+        if (!event.getPlayer().getPersistentDataContainer().has(sourceAdminVanishKey, PersistentDataType.BYTE)) {
+            event.getPlayer().removeMetadata("sourceadmin:vanished", plugin);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
