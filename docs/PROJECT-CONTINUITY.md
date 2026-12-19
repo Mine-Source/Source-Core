@@ -1154,3 +1154,12 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Insufficient treasury/budget funds defer one hour; corrupt rows are disabled and preserved for manual repair. Failures are isolated per subsidy.
 - GUI now includes subsidy list and pause/resume; admin command supports create/list/enable/disable.
 - Treasury remaining parity includes rewards/triggers, wealth tax and voting projects. No builds/tests/simulations/merge performed.
+
+## Resume checkpoint — 2026-12-19 — Treasury automatic rewards
+
+- Migration 61 adds indexes for reward trigger and player cooldown reads.
+- TreasuryService supports JOIN, BLOCK_BREAK and MOB_KILL reward definitions, exact/wildcard keys, cooldowns, currency validation, and enable/disable.
+- TreasuryModule connects player join, block break and mob death events. Reward config is immutable and asynchronously cached, so gameplay events do not query the full reward table.
+- Each reward transfer and cooldown update are atomic. Concurrent duplicate reward transactions per player are suppressed; insufficient treasury balance does not consume cooldown.
+- GUI and staff commands list/toggle/create rewards. Unknown currencies and corrupt records are excluded from the active cache.
+- Treasury parity still pending: wealth tax and voting projects. No builds/tests/simulations/merge performed.
