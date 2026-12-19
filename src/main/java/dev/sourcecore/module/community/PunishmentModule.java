@@ -288,6 +288,32 @@ public final class PunishmentModule implements Module, Listener {
         UUID actorId = actor instanceof Player player ? player.getUniqueId() : null;
         String actorName = actor.getName();
         return plugin.database().transaction(connection -> {
+            if (enforce) {
+                String first = ("BAN".equals(type) || "TEMPBAN".equals(type)) ? "BAN" : "MUTE";
+                String second = ("BAN".equals(first)) ? "TEMPBAN" : "TEMPMUTE";
+                try (PreparedStatement expire = connection.prepareStatement(
+                        "UPDATE sourcecore_punishments SET active=0,revoked_at=?,revoke_reason='temporary punishment expired' "
+                                + "WHERE target_uuid=? AND active=1 AND type IN (?,?) AND expires_at IS NOT NULL AND expires_at<=?")) {
+                    expire.setLong(1, now);
+                    expire.setString(2, target.uuid().toString());
+                    expire.setString(3, first);
+                    expire.setString(4, second);
+                    expire.setLong(5, now);
+                    expire.executeUpdate();
+                }
+                try (PreparedStatement existing = connection.prepareStatement(
+                        "SELECT id FROM sourcecore_punishments WHERE target_uuid=? AND active=1 AND type IN (?,?) "
+                                + "AND (expires_at IS NULL OR expires_at>?) ORDER BY created_at DESC LIMIT 1")) {
+                    existing.setString(1, target.uuid().toString());
+                    existing.setString(2, first);
+                    existing.setString(3, second);
+                    existing.setLong(4, now);
+                    try (ResultSet row = existing.executeQuery()) {
+                        if (row.next()) throw new SQLException("El jugador ya tiene una sanción activa de este tipo ("
+                                + row.getString(1) + "). Revócala antes de crear otra.");
+                    }
+                }
+            }
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT INTO sourcecore_punishments(id,target_uuid,target_name,actor_uuid,actor_name,type,reason,created_at,expires_at,active) "
                             + "VALUES(?,?,?,?,?,?,?,?,?,?)")) {
