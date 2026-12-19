@@ -554,6 +554,8 @@ Open traders with `/trader` or `/trader <id>`. Admins can create traders and mon
 
 ```text
 /trader create <id> <name> [permission]
+/trader bind <npcKey> <traderId>
+/trader unbind <npcKey>
 /trader offer add <traderId> <cost> <costCurrency|-> <reward> <rewardCurrency|-> <maxUses> <globalStock|-1> <cooldownSeconds>
 /trader offer enable <offerId>
 /trader offer disable <offerId>
