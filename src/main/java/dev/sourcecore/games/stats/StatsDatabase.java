@@ -301,13 +301,13 @@ public final class StatsDatabase {
     /** Ranking. gameId null = global. metric: wins, score, points, played. */
     public CompletableFuture<List<TopEntry>> top(String gameId, String metric, int limit) {
         int boundedLimit = Math.max(1, Math.min(100, limit));
+        String game = gameId == null ? null : gameId.toLowerCase(java.util.Locale.ROOT);
         String column = switch (metric == null ? "wins" : metric.toLowerCase(java.util.Locale.ROOT)) {
             case "score" -> "score";
             case "played" -> "played";
-            case "points" -> "game_points";
+            case "points" -> game == null ? "game_points" : "wins";
             default -> "wins";
         };
-        String game = gameId == null ? null : gameId.toLowerCase(java.util.Locale.ROOT);
         return database.supply(connection -> queryTop(connection, game, column, boundedLimit))
                 .exceptionally(failure -> {
                     plugin.getLogger().log(Level.WARNING, "Could not query SourceGames ranking.", failure);
