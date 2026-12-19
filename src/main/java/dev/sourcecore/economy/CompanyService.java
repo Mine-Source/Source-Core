@@ -59,6 +59,7 @@ public final class CompanyService {
                           String material, BigDecimal price, int stock, String description, String command,
                           int produceAmount, int produceIntervalMinutes, int produceCap,
                           long lastProduce, boolean active) { }
+    public record ProductPurchase(EconomyOperationResult result, String name, String currency, BigDecimal total, int quantity) { }
 
 
     public CompletableFuture<List<Company>> list() {
@@ -414,6 +415,66 @@ public final class CompanyService {
                     return row.getLong(1);
                 }
             }
+        });
+    }
+
+
+    /** Purchases atomically debit the buyer, credit the company, decrement stock and enqueue delivery. */
+    public CompletableFuture<ProductPurchase> buyProduct(UUID buyer, long productId, int quantity,
+            String serializedItem, String operationId) {
+        if (buyer == null || productId <= 0 || quantity < 1 || quantity > 64
+                || serializedItem == null || serializedItem.isBlank() || serializedItem.length() > 1_400_000
+                || operationId == null || !operationId.matches("[A-Za-z0-9][A-Za-z0-9._:-]{7,127}")) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid company product purchase."));
+        }
+        final byte[] payload;
+        try {
+            payload = java.util.Base64.getDecoder().decode(serializedItem);
+            if (payload.length == 0 || payload.length > 1_048_576) throw new IllegalArgumentException("Item payload too large.");
+        } catch (IllegalArgumentException invalid) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid company product item data.", invalid));
+        }
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement prior = connection.prepareStatement(
+                    "SELECT owner,payload_hash,amount FROM sourcecore_economy_mailbox_receipts WHERE operation_id=?")) {
+                prior.setString(1, operationId);
+                try (ResultSet row = prior.executeQuery()) {
+                    if (row.next()) {
+                        String hash = java.util.HexFormat.of().formatHex(
+                                java.security.MessageDigest.getInstance("SHA-256").digest(serializedItem.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                        if (!buyer.toString().equals(row.getString(1)) || !hash.equals(row.getString(2))
+                                || quantity != row.getInt(3)) {
+                            throw new SQLException("Company purchase idempotency key conflicts with another delivery.");
+                        }
+                        return new ProductPurchase(EconomyOperationResult.ALREADY_APPLIED, "", "", BigDecimal.ZERO, quantity);
+                    }
+                }
+            }
+            Product product = loadProduct(connection, productId);
+            if (!product.active()) throw new IllegalArgumentException("Company product is no longer available.");
+            Company company = requireCompany(connection, product.companyId());
+            BigDecimal unit = normalize(company.currency(), product.price());
+            BigDecimal total = normalize(company.currency(), unit.multiply(BigDecimal.valueOf(quantity)));
+            EconomyOperationResult payment = ledger.transferInTransaction(connection,
+                    EconomyAccounts.player(buyer), EconomyAccounts.company(company.id()), company.currency(),
+                    total, operationId, "company product purchase: " + product.name());
+            if (payment == EconomyOperationResult.INSUFFICIENT_FUNDS) {
+                return new ProductPurchase(payment, product.name(), company.currency(), total, quantity);
+            }
+            if (product.stock() >= 0) {
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE sourcecore_economy_company_products SET stock=stock-? "
+                                + "WHERE id=? AND active=1 AND stock>=?")) {
+                    update.setInt(1, quantity);
+                    update.setLong(2, productId);
+                    update.setInt(3, quantity);
+                    if (update.executeUpdate() != 1) throw new IllegalArgumentException("Not enough product stock.");
+                }
+            }
+            MailboxService.addWithin(connection, buyer, serializedItem, quantity,
+                    "company:" + company.id() + ":" + product.name(), operationId);
+            book(connection, company.id(), "SALE", total, "product " + product.id() + " x" + quantity);
+            return new ProductPurchase(payment, product.name(), company.currency(), total, quantity);
         });
     }
 
