@@ -10,15 +10,17 @@ import dev.sourcecore.gui.ItemBuilder;
 import dev.sourcecore.gui.Menu;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Company management migrated onto the unified SourceCore economy and database. */
 public final class CompanyModule implements Module {
@@ -26,6 +28,12 @@ public final class CompanyModule implements Module {
     private CompanyService service;
     private ServiceRegistry.RegistrationHandle registration;
     private boolean active;
+    private BukkitTask productionTask;
+    private BukkitTask payrollTask;
+    private BukkitTask dividendTask;
+    private final AtomicBoolean productionInFlight = new AtomicBoolean();
+    private final AtomicBoolean payrollInFlight = new AtomicBoolean();
+    private final AtomicBoolean dividendInFlight = new AtomicBoolean();
 
     public CompanyModule(SourceCorePlugin plugin) { this.plugin = plugin; }
 
@@ -38,11 +46,46 @@ public final class CompanyModule implements Module {
         service = new CompanyService(plugin, plugin.api().economyLedger());
         registration = plugin.services().register(CompanyService.class, service, id());
         plugin.commands().register(id(), new CompanyCommand());
+
+        productionTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (!active || !productionInFlight.compareAndSet(false, true)) return;
+            service.produce().whenComplete((count, failure) -> {
+                productionInFlight.set(false);
+                if (active && failure != null) plugin.getLogger().warning("Company production cycle failed: " + failure.getMessage());
+            });
+        }, 1200L, 1200L);
+
+        long payrollTicks = Math.max(1L, Math.min(10080L,
+                plugin.configs().get("economy.yml").getLong("companies.payroll-interval-minutes", 60L))) * 1200L;
+        payrollTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (!active || !payrollInFlight.compareAndSet(false, true)) return;
+            service.payroll().whenComplete((count, failure) -> {
+                payrollInFlight.set(false);
+                if (!active) return;
+                if (failure != null) plugin.getLogger().warning("Company payroll cycle failed: " + failure.getMessage());
+                else if (count != null && count > 0) plugin.getLogger().info("Company salaries paid: " + count);
+            });
+        }, payrollTicks, payrollTicks);
+
+        long dividendTicks = Math.max(1L, Math.min(8760L,
+                plugin.configs().get("economy.yml").getLong("companies.dividend-interval-hours", 24L))) * 72000L;
+        dividendTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (!active || !dividendInFlight.compareAndSet(false, true)) return;
+            service.autoDividends().whenComplete((count, failure) -> {
+                dividendInFlight.set(false);
+                if (!active) return;
+                if (failure != null) plugin.getLogger().warning("Company automatic dividend cycle failed: " + failure.getMessage());
+                else if (count != null && count > 0) plugin.getLogger().info("Company automatic dividends processed: " + count);
+            });
+        }, dividendTicks, dividendTicks);
     }
 
     @Override
     public void disable() {
         active = false;
+        if (productionTask != null) { productionTask.cancel(); productionTask = null; }
+        if (payrollTask != null) { payrollTask.cancel(); payrollTask = null; }
+        if (dividendTask != null) { dividendTask.cancel(); dividendTask = null; }
         if (registration != null) { registration.close(); registration = null; }
         plugin.commands().unregisterAll(id());
         service = null;
