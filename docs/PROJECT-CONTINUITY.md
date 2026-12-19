@@ -1313,7 +1313,7 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - AdminLegacyImporter now covers native punishments, player notes with edit metadata, audit_logs, reports/comments, HelpOP tickets/messages, suggestions/votes/comments.
 - Parent rows are inserted first and mapped from legacy IDs to generated SourceCore IDs; all child relations are preserved. Status values are translated to SourceCore's lifecycle states; rejected/duplicate reports are retained as resolved with explicit legacy status in the resolution text.
 - Import remains read-only against SourceAdmin's database and atomic in SourceCore. Invalid rows are skipped without changing legacy data.
-- Remaining SourceAdmin parity/import: inventory snapshots, staff-mode recovery state and external-provider punishment history. No builds/tests/simulations run.
+- Remaining SourceAdmin parity/import: staff-mode recovery state and external-provider punishment history. No builds/tests/simulations run.
 
 ## Resume checkpoint — 2026-12-19 — SourceAdmin community import finalized
 
@@ -1321,7 +1321,7 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - It reads the actual configured SQLite filename from SourceAdmin/database.yml, constrained to a safe basename within the plugin folder. Source DB is opened read-only and queried from one stable transaction snapshot.
 - Generated SourceCore IDs are mapped to legacy parent IDs before child records are inserted; notification flags and HelpOP category are preserved. Rejected/duplicate reports remain RESOLVED with legacy status in resolution text.
 - Multiline freeform text is preserved with control-character filtering and bounded lengths. Original SourceAdmin database remains unchanged.
-- Remaining SourceAdmin parity: inventory snapshots, staff-mode recovery state and external-provider punishment history. No QA/build/tests/simulations run.
+- Remaining SourceAdmin parity: staff-mode recovery state and external-provider punishment history. No QA/build/tests/simulations run.
 
 ## Control checkpoint — 2026-12-19 — existing pull request audit and resume policy
 
@@ -1352,19 +1352,19 @@ Latest observed checks at audit time (not a certification):
 - Source-Games #6: build fails. #4 has merge conflicts (mergeable=false / dirty).
 - MineSource-Universe #4: manifest/kit validation passes; aggregate CodeQL fails while component analyses pass; runner remains incomplete.
 
-Primary continuation point: Source-Core PR #21, branch integration/unified-platform-foundation. The latest documented implementation checkpoint is SourceAdmin community-history import; remaining SourceAdmin parity includes inventory snapshots, staff-mode recovery state and external-provider punishment history. SourceChat ignore-list and text-mail migrations were added, with empty-file import safeguards just committed. Migrations currently extend through 71. No build/test/simulation certification is implied by these implementation checkpoints.
+Primary continuation point: Source-Core PR #21, branch integration/unified-platform-foundation. The latest documented implementation checkpoint is SourceAdmin community-history import; remaining SourceAdmin parity includes staff-mode recovery state and external-provider punishment history. SourceChat ignore-list and text-mail migrations were added, with empty-file import safeguards just committed. Migrations currently extend through 71. No build/test/simulation certification is implied by these implementation checkpoints.
 
 ## Resume checkpoint — 2026-12-19 — SourceAdmin player preferences
 
 - Migration 73 extends sourcecore_admin_imports with an imported preference count.
 - AdminLegacyImporter reads player_preferences with an optional players join, imports UUID-keyed language/sound settings into SourceCore player_data, and preserves name/first_seen/last_seen metadata.
 - Uses INSERT OR IGNORE so existing SourceCore player profiles/preferences are never overwritten. Language codes are bounded/validated; invalid records remain untouched in SourceAdmin. Preferences contribute to the source fingerprint.
-- Remaining SourceAdmin parity/import: inventory snapshots, staff-mode recovery state and external-provider punishment history. No build/tests/simulations run.
+- Remaining SourceAdmin parity/import: staff-mode recovery state and external-provider punishment history. No build/tests/simulations run.
 
 ## Resume checkpoint — 2026-12-19 — SourceAdmin preference import
 
 - AdminLegacyImporter also imports SourceAdmin player_preferences into player_data (language, sounds, first_join, last_seen) with INSERT OR IGNORE, preserving any existing SourceCore player rows.
-- Migration 73 adds the preference count to the atomic SourceAdmin import journal. Remaining SourceAdmin data not migrated: inventory snapshots, staff-mode recovery state and external-provider punishment history.
+- Migration 73 adds the preference count to the atomic SourceAdmin import journal. Remaining SourceAdmin data not migrated: staff-mode recovery state and external-provider punishment history.
 - No build/tests/simulations run.
 
 ## Resume checkpoint — 2026-12-19 — SourceAdmin inventory snapshots
@@ -1374,3 +1374,9 @@ Primary continuation point: Source-Core PR #21, branch integration/unified-platf
 - Portable SourceAdmin YAML item payloads are converted to Bukkit version-aware bytes. Legacy Paper NBT is decoded reflectively on Paper; on Spigot, unsupported NBT aborts the whole migration before SourceCore writes and requires one conversion pass on Paper.
 - Applies per-table/total-row and per-item/aggregate-byte caps; fingerprints raw payloads; writes imported rows and marker atomically. SourceAdmin DB remains read-only.
 - Remaining SourceAdmin parity/import: staff-mode recovery state and external-provider punishment history. No build/tests/simulations run.
+
+## Resume checkpoint — 2026-12-19 — SourceAdmin snapshot migration
+
+- AdminLegacyImporter imports unrestored SourceAdmin inventory snapshots into sourcecore_player_snapshots and sourcecore_player_snapshot_items, converting portable SOURCEADMIN-ITEMS-V1 YAML items into Bukkit version-aware byte payloads.
+- Storage/armor/offhand slots are mapped; legacy already-restored snapshots are skipped so they cannot become empty restorable snapshots.
+- Remaining SourceAdmin data not migrated: staff-mode recovery state and external-provider punishment history. No build/tests/simulations run.
