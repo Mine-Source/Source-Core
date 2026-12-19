@@ -58,7 +58,7 @@ commands:
     usage: "/tpdeny"
   ah:
     description: "Browse the auction house and manage your favorites."
-    usage: "/ah [list|gui|view|bid|favorite|favorites|review]"
+    usage: "/ah [list|gui|view|bid|favorite|favorites [gui]|review]"
   permissions:
     description: "Manage LuckPerms groups and permission nodes."
     usage: "/permissions [gui|groups|create|delete|grant|deny|remove|user]
