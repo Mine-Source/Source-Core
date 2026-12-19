@@ -1050,3 +1050,8 @@ These are not all the same defect. Keep the QA gate strict; triage runner behavi
 - Added /ah review, gated by sourcecore.economy.auction.admin, to inspect quarantined bid operations and their durable error/state metadata. It is read-only; it does not guess whether funds should be settled or refunded.
 - Added an operator-only permission and localized command help in Spanish and English.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Auction recovery indexes
+
+- Migration 55 adds dedicated indexes for auction manual-review ordering and keyset recovery scans, avoiding full journal-table scans as operation history grows.
+- No builds/tests/simulations run.
