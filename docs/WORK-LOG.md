@@ -928,3 +928,9 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Recovery pages use a stable (created_at, operation_id) keyset cursor, preventing unresolved older rows from causing infinite retry loops or starving later operations.
 - Unresolved operations remain durable and block new operations for their auction; no funds or item state is silently discarded.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Auction bid concurrency guard
+
+- Bid reservation now accepts only explicit APPLIED/ALREADY_APPLIED escrow results; unknown outcomes stay recoverable rather than applying an unfunded bid.
+- Auction-row compare-and-set now revalidates listing type, current bid, start price, buy-now price, currency, bid count, end time and current escrow in the same transaction that inserts the bid and advances the journal.
+- No builds/tests/simulations run.
