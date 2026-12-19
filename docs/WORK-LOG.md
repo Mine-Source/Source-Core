@@ -1303,3 +1303,13 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Periodic snapshots aggregate exact-decimal account balances by canonical account namespace, transaction count/volume, monetary supply, player concentration and treasury balance. Retention is bounded to 90 days.
 - Added configurable supply-growth, low-treasury and concentration alerts with a six-hour deduplication window. Analytics reads use the shared database executor and do not run SQL in command/event callbacks.
 - No tests, builds, simulations or runtime checks were run.
+
+
+## 2026-12-19 — SourceAdmin CoreProtect history integration
+
+- Added an optional CoreProtect v13+ public API adapter using reflection and the installed provider classloader; SourceCore does not bundle or link CoreProtect classes.
+- Added a module and /corehistory <player> command that resolve known player identities through the shared economy player directory and display read-only activity in a paginated GUI.
+- Queries cover block, entity, container and item history for a bounded 30-day window, cap per-category results and total menu rows, and run asynchronously.
+- Shift-click navigation refuses to force-load unloaded chunks. No rollback, purge, or other destructive CoreProtect API is exposed.
+- Registered CoreProtect as an optional soft dependency and added an independently configurable module and op-only permission.
+- No tests, builds, simulations or runtime checks were run.
