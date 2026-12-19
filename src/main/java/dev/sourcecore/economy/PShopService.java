@@ -405,6 +405,32 @@ public final class PShopService {
 
     private record ListingRecovery(String operationId, String token) { }
 
+    public CompletableFuture<Boolean> updateOwnerShop(UUID owner, String rawName, String rawDescription, boolean open) {
+        if (owner == null) return CompletableFuture.completedFuture(false);
+        final String name;
+        final String description;
+        try {
+            name = safeText(rawName, 48);
+            description = safeText(rawDescription == null ? "" : rawDescription, 128);
+            if (name.isBlank() || name.equals("-")) {
+                throw new IllegalArgumentException("Shop name must contain visible text.");
+            }
+        } catch (RuntimeException invalid) {
+            return CompletableFuture.failedFuture(invalid);
+        }
+        return plugin.database().transaction(connection -> {
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_economy_pshops SET name=?,description=?,open=? "
+                            + "WHERE id=(SELECT id FROM sourcecore_economy_pshops WHERE owner=? ORDER BY id DESC LIMIT 1)")) {
+                update.setString(1, name);
+                update.setString(2, description);
+                update.setInt(3, open ? 1 : 0);
+                update.setString(4, owner.toString());
+                return update.executeUpdate() > 0;
+            }
+        });
+    }
+
     public CompletableFuture<Boolean> closeOwnerShop(UUID owner) {
         if (owner == null) return CompletableFuture.completedFuture(false);
         return plugin.database().transaction(connection -> {
