@@ -1449,3 +1449,19 @@ Primary continuation point: Source-Core PR #21, branch integration/unified-platf
 - Remaining Warp parity requires reviewing advanced player-warp management/ranking and portal effect/command metadata. Arbitrary legacy portal commands remain intentionally non-executable unless a constrained safe-action model is implemented.
 - SourceGames has been ported into its own SourceCore module with legacy stats import, runtime config migration, arena/game/session services, menu/listeners, placeholders and shared-ledger reward routing. Continue checking remaining recovery/config/admin surfaces against Source-Games without importing its separate SQLite ownership into Core.
 - No tests, builds, simulations, runtime checks or CI runs were initiated. Continue code-only until the user-requested programming freeze.
+
+
+## Resume checkpoint — 2026-12-19 — CoreProtect integration slice
+
+- Continue only on PR #21, branch integration/unified-platform-foundation. The latest source changes from this slice are recorded in WORK-LOG.md; no tests/builds/simulations/CI were run.
+- SourceCosmetics: CosmeticService now supports the twelve named legacy animation patterns for particle cosmetics and arrow trails. Known anim: values are validated; per-player and projectile budgets are bounded; unloaded chunks are never force-loaded.
+- SourceEconomy: economy-analytics module and /ecostats [currency] are registered. Periodic exact-decimal snapshots reuse existing analytics/alerts tables and calculate supply, player/bank/company/treasury/escrow totals, transaction volume, 24-hour supply movement, velocity and concentration alerts.
+- SourceAdmin: optional CoreProtect v13+ read-only history adapter/module is registered. It uses reflection against the installed provider classloader, bounded asynchronous 30-day lookups, a paginated GUI and safe loaded-chunk-only navigation. CoreProtect is a soft dependency and does not become mandatory.
+- Important code-only caveat: these additions have not been compiled or run, per explicit instruction. Do not claim verified/production-ready until the later requested test phase.
+- Remaining Admin work: external punishment provider adapters (LiteBans, AdvancedBan, LibertyBans) still need a provider-neutral selection/capability contract and careful adaptation; native punishments remain the Core authority until that is implemented. Review any additional SourceAdmin integrations against source repository; do not introduce mandatory external dependencies.
+- Remaining Economy work: durable auction listing creation/buy-now/cancel/expiry settlement/item delivery; player trade sessions; Bazaar order matching; company lifecycle/products/payroll/dividends; stock order book/index/history; configurable sinks; showcase entities; analytics GUI/rankings. Legacy DB rows/tables being imported does not mean these runtime features are integrated.
+- Remaining Chat work: Discord bridge, chatbot provider, announcements, chat games/party games, richer profile/moderation surfaces and remaining legacy mail actions.
+- Remaining Cosmetics work: wardrobe presets/loadouts, limited edition/serial circulation, admin catalog editor and any unsupported legacy cosmetic categories. Keep ownership intact when unsupported entries are disabled.
+- Remaining Warp work: compare current player-warp ranking/management and portal effects against Source-Warp; portal command metadata remains preserved but not executed without a safe allowlisted action system.
+- SourceGames runtime, legacy stats import, arena/game/session services, rewards through the shared Economy API and configuration recovery/migration are present; continue checking remaining administrative and recovery workflows without reintroducing separate DB ownership.
+- The CoreProtect history command is /corehistory <player>; permission sourcecore.admin.coreprotect defaults to op. Module key is coreprotect and soft dependency is optional.
