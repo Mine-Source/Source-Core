@@ -236,7 +236,10 @@ public final class PShopService {
                         + queryFailure.getMessage());
                 if (finalizeFailure != null) plugin.getLogger().warning("Some player-shop listing operations remain pending for "
                         + owner + ": " + finalizeFailure.getMessage());
+                boolean continueBatch = queryFailure == null && finalizeFailure == null
+                        && player.isOnline() && !unresolved.isEmpty();
                 inventoryLocks.remove(owner);
+                if (continueBatch) recoverPlayer(player);
             })));
         }));
     }
