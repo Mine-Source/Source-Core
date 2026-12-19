@@ -8,7 +8,6 @@ import dev.sourcecore.api.SourceCoreApi.CurrencyInfo;
 import org.bukkit.command.CommandSender;
 import org.bukkit.scheduler.BukkitTask;
 
-import java.util.List;
 import java.util.Set;
 
 /** Economy circulation snapshots, inflation indicators and concentration alerts. */
@@ -110,11 +109,5 @@ public final class EconomyAnalyticsModule extends AbstractModule {
             }));
         }
 
-        @Override
-        protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length != 1) return List.of();
-            return plugin.api().economy().currency(args[0]).isPresent()
-                    ? List.of(args[0]) : List.of(plugin.api().economy().defaultCurrency());
-        }
     }
 }
