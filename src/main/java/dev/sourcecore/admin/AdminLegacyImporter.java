@@ -721,13 +721,23 @@ public final class AdminLegacyImporter {
         }
     }
 
-    private static String fingerprint(String sourceKey, List<Punishment> punishments,
-                                      List<Note> notes, List<Audit> audit) throws Exception {
+    private static String fingerprint(String sourceKey, List<Punishment> punishments, List<Note> notes,
+                                      List<Audit> audit, List<Report> reports,
+                                      List<ReportComment> reportComments, List<Ticket> tickets,
+                                      List<TicketMessage> ticketMessages, List<Suggestion> suggestions,
+                                      List<SuggestionVote> suggestionVotes, List<SuggestionComment> suggestionComments) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         digest.update(sourceKey.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         for (Punishment row : punishments) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         for (Note row : notes) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         for (Audit row : audit) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        for (Report row : reports) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        for (ReportComment row : reportComments) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        for (Ticket row : tickets) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        for (TicketMessage row : ticketMessages) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        for (Suggestion row : suggestions) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        for (SuggestionVote row : suggestionVotes) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        for (SuggestionComment row : suggestionComments) digest.update(row.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         return HexFormat.of().formatHex(digest.digest());
     }
 
