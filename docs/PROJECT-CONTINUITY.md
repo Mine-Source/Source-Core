@@ -1353,3 +1353,10 @@ Latest observed checks at audit time (not a certification):
 - MineSource-Universe #4: manifest/kit validation passes; aggregate CodeQL fails while component analyses pass; runner remains incomplete.
 
 Primary continuation point: Source-Core PR #21, branch integration/unified-platform-foundation. The latest documented implementation checkpoint is SourceAdmin community-history import; remaining SourceAdmin parity includes preferences, inventory snapshots, staff-mode recovery state and external-provider punishment history. SourceChat ignore-list and text-mail migrations were added, with empty-file import safeguards just committed. Migrations currently extend through 71. No build/test/simulation certification is implied by these implementation checkpoints.
+
+## Resume checkpoint — 2026-12-19 — SourceAdmin player preferences
+
+- Migration 73 extends sourcecore_admin_imports with an imported preference count.
+- AdminLegacyImporter reads player_preferences with an optional players join, imports UUID-keyed language/sound settings into SourceCore player_data, and preserves name/first_seen/last_seen metadata.
+- Uses INSERT OR IGNORE so existing SourceCore player profiles/preferences are never overwritten. Language codes are bounded/validated; invalid records remain untouched in SourceAdmin. Preferences contribute to the source fingerprint.
+- Remaining SourceAdmin parity/import: inventory snapshots, staff-mode recovery state and external-provider punishment history. No build/tests/simulations run.
