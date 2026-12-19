@@ -961,3 +961,8 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 
 - Deleting a server warp now removes its per-player usage counters alongside favorites in the same SQLite transaction. Payment journal history is retained for audit/reconciliation.
 - No builds/tests/simulations run.
+
+## 2026-12-19 — Auction price bounds
+
+- Auction bid validation now rejects corrupt start/current/buy-now prices and submitted bids above the bounded monetary ceiling before any escrow is reserved.
+- No builds/tests/simulations run.
