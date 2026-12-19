@@ -70,7 +70,7 @@ public final class TraderModule implements Module {
     }
 
     private void promptTrade(Player player, Offer offer, String traderName) {
-        if (!TraderService.isMoneyOnly(offer)) {
+        if (!supportedOffer(offer)) {
             player.sendMessage(Component.text("Esta oferta requiere objetos o comandos y está desactivada hasta tener un flujo seguro.", NamedTextColor.RED));
             return;
         }
@@ -95,7 +95,7 @@ public final class TraderModule implements Module {
                 error(player, failure);
                 return;
             }
-            boolean allowed = TraderService.isMoneyOnly(offer)
+            boolean allowed = supportedOffer(offer)
                     && (trader.permission() == null || trader.permission().isBlank() || player.hasPermission(trader.permission()))
                     && (offer.permission() == null || offer.permission().isBlank() || player.hasPermission(offer.permission()));
             service.trade(player.getUniqueId(), offer.id(), operationId, allowed)
@@ -105,6 +105,12 @@ public final class TraderModule implements Module {
                         openTrader(player, offer.traderId());
                     }));
         }));
+    }
+
+    private boolean supportedOffer(Offer offer) {
+        return TraderService.isMoneyOnly(offer)
+                && (offer.costMoney().signum() == 0 || plugin.api().economy().currency(offer.costCurrency()).isPresent())
+                && (offer.resultMoney().signum() == 0 || plugin.api().economy().currency(offer.resultCurrency()).isPresent());
     }
 
     private void showTrade(Player player, TradeResult result, String traderName, String operationId) {
@@ -304,14 +310,14 @@ public final class TraderModule implements Module {
             this.offers = offers;
         }
 
-        @Override protected Component title() { return Component.text(trader.name(), NamedTextColor.GOLD); }
+        @Override protected Component title() { return Component.text(trader.name() == null ? trader.id() : trader.name(), NamedTextColor.GOLD); }
 
         @Override
         protected void build() {
             int slot = 10;
             for (Offer offer : offers) {
                 if (slot > 43) break;
-                boolean supported = TraderService.isMoneyOnly(offer);
+                boolean supported = supportedOffer(offer);
                 String cost = offer.costMoney().signum() > 0 && offer.costCurrency() != null
                         ? plugin.api().economy().format(offer.costCurrency(), offer.costMoney()) : "Gratis/No disponible";
                 String reward = offer.resultMoney().signum() > 0 && offer.resultCurrency() != null
