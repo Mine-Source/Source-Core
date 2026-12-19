@@ -287,7 +287,7 @@ public final class ShowcaseService {
                         : listing.currentBid() == null ? listing.startPrice() : listing.currentBid();
                 if (price == null || listing.endsAt() <= System.currentTimeMillis()) continue;
                 String ref = "A:" + listing.id();
-                String itemData = "";
+                String itemData = listing.itemData();
                 result.add(new Candidate(ref, AUCTION, listing.id(), itemData, listing.material(),
                         listing.itemName(), Math.max(1, listing.amount()), listing.currency(),
                         price, listing.endsAt(), bin, null));

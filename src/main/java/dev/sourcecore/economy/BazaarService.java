@@ -133,6 +133,47 @@ public final class BazaarService {
 
     public CompletableFuture<PlaceResult> place(Player player, String rawProduct, String side,
                                                  int amount, BigDecimal rawPrice) {
+        return place(player, rawProduct, side, amount, rawPrice, false);
+    }
+
+    /** Immediate-or-cancel order. Only available liquidity is traded; all unmatched assets are returned. */
+    public CompletableFuture<PlaceResult> placeMarket(Player player, String rawProduct, String side, int amount) {
+        String product = productId(rawProduct);
+        if (player == null || amount <= 0 || amount > 1_000_000
+                || (!"BUY".equals(side) && !"SELL".equals(side))) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid Bazaar market order."));
+        }
+        return marketLimitPrice(product, side, amount)
+                .thenCompose(price -> place(player, product, side, amount, price, true));
+    }
+
+    private CompletableFuture<BigDecimal> marketLimitPrice(String product, String side, int amount) {
+        String restingSide = "BUY".equals(side) ? "SELL" : "BUY";
+        boolean ascending = "SELL".equals(restingSide);
+        return plugin.database().supply(connection -> {
+            BigDecimal lastPrice = null;
+            long available = 0;
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT price,amount-filled FROM " + ORDERS
+                            + " WHERE product=? AND side=? AND state='OPEN' AND amount>filled "
+                            + "ORDER BY " + exactPriceOrder("price", ascending) + ",id ASC LIMIT 500")) {
+                query.setString(1, product);
+                query.setString(2, restingSide);
+                try (ResultSet rows = query.executeQuery()) {
+                    while (rows.next()) {
+                        lastPrice = decimal(rows.getString(1));
+                        available += Math.max(0, rows.getInt(2));
+                        if (available >= amount) break;
+                    }
+                }
+            }
+            if (lastPrice == null) throw new IllegalStateException("No hay liquidez disponible para esa orden.");
+            return lastPrice;
+        });
+    }
+
+    private CompletableFuture<PlaceResult> place(Player player, String rawProduct, String side,
+                                                   int amount, BigDecimal rawPrice, boolean immediate) {
         String productId = productId(rawProduct);
         if (player == null || !player.isOnline() || amount <= 0 || amount > 1_000_000
                 || (!"BUY".equals(side) && !"SELL".equals(side))
@@ -182,7 +223,7 @@ public final class BazaarService {
             long id = insertOrder(connection, productId, owner, ownerName, side, price,
                     amount, now, "BUY".equals(side) ? escrowId : null);
             if (itemOperation != null) custody.commitWithin(connection, itemOperation);
-            return matchOrder(connection, id, product, side, price, amount);
+            return matchOrder(connection, id, product, side, price, amount, immediate);
         });
         if (itemOperation != null) {
             operation.whenComplete((result, failure) -> {
@@ -287,7 +328,7 @@ public final class BazaarService {
     }
 
     private PlaceResult matchOrder(Connection connection, long newOrderId, Product product,
-                                   String side, BigDecimal limitPrice, int amount) throws SQLException {
+                                   String side, BigDecimal limitPrice, int amount, boolean immediate) throws SQLException {
         Order placed = order(connection, newOrderId);
         if (placed == null) throw new SQLException("Bazaar order was not created.");
         boolean buy = "BUY".equals(side);
@@ -362,7 +403,11 @@ public final class BazaarService {
                 }
             }
         }
-        String newState = remaining == 0 ? "DONE" : "OPEN";
+        if (immediate && !buy && remaining > 0) {
+            MailboxService.addWithin(connection, UUID.fromString(placed.owner()), itemData, remaining,
+                    "bazaar-market-unfilled", "bazaar-market-return:" + newOrderId);
+        }
+        String newState = remaining == 0 ? "DONE" : immediate ? "CANCELLED" : "OPEN";
         try (PreparedStatement update = connection.prepareStatement(
                 "UPDATE " + ORDERS + " SET filled=?,state=?,updated=? WHERE id=? AND state='OPEN'")) {
             update.setInt(1, filled);
@@ -371,7 +416,7 @@ public final class BazaarService {
             update.setLong(4, newOrderId);
             if (update.executeUpdate() != 1) throw new SQLException("New bazaar order changed during matching.");
         }
-        if (buy && remaining == 0) {
+        if (buy && (remaining == 0 || immediate)) {
             BigDecimal escrowRemaining = escrowAmount(connection, placed.escrowId());
             if (escrowRemaining.signum() > 0) ledger.refundPartialInTransaction(connection, placed.escrowId(),
                     escrowRemaining, "bazaar-close:" + newOrderId, "release unused bazaar reserve");

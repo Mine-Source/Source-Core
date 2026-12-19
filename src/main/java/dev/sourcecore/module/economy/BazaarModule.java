@@ -142,6 +142,12 @@ public final class BazaarModule implements Module {
             set(16, ItemBuilder.of(Material.WRITABLE_BOOK).name(Component.text("Órdenes abiertas", NamedTextColor.AQUA))
                     .lore(List.of(Component.text("Revisar y cancelar.", NamedTextColor.GRAY)))
                     .build(), click -> myOrders(viewer));
+            set(19, ItemBuilder.of(Material.GOLD_INGOT).name(Component.text("Comprar al instante", NamedTextColor.GREEN))
+                    .lore(List.of(Component.text("Ejecuta contra los vendedores disponibles.", NamedTextColor.GRAY)))
+                    .build(), click -> promptMarket("BUY"));
+            set(25, ItemBuilder.of(Material.HOPPER).name(Component.text("Vender al instante", NamedTextColor.YELLOW))
+                    .lore(List.of(Component.text("Ejecuta contra las órdenes de compra.", NamedTextColor.GRAY)))
+                    .build(), click -> promptMarket("SELL"));
             backButton(45, () -> new BazaarBrowser(viewer, all));
             closeButton(53);
         }
@@ -152,6 +158,37 @@ public final class BazaarModule implements Module {
             for (BazaarService.Level level : levels) lore.add(Component.text(
                     level.quantity() + " × " + level.price(), NamedTextColor.GRAY));
             return lore;
+        }
+
+        private void promptMarket(String side) {
+            plugin.menus().input().prompt(viewer, "Cantidad para " + ("BUY".equals(side) ? "comprar" : "vender")
+                    + " " + product.name(), raw -> {
+                int quantity;
+                try { quantity = Integer.parseInt(raw.trim()); }
+                catch (NumberFormatException invalid) { quantity = -1; }
+                if (quantity <= 0 || quantity > 1_000_000) {
+                    viewer.sendMessage(Component.text("Cantidad inválida.", NamedTextColor.RED));
+                    return;
+                }
+                service.placeMarket(viewer, product.id(), side, quantity).whenComplete((result, failure) ->
+                        plugin.runSync(() -> {
+                            if (!viewer.isOnline()) return;
+                            if (failure != null) {
+                                Throwable cause = failure;
+                                while (cause.getCause() != null && cause.getCause() != cause) cause = cause.getCause();
+                                viewer.sendMessage(Component.text("No se pudo ejecutar la orden: " + cause.getMessage(), NamedTextColor.RED));
+                            } else {
+                                viewer.sendMessage(Component.text("Orden inmediata: " + result.filled()
+                                        + " unidades ejecutadas por " + result.total()
+                                        + (result.remaining() > 0 ? " · " + result.remaining() + " devueltas." : "."),
+                                        NamedTextColor.GREEN));
+                            }
+                            service.book(product.id()).whenComplete((updated, error) -> plugin.runSync(() -> {
+                                if (viewer.isOnline() && error == null)
+                                    new BazaarDetail(viewer, all, product, updated).open();
+                            }));
+                        }));
+            }, () -> openProduct(viewer, all, new Info(product, null, 0, null, 0, book.lastPrice())));
         }
 
         private void promptOrder(String side) {
