@@ -614,7 +614,14 @@ public final class Migrations {
                             + "assessed_balance TEXT NOT NULL,tax_amount TEXT NOT NULL,operation_id TEXT,"
                             + "PRIMARY KEY(player_uuid,currency_id))",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_wealth_tax_due "
-                            + "ON sourcecore_economy_wealth_tax_runs(currency_id,last_assessed,player_uuid)"))
+                            + "ON sourcecore_economy_wealth_tax_runs(currency_id,last_assessed,player_uuid)")),
+            new Migration(64, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_economy_market_purchases ("
+                            + "operation_id TEXT PRIMARY KEY,player TEXT NOT NULL,product_id INTEGER NOT NULL,"
+                            + "quantity INTEGER NOT NULL,total TEXT NOT NULL,currency TEXT NOT NULL,"
+                            + "created_at INTEGER NOT NULL,state TEXT NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_economy_market_purchases_player "
+                            + "ON sourcecore_economy_market_purchases(player,created_at DESC)"))
     );
 
     private Migrations() {
