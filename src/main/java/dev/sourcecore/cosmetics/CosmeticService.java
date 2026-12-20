@@ -163,12 +163,14 @@ public final class CosmeticService implements Listener {
         Map<Type, Map<String, Item>> next = new EnumMap<>(Type.class);
         int total = 0;
         ConfigurationSection root = config.getConfigurationSection("catalog");
+        boolean defaultPackEnabled = config.getBoolean("catalog.default-pack.enabled", true);
+        Map<Type, Map<String, Item>> defaults = defaultPackEnabled
+                ? CosmeticCatalogPack.defaults() : Map.of();
         for (Type type : Type.values()) {
-            Map<String, Item> items = new HashMap<>();
+            Map<String, Item> items = new HashMap<>(defaults.getOrDefault(type, Map.of()));
             ConfigurationSection section = root == null ? null : root.getConfigurationSection(type.name().toLowerCase(Locale.ROOT));
             if (section != null) {
                 for (String rawId : section.getKeys(false)) {
-                    if (items.size() >= MAX_ITEMS_PER_TYPE || total >= MAX_TOTAL_ITEMS) break;
                     String id = rawId.toLowerCase(Locale.ROOT);
                     if (!id.matches("[a-z0-9_-]{1,32}")) {
                         plugin.getLogger().warning("Skipping invalid cosmetic ID: " + rawId);
@@ -176,6 +178,13 @@ public final class CosmeticService implements Listener {
                     }
                     ConfigurationSection entry = section.getConfigurationSection(rawId);
                     if (entry == null) continue;
+                    boolean replacingDefault = items.containsKey(id);
+                    if (!replacingDefault && (items.size() >= MAX_ITEMS_PER_TYPE
+                            || total + items.size() >= MAX_TOTAL_ITEMS)) {
+                        plugin.getLogger().warning("Skipping cosmetic " + type + "/" + id
+                                + ": configured catalog exceeds its bounded capacity.");
+                        continue;
+                    }
                     String display = bounded(entry.getString("display", id), 64);
                     String value = bounded(entry.getString("value", ""), 256);
                     String subtitle = bounded(entry.getString("subtitle", ""), 128);
@@ -199,9 +208,9 @@ public final class CosmeticService implements Listener {
                     String permission = bounded(entry.getString("permission", ""), 128);
                     if (!permission.isEmpty() && !permission.matches("[a-zA-Z0-9._-]+")) permission = "";
                     items.put(id, new Item(type, id, display, value, subtitle, price, icon, permission, enabled));
-                    total++;
                 }
             }
+            total += items.size();
             next.put(type, Map.copyOf(items));
         }
         catalog = Map.copyOf(next);
