@@ -186,8 +186,8 @@ final class CosmeticCatalogPack {
             open = "<gradient:" + String.join(":", hexes) + ">";
             close = "</gradient>";
         } else if (hexes.size() == 1) {
-            open = "<" + hexes.get(0) + ">";
-            close = "</" + hexes.get(0) + ">";
+            open = "<color:" + hexes.get(0) + ">";
+            close = "</color>";
         } else {
             open = "";
             close = "";
