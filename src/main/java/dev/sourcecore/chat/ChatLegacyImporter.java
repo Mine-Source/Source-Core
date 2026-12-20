@@ -23,6 +23,9 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Set;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -171,6 +174,94 @@ public final class ChatLegacyImporter {
     }
 
     /** Imports SourceChat commands/*.yml into one bounded SourceCore command registry configuration. */
+    /**
+     * Imports the legacy multilingual offense dictionary into the shared chat filter.
+     * Existing SourceCore entries are preserved and the legacy plugin files remain untouched.
+     */
+    public static void importFilterWordsConfig(SourceCorePlugin plugin) {
+        Path plugins = plugin.getDataFolder().toPath().toAbsolutePath().normalize().getParent();
+        if (plugins == null) return;
+        Path root = plugins.resolve("SourceChat").normalize();
+        Path directory = root.resolve("filters").normalize();
+        if (!root.startsWith(plugins) || Files.isSymbolicLink(root)
+                || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)
+                || !directory.startsWith(root) || Files.isSymbolicLink(directory)
+                || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) return;
+        Path offenseFile = directory.resolve("offense.yml").normalize();
+        if (!offenseFile.startsWith(directory) || Files.isSymbolicLink(offenseFile)
+                || !Files.isRegularFile(offenseFile, LinkOption.NOFOLLOW_LINKS)) return;
+        try {
+            if (Files.size(offenseFile) <= 0 || Files.size(offenseFile) > 1_048_576L) return;
+            YamlConfiguration offense = new YamlConfiguration();
+            offense.loadFromString(Files.readString(offenseFile, StandardCharsets.UTF_8));
+            if (!offense.getBoolean("enabled", true)) return;
+
+            Set<String> whitelist = new LinkedHashSet<>();
+            for (String word : offense.getStringList("word-whitelist")) {
+                if (word != null && !word.isBlank()) whitelist.add(word.trim().toLowerCase(Locale.ROOT));
+            }
+            Set<String> words = new LinkedHashSet<>();
+            addFilterWords(words, offense.getStringList("words"), whitelist, 500);
+
+            List<String> languages = offense.getStringList("languages");
+            for (String rawLanguage : languages.stream().limit(20).toList()) {
+                if (rawLanguage == null) continue;
+                String language = rawLanguage.trim().toLowerCase(Locale.ROOT);
+                if (!language.matches("[a-z]{2}")) continue;
+                Path pack = directory.resolve("languages").resolve(language + ".yml").normalize();
+                if (!pack.startsWith(directory) || Files.isSymbolicLink(pack)
+                        || !Files.isRegularFile(pack, LinkOption.NOFOLLOW_LINKS)) continue;
+                long size = Files.size(pack);
+                if (size <= 0 || size > 512L * 1024L) continue;
+                YamlConfiguration languageConfig = new YamlConfiguration();
+                try {
+                    languageConfig.loadFromString(Files.readString(pack, StandardCharsets.UTF_8));
+                } catch (InvalidConfigurationException malformed) {
+                    plugin.getLogger().warning("Skipping malformed SourceChat offense dictionary: " + language + ".");
+                    continue;
+                }
+                addFilterWords(words, languageConfig.getStringList("words"), whitelist, 1000);
+            }
+            if (words.isEmpty()) return;
+
+            YamlConfiguration target = plugin.configs().get("chat.yml");
+            List<String> merged = new ArrayList<>(target.getStringList("blocked-words"));
+            Set<String> unique = new LinkedHashSet<>();
+            for (String value : merged) {
+                if (value != null && !value.isBlank() && value.length() <= 64) unique.add(value.trim());
+            }
+            int before = unique.size();
+            for (String word : words) {
+                if (unique.size() >= 6000) break;
+                unique.add(word);
+            }
+            if (unique.size() == before) return;
+            target.set("blocked-words", List.copyOf(unique));
+            target.set("max-blocked-words", Math.max(1, Math.min(6000,
+                    target.getInt("max-blocked-words", 6000))));
+            plugin.configs().save("chat.yml");
+            plugin.getLogger().info("Imported " + (unique.size() - before)
+                    + " SourceChat offense dictionary entries into SourceCore chat.yml; legacy files were preserved.");
+        } catch (IOException | InvalidConfigurationException | RuntimeException failure) {
+            plugin.getLogger().log(Level.WARNING, "Could not import SourceChat offense dictionaries; existing SourceCore filter settings were preserved.", failure);
+        }
+    }
+
+    private static void addFilterWords(Set<String> target, List<String> values,
+                                       Set<String> whitelist, int limit) {
+        if (values == null) return;
+        int added = 0;
+        for (String raw : values) {
+            if (added >= limit || target.size() >= 6000) return;
+            if (raw == null) continue;
+            String word = raw.trim().toLowerCase(Locale.ROOT);
+            if (word.length() < 3 || word.length() > 64
+                    || word.chars().anyMatch(Character::isISOControl)
+                    || whitelist.contains(word)) continue;
+            if (target.add(word)) added++;
+        }
+    }
+
     public static void importCustomCommands(SourceCorePlugin plugin) {
         Path plugins = plugin.getDataFolder().toPath().toAbsolutePath().normalize().getParent();
         if (plugins == null) return;
