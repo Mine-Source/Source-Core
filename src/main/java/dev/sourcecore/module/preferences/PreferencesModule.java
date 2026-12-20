@@ -189,6 +189,20 @@ public final class PreferencesModule extends AbstractModule implements Listener 
         changed(player, data, "sounds", String.valueOf(value));
     }
 
+    public void setChatEnabled(Player player, boolean value) {
+        PlayerData data = data(player);
+        if (data == null) return;
+        data.chatEnabled(value);
+        changed(player, data, "chat", String.valueOf(value));
+    }
+
+    public void setPrivateMessages(Player player, boolean value) {
+        PlayerData data = data(player);
+        if (data == null) return;
+        data.privateMessages(value);
+        changed(player, data, "private-messages", String.valueOf(value));
+    }
+
     public void setMentions(Player player, boolean value) {
         PlayerData data = data(player);
         if (data == null) return;
