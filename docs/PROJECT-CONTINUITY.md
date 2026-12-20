@@ -1674,3 +1674,12 @@ Primary continuation point: Source-Core PR #21, branch integration/unified-platf
 - The scan is read-only over trades, bounded to a 20,000-row window, uses exact decimal price calculations, rejects invalid/non-positive trade rows, and deduplicates alerts for six hours. Alert thresholds and scan cadence are configurable under `economy.yml -> analytics.manipulation`.
 - `EconomyAnalyticsModule` schedules surveillance independently from circulation snapshots and cancels both tasks on module shutdown.
 - No compilation, builds, tests, simulations, server runs or GitHub Actions were executed.
+
+
+## 2026-12-20 — SourceChat moderation dictionary and filter safety
+
+- SourceCore now imports the legacy SourceChat offense dictionary and selected language packs from `plugins/SourceChat/filters/` into `chat.yml` additively, bounded to 6,000 terms. Existing SourceCore entries are preserved, exact legacy whitelist entries are excluded, malformed/unsafe files are skipped, and legacy files are never modified.
+- Blocked-word matching now uses accent/leet/punctuation normalization with token boundaries, preventing a short term from automatically rejecting a harmless larger word while still catching common obfuscations such as `b.a.d` and `b@d`.
+- `/chatfilter` provides live reload, bounded add/remove, paginated list and status operations behind `sourcecore.chat.filter.manage`.
+- This is a functional subset of the legacy moderation engine; the advanced regex rule actions, command policy groups, infraction points/decay/escalation, content filtering for books/signs/anvils and privacy-aware SocialSpy still require full migration. No QA or runtime claims are made.
+- No compilation, builds, tests, simulations, server runs or GitHub Actions were executed.
