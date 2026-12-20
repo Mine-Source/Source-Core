@@ -1560,3 +1560,12 @@ Primary continuation point: Source-Core PR #21, branch integration/unified-platf
 - EconomyModule retains ItemCustodyService and economy commands but no longer owns the mailbox listener/registration. Mailbox delivery remains SQLite-backed, idempotent and reconciled on join; other modules can enqueue item rewards without depending on Economy being enabled.
 - Updated SourceCore API availability documentation and Games fallback documentation. Legacy pending-rewards YAML remains available for old pending rewards and as a fallback if the Mailbox module is deliberately disabled.
 - No builds, compilation, tests, simulations, server runs or GitHub Actions were executed.
+
+
+## 2026-12-20 — SourceChat nickname and filter parity increment
+
+- Added the nicknames module with /nick, /nickname and /realname, persisted in the shared SQLite schema (migration 80). Nicknames are unique case-insensitively, bounded to 3–16 letters/numbers/spaces/underscores, and applied to display name and tab name.
+- Nickname lifecycle restores the display/list names that were present before SourceCore applied the nickname, avoiding clobbering another plugin's name decoration when the module is disabled or the nickname is removed. Nickname storage is independent from cosmetic ownership and economy.
+- Added Spanish and English messages, permissions and module registration. No legacy nickname profile importer has been connected yet; the original SourceChat data.yml profile nicknames remain a migration item.
+- Strengthened the existing chat word filter with NFKD accent folding and bounded leet/punctuation normalization, so literal blocked-word entries also match common obfuscations such as b.a.d, b@d and b4d. Similarity spam now compares normalized text.
+- No build, compilation, tests, simulations, server runs or GitHub Actions were executed.
