@@ -264,19 +264,21 @@ public final class ChatLegacyImporter {
                 }
             }
             int importedNicknames = 0;
-            try (PreparedStatement insert = connection.prepareStatement(
-                    "INSERT OR IGNORE INTO sourcecore_chat_nicknames(owner_uuid,nickname,nickname_lower,updated_at) VALUES(?,?,?,?)")) {
-                long now = System.currentTimeMillis();
-                for (LegacyNick nickname : nicknames) {
-                    insert.setString(1, nickname.owner().toString());
-                    insert.setString(2, nickname.nickname());
-                    insert.setString(3, nickname.nickname().toLowerCase(java.util.Locale.ROOT));
-                    insert.setLong(4, now);
-                    insert.addBatch();
-                }
-                int[] results = insert.executeBatch();
-                for (int result : results) {
-                    if (result > 0 || result == Statement.SUCCESS_NO_INFO) importedNicknames++;
+            if (nicknameImportNeeded) {
+                try (PreparedStatement insert = connection.prepareStatement(
+                        "INSERT OR IGNORE INTO sourcecore_chat_nicknames(owner_uuid,nickname,nickname_lower,updated_at) VALUES(?,?,?,?)")) {
+                    long now = System.currentTimeMillis();
+                    for (LegacyNick nickname : nicknames) {
+                        insert.setString(1, nickname.owner().toString());
+                        insert.setString(2, nickname.nickname());
+                        insert.setString(3, nickname.nickname().toLowerCase(java.util.Locale.ROOT));
+                        insert.setLong(4, now);
+                        insert.addBatch();
+                    }
+                    int[] results = insert.executeBatch();
+                    for (int result : results) {
+                        if (result > 0 || result == Statement.SUCCESS_NO_INFO) importedNicknames++;
+                    }
                 }
             }
             long importedAt = System.currentTimeMillis();
