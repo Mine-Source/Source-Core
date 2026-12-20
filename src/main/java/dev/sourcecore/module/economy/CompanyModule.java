@@ -8,6 +8,8 @@ import dev.sourcecore.economy.CompanyService;
 import dev.sourcecore.economy.CompanyService.Company;
 import dev.sourcecore.economy.CompanyService.Product;
 import dev.sourcecore.economy.CompanyService.Member;
+import dev.sourcecore.economy.ItemCustodyService;
+import dev.sourcecore.economy.ItemOperation;
 import dev.sourcecore.gui.ItemBuilder;
 import dev.sourcecore.gui.Menu;
 import net.kyori.adventure.text.Component;
@@ -16,6 +18,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.math.BigDecimal;
@@ -202,6 +205,66 @@ public final class CompanyModule implements Module {
         }, () -> openProducts(player, companyId));
     }
 
+    private void promptRestock(Player player, String companyId, Product product) {
+        final ItemStack template;
+        try {
+            if (product.itemData() != null && !product.itemData().isBlank()) {
+                byte[] bytes = Base64.getDecoder().decode(product.itemData());
+                if (bytes.length == 0 || bytes.length > 1_048_576) throw new IllegalArgumentException("Payload inválido.");
+                template = ItemStack.deserializeBytes(bytes);
+            } else {
+                Material material = Material.matchMaterial(product.material());
+                if (material == null || !material.isItem() || material.isAir())
+                    throw new IllegalArgumentException("Material inválido.");
+                template = new ItemStack(material);
+            }
+            if (template == null || template.getType().isAir()
+                    || !template.getType().name().equalsIgnoreCase(product.material()))
+                throw new IllegalArgumentException("El objeto del producto no es válido.");
+            template.setAmount(1);
+        } catch (RuntimeException invalid) {
+            player.sendMessage(Component.text("Este producto necesita corregir su objeto antes de reponerlo.", NamedTextColor.RED));
+            plugin.getLogger().warning("Invalid company product item payload for product #" + product.id());
+            return;
+        }
+        ItemStack held = player.getInventory().getItemInMainHand();
+        if (held == null || held.getType().isAir() || !held.isSimilar(template)) {
+            player.sendMessage(Component.text("Sostén en la mano principal el objeto exacto que vende este producto.", NamedTextColor.RED));
+            return;
+        }
+        plugin.menus().input().prompt(player, "Cantidad a reponer (1-100000)", raw -> {
+            int amount;
+            try {
+                amount = Integer.parseInt(raw.trim());
+                if (amount < 1 || amount > 100_000) throw new NumberFormatException();
+            } catch (NumberFormatException invalid) {
+                player.sendMessage(Component.text("Cantidad inválida.", NamedTextColor.RED));
+                openProduct(player, companyId, product.currency(), product);
+                return;
+            }
+            ItemCustodyService custody = plugin.services().find(ItemCustodyService.class).orElse(null);
+            if (custody == null) {
+                player.sendMessage(Component.text("El sistema de custodia de inventario no está disponible.", NamedTextColor.RED));
+                return;
+            }
+            final ItemOperation operation;
+            try {
+                operation = custody.prepareRemoval(player, template, amount, "company-restock:" + product.id());
+            } catch (RuntimeException failure) {
+                player.sendMessage(Component.text("No se pudo reservar el inventario: " + failure.getMessage(), NamedTextColor.RED));
+                return;
+            }
+            service.restockProduct(player, product.id(), operation, custody,
+                    player.hasPermission("sourcecore.economy.company.admin"))
+                    .whenComplete((ignored, failure) -> plugin.runSync(() -> {
+                        if (!active || !player.isOnline()) return;
+                        if (failure != null) error(player, failure);
+                        else player.sendMessage(Component.text("Inventario de la empresa repuesto correctamente.", NamedTextColor.GREEN));
+                        openProducts(player, companyId);
+                    }));
+        }, () -> openProducts(player, companyId));
+    }
+
     private void promptBuyProduct(Player player, String companyId, Product product) {
         String itemData;
         try {
@@ -290,7 +353,7 @@ public final class CompanyModule implements Module {
                                     if (!active || !player.isOnline()) return;
                                     if (failure != null) error(player, failure);
                                     else player.sendMessage(Component.text(
-                                            "Producto creado sin stock. Repón unidades desde inventario cuando la reposición esté disponible.",
+                                            "Producto creado sin stock. Usa «Reponer inventario» para depositar unidades desde tu inventario.",
                                             NamedTextColor.GREEN));
                                     openProducts(player, companyId);
                                 }));
@@ -554,6 +617,10 @@ public final class CompanyModule implements Module {
                     .name(Component.text("Cambiar precio", NamedTextColor.YELLOW))
                     .lore(Component.text("Solo miembros autorizados pueden modificarlo.", NamedTextColor.GRAY))
                     .build(), click -> promptProductPrice(viewer, companyId, product));
+            set(12, ItemBuilder.of(Material.CHEST)
+                    .name(Component.text("Reponer inventario", NamedTextColor.GOLD))
+                    .lore(Component.text("Deposita objetos reales desde tu inventario.", NamedTextColor.GRAY))
+                    .build(), click -> promptRestock(viewer, companyId, product));
             set(14, ItemBuilder.of(Material.EMERALD)
                     .name(Component.text("Comprar", NamedTextColor.GREEN))
                     .lore(Component.text("Comprar este producto.", NamedTextColor.GRAY))
