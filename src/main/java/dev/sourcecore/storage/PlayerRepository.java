@@ -12,13 +12,14 @@ import java.util.concurrent.CompletableFuture;
 public final class PlayerRepository {
 
     private static final String UPSERT = "INSERT INTO player_data(uuid,name,name_lower,language,ptime,ptime_relative,pweather,"
-            + "hide_players,sounds,notifications,actionbar,first_join,last_seen,playtime_ticks,mentions) "
-            + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+            + "hide_players,sounds,notifications,actionbar,first_join,last_seen,playtime_ticks,mentions,chat_enabled,private_messages_enabled) "
+            + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
             + "ON CONFLICT(uuid) DO UPDATE SET name=excluded.name,name_lower=excluded.name_lower,language=excluded.language,"
             + "ptime=excluded.ptime,ptime_relative=excluded.ptime_relative,pweather=excluded.pweather,"
             + "hide_players=excluded.hide_players,sounds=excluded.sounds,notifications=excluded.notifications,"
             + "actionbar=excluded.actionbar,first_join=excluded.first_join,last_seen=excluded.last_seen,mentions=excluded.mentions,"
-            + "playtime_ticks=excluded.playtime_ticks";
+            + "playtime_ticks=excluded.playtime_ticks,chat_enabled=excluded.chat_enabled,"
+            + "private_messages_enabled=excluded.private_messages_enabled";
 
     private final Database database;
 
@@ -70,6 +71,8 @@ public final class PlayerRepository {
                 ps.setLong(13, snapshot.lastSeen());
                 ps.setLong(14, snapshot.playtimeTicks());
                 ps.setInt(15, snapshot.mentions() ? 1 : 0);
+                ps.setInt(16, snapshot.chatEnabled() ? 1 : 0);
+                ps.setInt(17, snapshot.privateMessages() ? 1 : 0);
                 ps.executeUpdate();
             }
             return null;
@@ -86,6 +89,8 @@ public final class PlayerRepository {
         data.sounds(rs.getInt("sounds") == 1);
         data.notifications(rs.getInt("notifications") == 1);
         data.mentions(rs.getInt("mentions") == 1);
+        data.chatEnabled(rs.getInt("chat_enabled") == 1);
+        data.privateMessages(rs.getInt("private_messages_enabled") == 1);
         data.actionbar(rs.getInt("actionbar") == 1);
         data.firstJoin(rs.getLong("first_join"));
         data.lastSeen(rs.getLong("last_seen"));
