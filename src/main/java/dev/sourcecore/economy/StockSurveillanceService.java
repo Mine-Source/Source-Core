@@ -8,6 +8,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -105,7 +106,7 @@ public final class StockSurveillanceService {
     }
 
     private static void detectWashTrading(java.sql.Connection connection, String ticker, List<Trade> trades,
-                                          int minimum, long now, List<String> raised) throws Exception {
+                                          int minimum, long now, List<String> raised) throws SQLException {
         Map<String, PairVolume> pairs = new HashMap<>();
         Map<String, String[]> participants = new HashMap<>();
         for (Trade trade : trades) {
@@ -137,7 +138,7 @@ public final class StockSurveillanceService {
     private static void detectDominantPriceMovement(java.sql.Connection connection, String ticker,
                                                      List<Trade> trades, int minimumTrades,
                                                      BigDecimal movementLimit, BigDecimal dominanceLimit,
-                                                     long now, List<String> raised) throws Exception {
+                                                     long now, List<String> raised) throws SQLException {
         if (trades.size() < minimumTrades) return;
         BigDecimal first = trades.get(0).price();
         BigDecimal last = trades.get(trades.size() - 1).price();
@@ -169,7 +170,7 @@ public final class StockSurveillanceService {
         }
     }
 
-    private static String ticker(java.sql.Connection connection, String company) throws Exception {
+    private static String ticker(java.sql.Connection connection, String company) throws SQLException {
         try (PreparedStatement query = connection.prepareStatement(
                 "SELECT ticker FROM sourcecore_economy_companies WHERE id=?")) {
             query.setString(1, company);
@@ -183,7 +184,7 @@ public final class StockSurveillanceService {
         return company.length() > 12 ? company.substring(0, 12) : company.toUpperCase(Locale.ROOT);
     }
 
-    private static boolean recent(java.sql.Connection connection, String kind, long now) throws Exception {
+    private static boolean recent(java.sql.Connection connection, String kind, long now) throws SQLException {
         try (PreparedStatement query = connection.prepareStatement(
                 "SELECT 1 FROM sourcecore_economy_alerts WHERE kind=? AND ts>? LIMIT 1")) {
             query.setString(1, kind);
@@ -195,7 +196,7 @@ public final class StockSurveillanceService {
     }
 
     private static void insertAlert(java.sql.Connection connection, String kind, String message, long now)
-            throws Exception {
+            throws SQLException {
         try (PreparedStatement insert = connection.prepareStatement(
                 "INSERT INTO sourcecore_economy_alerts(ts,level,kind,message,ack) VALUES(?,?,?,?,0)")) {
             insert.setLong(1, now);
