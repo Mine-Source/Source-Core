@@ -221,6 +221,10 @@ public final class ChatLegacyImporter {
                     target.set(base + ".bossbar.seconds", Math.max(1, Math.min(120, boss.getInt("seconds", 6))));
                 }
                 target.set(base + ".sound", bounded(profile.getString("sound", ""), 128));
+                target.set(base + ".toast.icon", bounded(profile.getString("toast.icon", "PLAYER_HEAD"), 64));
+                target.set(base + ".toast.frame", bounded(profile.getString("toast.frame", "goal"), 32));
+                target.set(base + ".toast.title", bounded(profile.getString("toast.title", ""), 512));
+                target.set(base + ".toast.description", bounded(profile.getString("toast.description", ""), 512));
                 target.set(base + ".commands", profile.getStringList("commands").stream()
                         .filter(value -> value != null && !value.isBlank()).limit(20)
                         .map(value -> bounded(value, 128)).toList());
