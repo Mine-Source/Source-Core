@@ -14,6 +14,7 @@ public final class PlayerData {
     private volatile boolean hidePlayers;
     private volatile boolean sounds = true;
     private volatile boolean notifications = true;
+    private volatile boolean mentions = true;
     private volatile boolean actionbar = true;
     private volatile long firstJoin;
     private volatile long lastSeen;
@@ -33,6 +34,7 @@ public final class PlayerData {
         c.hidePlayers = hidePlayers;
         c.sounds = sounds;
         c.notifications = notifications;
+        c.mentions = mentions;
         c.actionbar = actionbar;
         c.firstJoin = firstJoin;
         c.lastSeen = lastSeen;
@@ -57,6 +59,8 @@ public final class PlayerData {
     public void sounds(boolean value) { this.sounds = value; }
     public boolean notifications() { return notifications; }
     public void notifications(boolean value) { this.notifications = value; }
+    public boolean mentions() { return mentions; }
+    public void mentions(boolean value) { this.mentions = value; }
     public boolean actionbar() { return actionbar; }
     public void actionbar(boolean value) { this.actionbar = value; }
     public long firstJoin() { return firstJoin; }
