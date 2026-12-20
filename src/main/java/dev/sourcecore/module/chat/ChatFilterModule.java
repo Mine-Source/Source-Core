@@ -116,7 +116,7 @@ public final class ChatFilterModule implements Module, Listener {
         String plain = ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', message));
         if (plain == null) plain = "";
         String lower = plain.toLowerCase(Locale.ROOT);
-        String normalized = normalizeForFilter(plain);
+        String normalized = plain.length() > maxLength ? "" : normalizeForFilter(plain);
         String reason = null;
         if (plain.length() > maxLength) reason = "length";
         else if (blockLinks && LINKS.matcher(plain).find()) reason = "link";
@@ -126,7 +126,7 @@ public final class ChatFilterModule implements Module, Listener {
         MessageState previous = messageStates.get(id);
         if (reason == null && previous != null) {
             if (messageCooldown > 0 && now - previous.lastSentAt() < messageCooldown) reason = "rate";
-            else if (duplicateWindow > 0 && previous.normalized().equals(lower)
+            else if (duplicateWindow > 0 && previous.normalized().equals(normalized)
                     && now - previous.lastSentAt() < duplicateWindow) reason = "duplicate";
         }
         if (reason == null) messageStates.put(id, new MessageState(normalized, now));
