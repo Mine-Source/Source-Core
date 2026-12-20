@@ -99,3 +99,8 @@ protection:
 admin:
   punishments:
     provider: SOURCECORE
+    # Provider routing is fail-closed until the exact installed version is accepted.
+    provider-acceptance:
+      litebans-version: ""
+      advancedban-version: ""
+      libertybans-version: ""
