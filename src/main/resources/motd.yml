@@ -3,5 +3,6 @@
 # Supported placeholders: <player>, <displayname>, <online>, <world>.
 commands:
   enabled: false
+animation-seconds: 5
 # Commands, images and toast notifications from legacy profiles are not executed/rendered.
 profiles: {}
