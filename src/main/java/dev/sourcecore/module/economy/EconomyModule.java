@@ -25,6 +25,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /** Migrated player-facing economy entry point. */
@@ -41,6 +42,11 @@ public final class EconomyModule implements Module, Listener {
     @Override
     public String id() {
         return "economy";
+    }
+
+    @Override
+    public Set<String> dependencies() {
+        return Set.of("mailbox");
     }
 
     @Override
