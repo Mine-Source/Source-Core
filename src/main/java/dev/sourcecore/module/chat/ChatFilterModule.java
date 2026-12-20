@@ -84,7 +84,7 @@ public final class ChatFilterModule implements Module, Listener {
         blockedWords = config.getStringList("blocked-words").stream()
                 .map(value -> value.toLowerCase(Locale.ROOT).trim())
                 .filter(value -> !value.isBlank() && value.length() <= 64).distinct().limit(maxBlockedWords).toList();
-        normalizedBlockedWords = blockedWords.stream().map(ChatFilterModule::normalizeForFilter)
+        normalizedBlockedWords = blockedWords.stream().map(ChatFilterModule::normalizeForWordFilter)
                 .filter(value -> !value.isBlank()).distinct().toList();
         for (Player player : Bukkit.getOnlinePlayers()) refreshBypass(player);
     }
@@ -133,10 +133,12 @@ public final class ChatFilterModule implements Module, Listener {
         if (plain == null) plain = "";
         String lower = plain.toLowerCase(Locale.ROOT);
         String normalized = plain.length() > maxLength ? "" : normalizeForFilter(plain);
+        String wordNormalized = plain.length() > maxLength ? "" : normalizeForWordFilter(plain);
+        String paddedWords = " " + wordNormalized + " ";
         String reason = null;
         if (plain.length() > maxLength) reason = "length";
         else if (blockLinks && LINKS.matcher(plain).find()) reason = "link";
-        else if (normalizedBlockedWords.stream().anyMatch(normalized::contains)) reason = "blocked-word";
+        else if (normalizedBlockedWords.stream().anyMatch(word -> paddedWords.contains(" " + word + " "))) reason = "blocked-word";
         else if (tooManyCaps(plain)) reason = "caps";
         long now = System.currentTimeMillis();
         MessageState previous = messageStates.get(id);
@@ -249,6 +251,93 @@ public final class ChatFilterModule implements Module, Listener {
             }
             return List.of();
         }
+    }
+
+    /**
+     * Normalizes offense terms while retaining word boundaries. Punctuation inside a token is
+     * discarded (b.a.d -> bad), but spaces remain so a short blocked word does not reject a
+     * harmless larger word containing the same letters.
+     */
+    private static String normalizeForWordFilter(String input) {
+        String decomposed = Normalizer.normalize(input, Normalizer.Form.NFKD).toLowerCase(Locale.ROOT);
+        StringBuilder normalized = new StringBuilder(Math.min(512, decomposed.length()));
+        boolean pendingSpace = false;
+        for (int i = 0; i < decomposed.length() && normalized.length() < 512; i++) {
+            char value = decomposed.charAt(i);
+            int type = Character.getType(value);
+            if (type == Character.NON_SPACING_MARK || type == Character.COMBINING_SPACING_MARK
+                    || type == Character.ENCLOSING_MARK) continue;
+            char mapped = switch (value) {
+                case '0' -> 'o';
+                case '1', '!' -> 'i';
+                case '2' -> 'z';
+                case '3' -> 'e';
+                case '4', '@' -> 'a';
+                case '5', '
+        String decomposed = Normalizer.normalize(input, Normalizer.Form.NFKD).toLowerCase(Locale.ROOT);
+        StringBuilder normalized = new StringBuilder(Math.min(512, decomposed.length()));
+        for (int i = 0; i < decomposed.length() && normalized.length() < 512; i++) {
+            char value = decomposed.charAt(i);
+            if (Character.getType(value) == Character.NON_SPACING_MARK
+                    || Character.getType(value) == Character.COMBINING_SPACING_MARK
+                    || Character.getType(value) == Character.ENCLOSING_MARK) continue;
+            char mapped = switch (value) {
+                case '0' -> 'o';
+                case '1', '!' -> 'i';
+                case '3' -> 'e';
+                case '4', '@' -> 'a';
+                case '5', '$' -> 's';
+                case '7' -> 't';
+                case '8' -> 'b';
+                default -> value;
+            };
+            if (Character.isLetterOrDigit(mapped)) normalized.append(mapped);
+        }
+        return normalized.toString();
+    }
+
+    private boolean tooManyCaps(String message) {
+        int letters = 0;
+        int upper = 0;
+        for (int i = 0; i < message.length(); i++) {
+            char value = message.charAt(i);
+            if (Character.isLetter(value)) {
+                letters++;
+                if (Character.isUpperCase(value)) upper++;
+            }
+        }
+        return letters >= capsMinLetters && upper * 100 / letters >= capsThreshold;
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        refreshBypass(event.getPlayer());
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        bypass.remove(id);
+        messageStates.remove(id);
+    }
+}
+ -> 's';
+                case '6' -> 'g';
+                case '7' -> 't';
+                case '8' -> 'b';
+                case '9' -> 'g';
+                default -> value;
+            };
+            if (Character.isLetterOrDigit(mapped)) {
+                if (pendingSpace && normalized.length() > 0) normalized.append(' ');
+                normalized.append(mapped);
+                pendingSpace = false;
+            } else if (Character.isWhitespace(mapped)) {
+                pendingSpace = true;
+            }
+            // Punctuation and symbol separators are dropped to catch common obfuscation.
+        }
+        return normalized.toString().trim();
     }
 
     private static String normalizeForFilter(String input) {
