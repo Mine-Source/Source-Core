@@ -3,9 +3,9 @@ package dev.sourcecore.module.chat;
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.core.Module;
 import dev.sourcecore.storage.PlayerData;
+import dev.sourcecore.lang.Messenger;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
@@ -61,8 +61,7 @@ public final class ChatMentionsModule implements Module, Listener {
         if (message == null || message.isBlank() || message.length() > 512) return;
         UUID senderId = event.getPlayer().getUniqueId();
         String senderName = event.getPlayer().getName();
-        boolean everyone = everyoneEnabled && event.getPlayer().hasPermission("sourcecore.chat.mention.everyone")
-                && message.toLowerCase(Locale.ROOT).matches("(?s).*\\B@everyone\\b.*");
+        boolean everyone = everyoneEnabled && message.toLowerCase(Locale.ROOT).matches("(?s).*\\B@everyone\\b.*");
         Set<String> mentionedNames = new LinkedHashSet<>();
         Matcher matcher = MENTION.matcher(message);
         while (matcher.find() && mentionedNames.size() < 50) {
@@ -73,13 +72,14 @@ public final class ChatMentionsModule implements Module, Listener {
         plugin.runSync(() -> {
             Player sender = Bukkit.getPlayer(senderId);
             if (sender == null || !sender.isOnline()) return;
+            boolean broadcastMention = everyone && sender.hasPermission("sourcecore.chat.mention.everyone");
             for (Player target : Bukkit.getOnlinePlayers()) {
                 if (target.getUniqueId().equals(senderId)) continue;
-                if (!everyone && !mentionedNames.contains(target.getName().toLowerCase(Locale.ROOT))) continue;
+                if (!broadcastMention && !mentionedNames.contains(target.getName().toLowerCase(Locale.ROOT))) continue;
                 PlayerData preferences = plugin.players().get(target.getUniqueId());
                 if (preferences != null && !preferences.notifications()) continue;
-                Component notice = Component.text(senderName + " te mencionó en el chat.", NamedTextColor.AQUA)
-                        .clickEvent(ClickEvent.runCommand("/msg " + senderName + " "));
+                Component notice = plugin.messenger().component(target, "chat.mention.received",
+                        Messenger.p("player", senderName)).clickEvent(ClickEvent.runCommand("/msg " + senderName + " "));
                 target.sendMessage(notice);
                 if (preferences == null || preferences.sounds()) {
                     target.playSound(target.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.7f, 1.6f);
