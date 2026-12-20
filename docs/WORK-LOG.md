@@ -1469,3 +1469,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added the mentions toggle to the Preferences GUI, localized in Spanish and English. ChatMentionsModule now respects that dedicated preference while retaining the separate sound preference.
 - SourceChat UUID-keyed data.yml profiles with mentions disabled are imported through a separate fingerprinted marker. Existing SourceCore player rows are preserved (`INSERT OR IGNORE`); only missing rows receive the legacy disabled preference. The old file remains untouched.
 - No build, compilation, tests, simulations, server runs or GitHub Actions were executed.
+
+
+## 2026-12-20 — Complete SourceChat core player chat preferences
+
+- Extended persistent PlayerData and SQLite migrations 81–82 with independent mention, public-chat and incoming-private-message preferences; the existing sounds preference remains part of the same persisted profile.
+- Added Preferences GUI toggles for mentions, public chat and private messages. Public chat is enforced in the standard Bukkit chat event and SourceCore channel/staff chat commands; incoming private messages are blocked in both /msg and /reply. Mention notifications honor the dedicated mention toggle and the sounds toggle.
+- Expanded the bounded UUID-only SourceChat data.yml importer to bring over disabled mentions, sounds, public chat and private messages as a single fingerprinted preference batch. Existing SourceCore player rows take precedence; name-derived legacy profiles are not guessed. Nicknames and ignore relationships retain their own import markers.
+- Added ChatPreferencesModule registration and Spanish/English labels and notices. No builds, compilation, tests, simulations, server runs or GitHub Actions were executed.
