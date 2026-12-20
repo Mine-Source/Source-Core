@@ -829,6 +829,33 @@ public final class CosmeticService implements Listener {
         if (!rendered.equals(event.getMessage())) event.setMessage(rendered);
     }
 
+    /** Safe catalog preview; messages remain unparsed player text and effects are described, not executed. */
+    public Component preview(Item item) {
+        if (item == null) return Component.empty();
+        return switch (item.type()) {
+            case NAMECOLOR -> previewColor(item.value(), "Jugador");
+            case CHATCOLOR -> previewColor(item.value(), "Vista previa del chat");
+            case PARTICLE, ARROWTRAIL -> Component.text("Animación: "
+                    + (item.value().startsWith("anim:") ? item.value().substring(5) : item.value()));
+            case GLOW -> Component.text("Brillo: " + item.value());
+            case PREFIX, TAG, JOINMSG, QUITMSG, JOINTITLE -> {
+                if (item.value().contains("<")) {
+                    yield plugin.localization().parse(item.value(), Placeholder.unparsed("player", "Jugador"));
+                }
+                yield LegacyComponentSerializer.legacyAmpersand().deserialize(item.value());
+            }
+        };
+    }
+
+    private static Component previewColor(String style, String sample) {
+        if (style.matches("(?i)(?:&[0-9a-fk-or]){1,8}")) {
+            return LegacyComponentSerializer.legacyAmpersand().deserialize(style + sample);
+        }
+        String template = colorTemplate(style, "sample");
+        if (template == null) return Component.text(sample);
+        return MiniMessage.miniMessage().deserialize(template, Placeholder.unparsed("sample", sample));
+    }
+
     /** MiniMessage component for the equipped name color, including hex gradients and rainbow. */
     public Component styledName(Player player) {
         String style = value(player.getUniqueId(), Type.NAMECOLOR);
