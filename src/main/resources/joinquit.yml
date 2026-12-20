@@ -1,0 +1,15 @@
+# Permission-prioritized public join, first-join and quit messages.
+# Higher priority profiles are selected first. An empty permission matches everyone.
+# Placeholders: %player%, %displayname%, %online%
+profiles:
+  default:
+    priority: 0
+    permission: ""
+    join:
+      messages:
+        - "&8[&a+&8] &f%displayname% &7se ha unido. &8(&a%online%&8)"
+      first-messages:
+        - "&8[&a+&8] &f%displayname% &7llega por primera vez. ¡Dale la bienvenida!"
+    quit:
+      messages:
+        - "&8[&c-&8] &f%displayname% &7ha salido. &8(&c%online%&8)"
