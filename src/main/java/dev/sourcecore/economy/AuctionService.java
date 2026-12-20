@@ -19,11 +19,8 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Read-side repository for the imported Source-Economy auction domain.
- *
- * The legacy auction rows are preserved verbatim by EconomyLegacyImporter. This
- * repository deliberately exposes only safe reads until the bid/listing saga,
- * escrow reconciliation and item-delivery recovery paths are implemented.
+ * Auction domain service. Listing custody is journaled before item removal; buy-now, bid
+ * escrow settlement, cancellation, expiry and mailbox delivery are committed transactionally.
  */
 public final class AuctionService {
     public record Listing(long id, UUID seller, String sellerName, String material,
