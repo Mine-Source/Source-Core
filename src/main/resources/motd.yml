@@ -6,5 +6,5 @@ commands:
 animation-seconds: 5
 toasts:
   enabled: true
-# Commands, images and toast notifications from legacy profiles are not executed/rendered.
+# Legacy player commands are imported but disabled by default; image payloads are not migrated.
 profiles: {}
