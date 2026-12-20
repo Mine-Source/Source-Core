@@ -40,6 +40,7 @@ public final class ChatPartyGamesModule implements Module, Listener {
     private final List<BukkitTask> tasks = new ArrayList<>();
     private volatile boolean enabled;
     private String kind;
+    private UUID gameId;
     private boolean joining;
     private UUID holder;
     private long fuseAt;
@@ -114,6 +115,7 @@ public final class ChatPartyGamesModule implements Module, Listener {
         if (!enabled || kind != null || !KINDS.contains(requested)) return false;
         if (Bukkit.getOnlinePlayers().isEmpty()) return false;
         kind = requested;
+        gameId = UUID.randomUUID();
         joining = true;
         alive.clear();
         seated.clear();
@@ -189,7 +191,7 @@ public final class ChatPartyGamesModule implements Module, Listener {
         if (reward <= 0) return;
         String currency = plugin.api().economy().defaultCurrency();
         UUID playerId = winner.getUniqueId();
-        String operationId = "chat-party:" + UUID.randomUUID() + ":" + playerId;
+        String operationId = "chat-party:" + gameId + ":" + playerId;
         BigDecimal amount = BigDecimal.valueOf(reward);
         plugin.api().economy().initializePlayer(playerId)
                 .thenCompose(ignored -> plugin.api().economy().deposit(
@@ -283,7 +285,7 @@ public final class ChatPartyGamesModule implements Module, Listener {
         }
         Player target = Bukkit.getPlayerExact(targetName);
         if (target == null || target.equals(player) || !alive.contains(target.getUniqueId()) || !player.canSee(target)) {
-            plugin.messenger().error(player, "errors.player-not-found");
+            plugin.messenger().error(player, "errors.player-not-found", Messenger.p("player", targetName));
             return false;
         }
         sound(target, Sound.BLOCK_NOTE_BLOCK_BELL, 1.6f);
@@ -349,6 +351,7 @@ public final class ChatPartyGamesModule implements Module, Listener {
         for (BukkitTask task : tasks) task.cancel();
         tasks.clear();
         kind = null;
+        gameId = null;
         joining = false;
         alive.clear();
         seated.clear();
