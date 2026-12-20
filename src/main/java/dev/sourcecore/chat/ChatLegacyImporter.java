@@ -182,6 +182,9 @@ public final class ChatLegacyImporter {
                 || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) return;
         try {
             YamlConfiguration target = plugin.configs().get("custom-commands.yml");
+            ConfigurationSection existing = target.getConfigurationSection("commands");
+            if (existing != null && !existing.getKeys(false).isEmpty()) return;
+            boolean legacyEnabled = true;
             Path legacyConfigPath = root.resolve("config.yml").normalize();
             if (legacyConfigPath.startsWith(root) && !Files.isSymbolicLink(legacyConfigPath)
                     && Files.isRegularFile(legacyConfigPath, LinkOption.NOFOLLOW_LINKS)
@@ -189,13 +192,11 @@ public final class ChatLegacyImporter {
                 YamlConfiguration legacyConfig = new YamlConfiguration();
                 try {
                     legacyConfig.loadFromString(new String(Files.readAllBytes(legacyConfigPath), StandardCharsets.UTF_8));
-                    target.set("enabled", legacyConfig.getBoolean("custom-commands.enabled", true));
+                    legacyEnabled = legacyConfig.getBoolean("custom-commands.enabled", true);
                 } catch (InvalidConfigurationException malformed) {
                     plugin.getLogger().warning("SourceChat config.yml is malformed; custom commands retain the SourceCore enabled default.");
                 }
             }
-            ConfigurationSection existing = target.getConfigurationSection("commands");
-            if (existing != null && !existing.getKeys(false).isEmpty()) return;
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             int imported = 0;
             target.set("allow-player-actions", true);
@@ -266,6 +267,7 @@ public final class ChatLegacyImporter {
                 }
             }
             if (imported == 0) return;
+            target.set("enabled", legacyEnabled);
             plugin.configs().save("custom-commands.yml");
             plugin.getLogger().info("Imported " + imported
                     + " SourceChat custom commands; console actions and command overrides were not migrated.");
