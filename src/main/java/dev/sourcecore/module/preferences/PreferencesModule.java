@@ -189,7 +189,7 @@ public final class PreferencesModule extends AbstractModule implements Listener 
         changed(player, data, "sounds", String.valueOf(value));
     }
 
-    public void setNotifications(Player player, boolean value) {
+    public void setMentions(Player player, boolean value) {\n        PlayerData data = data(player);\n        if (data == null) return;\n        data.mentions(value);\n        changed(player, data, "mentions", String.valueOf(value));\n    }\n\n    public void setNotifications(Player player, boolean value) {
         PlayerData data = data(player);
         if (data == null) return;
         data.notifications(value);
