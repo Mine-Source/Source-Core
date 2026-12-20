@@ -1449,6 +1449,8 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 
 - Added the nicknames module with /nick, /nickname and /realname, persisted in the shared SQLite schema (migration 80). Nicknames are unique case-insensitively, bounded to 3–16 letters/numbers/spaces/underscores, and applied to display name and tab name.
 - Nickname lifecycle restores the display/list names that were present before SourceCore applied the nickname, avoiding clobbering another plugin's name decoration when the module is disabled or the nickname is removed. Nickname storage is independent from cosmetic ownership and economy.
-- Added Spanish and English messages, permissions and module registration. No legacy nickname profile importer has been connected yet; the original SourceChat data.yml profile nicknames remain a migration item.
+- Added Spanish and English messages, permissions and module registration. The SourceChat data.yml importer now includes UUID-keyed nicknames, alongside ignore lists, using separate fingerprint markers so previously imported ignore data does not suppress the nickname pass. Existing SourceCore nickname ownership wins; name-derived legacy identities are deliberately skipped rather than guessed.
 - Strengthened the existing chat word filter with NFKD accent folding and bounded leet/punctuation normalization, so literal blocked-word entries also match common obfuscations such as b.a.d, b@d and b4d. Similarity spam now compares normalized text.
 - No build, compilation, tests, simulations, server runs or GitHub Actions were executed.
+
+- Follow-up: SourceChat UUID-keyed nicknames are now imported from data.yml through the existing bounded, read-only importer. A dedicated nickname fingerprint prevents an earlier ignore-list import from skipping the new nickname records; legacy files remain untouched and name-derived identities are not guessed.
