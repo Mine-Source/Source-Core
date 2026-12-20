@@ -56,7 +56,7 @@ final class MotdToastService {
             progress.awardCriteria("t");
             BukkitTask task = Bukkit.getScheduler().runTaskLater(plugin, () -> cleanup(player, key), 40L);
             cleanupTasks.put(key, task);
-        } catch (Throwable unsupported) {
+        } catch (Exception | LinkageError unsupported) {
             broken = true;
             plugin.getLogger().warning("MOTD toast notifications are unavailable on this server; actionbar fallback enabled ("
                     + unsupported.getClass().getSimpleName() + ").");
@@ -82,7 +82,7 @@ final class MotdToastService {
             if (advancement != null && player.isOnline()) {
                 player.getAdvancementProgress(advancement).revokeCriteria("t");
             }
-        } catch (Throwable ignored) {
+        } catch (RuntimeException | LinkageError ignored) {
             // best-effort player progress cleanup
         }
         removeAdvancement(key);
