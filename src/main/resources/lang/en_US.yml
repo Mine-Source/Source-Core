@@ -1012,6 +1012,12 @@ gui:
     mentions:
       lore: "<gray>Enable or disable notifications when someone mentions you.\n<gray>State: <state>\n<yellow>Click to toggle"
       name: "<aqua>Mentions"
+    chat:
+      lore: "<gray>Enable or disable public chat.\n<gray>State: <state>\n<yellow>Click to toggle"
+      name: "<aqua>Public chat"
+    private-messages:
+      lore: "<gray>Allow or block incoming private messages.\n<gray>State: <state>\n<yellow>Click to toggle"
+      name: "<aqua>Private messages"
     notifications:
       lore: "<gray>Public notices (for example AFK).\n<gray>State: <state>\n<yellow>Click to toggle"
       name: "<aqua>Notifications"
@@ -2168,9 +2174,12 @@ cosmetics:
     unequip: "<red>Unequip selected category"
 
 chat:
-
+  preferences:
+    public-disabled: "<red>You have public chat disabled in your preferences."
+    private-disabled: "<red>That player does not accept private messages."
   mention:
-    received: "<aqua><player> mentioned you in chat. <gray>Click to reply."</n  nick:
+    received: "<aqua><player> mentioned you in chat. <gray>Click to reply."
+  nick:
     invalid: "<red>Nickname must be 3–16 letters, numbers, spaces or underscores."
     taken: "<red>That nickname is already in use by another player."
     set: "<green>Nickname for <player> changed to <nickname>."
