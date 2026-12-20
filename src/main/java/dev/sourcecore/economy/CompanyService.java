@@ -436,8 +436,9 @@ public final class CompanyService {
         if (actor == null || name.isBlank() || !item.matches("[A-Z0-9_]{1,64}")
                 || serialized.length() > 1_400_000
                 || rawPrice == null || rawPrice.signum() <= 0 || rawPrice.compareTo(new BigDecimal("1000000000000")) > 0
-                || stock < 0 || stock > 1_000_000_000) {
-            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid company product."));
+                || stock != 0) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException(
+                    "New company products must start with zero stock; inventory-backed restocking is required."));
         }
         if (!serialized.isEmpty()) {
             try {
