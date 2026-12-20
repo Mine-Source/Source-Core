@@ -1012,6 +1012,12 @@ gui:
     mentions:
       lore: "<gray>Activa o desactiva avisos cuando alguien te mencione.\n<gray>Estado: <state>\n<yellow>Clic para cambiar"
       name: "<aqua>Menciones"
+    chat:
+      lore: "<gray>Activa o desactiva el chat público.\n<gray>Estado: <state>\n<yellow>Clic para cambiar"
+      name: "<aqua>Chat público"
+    private-messages:
+      lore: "<gray>Permite o bloquea mensajes privados entrantes.\n<gray>Estado: <state>\n<yellow>Clic para cambiar"
+      name: "<aqua>Mensajes privados"
     notifications:
       lore: "<gray>Avisos públicos (por ejemplo AFK).\n<gray>Estado: <state>\n<yellow>Clic para cambiar"
       name: "<aqua>Notificaciones"
@@ -2168,9 +2174,12 @@ cosmetics:
     unequip: "<red>Retirar cosmético equipado"
 
 chat:
-
+  preferences:
+    public-disabled: "<red>Tienes el chat público desactivado en tus preferencias."
+    private-disabled: "<red>Ese jugador no acepta mensajes privados."
   mention:
-    received: "<aqua><player> te mencionó en el chat. <gray>Clic para responder."</n  nick:
+    received: "<aqua><player> te mencionó en el chat. <gray>Clic para responder."
+  nick:
     invalid: "<red>El apodo debe tener entre 3 y 16 letras, números, espacios o guiones bajos."
     taken: "<red>Ese apodo ya está siendo utilizado por otro jugador."
     set: "<green>Apodo de <player> actualizado a <nickname>."
