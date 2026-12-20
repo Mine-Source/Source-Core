@@ -6,6 +6,8 @@ import dev.sourcecore.games.command.GamesRootCommand;
 import dev.sourcecore.games.listener.ArenaGuardListener;
 import dev.sourcecore.games.listener.GameListener;
 
+import java.util.Set;
+
 /** Complete SourceGames domain hosted as an independently configurable SourceCore module. */
 public final class GamesModule extends AbstractModule {
 
@@ -13,6 +15,11 @@ public final class GamesModule extends AbstractModule {
 
     public GamesModule(SourceCorePlugin plugin) {
         super(plugin, "games");
+    }
+
+    @Override
+    public Set<String> dependencies() {
+        return Set.of("mailbox");
     }
 
     @Override
