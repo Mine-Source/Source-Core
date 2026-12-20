@@ -4,6 +4,7 @@ import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.AbstractModule;
 import dev.sourcecore.economy.EconomyAnalyticsService;
+import dev.sourcecore.economy.StockSurveillanceService;
 import dev.sourcecore.api.SourceCoreApi.CurrencyInfo;
 import org.bukkit.command.CommandSender;
 import org.bukkit.scheduler.BukkitTask;
@@ -13,7 +14,9 @@ import java.util.Set;
 /** Economy circulation snapshots, inflation indicators and concentration alerts. */
 public final class EconomyAnalyticsModule extends AbstractModule {
     private EconomyAnalyticsService service;
+    private StockSurveillanceService surveillance;
     private BukkitTask snapshotTask;
+    private BukkitTask surveillanceTask;
 
     public EconomyAnalyticsModule(SourceCorePlugin plugin) {
         super(plugin, "economy-analytics");
@@ -27,20 +30,26 @@ public final class EconomyAnalyticsModule extends AbstractModule {
     @Override
     protected void start() {
         service = new EconomyAnalyticsService(plugin);
+        surveillance = new StockSurveillanceService(plugin);
         scheduleSnapshots();
+        scheduleSurveillance();
         commands(new StatsCommand());
     }
 
     @Override
     public void reload() {
         scheduleSnapshots();
+        scheduleSurveillance();
     }
 
     @Override
     protected void stop() {
         service = null;
+        surveillance = null;
         cancelTask(snapshotTask);
+        cancelTask(surveillanceTask);
         snapshotTask = null;
+        surveillanceTask = null;
     }
 
     private void scheduleSnapshots() {
@@ -54,6 +63,26 @@ public final class EconomyAnalyticsModule extends AbstractModule {
             current.snapshot().whenComplete((count, failure) -> {
                 if (failure != null) {
                     plugin.getLogger().warning("No se pudo guardar la instantánea de economía: " + failure.getMessage());
+                }
+            });
+        }, 20L * 60L, interval);
+    }
+
+    private void scheduleSurveillance() {
+        cancelTask(surveillanceTask);
+        long minutes = Math.max(1L, Math.min(1_440L,
+                plugin.configs().get("economy.yml").getLong("analytics.manipulation.scan-minutes", 5L)));
+        long interval = minutes * 60L * 20L;
+        surveillanceTask = repeat(() -> {
+            StockSurveillanceService current = surveillance;
+            if (current == null || !isActive()) return;
+            current.scan().whenComplete((alerts, failure) -> {
+                if (failure != null) {
+                    plugin.getLogger().warning("No se pudo ejecutar la vigilancia del mercado bursátil: "
+                            + failure.getMessage());
+                } else if (alerts != null && alerts > 0) {
+                    plugin.getLogger().warning("La vigilancia bursátil generó " + alerts
+                            + " alerta(s) de posible manipulación.");
                 }
             });
         }, 20L * 60L, interval);
