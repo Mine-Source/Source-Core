@@ -2186,6 +2186,18 @@ chat:
   mention:
     received: "<aqua><player> te mencionó en el chat. <gray>Clic para responder."
 
+  filter:
+    reloaded: "<green>Configuración del filtro recargada."
+    word-added: "<green>Palabra añadida al filtro: <yellow><word>"
+    word-removed: "<green>Palabra eliminada del filtro: <yellow><word>"
+    word-exists: "<yellow>La palabra <word> ya está en el filtro."
+    word-missing: "<yellow>La palabra <word> no está en el filtro."
+    invalid-word: "<red>La palabra debe contener texto válido y no superar 64 caracteres."
+    word-limit: "<red>El diccionario alcanzó el límite de <limit> entradas."
+    list-header: "<gray>Diccionario del filtro — página <yellow><page>/<pages><gray> (<count> entradas)"
+    list-entry: "<dark_gray><index>. <white><word>"
+    list-empty: "<gray>El diccionario está vacío."
+    status: "<gray>Filtro: <yellow><enabled><gray> | Enlaces: <yellow><links><gray> | Palabras: <yellow><count>"
   history:
     header: "<gray>Historial público de <yellow><player><gray> — página <yellow><page>"
     entry: "<dark_gray>[<gray><time><dark_gray>] <aqua><world> <gray>» <white><message>"
