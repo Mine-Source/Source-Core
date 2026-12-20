@@ -32,7 +32,7 @@ import java.util.logging.Level;
 /**
  * Recompensas configuradas en games/<juego>.yml -> rewards.
  * Dinero (Vault, opcional), puntos, objetos y comandos. Si el jugador está desconectado,
- * sus objetos y comandos se guardan en data/pending-rewards.yml y se entregan al volver.
+ * sus objetos pasan por el buzón durable de SourceCore y los comandos se registran en SQLite; el YAML queda como recuperación de recompensas antiguas o si el buzón se desactiva.
  */
 public final class RewardService {
 
@@ -104,7 +104,7 @@ public final class RewardService {
     /**
      * Item rewards go through SourceCore's durable shared mailbox with one idempotency key
      * per match/player/item. Legacy pending YAML remains only for command actions and as a
-     * fallback while the Economy mailbox module is disabled.
+     * fallback while the independent Mailbox module is disabled.
      */
     private void deliver(String matchId, String gameId, UUID id, String name,
                          List<Map<?, ?>> items, List<Map<?, ?>> commands) {
