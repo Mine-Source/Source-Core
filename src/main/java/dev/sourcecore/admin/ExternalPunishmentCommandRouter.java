@@ -87,9 +87,34 @@ public final class ExternalPunishmentCommandRouter implements Listener {
         };
         for (Provider provider : order) {
             Plugin installed = Bukkit.getPluginManager().getPlugin(provider.pluginName());
-            if (installed != null && installed.isEnabled()) return provider;
+            if (installed != null && installed.isEnabled() && supportsApi(installed, provider.pluginName())) return provider;
         }
         return null;
+    }
+
+    /** An enabled plugin name alone is not proof that its supported public API is present. */
+    private static boolean supportsApi(Plugin provider, String name) {
+        ClassLoader loader = provider.getClass().getClassLoader();
+        return switch (name.toLowerCase(Locale.ROOT)) {
+            case "litebans" -> hasClass("litebans.api.Database", loader)
+                    && hasClass("litebans.api.Entry", loader);
+            case "advancedban" -> hasClass("me.leoko.advancedban.manager.PunishmentManager", loader)
+                    && hasClass("me.leoko.advancedban.manager.CommandManager", loader)
+                    && hasClass("me.leoko.advancedban.utils.Punishment", loader)
+                    && hasClass("me.leoko.advancedban.utils.PunishmentType", loader);
+            case "libertybans" -> hasClass("space.arim.libertybans.api.LibertyBans", loader)
+                    && hasClass("space.arim.omnibus.OmnibusProvider", loader);
+            default -> false;
+        };
+    }
+
+    private static boolean hasClass(String name, ClassLoader loader) {
+        try {
+            Class.forName(name, false, loader);
+            return true;
+        } catch (ClassNotFoundException | LinkageError | SecurityException unavailable) {
+            return false;
+        }
     }
 
     private record Provider(String pluginName, String commandNamespace) { }
