@@ -2,11 +2,8 @@ package dev.sourcecore.module.chat;
 
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.core.Module;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
@@ -86,7 +83,7 @@ public final class DeathMessagesModule implements Module, Listener {
         Player victim = event.getPlayer();
         if (disabledWorlds.contains(victim.getWorld().getName())) return;
         if (hideMessages) {
-            event.deathMessage(null);
+            event.setDeathMessage(null);
             return;
         }
 
@@ -97,9 +94,9 @@ public final class DeathMessagesModule implements Module, Listener {
             category = "player";
             ItemStack held = attacker.getInventory().getItemInMainHand();
             if (held != null && !held.getType().isAir()) {
-                Component display = held.hasItemMeta() && held.getItemMeta().hasDisplayName()
-                        ? held.getItemMeta().displayName() : null;
-                weapon = display == null ? pretty(held.getType()) : PlainTextComponentSerializer.plainText().serialize(display);
+                String display = held.hasItemMeta() && held.getItemMeta().hasDisplayName()
+                        ? held.getItemMeta().getDisplayName() : null;
+                weapon = display == null ? pretty(held.getType()) : display;
                 weapon = clean(weapon, 96, weaponNone);
             }
         } else if (killer != null && !killer.equals(victim)) {
@@ -119,14 +116,14 @@ public final class DeathMessagesModule implements Module, Listener {
                 : killer instanceof Player player ? player.getName() : killer.getName();
         var location = victim.getLocation();
         String rendered = raw.replace("%player%", victim.getName())
-                .replace("%displayname%", PlainTextComponentSerializer.plainText().serialize(victim.displayName()))
+                .replace("%displayname%", victim.getDisplayName())
                 .replace("%killer%", killerName)
                 .replace("%weapon%", weapon)
                 .replace("%world%", victim.getWorld().getName())
                 .replace("%x%", Integer.toString(location.getBlockX()))
                 .replace("%y%", Integer.toString(location.getBlockY()))
                 .replace("%z%", Integer.toString(location.getBlockZ()));
-        event.deathMessage(LegacyComponentSerializer.legacyAmpersand().deserialize(rendered));
+        event.setDeathMessage(ChatColor.translateAlternateColorCodes('&', rendered));
     }
 
     private static Entity resolveKiller(Player victim) {
