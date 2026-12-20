@@ -21,7 +21,7 @@ import java.util.function.Consumer;
 /** Comando /games. Todos los textos salen de lang/*.yml. */
 public final class GamesCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBS = List.of("join", "leave", "lobby", "profile", "top", "admin", "help");
+    private static final List<String> SUBS = List.of("join", "leave", "lobby", "profile", "top", "play", "admin", "help");
     private static final List<String> ADMIN_SUBS = List.of("start", "cancel", "toggle", "arena", "reload", "migrate", "help");
     private static final List<String> ARENA_SUBS = List.of("create", "delete", "list", "setgame",
             "setexit", "savemap", "addspawn", "clearspawns", "addcheckpoint", "pos1", "pos2", "setbounds", "enable", "disable");
@@ -50,6 +50,7 @@ public final class GamesCommand implements CommandExecutor, TabCompleter {
                 if (!plugin.sendToGlobalLobby(p)) plugin.messages().send(p, "no-global-lobby");
             });
             case "profile" -> asPlayer(sender, this::profile);
+            case "play" -> asPlayer(sender, p -> play(p, args));
             case "top" -> {
                 if (sender instanceof Player tp && !tp.hasPermission("sourcecore.games.use")) {
                     plugin.messages().send(sender, "no-permission");
@@ -73,6 +74,21 @@ public final class GamesCommand implements CommandExecutor, TabCompleter {
             return;
         }
         action.accept(p);
+    }
+
+    private void play(Player player, String[] args) {
+        if (args.length != 2) {
+            plugin.messages().send(player, "cmd.play-usage");
+            return;
+        }
+        String gameId = args[1].toLowerCase(Locale.ROOT);
+        if (!plugin.games().exists(gameId) || !plugin.games().isEnabled(gameId)) {
+            plugin.messages().send(player, "cmd.unknown-game");
+            return;
+        }
+        if (!plugin.events().startForGame(gameId)) {
+            plugin.messages().send(player, "cmd.game-unavailable");
+        }
     }
 
     private void profile(Player p) {
@@ -337,6 +353,7 @@ public final class GamesCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) return filter(SUBS, args[0]);
         String first = args[0].toLowerCase(Locale.ROOT);
+        if (first.equals("play") && args.length == 2) return filter(plugin.games().enabledIds(), args[1]);
         if (first.equals("top") && args.length == 2) return filter(METRICS, args[1]);
         if (first.equals("top") && args.length == 3) return filter(plugin.games().enabledIds(), args[2]);
         if (first.equals("admin")) {
