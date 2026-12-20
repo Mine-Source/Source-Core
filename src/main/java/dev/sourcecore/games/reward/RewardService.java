@@ -522,8 +522,9 @@ public final class RewardService {
     }
 
     private ItemStack toStack(Map<?, ?> entry) {
+        if (entry == null) return null;
         Material material = Material.matchMaterial(String.valueOf(entry.get("material")));
-        if (material == null) return null;
+        if (material == null || material.isAir() || !material.isItem()) return null;
         Object rawAmount = entry.get("amount");
         long amount = 1;
         if (rawAmount instanceof Number number) {
@@ -533,6 +534,8 @@ public final class RewardService {
         } else if (rawAmount instanceof String text && !text.isBlank()) {
             try { amount = Long.parseLong(text.trim()); }
             catch (NumberFormatException invalid) { return null; }
+        } else if (rawAmount != null) {
+            return null;
         }
         if (amount < 1 || amount > 1_000_000) return null;
         ItemStack stack = new ItemStack(material, 1);
