@@ -55,7 +55,7 @@ public final class PreferencesMenu extends Menu {
                     module.setActionBar(viewer, !data.actionbar());
                     refresh();
                 });
-        if (module.allows("hide-players")) {
+        set(17, iconGlow(Material.NAME_TAG, data.mentions(), "gui.prefs.mentions", Messenger.c("state", state(data.mentions()))), click -> {\n            module.setMentions(viewer, !data.mentions());\n            refresh();\n        });\n        if (module.allows("hide-players")) {
             set(13, iconGlow(Material.ENDER_EYE, data.hidePlayers(), "gui.prefs.hide-players",
                     Messenger.c("state", state(data.hidePlayers()))), click -> {
                 module.setHidePlayers(viewer, !data.hidePlayers());
