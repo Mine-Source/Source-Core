@@ -15,6 +15,9 @@
 main:
   rows: 3
   items:
+    catalog:
+      slot: 9
+      material: COMPASS
     event:
       slot: 11
       material: NETHER_STAR
@@ -40,6 +43,16 @@ main:
 #  Cada línea comentada muestra el icono por defecto.
 # ------------------------------------------------------------
 buttons:
+
+  catalog:
+    sumo:       { material: SLIME_BLOCK }
+    knockback:  { material: BLAZE_ROD }
+    boxing:     { material: LEATHER_CHESTPLATE }
+    parkour:    { material: FEATHER }
+    dropper:    { material: ANVIL }
+    tntrun:     { material: TNT }
+    spleef:     { material: DIAMOND_SHOVEL }
+    blockparty: { material: WHITE_WOOL }
 
   admin:                                # Panel principal
     events:   { material: NETHER_STAR }
