@@ -87,7 +87,7 @@ public final class ChatHistoryModule implements Module, Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onChat(AsyncPlayerChatEvent event) {
         if (!enabled) return;
-        String message = clean(event.getMessage(), 512).replace('\n', ' ').replace('\r', ' ');
+        String message = clean(ChatColor.stripColor(event.getMessage()), 512).replace('\n', ' ').replace('\r', ' ');
         if (message.isBlank()) return;
         Player player = event.getPlayer();
         UUID playerId = player.getUniqueId();
