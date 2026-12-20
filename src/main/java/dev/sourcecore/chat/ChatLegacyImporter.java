@@ -2,6 +2,8 @@ package dev.sourcecore.chat;
 
 import dev.sourcecore.SourceCorePlugin;
 import org.bukkit.Bukkit;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -36,6 +38,8 @@ public final class ChatLegacyImporter {
     private static final int MAX_TOTAL_IGNORES = 500_000;
 
     private record Ignore(UUID owner, UUID ignored) { }
+    private record LegacyNick(UUID owner, String nickname) { }
+    private static final java.util.regex.Pattern SAFE_NICK = java.util.regex.Pattern.compile("^[\\p{L}\\p{N}_ ]{3,16}$");
 
     private ChatLegacyImporter() { }
 
@@ -172,6 +176,7 @@ public final class ChatLegacyImporter {
         }
 
         List<Ignore> ignores = new ArrayList<>();
+        List<LegacyNick> nicknames = new ArrayList<>();
         for (String rawOwner : players.getKeys(false)) {
             UUID owner;
             try {
@@ -182,6 +187,16 @@ public final class ChatLegacyImporter {
             }
             ConfigurationSection profile = players.getConfigurationSection(rawOwner);
             if (profile == null) continue;
+            String legacyNick = profile.getString("nick");
+            if (legacyNick != null && !legacyNick.isBlank()) {
+                try {
+                    String plainNick = PlainTextComponentSerializer.plainText()
+                            .serialize(MiniMessage.miniMessage().deserialize(legacyNick)).trim();
+                    if (SAFE_NICK.matcher(plainNick).matches()) nicknames.add(new LegacyNick(owner, plainNick));
+                } catch (RuntimeException malformedNickname) {
+                    plugin.getLogger().warning("Skipping malformed legacy nickname for profile " + rawOwner + ".");
+                }
+            }
             List<?> rawIgnores = profile.getList("ignored", List.of());
             if (rawIgnores == null) continue;
             if (rawIgnores.size() > MAX_IGNORES_PER_PLAYER) {
@@ -213,7 +228,7 @@ public final class ChatLegacyImporter {
             return CompletableFuture.failedFuture(failure);
         }
 
-        if (ignores.isEmpty()) return CompletableFuture.completedFuture(0);
+        if (ignores.isEmpty() && nicknames.isEmpty()) return CompletableFuture.completedFuture(0);
         return plugin.database().transaction(connection -> {
             try (PreparedStatement check = connection.prepareStatement(
                     "SELECT fingerprint FROM sourcecore_chat_imports WHERE source_key=?")) {
@@ -237,6 +252,22 @@ public final class ChatLegacyImporter {
                     if (result > 0 || result == Statement.SUCCESS_NO_INFO) imported++;
                 }
             }
+            int importedNicknames = 0;
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT OR IGNORE INTO sourcecore_chat_nicknames(owner_uuid,nickname,nickname_lower,updated_at) VALUES(?,?,?,?)")) {
+                long now = System.currentTimeMillis();
+                for (LegacyNick nickname : nicknames) {
+                    insert.setString(1, nickname.owner().toString());
+                    insert.setString(2, nickname.nickname());
+                    insert.setString(3, nickname.nickname().toLowerCase(java.util.Locale.ROOT));
+                    insert.setLong(4, now);
+                    insert.addBatch();
+                }
+                int[] results = insert.executeBatch();
+                for (int result : results) {
+                    if (result > 0 || result == Statement.SUCCESS_NO_INFO) importedNicknames++;
+                }
+            }
             try (PreparedStatement marker = connection.prepareStatement(
                     "INSERT INTO sourcecore_chat_imports(source_key,fingerprint,imported_at,records) VALUES(?,?,?,?) "
                             + "ON CONFLICT(source_key) DO UPDATE SET fingerprint=excluded.fingerprint,"
@@ -244,16 +275,16 @@ public final class ChatLegacyImporter {
                 marker.setString(1, sourceKey);
                 marker.setString(2, fingerprint);
                 marker.setLong(3, System.currentTimeMillis());
-                marker.setInt(4, imported);
+                marker.setInt(4, imported + importedNicknames);
                 marker.executeUpdate();
             }
-            return imported;
+            return imported + importedNicknames;
         }).whenComplete((count, failure) -> {
             if (failure != null) {
                 plugin.getLogger().log(Level.SEVERE,
                         "SourceChat ignore-list import failed. The original data.yml was preserved.", unwrap(failure));
             } else if (count != null && count > 0) {
-                plugin.getLogger().info("Imported " + count + " SourceChat ignore relationships. Legacy data.yml was left untouched.");
+                plugin.getLogger().info("Imported " + count + " SourceChat ignore relationships and/or nicknames. Legacy data.yml was left untouched.");
             }
         });
     }
