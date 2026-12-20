@@ -77,7 +77,7 @@ public final class ChatMentionsModule implements Module, Listener {
                 if (target.getUniqueId().equals(senderId)) continue;
                 if (!broadcastMention && !mentionedNames.contains(target.getName().toLowerCase(Locale.ROOT))) continue;
                 PlayerData preferences = plugin.players().get(target.getUniqueId());
-                if (preferences != null && !preferences.notifications()) continue;
+                if (preferences != null && !preferences.mentions()) continue;
                 Component notice = plugin.messenger().component(target, "chat.mention.received",
                         Messenger.p("player", senderName)).clickEvent(ClickEvent.runCommand("/msg " + senderName + " "));
                 target.sendMessage(notice);
