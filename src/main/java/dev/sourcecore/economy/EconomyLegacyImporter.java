@@ -159,7 +159,7 @@ public final class EconomyLegacyImporter {
     }
 
     private static Connection openReadOnly(Path source) throws Exception {
-        Class<?> driverClass = Class.forName("org.sqlite.JDBC", true, EconomyLegacyImporter.class.getClassLoader());
+        Class<?> driverClass = Class.forName("dev.sourcecore.lib.sqlite.JDBC", true, EconomyLegacyImporter.class.getClassLoader());
         Driver driver = (Driver) driverClass.getDeclaredConstructor().newInstance();
         Properties properties = new Properties();
         properties.setProperty("open_mode", "1"); // SQLITE_OPEN_READONLY
