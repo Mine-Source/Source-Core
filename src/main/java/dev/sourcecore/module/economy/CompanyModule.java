@@ -284,23 +284,16 @@ public final class CompanyModule implements Module {
                             openProducts(player, companyId);
                             return;
                         }
-                        plugin.menus().input().prompt(player, "Stock inicial", rawStock -> {
-                            int stock;
-                            try { stock = Integer.parseInt(rawStock); if (stock < 0) throw new NumberFormatException(); }
-                            catch (NumberFormatException invalid) {
-                                player.sendMessage(Component.text("Stock inválido.", NamedTextColor.RED));
-                                openProducts(player, companyId);
-                                return;
-                            }
-                            service.addProduct(player.getUniqueId(), companyId, name, material.name(), productData,
-                                    price, stock, player.hasPermission("sourcecore.economy.company.admin"))
-                                    .whenComplete((productId, failure) -> plugin.runSync(() -> {
-                                        if (!active || !player.isOnline()) return;
-                                        if (failure != null) error(player, failure);
-                                        else player.sendMessage(Component.text("Producto creado: #" + productId, NamedTextColor.GREEN));
-                                        openProducts(player, companyId);
-                                    }));
-                        }, () -> openProducts(player, companyId));
+                        service.addProduct(player.getUniqueId(), companyId, name, material.name(), productData,
+                                price, 0, player.hasPermission("sourcecore.economy.company.admin"))
+                                .whenComplete((productId, failure) -> plugin.runSync(() -> {
+                                    if (!active || !player.isOnline()) return;
+                                    if (failure != null) error(player, failure);
+                                    else player.sendMessage(Component.text(
+                                            "Producto creado sin stock. Repón unidades desde inventario cuando la reposición esté disponible.",
+                                            NamedTextColor.GREEN));
+                                    openProducts(player, companyId);
+                                }));
                     }, () -> openProducts(player, companyId));
                 }, () -> openProducts(player, companyId)), () -> openProducts(player, companyId));
     }
