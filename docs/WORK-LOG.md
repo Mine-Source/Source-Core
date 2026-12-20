@@ -1502,3 +1502,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added `chat-party-games` with the two original group games: Hot Potato and Musical Chairs. It provides `/chatgame party <hotpotato|chairs>`, `/chatgame join`, `/chatgame pass <player>`, `/chatgame sit` and `/chatgame stop`, clickable join/sit/pass actions, disconnect handling, bounded timers and localized Spanish/English messages.
 - Winner rewards use SourceCore's shared Economy API with a stable per-game operation ID; the module does not add modes to Source-Games or depend on its eight arena modes. Players in an active SourceGames session cannot join the chat party game.
 - Added party-games.yml, module registration, permissions and localized command help. No compilation, builds, tests, simulations, server runs or GitHub Actions were executed.
+
+
+## 2026-12-20 — SourceChat custom commands and MOTD toast parity
+
+- Added `custom-commands` with YAML-defined commands, aliases, descriptions, permissions, cooldowns, MiniMessage/legacy placeholders, messages, action bars, titles, sounds, books and bounded command actions. Dynamic commands are registered through SourceCore's command registry and synchronized on reload.
+- Added a non-destructive importer for `SourceChat/commands/*.yml`; duplicate names keep the first definition. Legacy console actions and override requests are deliberately not imported. Console execution remains disabled by default and requires an explicit global opt-in plus a permission on the custom command; dangerous administrative roots and command separators are blocked.
+- Added bounded temporary advancement toasts for MOTD profiles with a safe actionbar fallback, and imported toast icon/frame/title/description. MOTD images remain an outstanding legacy presentation feature; player commands are imported but disabled by default and only run as the joining player when explicitly enabled.
+- No compilation, builds, tests, simulations, server runs or GitHub Actions were executed.
