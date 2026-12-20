@@ -132,7 +132,7 @@ public final class ChatHistoryModule implements Module, Listener {
     }
 
     private void cleanupExpired() {
-        if (!enabled || !plugin.isEnabled()) return;
+        if (!plugin.isEnabled()) return;
         long cutoff = System.currentTimeMillis() - retentionDays * 86_400_000L;
         plugin.database().run(connection -> {
             try (PreparedStatement delete = connection.prepareStatement(
