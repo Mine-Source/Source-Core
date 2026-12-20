@@ -105,6 +105,7 @@ public final class CustomCommandsModule implements Module, Listener {
         cooldowns.clear();
         running.clear();
         definitions = List.of();
+        plugin.commands().syncPlayers();
         enabled = false;
     }
 
