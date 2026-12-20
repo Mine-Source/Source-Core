@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
 
@@ -77,6 +78,123 @@ public final class RewardService {
 
     public CompletableFuture<Void> migrationReady() {
         return legacyMigration;
+    }
+
+    /**
+     * One-time, idempotent import of legacy YAML item/command rewards into the shared mailbox and SQLite journal.
+     * The original YAML is archived only after every durable enqueue succeeds.
+     */
+    private CompletableFuture<Void> migrateLegacyPending() {
+        Set<String> owners = pending.getKeys(false);
+        if (owners.isEmpty()) return archiveLegacyPending();
+        var delivery = plugin.core().api().itemDelivery();
+        if (delivery == null || !delivery.isAvailable()) {
+            IllegalStateException unavailable = new IllegalStateException("SourceCore mailbox service is unavailable");
+            pendingHealthy = false;
+            plugin.blockRecovery("pending game rewards cannot be migrated because the durable mailbox is unavailable");
+            return CompletableFuture.failedFuture(unavailable);
+        }
+
+        List<CompletableFuture<Void>> operations = new ArrayList<>();
+        for (String ownerKey : owners) {
+            UUID owner;
+            try {
+                owner = UUID.fromString(ownerKey);
+            } catch (IllegalArgumentException invalidOwner) {
+                pendingHealthy = false;
+                plugin.blockRecovery("pending-rewards.yml contains an invalid player UUID: " + ownerKey);
+                return CompletableFuture.failedFuture(invalidOwner);
+            }
+
+            List<Map<?, ?>> items = pending.getMapList(ownerKey + ".items");
+            for (int index = 0; index < items.size(); index++) {
+                ItemStack stack = toStack(items.get(index));
+                if (stack == null) {
+                    IllegalStateException invalidItem = new IllegalStateException(
+                            "Invalid legacy pending item for " + owner + " at index " + index);
+                    pendingHealthy = false;
+                    plugin.blockRecovery(invalidItem.getMessage() + "; original YAML preserved");
+                    return CompletableFuture.failedFuture(invalidItem);
+                }
+                int amount = stack.getAmount();
+                ItemStack template = stack.clone();
+                template.setAmount(1);
+                String operationId = "games:legacy-pending:" + owner + ":item:" + index;
+                operations.add(delivery.enqueue(owner, template, amount,
+                        "SourceGames:legacy-recovery", operationId));
+            }
+
+            List<Map<?, ?>> commands = pending.getMapList(ownerKey + ".commands");
+            if (!commands.isEmpty()) {
+                String playerName = Bukkit.getOfflinePlayer(owner).getName();
+                if (playerName == null || playerName.isBlank()) playerName = owner.toString();
+                operations.add(queueCommands("legacy-pending:" + owner, "legacy-recovery",
+                        owner, playerName, commands));
+            }
+        }
+
+        CompletableFuture<Void> imported = CompletableFuture.allOf(operations.toArray(CompletableFuture[]::new));
+        CompletableFuture<Void> result = new CompletableFuture<>();
+        imported.whenComplete((ignored, failure) -> plugin.core().runSync(() -> {
+            if (failure != null) {
+                Throwable cause = unwrap(failure);
+                pendingHealthy = false;
+                plugin.blockRecovery("legacy game rewards could not be fully journaled; original YAML preserved: "
+                        + cause.getMessage());
+                result.completeExceptionally(cause);
+                return;
+            }
+            try {
+                archiveLegacyPendingFile();
+                for (String ownerKey : new ArrayList<>(pending.getKeys(false))) pending.set(ownerKey, null);
+                result.complete(null);
+                plugin.getLogger().info("Imported legacy SourceGames pending rewards into the shared mailbox/SQLite journal.");
+            } catch (IOException | RuntimeException archiveFailure) {
+                pendingHealthy = false;
+                plugin.blockRecovery("legacy game rewards were enqueued but the source YAML could not be archived; "
+                        + "idempotent recovery will retry: " + archiveFailure.getMessage());
+                result.completeExceptionally(archiveFailure);
+            }
+        }));
+        return result;
+    }
+
+    private CompletableFuture<Void> archiveLegacyPending() {
+        CompletableFuture<Void> result = new CompletableFuture<>();
+        plugin.core().runSync(() -> {
+            try {
+                archiveLegacyPendingFile();
+                result.complete(null);
+            } catch (IOException failure) {
+                pendingHealthy = false;
+                plugin.blockRecovery("empty legacy reward file could not be archived: " + failure.getMessage());
+                result.completeExceptionally(failure);
+            }
+        });
+        return result;
+    }
+
+    private void archiveLegacyPendingFile() throws IOException {
+        Path source = pendingFile.toPath();
+        if (!Files.exists(source, LinkOption.NOFOLLOW_LINKS)) return;
+        if (Files.isSymbolicLink(source) || !Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("legacy pending reward path is not a regular file");
+        }
+        Path archive = source.resolveSibling(source.getFileName() + ".migrated");
+        if (Files.exists(archive, LinkOption.NOFOLLOW_LINKS)) {
+            archive = source.resolveSibling(source.getFileName() + ".migrated-" + System.currentTimeMillis());
+        }
+        try {
+            Files.move(source, archive, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException unsupported) {
+            Files.move(source, archive);
+        }
+    }
+
+    private static Throwable unwrap(Throwable failure) {
+        Throwable current = failure;
+        while (current.getCause() != null && current.getCause() != current) current = current.getCause();
+        return current;
     }
 
     /**
@@ -148,9 +266,9 @@ public final class RewardService {
         queueCommands(matchId, gameId, id, name, commands);
     }
 
-    private void queueCommands(String matchId, String gameId, UUID owner, String playerName,
+    private CompletableFuture<Void> queueCommands(String matchId, String gameId, UUID owner, String playerName,
                                List<Map<?, ?>> commands) {
-        if (commands == null || commands.isEmpty()) return;
+        if (commands == null || commands.isEmpty()) return CompletableFuture.completedFuture(null);
         long now = System.currentTimeMillis();
         List<PendingCommand> accepted = new ArrayList<>();
         for (int index = 0; index < commands.size() && index < 100; index++) {
@@ -175,8 +293,8 @@ public final class RewardService {
             String operationId = "games:" + matchId + ":" + owner + ":command:" + index;
             accepted.add(new PendingCommand(operationId, owner, playerName, gameId, command, mode, now));
         }
-        if (accepted.isEmpty()) return;
-        plugin.core().database().transaction(connection -> {
+        if (accepted.isEmpty()) return CompletableFuture.completedFuture(null);
+        return plugin.core().database().transaction(connection -> {
             for (PendingCommand command : accepted) {
                 try (PreparedStatement insert = connection.prepareStatement(
                         "INSERT OR IGNORE INTO sourcecore_games_pending_commands"
@@ -324,8 +442,15 @@ public final class RewardService {
         for (Map<?, ?> entry : items) {
             ItemStack stack = toStack(entry);
             if (stack == null) continue;
-            p.getInventory().addItem(stack).values()
-                    .forEach(left -> p.getWorld().dropItemNaturally(p.getLocation(), left));
+            int remaining = stack.getAmount();
+            while (remaining > 0) {
+                int partAmount = Math.min(stack.getType().getMaxStackSize(), remaining);
+                ItemStack part = stack.clone();
+                part.setAmount(partAmount);
+                p.getInventory().addItem(part).values()
+                        .forEach(left -> p.getWorld().dropItemNaturally(p.getLocation(), left));
+                remaining -= partAmount;
+            }
         }
     }
 
@@ -368,8 +493,10 @@ public final class RewardService {
         Material material = Material.matchMaterial(String.valueOf(entry.get("material")));
         if (material == null) return null;
         int amount = entry.get("amount") instanceof Number n ? n.intValue() : 1;
-        amount = Math.max(1, Math.min(material.getMaxStackSize(), amount));
-        return new ItemStack(material, amount);
+        amount = Math.max(1, Math.min(1_000_000, amount));
+        ItemStack stack = new ItemStack(material, 1);
+        stack.setAmount(amount);
+        return stack;
     }
 
     /** Deposits game rewards through SourceCore's canonical economy ledger. */
