@@ -145,8 +145,8 @@ public final class RewardService {
                 return;
             }
             try {
-                archiveLegacyPendingFile();
                 for (String ownerKey : new ArrayList<>(pending.getKeys(false))) pending.set(ownerKey, null);
+                archiveLegacyPendingFile();
                 result.complete(null);
                 plugin.getLogger().info("Imported legacy SourceGames pending rewards into the shared mailbox/SQLite journal.");
             } catch (IOException | RuntimeException archiveFailure) {
@@ -560,7 +560,7 @@ public final class RewardService {
 
     /** Entrega lo que quedó pendiente mientras el jugador estaba desconectado. */
     public synchronized void deliverPending(Player p) {
-        if (!pendingHealthy) return;
+        if (!isHealthy()) return;
         String base = p.getUniqueId() + ".";
         List<Map<?, ?>> items = pending.getMapList(base + "items");
         List<Map<?, ?>> commands = pending.getMapList(base + "commands");
