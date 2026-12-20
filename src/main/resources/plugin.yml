@@ -64,6 +64,15 @@ permissions:
   sourcecore.chat.private:
     description: Enviar y responder mensajes privados
     default: true
+  sourcecore.chat.nick:
+    description: Cambiar el apodo propio
+    default: true
+  sourcecore.chat.nick.others:
+    description: Cambiar el apodo de otros jugadores
+    default: op
+  sourcecore.chat.nick.lookup:
+    description: Consultar el nombre real mediante un apodo
+    default: true
   sourcecore.chat.ignore:
     description: Administrar la lista de jugadores ignorados
     default: true
