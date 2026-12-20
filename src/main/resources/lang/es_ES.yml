@@ -2165,7 +2165,9 @@ cosmetics:
     unequip: "<red>Retirar cosmético equipado"
 
 chat:
-  nick:
+
+  mention:
+    received: "<aqua><player> te mencionó en el chat. <gray>Clic para responder."</n  nick:
     invalid: "<red>El apodo debe tener entre 3 y 16 letras, números, espacios o guiones bajos."
     taken: "<red>Ese apodo ya está siendo utilizado por otro jugador."
     set: "<green>Apodo de <player> actualizado a <nickname>."
