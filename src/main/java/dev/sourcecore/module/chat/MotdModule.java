@@ -34,10 +34,11 @@ public final class MotdModule implements Module, Listener {
     private record Profile(String id, int priority, String permission, List<String> messages,
                            String title, String subtitle, int fadeIn, int stay, int fadeOut,
                            String actionbar, String bossText, String bossColor, String bossOverlay,
-                           int bossSeconds, String sound) { }
+                           int bossSeconds, String sound, List<String> commands) { }
 
     private final SourceCorePlugin plugin;
     private volatile List<Profile> profiles = List.of();
+    private volatile boolean commandsEnabled;
     private final Map<UUID, BossBar> activeBars = new ConcurrentHashMap<>();
     private final Map<UUID, BukkitTask> barTasks = new ConcurrentHashMap<>();
 
@@ -54,7 +55,9 @@ public final class MotdModule implements Module, Listener {
 
     @Override
     public void reload() {
-        ConfigurationSection root = plugin.configs().get("motd.yml").getConfigurationSection("profiles");
+        var config = plugin.configs().get("motd.yml");
+        commandsEnabled = config.getBoolean("commands.enabled", false);
+        ConfigurationSection root = config.getConfigurationSection("profiles");
         List<Profile> loaded = new ArrayList<>();
         if (root != null) {
             for (String id : root.getKeys(false).stream().limit(100).toList()) {
@@ -78,7 +81,9 @@ public final class MotdModule implements Module, Listener {
                         bounded(boss == null ? "PURPLE" : boss.getString("color", "PURPLE"), 32),
                         bounded(boss == null ? "PROGRESS" : boss.getString("overlay", "PROGRESS"), 32),
                         clamp(boss == null ? 6 : boss.getInt("seconds", 6), 1, 120),
-                        bounded(section.getString("sound", ""), 128)));
+                        bounded(section.getString("sound", ""), 128),
+                        section.getStringList("commands").stream().filter(value -> value != null && !value.isBlank())
+                                .limit(20).map(value -> bounded(value, 128)).toList()));
             }
         }
         loaded.sort(Comparator.comparingInt(Profile::priority).reversed());
@@ -107,6 +112,17 @@ public final class MotdModule implements Module, Listener {
         if (!profile.actionbar().isBlank()) player.sendActionBar(render(player, profile.actionbar()));
         if (!profile.bossText().isBlank()) showBossBar(player, profile);
         if (!profile.sound().isBlank()) playSound(player, profile.sound());
+        if (commandsEnabled && !profile.commands().isEmpty()) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!player.isOnline()) return;
+                for (String raw : profile.commands()) {
+                    String command = raw.trim().replace("%player%", player.getName())
+                            .replace("%world%", player.getWorld().getName());
+                    if (!safePlayerCommand(command)) continue;
+                    player.performCommand(command);
+                }
+            }, 1L);
+        }
     }
 
     @EventHandler
@@ -171,6 +187,12 @@ public final class MotdModule implements Module, Listener {
         if (name.startsWith("MINECRAFT_")) name = name.substring("MINECRAFT_".length());
         try { player.playSound(player.getLocation(), Sound.valueOf(name), 1.0f, 1.0f); }
         catch (IllegalArgumentException ignored) { }
+    }
+
+    private static boolean safePlayerCommand(String command) {
+        if (command.isBlank() || command.length() > 128 || command.startsWith("/")
+                || command.contains(";") || command.contains("\\n") || command.contains("\\r")) return false;
+        return command.matches("[A-Za-z0-9_:-]+(?:\\s+[A-Za-z0-9_./:-]+)*");
     }
 
     private static int clamp(int value, int minimum, int maximum) {
