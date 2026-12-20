@@ -62,9 +62,10 @@ public final class ChatFilterModule implements Module, Listener {
         duplicateWindow = Math.max(0, Math.min(30_000, config.getLong("duplicate-window-ms", 3000)));
         blockedMessage = config.getString("blocked-message", "Tu mensaje fue bloqueado por el filtro de chat (<reason>).")
                 .replaceAll("<[^>]+>", "");
+        int maxBlockedWords = Math.max(1, Math.min(6000, config.getInt("max-blocked-words", 6000)));
         blockedWords = config.getStringList("blocked-words").stream()
                 .map(value -> value.toLowerCase(Locale.ROOT).trim())
-                .filter(value -> !value.isBlank() && value.length() <= 64).distinct().limit(500).toList();
+                .filter(value -> !value.isBlank() && value.length() <= 64).distinct().limit(maxBlockedWords).toList();
         normalizedBlockedWords = blockedWords.stream().map(ChatFilterModule::normalizeForFilter)
                 .filter(value -> !value.isBlank()).distinct().toList();
         for (Player player : Bukkit.getOnlinePlayers()) refreshBypass(player);
