@@ -63,6 +63,22 @@ taxes:
     batch-size: 100
 
 
+# Economy snapshots and market-integrity surveillance.
+analytics:
+  snapshot-minutes: 10
+  alerts:
+    supply-growth-percent: "10"
+    treasury-low: "0"
+    concentration-percent: "50"
+  manipulation:
+    enabled: true
+    scan-minutes: 5
+    window-minutes: 60
+    wash-min-trades: 6
+    min-trades: 5
+    price-move-percent: "15"
+    dominance-percent: "60"
+
 # Money sinks are intentionally disabled until the server owner configures them.
 sinks:
   enabled: false
