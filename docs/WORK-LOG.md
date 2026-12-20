@@ -1392,3 +1392,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - New company products must start at zero stock. CompanyService now rejects nonzero initial stock and the GUI no longer permits typing arbitrary initial stock.
 - This closes the stock-minting path while a durable inventory-removal journal is being implemented. It is a safety restriction, not completion of restocking parity.
 - No tests, builds, simulations or runtime checks were run.
+
+
+## 2026-12-19 — SQLite relocation completion for legacy imports
+
+- Refreshed the existing SourceCore PR #21 and continued on `integration/unified-platform-foundation`; no branch or PR was created.
+- Corrected the remaining legacy SQLite driver class references in SourceGames statistics import, SourceEconomy import, SourceAdmin import and SourceWarp import to use the shaded class `dev.sourcecore.lib.sqlite.JDBC`. The shared `Database` loader already uses that relocated class.
+- This prevents legacy read-only imports from attempting to load the pre-shading `org.sqlite.JDBC` class from the SourceCore classloader after relocation.
+- No build, compilation, tests, simulations, server runs or GitHub Actions were executed. This is a source-only correction and is not a certification claim.
+- SourceCore migration remains in progress; continue feature parity work across Economy, Warp, Admin, Chat, Cosmetics and Games before requesting the final QA phase.
