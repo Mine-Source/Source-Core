@@ -79,7 +79,7 @@ public final class ChatFilterModule implements Module, Listener {
         messageCooldown = Math.max(0, Math.min(10_000, config.getLong("message-cooldown-ms", 500)));
         duplicateWindow = Math.max(0, Math.min(30_000, config.getLong("duplicate-window-ms", 3000)));
         blockedMessage = config.getString("blocked-message", "Tu mensaje fue bloqueado por el filtro de chat (<reason>).")
-                .replaceAll("<[^>]+>", "");
+                .replaceAll("<(?!reason>)[^>]+>", "");
         maxBlockedWords = Math.max(1, Math.min(6000, config.getInt("max-blocked-words", 6000)));
         blockedWords = config.getStringList("blocked-words").stream()
                 .map(value -> value.toLowerCase(Locale.ROOT).trim())
