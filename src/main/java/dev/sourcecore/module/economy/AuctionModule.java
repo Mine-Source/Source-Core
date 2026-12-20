@@ -25,9 +25,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Legacy Auction House runtime with read-side browsing and crash-aware escrow-backed bidding.
- * Listing creation, buy-now, cancellation and expiry settlement remain disabled until their
- * item-removal and mailbox-delivery workflows have equivalent durable recovery guarantees.
+ * Unified Auction House runtime. Listing custody, bid escrow, buy-now, cancellation and expiry
+ * settlement use the shared item journal, economy ledger and durable mailbox.
  */
 public final class AuctionModule implements Module {
     private final SourceCorePlugin plugin;
@@ -386,7 +385,8 @@ public final class AuctionModule implements Module {
 
         @Override
         protected List<String> complete(CommandSender sender, String[] args) {
-            if (args.length == 1) return filter(args[0], List.of("list", "gui", "view", "bid", "favorite", "favorites", "review"));
+            if (args.length == 1) return filter(args[0], List.of("list", "gui", "sell", "bin", "buy", "cancel",
+                    "view", "bid", "favorite", "favorites", "review"));
             if (args.length == 2 && args[0].equalsIgnoreCase("favorites")) return filter(args[1], List.of("gui"));
             if (args.length == 2 && (args[0].equalsIgnoreCase("list") || args[0].equalsIgnoreCase("gui")))
                 return filter(args[1], List.of("all", "blocks", "weapons", "armor", "tools", "food", "misc"));
