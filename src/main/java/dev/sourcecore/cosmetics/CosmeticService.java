@@ -823,7 +823,7 @@ public final class CosmeticService implements Listener {
     @SuppressWarnings("deprecation")
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onChat(AsyncPlayerChatEvent event) {
-        String style = value(event.getPlayer(), Type.CHATCOLOR);
+        String style = value(event.getPlayer().getUniqueId(), Type.CHATCOLOR);
         if (style.isBlank()) return;
         String rendered = colorizeChat(style, event.getMessage());
         if (!rendered.equals(event.getMessage())) event.setMessage(rendered);
@@ -831,7 +831,7 @@ public final class CosmeticService implements Listener {
 
     /** MiniMessage component for the equipped name color, including hex gradients and rainbow. */
     public Component styledName(Player player) {
-        String style = value(player, Type.NAMECOLOR);
+        String style = value(player.getUniqueId(), Type.NAMECOLOR);
         if (style.isBlank()) return player.displayName();
         if (style.matches("(?i)(?:&[0-9a-fk-or]){1,8}")) {
             return LegacyComponentSerializer.legacyAmpersand().deserialize(style + player.getName());
@@ -848,7 +848,7 @@ public final class CosmeticService implements Listener {
 
     /** Equipped prefix/tag values are parsed as components before insertion into the chat format. */
     public Component styledValue(Player player, Type type) {
-        String raw = value(player, type);
+        String raw = value(player.getUniqueId(), type);
         if (raw.isBlank()) return Component.empty();
         if (!raw.contains("<")) return LegacyComponentSerializer.legacyAmpersand().deserialize(raw);
         return plugin.localization().parse(raw, Placeholder.unparsed("player", player.getName()));
