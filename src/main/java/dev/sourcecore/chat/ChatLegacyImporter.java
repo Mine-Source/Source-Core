@@ -199,8 +199,6 @@ public final class ChatLegacyImporter {
             }
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             int imported = 0;
-            target.set("allow-player-actions", true);
-            target.set("allow-console-actions", false);
             try (var stream = Files.list(directory)) {
                 for (Path file : stream.filter(candidate ->
                                 candidate.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".yml"))
@@ -268,6 +266,8 @@ public final class ChatLegacyImporter {
             }
             if (imported == 0) return;
             target.set("enabled", legacyEnabled);
+            target.set("allow-player-actions", true);
+            target.set("allow-console-actions", false);
             plugin.configs().save("custom-commands.yml");
             plugin.getLogger().info("Imported " + imported
                     + " SourceChat custom commands; console actions and command overrides were not migrated.");
