@@ -8,6 +8,12 @@ format:
 enabled: true
 max-message-length: 256
 max-blocked-words: 6000
+
+# Public chat only: direct messages, mail and commands are never recorded.
+history:
+  enabled: true
+  retention-days: 7
+  max-per-player: 200
 block-links: false
 blocked-words: []
 caps-threshold-percent: 80
