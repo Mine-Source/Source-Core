@@ -1009,6 +1009,9 @@ gui:
     language:
       lore: "<gray>Actual: <white><language>\n<yellow>Clic para cambiar"
       name: "<aqua>Idioma"
+    mentions:
+      lore: "<gray>Activa o desactiva avisos cuando alguien te mencione.\n<gray>Estado: <state>\n<yellow>Clic para cambiar"
+      name: "<aqua>Menciones"
     notifications:
       lore: "<gray>Avisos públicos (por ejemplo AFK).\n<gray>Estado: <state>\n<yellow>Clic para cambiar"
       name: "<aqua>Notificaciones"
