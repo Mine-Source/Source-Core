@@ -1486,3 +1486,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - No build, compilation, tests, simulations, server runs or GitHub Actions were executed.
 
 - Follow-up: the SourceChat format importer now also reads bounded, non-symlink YAML profiles from the legacy formats/ directory, preserving permission, priority and world filters. Config-list formats retain their original priority/order relative to the external format files. ChatFormatModule accepts both legacy ampersand formats and MiniMessage visual formatting; Bukkit's legacy chat-format API cannot retain hover/click events, so those interactive components remain a known parity gap.
+
+
+## 2026-12-20 — SourceChat private MOTD profiles
+
+- Added the independent MOTD module and motd.yml lifecycle. It selects profiles by priority/permission and sends private welcome messages, titles/subtitles, action bars, boss bars and sounds with player/display-name/online/world placeholders.
+- The read-only legacy importer copies SourceChat motd.profiles into motd.yml without overwriting existing SourceCore profiles. It intentionally does not execute imported console commands or recreate legacy image/toast payloads; these remain outstanding parity items.
+- Added Bukkit boss-bar overlay mapping for legacy PROGRESS/NOTCHED variants. No build, compilation, tests, simulations, server runs or GitHub Actions were executed.
