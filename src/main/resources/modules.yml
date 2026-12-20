@@ -24,6 +24,7 @@ modules:
   chat-mentions: true
   chat-preferences: true
   chat-format: true
+  motd: true
   homes: true
   spawn-back: true
   warps: true
