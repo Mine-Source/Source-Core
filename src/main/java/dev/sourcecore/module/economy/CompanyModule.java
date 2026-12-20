@@ -239,7 +239,7 @@ public final class CompanyModule implements Module {
                 if (amount < 1 || amount > 100_000) throw new NumberFormatException();
             } catch (NumberFormatException invalid) {
                 player.sendMessage(Component.text("Cantidad inválida.", NamedTextColor.RED));
-                openProduct(player, companyId, product.currency(), product);
+                openProducts(player, companyId);
                 return;
             }
             ItemCustodyService custody = plugin.services().find(ItemCustodyService.class).orElse(null);
