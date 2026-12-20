@@ -256,6 +256,7 @@ public final class SourceCorePlugin extends JavaPlugin {
         modules.register(new ChatPreferencesModule(this));
         modules.register(new ChatFormatModule(this));
         modules.register(new MotdModule(this));
+        modules.register(new ChatPartyGamesModule(this));
         modules.register(new MailboxModule(this));
         modules.register(new EconomyModule(this));
         modules.register(new CompanyModule(this));
