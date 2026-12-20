@@ -86,7 +86,7 @@ public final class StatsDatabase {
             }
 
             try {
-                Class.forName("org.sqlite.JDBC", true, Database.class.getClassLoader());
+                Class.forName("dev.sourcecore.lib.sqlite.JDBC", true, Database.class.getClassLoader());
             } catch (ClassNotFoundException ex) {
                 throw new SQLException("SQLite driver is not available for the bounded legacy import.", ex);
             }
