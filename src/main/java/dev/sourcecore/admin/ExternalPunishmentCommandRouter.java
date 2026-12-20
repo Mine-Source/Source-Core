@@ -70,6 +70,27 @@ public final class ExternalPunishmentCommandRouter implements Listener {
         return provider.command(verb, value.substring(value.indexOf(" ") + 1));
     }
 
+    public boolean externalModeConfigured() {
+        String mode = plugin.configs().get("config.yml")
+                .getString("admin.punishments.provider", "SOURCECORE")
+                .trim();
+        return !mode.isBlank() && !"SOURCECORE".equalsIgnoreCase(mode);
+    }
+
+    public String providerLabel() {
+        Provider provider = selectedProvider();
+        return provider == null ? "unavailable" : provider.pluginName();
+    }
+
+    /** Builds a provider-namespaced action for SourceCore's own moderation command. */
+    public String routeAction(String verb, String target, String duration, String reason) {
+        if (verb == null || target == null) return null;
+        StringBuilder raw = new StringBuilder(verb.trim()).append(' ').append(target.trim());
+        if (duration != null && !duration.isBlank()) raw.append(' ').append(duration.trim());
+        if (reason != null && !reason.isBlank()) raw.append(' ').append(reason.trim());
+        return route(raw.toString());
+    }
+
     private Provider selectedProvider() {
         String mode = plugin.configs().get("config.yml")
                 .getString("admin.punishments.provider", "SOURCECORE")
