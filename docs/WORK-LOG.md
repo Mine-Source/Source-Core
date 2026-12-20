@@ -1401,3 +1401,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - This prevents legacy read-only imports from attempting to load the pre-shading `org.sqlite.JDBC` class from the SourceCore classloader after relocation.
 - No build, compilation, tests, simulations, server runs or GitHub Actions were executed. This is a source-only correction and is not a certification claim.
 - SourceCore migration remains in progress; continue feature parity work across Economy, Warp, Admin, Chat, Cosmetics and Games before requesting the final QA phase.
+
+
+## 2026-12-20 — Company product inventory custody and restocking
+
+- Added a real restocking flow for physical company products. Authorized company members can select “Reponer inventario” in the product GUI, hold the exact catalog item, and specify an amount.
+- Inventory is removed through ItemCustodyService's tagged, durable reservation. Product stock increment and the custody COMMITTED row are written in the same SQLite transaction; failed domain writes refund the reservation through the shared durable mailbox, and successful writes clear the marker only after commit.
+- Stock is bounded to 1,000,000 per product; restock quantity is bounded to 100,000. The existing rule that products start at zero stock remains, so stock cannot be fabricated during product creation.
+- No builds, tests, simulations, server runs or GitHub Actions were executed. This is source-only implementation, not validation.
