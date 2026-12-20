@@ -8,6 +8,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import dev.sourcecore.util.Platform;
@@ -868,15 +869,16 @@ public final class CosmeticService implements Listener {
     public Component styledName(Player player) {
         String style = value(player.getUniqueId(), Type.NAMECOLOR);
         if (style.isBlank()) return player.displayName();
+        String displayName = PlainTextComponentSerializer.plainText().serialize(player.displayName());
         if (style.matches("(?i)(?:&[0-9a-fk-or]){1,8}")) {
-            return LegacyComponentSerializer.legacyAmpersand().deserialize(style + player.getName());
+            return LegacyComponentSerializer.legacyAmpersand().deserialize(style + displayName);
         }
         String template = colorTemplate(style, "player");
         if (template != null) return MiniMessage.miniMessage().deserialize(template,
-                Placeholder.unparsed("player", player.getName()));
+                Placeholder.unparsed("player", displayName));
         if (style.startsWith("<") && style.endsWith(">")) {
             return MiniMessage.miniMessage().deserialize(style + "<player>",
-                    Placeholder.unparsed("player", player.getName()));
+                    Placeholder.unparsed("player", displayName));
         }
         return player.displayName();
     }
