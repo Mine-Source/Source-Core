@@ -83,7 +83,7 @@ public final class StocksService {
             String sql = "SELECT o.id,o.product,o.owner_name,o.price,o.amount,o.filled,o.created,c.ticker "
                     + "FROM " + ORDERS + " o JOIN " + COMPANIES + " c ON c.id=o.product "
                     + "WHERE o.product=? AND o.side='SELL' AND o.state='OPEN' AND o.amount>o.filled "
-                    + "ORDER BY " + exactPriceOrder("o.price") + ",o.id ASC LIMIT ?";
+                    + "ORDER BY " + exactPriceOrder("o.price", true) + ",o.id ASC LIMIT ?";
             try (PreparedStatement query = connection.prepareStatement(sql)) {
                 query.setString(1, company);
                 query.setInt(2, limit);
@@ -220,7 +220,7 @@ public final class StocksService {
             long now = System.currentTimeMillis();
             String sql = "SELECT id,owner,owner_name,price,amount,filled FROM " + ORDERS
                     + " WHERE product=? AND side='SELL' AND state='OPEN' AND amount>filled AND owner<>? "
-                    + "ORDER BY " + exactPriceOrder("price") + ",id ASC LIMIT 500";
+                    + "ORDER BY " + exactPriceOrder("price", true) + ",id ASC LIMIT 500";
             try (PreparedStatement query = connection.prepareStatement(sql)) {
                 query.setString(1, companyId);
                 query.setString(2, buyer.toString());
@@ -664,14 +664,16 @@ public final class StocksService {
         }
     }
 
-    private static String exactPriceOrder(String column) {
+    private static String exactPriceOrder(String column, boolean ascending) {
         if (column == null || !column.matches("[a-zA-Z_][a-zA-Z0-9_.]*"))
             throw new IllegalArgumentException("Unsafe stock price column.");
         String integer = "CASE WHEN instr(" + column + ",'.')>0 THEN substr(" + column
                 + ",1,instr(" + column + ",'.')-1) ELSE " + column + " END";
         String fraction = "CASE WHEN instr(" + column + ",'.')>0 THEN substr(" + column
                 + ",instr(" + column + ",'.')+1) ELSE '' END";
-        return "length(" + integer + ") ASC," + integer + " ASC," + fraction + " ASC";
+        String direction = ascending ? "ASC" : "DESC";
+        return "length(" + integer + ") " + direction + "," + integer + " " + direction
+                + "," + fraction + " " + direction;
     }
 
     private static BigDecimal normalize(CurrencyInfo currency, BigDecimal raw) {
