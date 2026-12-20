@@ -1,6 +1,7 @@
 package dev.sourcecore.module.community;
 
 import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.admin.ExternalPunishmentCommandRouter;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
 import dev.sourcecore.gui.ItemBuilder;
@@ -57,6 +58,7 @@ public final class PunishmentModule implements Module, Listener {
                                boolean active, String actorName, Long revokedAt, String revokedBy, String revokeReason) { }
 
     private final SourceCorePlugin plugin;
+    private ExternalPunishmentCommandRouter externalRouter;
     private final ConcurrentHashMap<UUID, Punishment> activeMutes = new ConcurrentHashMap<>();
     private final Set<UUID> loadingPlayers = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean expirySweepInFlight = new AtomicBoolean();
@@ -73,7 +75,14 @@ public final class PunishmentModule implements Module, Listener {
     @Override
     public void enable() {
         active = true;
+        externalRouter = new ExternalPunishmentCommandRouter(plugin);
         Bukkit.getPluginManager().registerEvents(this, plugin);
+        if (externalRouter.externalModeConfigured()) {
+            Bukkit.getPluginManager().registerEvents(externalRouter, plugin);
+            if (externalRouter.providerLabel().equals("unavailable")) {
+                plugin.getLogger().warning("External punishment provider is configured but unavailable or its exact version is not accepted; external actions will fail closed.");
+            }
+        }
         plugin.commands().register(id(), new PunishCommand());
         expiryTask = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, this::expireStale, 20L * 60L, 20L * 60L);
         for (Player player : Bukkit.getOnlinePlayers()) loadPlayer(player);
@@ -87,6 +96,8 @@ public final class PunishmentModule implements Module, Listener {
             expiryTask = null;
         }
         HandlerList.unregisterAll(this);
+        if (externalRouter != null) HandlerList.unregisterAll(externalRouter);
+        externalRouter = null;
         plugin.commands().unregisterAll(id());
         activeMutes.clear();
         loadingPlayers.clear();
@@ -443,6 +454,11 @@ public final class PunishmentModule implements Module, Listener {
             String targetName = args[1];
             String reason = safeText(String.join(" ", java.util.Arrays.copyOfRange(args, reasonIndex, args.length)), MAX_REASON);
             if (reason.isBlank()) { usage(sender); return; }
+            if (externalRouter != null && externalRouter.externalModeConfigured()) {
+                applyExternal(sender, action, targetName,
+                        ("TEMPBAN".equals(action) || "TEMPMUTE".equals(action)) ? args[2] : null, reason);
+                return;
+            }
             final Long expiry = expiresAt;
             resolveTarget(targetName).thenCompose(target -> {
                 if ("KICK".equals(action) && Bukkit.getPlayer(target.uuid()) == null) {
@@ -463,6 +479,70 @@ public final class PunishmentModule implements Module, Listener {
             }));
         }
 
+        private void applyExternal(CommandSender sender, String action, String targetName,
+                                   String duration, String reason) {
+            resolveTarget(targetName).whenComplete((target, failure) -> plugin.runSync(() -> {
+                if (failure != null) {
+                    sender.sendMessage(Component.text("No se pudo resolver al jugador: " + safeFailure(failure), NamedTextColor.RED));
+                    return;
+                }
+                Player online = Bukkit.getPlayer(target.uuid());
+                if (sender instanceof Player actor && actor.getUniqueId().equals(target.uuid())) {
+                    sender.sendMessage(Component.text("No puedes sancionarte a ti mismo.", NamedTextColor.RED));
+                    return;
+                }
+                if (online != null && online.hasPermission("sourcecore.admin.punishments.exempt")) {
+                    sender.sendMessage(Component.text("El jugador está exento de sanciones.", NamedTextColor.RED));
+                    return;
+                }
+                if ("KICK".equals(action) && online == null) {
+                    sender.sendMessage(Component.text("El jugador debe estar conectado para expulsarlo.", NamedTextColor.RED));
+                    return;
+                }
+                String command = externalRouter.routeAction(action.toLowerCase(Locale.ROOT),
+                        target.name(), duration, reason);
+                if (command == null) {
+                    sender.sendMessage(Component.text("Proveedor externo no disponible, API no compatible o versión exacta no aceptada. No se aplicó ninguna sanción.", NamedTextColor.RED));
+                    return;
+                }
+                boolean dispatched = Bukkit.dispatchCommand(sender, command);
+                if (!dispatched) {
+                    sender.sendMessage(Component.text("El proveedor no aceptó el comando de sanción.", NamedTextColor.RED));
+                    return;
+                }
+                if (plugin.audit() != null) plugin.audit().record(sender instanceof Player p ? p.getUniqueId() : null,
+                        sender.getName(), "punishment.external." + action.toLowerCase(Locale.ROOT),
+                        target.uuid().toString(), "SUBMITTED", "provider=" + externalRouter.providerLabel()
+                                + ",reason=" + reason);
+                sender.sendMessage(Component.text("Solicitud enviada a " + externalRouter.providerLabel()
+                        + ". La confirmación final y el historial pertenecen al proveedor.", NamedTextColor.GREEN));
+            }));
+        }
+
+        private void revokeExternal(CommandSender sender, String targetName, String verb) {
+            resolveTarget(targetName).whenComplete((target, failure) -> plugin.runSync(() -> {
+                if (failure != null) {
+                    sender.sendMessage(Component.text("No se pudo resolver al jugador: " + safeFailure(failure), NamedTextColor.RED));
+                    return;
+                }
+                String command = externalRouter.routeAction(verb, target.name(), null, "revoked by staff");
+                if (command == null) {
+                    sender.sendMessage(Component.text("Proveedor externo no disponible o versión no aceptada; no se revocó ninguna sanción.", NamedTextColor.RED));
+                    return;
+                }
+                boolean dispatched = Bukkit.dispatchCommand(sender, command);
+                if (!dispatched) {
+                    sender.sendMessage(Component.text("El proveedor no aceptó la revocación.", NamedTextColor.RED));
+                    return;
+                }
+                if (plugin.audit() != null) plugin.audit().record(sender instanceof Player p ? p.getUniqueId() : null,
+                        sender.getName(), "punishment.external." + verb, target.uuid().toString(),
+                        "SUBMITTED", "provider=" + externalRouter.providerLabel());
+                sender.sendMessage(Component.text("Solicitud de revocación enviada a "
+                        + externalRouter.providerLabel() + "; verifica el resultado en el proveedor.", NamedTextColor.GREEN));
+            }));
+        }
+
         private void applyOnline(Player target, String type, String reason, Long expiresAt, String id) {
             if (!active || !target.isOnline()) return;
             if ("BAN".equals(type) || "TEMPBAN".equals(type)) {
@@ -479,6 +559,10 @@ public final class PunishmentModule implements Module, Listener {
         }
 
         private void pardon(CommandSender sender, String[] args) {
+            if (externalRouter != null && externalRouter.externalModeConfigured()) {
+                sender.sendMessage(Component.text("El proveedor externo no admite revocación por ID mediante SourceCore; usa /punish unban o /punish unmute.", NamedTextColor.RED));
+                return;
+            }
             if (args.length < 2) { usage(sender); return; }
             String id = args[1];
             String reason = args.length > 2 ? safeText(String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length)), MAX_REASON)
@@ -517,6 +601,10 @@ public final class PunishmentModule implements Module, Listener {
 
         private void revokeByType(CommandSender sender, String[] args, String first, String second) {
             if (args.length != 2) { usage(sender); return; }
+            if (externalRouter != null && externalRouter.externalModeConfigured()) {
+                revokeExternal(sender, args[1], first.equals("BAN") ? "unban" : "unmute");
+                return;
+            }
             resolveTarget(args[1]).thenCompose(target -> plugin.database().transaction(connection -> {
                 try (PreparedStatement update = connection.prepareStatement(
                         "UPDATE sourcecore_punishments SET active=0,revoked_at=?,revoked_by_uuid=?,revoked_by_name=?,revoke_reason=? "
@@ -551,6 +639,10 @@ public final class PunishmentModule implements Module, Listener {
         }
 
         private void history(CommandSender sender, String[] args) {
+            if (externalRouter != null && externalRouter.externalModeConfigured()) {
+                sender.sendMessage(Component.text("El historial del proveedor externo debe consultarse desde su interfaz; SourceCore no muestra registros locales como si fueran del proveedor.", NamedTextColor.YELLOW));
+                return;
+            }
             if (args.length != 2) { usage(sender); return; }
             resolveTarget(args[1]).thenCompose(target -> plugin.database().supply(connection -> {
                 List<HistoryRow> history = new ArrayList<>();
