@@ -139,7 +139,7 @@ public final class ChatPartyGamesModule implements Module, Listener {
             send(player, "chat.party.none");
             return false;
         }
-        if (player.hasMetadata("sourcegames:active-session")) {
+        if (player.hasMetadata("sourcegames:active-session") || player.hasMetadata("sourceadmin:vanished")) {
             send(player, "chat.party.in-game");
             return false;
         }
@@ -297,6 +297,11 @@ public final class ChatPartyGamesModule implements Module, Listener {
             return false;
         }
         Player target = Bukkit.getPlayerExact(targetName);
+        if (target == null) {
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                if (online.getName().equalsIgnoreCase(targetName)) { target = online; break; }
+            }
+        }
         if (target == null || target.equals(player) || !alive.contains(target.getUniqueId()) || !player.canSee(target)) {
             plugin.messenger().error(player, "errors.player-not-found", Messenger.p("player", targetName));
             return false;
