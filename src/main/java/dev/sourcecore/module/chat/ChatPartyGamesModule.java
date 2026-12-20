@@ -189,25 +189,36 @@ public final class ChatPartyGamesModule implements Module, Listener {
         long reward = Math.max(0L, Math.min(1_000_000L,
                 plugin.configs().get("party-games.yml").getLong("reward", 150L)));
         if (reward <= 0) return;
-        String currency = plugin.api().economy().defaultCurrency();
+        final String currency;
+        try {
+            currency = plugin.api().economy().defaultCurrency();
+        } catch (RuntimeException unavailable) {
+            plugin.getLogger().warning("Party game reward skipped: shared Economy service is unavailable.");
+            return;
+        }
+        if (currency == null || currency.isBlank()) return;
         UUID playerId = winner.getUniqueId();
         String operationId = "chat-party:" + gameId + ":" + playerId;
         BigDecimal amount = BigDecimal.valueOf(reward);
-        plugin.api().economy().initializePlayer(playerId)
-                .thenCompose(ignored -> plugin.api().economy().deposit(
-                        EconomyAccounts.player(playerId), currency, amount, operationId, "Chat party game winner"))
-                .whenComplete((result, failure) -> plugin.runSync(() -> {
-                    if (failure != null) {
-                        plugin.getLogger().warning("Party game reward could not be deposited: "
-                                + failure.getClass().getSimpleName());
-                        return;
-                    }
-                    if (winner.isOnline() && (result == SourceCoreApi.EconomyOperationResult.APPLIED
-                            || result == SourceCoreApi.EconomyOperationResult.ALREADY_APPLIED)) {
-                        send(winner, "chat.party.reward",
-                                Messenger.p("coins", plugin.api().economy().format(currency, amount)));
-                    }
-                }));
+        try {
+            plugin.api().economy().initializePlayer(playerId)
+                    .thenCompose(ignored -> plugin.api().economy().deposit(
+                            EconomyAccounts.player(playerId), currency, amount, operationId, "Chat party game winner"))
+                    .whenComplete((result, failure) -> plugin.runSync(() -> {
+                        if (failure != null) {
+                            plugin.getLogger().warning("Party game reward could not be deposited: "
+                                    + failure.getClass().getSimpleName());
+                            return;
+                        }
+                        if (winner.isOnline() && (result == SourceCoreApi.EconomyOperationResult.APPLIED
+                                || result == SourceCoreApi.EconomyOperationResult.ALREADY_APPLIED)) {
+                            send(winner, "chat.party.reward",
+                                    Messenger.p("coins", plugin.api().economy().format(currency, amount)));
+                        }
+                    }));
+        } catch (RuntimeException unavailable) {
+            plugin.getLogger().warning("Party game reward skipped: shared Economy service rejected the operation.");
+        }
     }
 
     private void check() {
