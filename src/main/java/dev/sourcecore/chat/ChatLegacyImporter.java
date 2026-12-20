@@ -182,6 +182,18 @@ public final class ChatLegacyImporter {
                 || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) return;
         try {
             YamlConfiguration target = plugin.configs().get("custom-commands.yml");
+            Path legacyConfigPath = root.resolve("config.yml").normalize();
+            if (legacyConfigPath.startsWith(root) && !Files.isSymbolicLink(legacyConfigPath)
+                    && Files.isRegularFile(legacyConfigPath, LinkOption.NOFOLLOW_LINKS)
+                    && Files.size(legacyConfigPath) <= 2L * 1024L * 1024L) {
+                YamlConfiguration legacyConfig = new YamlConfiguration();
+                try {
+                    legacyConfig.loadFromString(new String(Files.readAllBytes(legacyConfigPath), StandardCharsets.UTF_8));
+                    target.set("enabled", legacyConfig.getBoolean("custom-commands.enabled", true));
+                } catch (InvalidConfigurationException malformed) {
+                    plugin.getLogger().warning("SourceChat config.yml is malformed; custom commands retain the SourceCore enabled default.");
+                }
+            }
             ConfigurationSection existing = target.getConfigurationSection("commands");
             if (existing != null && !existing.getKeys(false).isEmpty()) return;
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
