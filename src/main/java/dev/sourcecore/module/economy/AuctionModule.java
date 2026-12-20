@@ -34,6 +34,7 @@ public final class AuctionModule implements Module {
     private AuctionBidCoordinator bids;
     private dev.sourcecore.core.ServiceRegistry.RegistrationHandle registration;
     private BukkitTask expiryTask;
+    private volatile boolean recoveryReady;
 
     public AuctionModule(SourceCorePlugin plugin) {
         this.plugin = plugin;
@@ -47,15 +48,24 @@ public final class AuctionModule implements Module {
         service = new AuctionService(plugin);
         registration = plugin.services().register(AuctionService.class, service, id());
         bids = new AuctionBidCoordinator(plugin);
+        recoveryReady = false;
         bids.recover().whenComplete((count, failure) -> {
-            if (failure != null) plugin.getLogger().severe("No se pudieron recuperar todas las pujas pendientes: " + failure.getMessage());
-            else if (count != null && count > 0) plugin.getLogger().info("Operaciones de puja recuperadas: " + count);
+            if (failure != null) {
+                recoveryReady = false;
+                plugin.getLogger().severe("Auction recovery is unresolved; automatic expiry is blocked: " + failure.getMessage());
+            } else {
+                recoveryReady = true;
+                if (count != null && count > 0) plugin.getLogger().info("Operaciones de puja recuperadas: " + count);
+            }
         });
-        expiryTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> service.expireDue()
-                .exceptionally(failure -> {
-                    plugin.getLogger().warning("Auction expiry pass failed: " + failure.getMessage());
-                    return 0;
-                }), 100L, 100L);
+        expiryTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            AuctionService current = service;
+            if (!recoveryReady || current == null) return;
+            current.expireDue().exceptionally(failure -> {
+                plugin.getLogger().warning("Auction expiry pass failed: " + failure.getMessage());
+                return 0;
+            });
+        }, 100L, 100L);
         plugin.commands().register(id(), new AuctionCommand(plugin, service, bids));
     }
 
@@ -68,6 +78,7 @@ public final class AuctionModule implements Module {
     public void disable() {
         if (expiryTask != null) { expiryTask.cancel(); expiryTask = null; }
         if (registration != null) { registration.close(); registration = null; }
+        recoveryReady = false;
         service = null;
         bids = null;
     }
