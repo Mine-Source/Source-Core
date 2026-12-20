@@ -481,6 +481,61 @@ public final class CompanyService {
     }
 
 
+    /**
+     * Restocks a company product only after a tagged, durable inventory reservation.
+     * The stock increment and custody COMMITTED row share one SQLite transaction.
+     */
+    public CompletableFuture<Void> restockProduct(Player player, long productId, ItemOperation operation,
+            ItemCustodyService custody, boolean admin) {
+        if (player == null || !player.isOnline() || productId <= 0 || operation == null || custody == null
+                || !player.getUniqueId().equals(operation.owner())
+                || !operation.source().equals("company-restock:" + productId)
+                || operation.amount() < 1 || operation.amount() > 100_000) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid company restock operation."));
+        }
+        CompletableFuture<Void> committed = plugin.database().transaction(connection -> {
+            String companyId;
+            String kind;
+            String material;
+            int stock;
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT company,kind,material,stock,active FROM sourcecore_economy_company_products WHERE id=?")) {
+                query.setLong(1, productId);
+                try (ResultSet row = query.executeQuery()) {
+                    if (!row.next() || row.getInt(5) != 1) throw new IllegalArgumentException("Company product is unavailable.");
+                    companyId = row.getString(1);
+                    kind = row.getString(2);
+                    material = row.getString(3);
+                    stock = row.getInt(4);
+                }
+            }
+            if (!"PRODUCT".equalsIgnoreCase(kind)) throw new IllegalArgumentException("Only physical products can be restocked.");
+            if (stock < 0 || stock > 1_000_000 - operation.amount())
+                throw new IllegalArgumentException("Company product stock limit would be exceeded.");
+            requireMember(connection, companyId, player.getUniqueId(), "PRODUCTS", admin);
+            if (material == null || material.isBlank()) throw new SQLException("Company product material is missing.");
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE sourcecore_economy_company_products SET stock=stock+? "
+                            + "WHERE id=? AND active=1 AND stock=?")) {
+                update.setInt(1, operation.amount());
+                update.setLong(2, productId);
+                update.setInt(3, stock);
+                if (update.executeUpdate() != 1) throw new SQLException("Company product stock changed; retry the restock.");
+            }
+            custody.commitWithin(connection, operation);
+            book(connection, companyId, "RESTOCK", BigDecimal.ZERO,
+                    player.getName() + " restocked product #" + productId + " by " + operation.amount());
+            return null;
+        });
+        return committed.handle((ignored, failure) -> {
+            if (failure != null) {
+                return custody.refund(operation).thenCompose(refunded ->
+                        CompletableFuture.<Void>failedFuture(failure));
+            }
+            return custody.complete(player, operation);
+        }).thenCompose(result -> result);
+    }
+
     /** Purchases atomically debit the buyer, credit the company, decrement stock and enqueue delivery. */
     public CompletableFuture<ProductPurchase> buyProduct(UUID buyer, long productId, int quantity,
             String serializedItem, String operationId) {
