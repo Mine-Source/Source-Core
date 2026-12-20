@@ -2183,6 +2183,10 @@ chat:
   mention:
     received: "<aqua><player> te mencionó en el chat. <gray>Clic para responder."
 
+  history:
+    header: "<gray>Historial público de <yellow><player><gray> — página <yellow><page>"
+    entry: "<dark_gray>[<gray><time><dark_gray>] <aqua><world> <gray>» <white><message>"
+    empty: "<gray>No hay mensajes públicos en esta página."
   custom-command:
     cooldown: "<red>Espera <yellow><seconds>s <red>antes de volver a usar ese comando."
   party:
