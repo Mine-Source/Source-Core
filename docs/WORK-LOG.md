@@ -1532,3 +1532,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added `/chatfilter reload|add|remove|list|status` with bounded 64-character terms, normalized duplicate detection, the configured 6,000-entry maximum, live reload and safe YAML persistence. The command is protected from custom-command shadowing and requires `sourcecore.chat.filter.manage`.
 - The existing filter continues to normalize accents, leetspeak and separators, and checks length, links, blocked words, caps, rate and duplicate spam. Its normalization method was repaired after a malformed character literal was found during static source inspection.
 - No compilation, builds, tests, simulations, server runs or GitHub Actions were executed.
+
+
+## 2026-12-20 — SourceGames durable reward recovery migration
+
+- SourceGames now declares the independent `mailbox` service as a module dependency, so game sessions cannot start without durable item delivery.
+- `RewardService` imports legacy `data/pending-rewards.yml` item rewards into the shared idempotent mailbox and legacy command rewards into the SQLite pending-command journal. Stable per-owner/per-index operation IDs make interrupted imports safe to retry; the original YAML is archived as `.migrated` only after all durable writes succeed.
+- Recovery readiness waits for both block-journal recovery and the legacy reward import. Invalid UUIDs/items/commands, oversized owner/item/command collections, unsupported execution modes or mailbox failures leave the original YAML in place and keep games in recovery-blocked state for manual review.
+- Reward stack amounts are validated and bounded, and fallback inventory delivery splits oversized quantities into legal stacks rather than silently truncating them.
+- No compilation, builds, tests, simulations, server runs or GitHub Actions were executed.
