@@ -10,7 +10,6 @@ import dev.sourcecore.api.SourceCoreApi.EconomyService;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
 import dev.sourcecore.core.ServiceRegistry;
-import dev.sourcecore.economy.MailboxService;
 import dev.sourcecore.economy.ItemCustodyService;
 import dev.sourcecore.lang.Messenger;
 import org.bukkit.Bukkit;
@@ -32,8 +31,6 @@ import java.util.concurrent.CompletableFuture;
 public final class EconomyModule implements Module, Listener {
     private final SourceCorePlugin plugin;
     private final List<SimpleCommand> commands = new ArrayList<>();
-    private MailboxService mailbox;
-    private ServiceRegistry.RegistrationHandle mailboxRegistration;
     private ItemCustodyService itemCustody;
     private ServiceRegistry.RegistrationHandle itemCustodyRegistration;
 
@@ -49,9 +46,6 @@ public final class EconomyModule implements Module, Listener {
     @Override
     public void enable() {
         Bukkit.getPluginManager().registerEvents(this, plugin);
-        mailbox = new MailboxService(plugin);
-        Bukkit.getPluginManager().registerEvents(mailbox, plugin);
-        mailboxRegistration = plugin.services().register(MailboxService.class, mailbox, id());
         itemCustody = new ItemCustodyService(plugin);
         Bukkit.getPluginManager().registerEvents(itemCustody, plugin);
         itemCustodyRegistration = plugin.services().register(ItemCustodyService.class, itemCustody, id());
@@ -68,15 +62,9 @@ public final class EconomyModule implements Module, Listener {
     @Override
     public void disable() {
         HandlerList.unregisterAll(this);
-        if (mailbox != null) HandlerList.unregisterAll(mailbox);
         if (itemCustody != null) HandlerList.unregisterAll(itemCustody);
         if (itemCustodyRegistration != null) { itemCustodyRegistration.close(); itemCustodyRegistration = null; }
         itemCustody = null;
-        if (mailboxRegistration != null) {
-            mailboxRegistration.close();
-            mailboxRegistration = null;
-        }
-        mailbox = null;
         commands.clear();
     }
 
