@@ -65,6 +65,9 @@ commands:
   permissions:
     description: "Administra grupos y nodos de permisos de LuckPerms."
     usage: "/permissions [gui|groups|create|delete|grant|deny|remove|user]"
+  chatfilter:
+    description: "Administra el diccionario y los límites del filtro de chat."
+    usage: "/chatfilter <reload|add|remove|list|status> [palabra|pagina]"
   chatlog:
     description: "Consulta el historial público de mensajes de un jugador."
     usage: "/chatlog <jugador> [pagina]"
