@@ -139,7 +139,12 @@ public final class NicknameModule implements Module, Listener {
                 usage(sender);
                 return;
             }
-            if (args.length >= 2 && sender.hasPermission("sourcecore.chat.nick.others")) {
+            Player possibleTarget = args.length >= 2 ? Bukkit.getPlayerExact(args[0]) : null;
+            if (possibleTarget != null && !possibleTarget.equals(sender)) {
+                if (!sender.hasPermission("sourcecore.chat.nick.others")) {
+                    plugin.messenger().error(sender, "errors.no-permission");
+                    return;
+                }
                 target = findOnline(sender, args[0]);
                 if (target == null) return;
                 value = String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length));
@@ -192,7 +197,7 @@ public final class NicknameModule implements Module, Listener {
 
         @Override
         protected void run(CommandSender sender, String label, String[] args) {
-            if (args.length != 1) { usage(sender); return; }
+            if (args.length < 1) { usage(sender); return; }
             String nickname = String.join(" ", args).toLowerCase(Locale.ROOT);
             plugin.database().supply(connection -> {
                 try (PreparedStatement query = connection.prepareStatement(
