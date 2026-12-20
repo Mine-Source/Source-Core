@@ -230,26 +230,37 @@ public final class ChatLegacyImporter {
 
         if (ignores.isEmpty() && nicknames.isEmpty()) return CompletableFuture.completedFuture(0);
         return plugin.database().transaction(connection -> {
+            String nicknameSourceKey = sourceKey + "#nicknames";
+            boolean ignoreImportNeeded = true;
+            boolean nicknameImportNeeded = true;
             try (PreparedStatement check = connection.prepareStatement(
-                    "SELECT fingerprint FROM sourcecore_chat_imports WHERE source_key=?")) {
+                    "SELECT source_key,fingerprint FROM sourcecore_chat_imports WHERE source_key IN (?,?)")) {
                 check.setString(1, sourceKey);
-                try (ResultSet row = check.executeQuery()) {
-                    if (row.next() && fingerprint.equals(row.getString(1))) return 0;
+                check.setString(2, nicknameSourceKey);
+                try (ResultSet rows = check.executeQuery()) {
+                    while (rows.next()) {
+                        if (!fingerprint.equals(rows.getString("fingerprint"))) continue;
+                        if (sourceKey.equals(rows.getString("source_key"))) ignoreImportNeeded = false;
+                        if (nicknameSourceKey.equals(rows.getString("source_key"))) nicknameImportNeeded = false;
+                    }
                 }
             }
+            if (!ignoreImportNeeded && !nicknameImportNeeded) return 0;
             int imported = 0;
-            try (PreparedStatement insert = connection.prepareStatement(
-                    "INSERT OR IGNORE INTO sourcecore_chat_ignores(owner_uuid,ignored_uuid,created_at) VALUES(?,?,?)")) {
-                long now = System.currentTimeMillis();
-                for (Ignore ignore : ignores) {
-                    insert.setString(1, ignore.owner().toString());
-                    insert.setString(2, ignore.ignored().toString());
-                    insert.setLong(3, now);
-                    insert.addBatch();
-                }
-                int[] results = insert.executeBatch();
-                for (int result : results) {
-                    if (result > 0 || result == Statement.SUCCESS_NO_INFO) imported++;
+            if (ignoreImportNeeded) {
+                try (PreparedStatement insert = connection.prepareStatement(
+                        "INSERT OR IGNORE INTO sourcecore_chat_ignores(owner_uuid,ignored_uuid,created_at) VALUES(?,?,?)")) {
+                    long now = System.currentTimeMillis();
+                    for (Ignore ignore : ignores) {
+                        insert.setString(1, ignore.owner().toString());
+                        insert.setString(2, ignore.ignored().toString());
+                        insert.setLong(3, now);
+                        insert.addBatch();
+                    }
+                    int[] results = insert.executeBatch();
+                    for (int result : results) {
+                        if (result > 0 || result == Statement.SUCCESS_NO_INFO) imported++;
+                    }
                 }
             }
             int importedNicknames = 0;
@@ -268,15 +279,12 @@ public final class ChatLegacyImporter {
                     if (result > 0 || result == Statement.SUCCESS_NO_INFO) importedNicknames++;
                 }
             }
-            try (PreparedStatement marker = connection.prepareStatement(
-                    "INSERT INTO sourcecore_chat_imports(source_key,fingerprint,imported_at,records) VALUES(?,?,?,?) "
-                            + "ON CONFLICT(source_key) DO UPDATE SET fingerprint=excluded.fingerprint,"
-                            + "imported_at=excluded.imported_at,records=sourcecore_chat_imports.records+excluded.records")) {
-                marker.setString(1, sourceKey);
-                marker.setString(2, fingerprint);
-                marker.setLong(3, System.currentTimeMillis());
-                marker.setInt(4, imported + importedNicknames);
-                marker.executeUpdate();
+            long importedAt = System.currentTimeMillis();
+            if (ignoreImportNeeded) {
+                recordImport(connection, sourceKey, fingerprint, importedAt, imported);
+            }
+            if (nicknameImportNeeded) {
+                recordImport(connection, nicknameSourceKey, fingerprint, importedAt, importedNicknames);
             }
             return imported + importedNicknames;
         }).whenComplete((count, failure) -> {
@@ -612,6 +620,20 @@ public final class ChatLegacyImporter {
 
     private record LegacyMail(String legacyId, UUID sender, String senderName, UUID recipient, String recipientName,
                               String message, long createdAt, boolean read, boolean deletedBySender) { }
+
+    private static void recordImport(java.sql.Connection connection, String sourceKey,
+                                     String fingerprint, long importedAt, int records) throws SQLException {
+        try (PreparedStatement marker = connection.prepareStatement(
+                "INSERT INTO sourcecore_chat_imports(source_key,fingerprint,imported_at,records) VALUES(?,?,?,?) "
+                        + "ON CONFLICT(source_key) DO UPDATE SET fingerprint=excluded.fingerprint,"
+                        + "imported_at=excluded.imported_at,records=excluded.records")) {
+            marker.setString(1, sourceKey);
+            marker.setString(2, fingerprint);
+            marker.setLong(3, importedAt);
+            marker.setInt(4, records);
+            marker.executeUpdate();
+        }
+    }
 
     private static String bounded(String value, int maximum) {
         if (value == null || value.isBlank() || value.length() > maximum
