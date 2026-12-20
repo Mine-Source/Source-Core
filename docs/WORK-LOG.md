@@ -1409,3 +1409,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Inventory is removed through ItemCustodyService's tagged, durable reservation. Product stock increment and the custody COMMITTED row are written in the same SQLite transaction; failed domain writes refund the reservation through the shared durable mailbox, and successful writes clear the marker only after commit.
 - Stock is bounded to 1,000,000 per product; restock quantity is bounded to 100,000. The existing rule that products start at zero stock remains, so stock cannot be fabricated during product creation.
 - No builds, tests, simulations, server runs or GitHub Actions were executed. This is source-only implementation, not validation.
+
+
+## 2026-12-20 — SourceChat configurable death announcements
+
+- Migrated SourceChat's configurable death-message behavior into the independent SourceCore `death-messages` module, including player/mob/projectile killers, weapon labels, damage-cause categories, random message variants, hidden messages and disabled-world filters.
+- Added dedicated `deaths.yml` defaults and included the file in ConfigManager's safe load/reload/backup set. The module is enabled by default and depends on the core chat module.
+- Uses Bukkit's string death-message API and legacy color translation to retain Spigot-compatible source-level behavior; it does not depend on Paper-only Adventure death-message overloads.
+- No compilation, build, tests, simulations, server runs or GitHub Actions were executed.
