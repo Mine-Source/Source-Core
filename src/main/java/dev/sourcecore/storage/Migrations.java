@@ -742,7 +742,19 @@ public final class Migrations {
                     "ALTER TABLE player_data ADD COLUMN mentions INTEGER NOT NULL DEFAULT 1"))
 ,            new Migration(82, List.of(
                     "ALTER TABLE player_data ADD COLUMN chat_enabled INTEGER NOT NULL DEFAULT 1",
-                    "ALTER TABLE player_data ADD COLUMN private_messages_enabled INTEGER NOT NULL DEFAULT 1"))
+                    "ALTER TABLE player_data ADD COLUMN private_messages_enabled INTEGER NOT NULL DEFAULT 1")),
+            new Migration(83, List.of(
+                    "CREATE TABLE IF NOT EXISTS sourcecore_chat_history ("
+                            + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                            + "player_uuid TEXT NOT NULL,"
+                            + "player_name TEXT NOT NULL,"
+                            + "world TEXT NOT NULL,"
+                            + "message TEXT NOT NULL,"
+                            + "sent_at INTEGER NOT NULL)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_chat_history_player_time "
+                            + "ON sourcecore_chat_history(player_uuid, sent_at DESC, id DESC)",
+                    "CREATE INDEX IF NOT EXISTS idx_sourcecore_chat_history_retention "
+                            + "ON sourcecore_chat_history(sent_at)"))
     );
 
     private Migrations() {
