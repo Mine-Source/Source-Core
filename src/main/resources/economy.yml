@@ -79,3 +79,20 @@ sinks:
 # Trader command rewards are disabled unless their first command token is explicitly approved.
 traders:
   allowed-console-commands: []
+
+# Item exchange and company stock-market controls.
+bazaar:
+  max-orders: 28
+  commission-percent: "1.25"
+
+stocks:
+  max-orders: 20
+  snapshot-minutes: 15
+  sensitivity: "0.02"
+  max-step: "0.05"
+  max-price-multiplier: "100"
+
+trade:
+  max-distance: 0
+  session-timeout-seconds: 300
+  confirm-delay-seconds: 3
