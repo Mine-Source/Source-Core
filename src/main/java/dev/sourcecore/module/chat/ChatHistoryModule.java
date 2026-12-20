@@ -93,7 +93,7 @@ public final class ChatHistoryModule implements Module, Listener {
         String playerName = clean(player.getName(), 32);
         long sentAt = System.currentTimeMillis();
         plugin.runSync(() -> {
-            if (!enabled || !plugin.isEnabled()) return;
+            if (!enabled || !plugin.isEnabled() || !player.isOnline()) return;
             String world = clean(player.getWorld().getName(), 64);
             record(playerId, playerName, world, message, sentAt);
         });
