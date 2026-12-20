@@ -70,6 +70,12 @@ permissions:
   sourcecore.chat.nick.others:
     description: Cambiar el apodo de otros jugadores
     default: op
+  sourcecore.chat.party.play:
+    description: Participar en juegos de grupo del chat
+    default: true
+  sourcecore.chat.party.manage:
+    description: Iniciar y detener juegos de grupo del chat
+    default: op
   sourcecore.chat.mention.everyone:
     description: Permitir mencionar a todos los jugadores con @everyone
     default: op
