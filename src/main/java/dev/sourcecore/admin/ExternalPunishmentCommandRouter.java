@@ -21,7 +21,7 @@ import java.util.Set;
  */
 public final class ExternalPunishmentCommandRouter implements Listener {
     private static final Set<String> VERBS = Set.of(
-            "ban", "tempban", "mute", "tempmute", "unban", "unmute", "warn");
+            "ban", "tempban", "mute", "tempmute", "unban", "unmute", "kick", "warn");
     private static final String PLAYER = "[A-Za-z0-9_]{1,16}";
     private static final String DURATION = "[0-9]{1,6}[smhdwMy]?";
     private final SourceCorePlugin plugin;
