@@ -1642,3 +1642,10 @@ Primary continuation point: Source-Core PR #21, branch integration/unified-platf
 - `catalog.default-pack.enabled` controls the pack. Explicit `cosmetics.yml` entries override matching generated IDs; the defaults are not written over the operator's configuration. The existing paged catalog GUI can browse the expanded categories and now renders safe previews for gradients, messages, titles and animation names.
 - Added MiniMessage hex/gradient/rainbow color rendering for chat and names, plus equipped PREFIX/TAG/NAMECOLOR integration in chat formats. Public chat history strips the resulting formatting codes before persistence.
 - No compilation, builds, tests, simulations, server runs or GitHub Actions were executed.
+
+
+## 2026-12-20 — SourceChat filter administration
+
+- Added `/chatfilter reload|add|remove|list|status` with bounded 64-character terms, normalized duplicate detection, the configured 6,000-entry maximum, live reload and safe YAML persistence. The command is protected from custom-command shadowing and requires `sourcecore.chat.filter.manage`.
+- The existing filter continues to normalize accents, leetspeak and separators, and checks length, links, blocked words, caps, rate and duplicate spam. Its normalization method was repaired after a malformed character literal was found during static source inspection.
+- No compilation, builds, tests, simulations, server runs or GitHub Actions were executed.
