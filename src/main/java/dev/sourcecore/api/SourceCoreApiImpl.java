@@ -56,7 +56,7 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
         public CompletableFuture<Void> enqueue(UUID owner, ItemStack item, int amount, String source, String operationId) {
             MailboxService service = service();
             return service == null
-                    ? CompletableFuture.failedFuture(new IllegalStateException("The Economy mailbox module is not active."))
+                    ? CompletableFuture.failedFuture(new IllegalStateException("The SourceCore item mailbox module is not active."))
                     : service.enqueue(owner, item, amount, source, operationId);
         }
 
@@ -64,7 +64,7 @@ public final class SourceCoreApiImpl implements SourceCoreApi {
         public CompletableFuture<Integer> pendingCount(UUID owner) {
             MailboxService service = service();
             return service == null
-                    ? CompletableFuture.failedFuture(new IllegalStateException("The Economy mailbox module is not active."))
+                    ? CompletableFuture.failedFuture(new IllegalStateException("The SourceCore item mailbox module is not active."))
                     : service.pendingCount(owner);
         }
     };
