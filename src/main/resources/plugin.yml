@@ -4,7 +4,7 @@ main: dev.sourcecore.SourceCorePlugin
 api-version: '1.21'
 description: Utilidades modulares para Paper y Spigot con rendimiento, protección y GUI de configuración.
 author: SourceCore
-softdepend: [PlaceholderAPI, spark, LuckPerms, CoreProtect]
+softdepend: [PlaceholderAPI, spark, LuckPerms, CoreProtect, LiteBans, AdvancedBan, LibertyBans]
 
 permissions:
   sourcecore.report:
