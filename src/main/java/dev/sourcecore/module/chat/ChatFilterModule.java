@@ -1,12 +1,15 @@
 package dev.sourcecore.module.chat;
 
 import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.command.SimpleCommand;
+import dev.sourcecore.lang.Messenger;
 import dev.sourcecore.core.Module;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
+import org.bukkit.command.CommandSender;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
@@ -17,6 +20,8 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.List;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Locale;
 import java.text.Normalizer;
 import java.util.Set;
@@ -38,6 +43,7 @@ public final class ChatFilterModule implements Module, Listener {
     private volatile int maxLength;
     private volatile int capsThreshold;
     private volatile int capsMinLetters;
+    private volatile int maxBlockedWords;
     private volatile long messageCooldown;
     private volatile long duplicateWindow;
     private volatile String blockedMessage;
@@ -52,6 +58,18 @@ public final class ChatFilterModule implements Module, Listener {
 
     @Override
     public void enable() {
+        reload();
+        plugin.services().register(ChatFilterModule.class, this, id());
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+        plugin.commands().register(id(), new FilterCommand());
+        plugin.commands().syncPlayers();
+        bypassRefreshTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            for (Player player : Bukkit.getOnlinePlayers()) refreshBypass(player);
+        }, 1200L, 1200L);
+    }
+
+    @Override
+    public void reload() {
         var config = plugin.configs().get("chat.yml");
         enabled = config.getBoolean("enabled", true);
         blockLinks = config.getBoolean("block-links", false);
@@ -62,18 +80,13 @@ public final class ChatFilterModule implements Module, Listener {
         duplicateWindow = Math.max(0, Math.min(30_000, config.getLong("duplicate-window-ms", 3000)));
         blockedMessage = config.getString("blocked-message", "Tu mensaje fue bloqueado por el filtro de chat (<reason>).")
                 .replaceAll("<[^>]+>", "");
-        int maxBlockedWords = Math.max(1, Math.min(6000, config.getInt("max-blocked-words", 6000)));
+        maxBlockedWords = Math.max(1, Math.min(6000, config.getInt("max-blocked-words", 6000)));
         blockedWords = config.getStringList("blocked-words").stream()
                 .map(value -> value.toLowerCase(Locale.ROOT).trim())
                 .filter(value -> !value.isBlank() && value.length() <= 64).distinct().limit(maxBlockedWords).toList();
         normalizedBlockedWords = blockedWords.stream().map(ChatFilterModule::normalizeForFilter)
                 .filter(value -> !value.isBlank()).distinct().toList();
         for (Player player : Bukkit.getOnlinePlayers()) refreshBypass(player);
-        plugin.services().register(ChatFilterModule.class, this, id());
-        Bukkit.getPluginManager().registerEvents(this, plugin);
-        bypassRefreshTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            for (Player player : Bukkit.getOnlinePlayers()) refreshBypass(player);
-        }, 1200L, 1200L);
     }
 
     @Override
@@ -83,6 +96,8 @@ public final class ChatFilterModule implements Module, Listener {
             bypassRefreshTask.cancel();
             bypassRefreshTask = null;
         }
+        plugin.commands().unregisterAll(id());
+        plugin.commands().syncPlayers();
         HandlerList.unregisterAll(this);
         plugin.services().unregisterOwner(id());
         bypass.clear();
@@ -139,6 +154,103 @@ public final class ChatFilterModule implements Module, Listener {
      * simple obfuscations such as b.a.d, b@d and b4d cannot bypass a literal blocked-word entry.
      * The input is bounded by maxLength before this method is called.
      */
+    private final class FilterCommand extends SimpleCommand {
+        private FilterCommand() { super(plugin, "chatfilter", "sourcecore.chat.filter.manage"); }
+
+        @Override
+        protected void run(CommandSender sender, String label, String[] args) {
+            if (args.length == 0) { usage(sender); return; }
+            switch (args[0].toLowerCase(Locale.ROOT)) {
+                case "reload" -> {
+                    ChatFilterModule.this.reload();
+                    plugin.messenger().send(sender, "chat.filter.reloaded");
+                }
+                case "add" -> addWord(sender, args);
+                case "remove" -> removeWord(sender, args);
+                case "list" -> listWords(sender, args);
+                case "status" -> plugin.messenger().send(sender, "chat.filter.status",
+                        Messenger.p("enabled", String.valueOf(enabled)),
+                        Messenger.p("links", String.valueOf(blockLinks)),
+                        Messenger.p("count", String.valueOf(blockedWords.size())));
+                default -> usage(sender);
+            }
+        }
+
+        private void addWord(CommandSender sender, String[] args) {
+            if (args.length < 2) { usage(sender); return; }
+            String word = String.join(" ", Arrays.copyOfRange(args, 1, args.length))
+                    .trim().toLowerCase(Locale.ROOT);
+            if (word.isBlank() || word.length() > 64 || word.codePoints().anyMatch(Character::isISOControl)
+                    || normalizeForFilter(word).isBlank()) {
+                plugin.messenger().error(sender, "chat.filter.invalid-word");
+                return;
+            }
+            List<String> values = new ArrayList<>(plugin.configs().get("chat.yml").getStringList("blocked-words"));
+            String normalized = normalizeForFilter(word);
+            if (values.stream().map(ChatFilterModule::normalizeForFilter).anyMatch(normalized::equals)) {
+                plugin.messenger().error(sender, "chat.filter.word-exists", Messenger.p("word", word));
+                return;
+            }
+            if (values.size() >= maxBlockedWords) {
+                plugin.messenger().error(sender, "chat.filter.word-limit", Messenger.p("limit", String.valueOf(maxBlockedWords)));
+                return;
+            }
+            values.add(word);
+            plugin.configs().get("chat.yml").set("blocked-words", values);
+            plugin.configs().save("chat.yml");
+            ChatFilterModule.this.reload();
+            plugin.messenger().send(sender, "chat.filter.word-added", Messenger.p("word", word));
+        }
+
+        private void removeWord(CommandSender sender, String[] args) {
+            if (args.length < 2) { usage(sender); return; }
+            String requested = String.join(" ", Arrays.copyOfRange(args, 1, args.length))
+                    .trim().toLowerCase(Locale.ROOT);
+            String normalized = normalizeForFilter(requested);
+            List<String> values = new ArrayList<>(plugin.configs().get("chat.yml").getStringList("blocked-words"));
+            boolean removed = values.removeIf(value -> normalizeForFilter(value).equals(normalized));
+            if (!removed) {
+                plugin.messenger().error(sender, "chat.filter.word-missing", Messenger.p("word", requested));
+                return;
+            }
+            plugin.configs().get("chat.yml").set("blocked-words", values);
+            plugin.configs().save("chat.yml");
+            ChatFilterModule.this.reload();
+            plugin.messenger().send(sender, "chat.filter.word-removed", Messenger.p("word", requested));
+        }
+
+        private void listWords(CommandSender sender, String[] args) {
+            int page = 1;
+            if (args.length > 2) { usage(sender); return; }
+            if (args.length == 2) {
+                try { page = Math.max(1, Integer.parseInt(args[1])); }
+                catch (NumberFormatException invalid) { usage(sender); return; }
+            }
+            int pages = Math.max(1, (blockedWords.size() + 9) / 10);
+            page = Math.min(page, pages);
+            plugin.messenger().send(sender, "chat.filter.list-header",
+                    Messenger.p("page", String.valueOf(page)), Messenger.p("pages", String.valueOf(pages)),
+                    Messenger.p("count", String.valueOf(blockedWords.size())));
+            int start = (page - 1) * 10;
+            for (int i = start; i < Math.min(blockedWords.size(), start + 10); i++) {
+                plugin.messenger().send(sender, "chat.filter.list-entry",
+                        Messenger.p("index", String.valueOf(i + 1)), Messenger.p("word", blockedWords.get(i)));
+            }
+            if (blockedWords.isEmpty()) plugin.messenger().send(sender, "chat.filter.list-empty");
+        }
+
+        @Override
+        protected List<String> complete(CommandSender sender, String[] args) {
+            if (args.length == 1) return List.of("reload", "add", "remove", "list", "status").stream()
+                    .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
+            if (args.length == 2 && args[0].equalsIgnoreCase("remove")) {
+                String prefix = args[1].toLowerCase(Locale.ROOT);
+                return blockedWords.stream().filter(value -> value.startsWith(prefix)).limit(50).toList();
+            }
+            return List.of();
+        }
+    }
+
     private static String normalizeForFilter(String input) {
         String decomposed = Normalizer.normalize(input, Normalizer.Form.NFKD).toLowerCase(Locale.ROOT);
         StringBuilder normalized = new StringBuilder(Math.min(512, decomposed.length()));
