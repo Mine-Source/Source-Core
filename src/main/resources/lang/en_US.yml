@@ -2163,3 +2163,12 @@ cosmetics:
     previous: "<yellow>Previous page"
     next: "<yellow>Next page"
     unequip: "<red>Unequip selected category"
+
+chat:
+  nick:
+    invalid: "<red>Nickname must be 3–16 letters, numbers, spaces or underscores."
+    taken: "<red>That nickname is already in use by another player."
+    set: "<green>Nickname for <player> changed to <nickname>."
+    reset: "<green>Nickname for <player> has been reset."
+    not-found: "<red>No player was found with that nickname."
+    realname: "<yellow>That player's real name is <player>."
