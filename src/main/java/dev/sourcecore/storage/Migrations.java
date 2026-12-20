@@ -731,8 +731,8 @@ public final class Migrations {
                             + "game_id TEXT NOT NULL,command TEXT NOT NULL,execution_mode TEXT NOT NULL,"
                             + "state TEXT NOT NULL DEFAULT 'PENDING',created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,last_error TEXT)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_games_pending_commands_owner "
-                            + "ON sourcecore_games_pending_commands(owner_uuid,state,created_at,operation_id)"))
-,            new Migration(80, List.of(
+                            + "ON sourcecore_games_pending_commands(owner_uuid,state,created_at,operation_id)")),
+            new Migration(80, List.of(
                     "CREATE TABLE IF NOT EXISTS sourcecore_chat_nicknames ("
                             + "owner_uuid TEXT PRIMARY KEY,nickname TEXT NOT NULL,nickname_lower TEXT NOT NULL UNIQUE,"
                             + "updated_at INTEGER NOT NULL)",
