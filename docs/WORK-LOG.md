@@ -1566,3 +1566,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - `/chatfilter` provides live reload, bounded add/remove, paginated list and status operations behind `sourcecore.chat.filter.manage`.
 - This is a functional subset of the legacy moderation engine; the advanced regex rule actions, command policy groups, infraction points/decay/escalation, content filtering for books/signs/anvils and privacy-aware SocialSpy still require full migration. No QA or runtime claims are made.
 - No compilation, builds, tests, simulations, server runs or GitHub Actions were executed.
+
+
+## 2026-12-20 — SourceEconomy Auction House lifecycle completion
+
+- Confirmed the unified Auction House already has durable listing creation through `ItemCustodyService`, bid escrow through `AuctionBidCoordinator`, buy-now, seller/admin cancellation, expiry settlement, seller item return, buyer mailbox delivery, commission settlement, favorites and manual-review journal visibility. Corrected stale class documentation and added `/ah sell`, `/ah bin`, `/ah buy` and `/ah cancel` tab completions.
+- Recovery now reports unresolved/quarantined bid operations as a failed recovery gate. Automatic expiry is held until recovery completes cleanly; it will not settle listings while a pending operation may still affect their escrow. Expiry now treats null and blank bidder values consistently as no-bid returns.
+- No compilation, builds, tests, simulations, server runs or GitHub Actions were executed.
