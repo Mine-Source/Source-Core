@@ -115,11 +115,17 @@ public final class ChatFormatModule implements Module, Listener {
 
         Component component = LegacyComponentSerializer.legacyAmpersand().deserialize(pattern);
         component = replace(component, "{player}", playerName);
+        component = replace(component, "<player>", playerName);
         component = replace(component, "{displayname}", playerName);
+        component = replace(component, "<displayname>", playerName);
         component = replace(component, "{prefix}", prefix);
+        component = replace(component, "<prefix>", prefix);
         component = replace(component, "{tag}", tag);
+        component = replace(component, "<tag>", tag);
         component = replace(component, "{channel}", Component.empty());
+        component = replace(component, "<channel>", Component.empty());
         component = replace(component, "{message}", Component.text(MESSAGE_SLOT));
+        component = replace(component, "<message>", Component.text(MESSAGE_SLOT));
         String format = LegacyComponentSerializer.legacySection().serialize(component);
         event.setFormat(format.replace("%", "%%").replace(MESSAGE_SLOT, "%2$s"));
     }
