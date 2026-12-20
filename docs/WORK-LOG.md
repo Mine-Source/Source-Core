@@ -1435,3 +1435,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - No build, compilation, tests, simulations, server runs or GitHub Actions were executed.
 
 - Added a bounded, non-destructive import of `SourceChat/config.yml` → `joinquit.profiles` into `joinquit.yml`. Existing SourceCore profiles are preserved; the bundled default profile is replaced only if it is still pristine. The legacy file is never modified, and a source fingerprint is recorded in the shared chat import journal.
+
+
+## 2026-12-20 — Independent durable item mailbox service
+
+- Extracted MailboxService lifecycle from EconomyModule into a standalone `mailbox` module, enabled by default. Item delivery is now available through SourceCore API even when the Economy UI/account module is disabled.
+- EconomyModule retains ItemCustodyService and economy commands but no longer owns the mailbox listener/registration. Mailbox delivery remains SQLite-backed, idempotent and reconciled on join; other modules can enqueue item rewards without depending on Economy being enabled.
+- Updated SourceCore API availability documentation and Games fallback documentation. Legacy pending-rewards YAML remains available for old pending rewards and as a fallback if the Mailbox module is deliberately disabled.
+- No builds, compilation, tests, simulations, server runs or GitHub Actions were executed.
