@@ -192,6 +192,7 @@ public final class ChatLegacyImporter {
             YamlConfiguration target = plugin.configs().get("motd.yml");
             ConfigurationSection existing = target.getConfigurationSection("profiles");
             if (existing != null && !existing.getKeys(false).isEmpty()) return;
+            target.set("animation-seconds", Math.max(1, Math.min(30, legacy.getInt("fx.animation-seconds", 5))));
             int imported = 0;
             for (String id : profiles.getKeys(false).stream().limit(100).toList()) {
                 if (!id.matches("[A-Za-z0-9_-]{1,32}")) continue;
