@@ -108,9 +108,27 @@ public final class ExternalPunishmentCommandRouter implements Listener {
         };
         for (Provider provider : order) {
             Plugin installed = Bukkit.getPluginManager().getPlugin(provider.pluginName());
-            if (installed != null && installed.isEnabled() && supportsApi(installed, provider.pluginName())) return provider;
+            if (installed != null && installed.isEnabled() && supportsApi(installed, provider.pluginName())
+                    && acceptedVersion(installed, provider.pluginName())) return provider;
         }
         return null;
+    }
+
+    /**
+     * API shape checks are not a compatibility certification. Require the operator to accept
+     * the exact installed provider version, and fail closed after every provider update.
+     */
+    private boolean acceptedVersion(Plugin provider, String name) {
+        String key = switch (name.toLowerCase(Locale.ROOT)) {
+            case "litebans" -> "litebans-version";
+            case "advancedban" -> "advancedban-version";
+            case "libertybans" -> "libertybans-version";
+            default -> "";
+        };
+        if (key.isEmpty()) return false;
+        String accepted = plugin.configs().get("config.yml")
+                .getString("admin.punishments.provider-acceptance." + key, "").trim();
+        return !accepted.isBlank() && accepted.equals(provider.getDescription().getVersion());
     }
 
     /** An enabled plugin name alone is not proof that its supported public API is present. */
