@@ -2,6 +2,9 @@
 currency: coins
 auto-equip-after-purchase: true
 catalog:
+  # The versioned 1,018-item starter pack is generated in memory; explicit entries below override matching IDs.
+  default-pack:
+    enabled: true
   prefix:
     adventurer:
       display: "Aventurero"
