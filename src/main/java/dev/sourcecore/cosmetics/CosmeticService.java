@@ -847,6 +847,14 @@ public final class CosmeticService implements Listener {
         };
     }
 
+    public Component previewSubtitle(Item item) {
+        if (item == null || item.subtitle().isBlank()) return Component.empty();
+        if (item.subtitle().contains("<")) {
+            return plugin.localization().parse(item.subtitle(), Placeholder.unparsed("player", "Jugador"));
+        }
+        return LegacyComponentSerializer.legacyAmpersand().deserialize(item.subtitle());
+    }
+
     private static Component previewColor(String style, String sample) {
         if (style.matches("(?i)(?:&[0-9a-fk-or]){1,8}")) {
             return LegacyComponentSerializer.legacyAmpersand().deserialize(style + sample);
