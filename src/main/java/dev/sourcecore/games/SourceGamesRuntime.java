@@ -127,16 +127,21 @@ public final class SourceGamesRuntime {
         }
 
         // Block recovery must finish before a new match can alter arena blocks.
-        journal.startRecovery(() -> {
-            markRecoveryReady();
-            for (Arena arena : arenas.all()) {
-                var gameConfig = games.config(arena.gameId());
-                if (arena.dirty() && gameConfig != null && gameConfig.getBoolean("reset-map", false)) {
-                    logger.warning("Regenerating map for '" + arena.name() + "' after an interrupted match.");
-                    maps.restore(arena, false, null);
-                }
-            }
-        });
+        journal.startRecovery(() -> rewards.migrationReady().whenComplete((ignored, failure) ->
+                core.runSync(() -> {
+                    if (failure != null) {
+                        logger.log(Level.SEVERE,
+                                "Legacy pending game rewards migration failed; game recovery remains blocked.", failure);
+                    }
+                    markRecoveryReady();
+                    for (Arena arena : arenas.all()) {
+                        var gameConfig = games.config(arena.gameId());
+                        if (arena.dirty() && gameConfig != null && gameConfig.getBoolean("reset-map", false)) {
+                            logger.warning("Regenerating map for '" + arena.name() + "' after an interrupted match.");
+                            maps.restore(arena, false, null);
+                        }
+                    }
+                })));
         events.start();
         worldControl.start();
         holograms.start();
