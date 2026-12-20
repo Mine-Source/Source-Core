@@ -38,6 +38,7 @@ import dev.sourcecore.module.chat.AnnouncementsModule;
 import dev.sourcecore.module.chat.ChatFilterModule;
 import dev.sourcecore.module.chat.ChatBotsModule;
 import dev.sourcecore.module.chat.DeathMessagesModule;
+import dev.sourcecore.module.chat.JoinQuitModule;
 import dev.sourcecore.module.economy.EconomyModule;
 import dev.sourcecore.module.economy.CompanyModule;
 import dev.sourcecore.module.economy.BankModule;
