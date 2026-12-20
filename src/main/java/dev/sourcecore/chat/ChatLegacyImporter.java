@@ -169,6 +169,76 @@ public final class ChatLegacyImporter {
                 && (pattern.contains("<message>") || pattern.contains("{message}"));
     }
 
+    /** Imports safe private welcome fields from SourceChat motd.profiles. Console commands, images and toast payloads are deliberately not executed. */
+    public static void importMotdConfig(SourceCorePlugin plugin) {
+        Path plugins = plugin.getDataFolder().toPath().toAbsolutePath().normalize().getParent();
+        if (plugins == null) return;
+        Path root = plugins.resolve("SourceChat").normalize();
+        Path source = root.resolve("config.yml").normalize();
+        if (!root.startsWith(plugins) || Files.isSymbolicLink(root)
+                || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)
+                || !source.startsWith(root) || !Files.exists(source, LinkOption.NOFOLLOW_LINKS)
+                || Files.isSymbolicLink(source) || !Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) return;
+        try {
+            long size = Files.size(source);
+            if (size <= 0 || size > 2L * 1024L * 1024L) return;
+            byte[] bytes = Files.readAllBytes(source);
+            YamlConfiguration legacy = new YamlConfiguration();
+            legacy.loadFromString(new String(bytes, StandardCharsets.UTF_8));
+            ConfigurationSection profiles = legacy.getConfigurationSection("motd.profiles");
+            if (profiles == null || profiles.getKeys(false).isEmpty()) return;
+
+            YamlConfiguration target = plugin.configs().get("motd.yml");
+            ConfigurationSection existing = target.getConfigurationSection("profiles");
+            if (existing != null && !existing.getKeys(false).isEmpty()) return;
+            int imported = 0;
+            for (String id : profiles.getKeys(false).stream().limit(100).toList()) {
+                if (!id.matches("[A-Za-z0-9_-]{1,32}")) continue;
+                ConfigurationSection profile = profiles.getConfigurationSection(id);
+                if (profile == null) continue;
+                String base = "profiles." + id;
+                target.set(base + ".priority", Math.max(-10_000, Math.min(10_000, profile.getInt("priority", 0))));
+                target.set(base + ".permission", bounded(profile.getString("permission", ""), 128));
+                target.set(base + ".messages", profile.getStringList("messages").stream()
+                        .filter(value -> value != null && !value.isBlank()).limit(100)
+                        .map(value -> bounded(value, 2048)).toList());
+                ConfigurationSection title = profile.getConfigurationSection("title");
+                if (title != null) {
+                    target.set(base + ".title.title", bounded(title.getString("title", ""), 2048));
+                    target.set(base + ".title.subtitle", bounded(title.getString("subtitle", ""), 2048));
+                    target.set(base + ".title.fade-in", Math.max(0, Math.min(1200, title.getInt("fade-in", 10))));
+                    target.set(base + ".title.stay", Math.max(0, Math.min(1200, title.getInt("stay", 50))));
+                    target.set(base + ".title.fade-out", Math.max(0, Math.min(1200, title.getInt("fade-out", 20))));
+                }
+                target.set(base + ".actionbar", bounded(profile.getString("actionbar", ""), 2048));
+                ConfigurationSection boss = profile.getConfigurationSection("bossbar");
+                if (boss != null) {
+                    target.set(base + ".bossbar.text", bounded(boss.getString("text", ""), 2048));
+                    target.set(base + ".bossbar.color", bounded(boss.getString("color", "PURPLE"), 32));
+                    target.set(base + ".bossbar.overlay", bounded(boss.getString("overlay", "PROGRESS"), 32));
+                    target.set(base + ".bossbar.seconds", Math.max(1, Math.min(120, boss.getInt("seconds", 6))));
+                }
+                target.set(base + ".sound", bounded(profile.getString("sound", ""), 128));
+                imported++;
+            }
+            if (imported == 0) return;
+            plugin.configs().save("motd.yml");
+            plugin.getLogger().info("Imported " + imported
+                    + " SourceChat MOTD profiles into motd.yml; legacy commands, images and toast payloads were not executed.");
+            String sourceKey = "motd:" + source.toRealPath();
+            String fingerprint = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            plugin.database().transaction(connection -> {
+                recordImport(connection, sourceKey, fingerprint, System.currentTimeMillis(), imported);
+                return null;
+            }).exceptionally(failure -> {
+                plugin.getLogger().log(Level.WARNING, "Could not record SourceChat MOTD import fingerprint.", unwrap(failure));
+                return null;
+            });
+        } catch (IOException | InvalidConfigurationException | NoSuchAlgorithmException failure) {
+            plugin.getLogger().log(Level.WARNING, "SourceChat MOTD profiles could not be imported safely; config.yml was preserved.", failure);
+        }
+    }
+
     /**
      * One-time, non-destructive import of SourceChat join/quit profiles from config.yml.
      * Existing SourceCore profiles win; the bundled default profile is replaced only while pristine.
