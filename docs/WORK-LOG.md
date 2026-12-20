@@ -1359,3 +1359,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Corrected market-order liquidity discovery to sum each resting order's unfilled quantity (`amount - filled`) rather than its already-filled quantity.
 - This prevents market orders from calculating a false executable limit price and incorrectly reporting available liquidity when orders are partially filled.
 - No builds, tests, simulations or runtime checks were run.
+
+
+## 2026-12-19 — SourceEconomy Bazaar and stock-market parity
+
+- Corrected Bazaar market-order liquidity discovery to sum remaining order quantity (`amount - filled`) rather than filled quantity, preventing incorrect executable-limit estimates for partially filled orders.
+- Restored periodic stock price discovery from open buy/sell interest using bounded configuration values, decimal arithmetic, listed-company scope, price floors/ceilings and best bid/ask guards.
+- Scheduled stock price discovery independently from the history/index snapshot task and tied both tasks to the Stocks module lifecycle.
+- No builds, tests, simulations or runtime checks were run.
