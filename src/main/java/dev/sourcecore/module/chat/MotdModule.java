@@ -39,8 +39,9 @@ public final class MotdModule implements Module, Listener {
     private final SourceCorePlugin plugin;
     private volatile List<Profile> profiles = List.of();
     private volatile boolean commandsEnabled;
+    private volatile int animationSeconds = 5;
     private final Map<UUID, BossBar> activeBars = new ConcurrentHashMap<>();
-    private final Map<UUID, BukkitTask> barTasks = new ConcurrentHashMap<>();
+    private final Map<UUID, Set<BukkitTask>> animationTasks = new ConcurrentHashMap<>();
 
     public MotdModule(SourceCorePlugin plugin) { this.plugin = plugin; }
 
@@ -57,6 +58,7 @@ public final class MotdModule implements Module, Listener {
     public void reload() {
         var config = plugin.configs().get("motd.yml");
         commandsEnabled = config.getBoolean("commands.enabled", false);
+        animationSeconds = clamp(config.getInt("animation-seconds", 5), 1, 30);
         ConfigurationSection root = config.getConfigurationSection("profiles");
         List<Profile> loaded = new ArrayList<>();
         if (root != null) {
@@ -93,8 +95,8 @@ public final class MotdModule implements Module, Listener {
     @Override
     public void disable() {
         HandlerList.unregisterAll(this);
-        for (BukkitTask task : barTasks.values()) task.cancel();
-        barTasks.clear();
+        animationTasks.values().forEach(tasks -> tasks.forEach(BukkitTask::cancel));
+        animationTasks.clear();
         for (BossBar bar : activeBars.values()) bar.removeAll();
         activeBars.clear();
     }
@@ -105,11 +107,8 @@ public final class MotdModule implements Module, Listener {
         Profile profile = select(player);
         if (profile == null) return;
         for (String message : profile.messages()) player.sendMessage(render(player, message));
-        if (!profile.title().isBlank() || !profile.subtitle().isBlank()) {
-            player.sendTitle(legacy(player, profile.title()), legacy(player, profile.subtitle()),
-                    profile.fadeIn(), profile.stay(), profile.fadeOut());
-        }
-        if (!profile.actionbar().isBlank()) player.sendActionBar(render(player, profile.actionbar()));
+        if (!profile.title().isBlank() || !profile.subtitle().isBlank()) sendTitle(player, profile);
+        if (!profile.actionbar().isBlank()) sendActionbar(player, profile.actionbar());
         if (!profile.bossText().isBlank()) showBossBar(player, profile);
         if (!profile.sound().isBlank()) playSound(player, profile.sound());
         if (commandsEnabled && !profile.commands().isEmpty()) {
@@ -128,8 +127,7 @@ public final class MotdModule implements Module, Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
-        BukkitTask task = barTasks.remove(id);
-        if (task != null) task.cancel();
+        cancelAnimations(id);
         BossBar bar = activeBars.remove(id);
         if (bar != null) bar.removePlayer(event.getPlayer());
     }
@@ -142,17 +140,97 @@ public final class MotdModule implements Module, Listener {
     }
 
     private Component render(Player player, String raw) {
+        return render(player, raw, "0.00");
+    }
+
+    private Component render(Player player, String raw, String phase) {
         if (raw == null || raw.isBlank()) return Component.empty();
-        if (!raw.contains("<")) return LegacyComponentSerializer.legacyAmpersand().deserialize(raw);
-        return MiniMessage.miniMessage().deserialize(raw,
+        String prepared = raw.replace("{phase}", phase);
+        if (!prepared.contains("<")) return LegacyComponentSerializer.legacyAmpersand().deserialize(prepared);
+        return MiniMessage.miniMessage().deserialize(prepared,
                 Placeholder.unparsed("player", player.getName()),
                 Placeholder.unparsed("displayname", player.getDisplayName()),
                 Placeholder.unparsed("online", Integer.toString(Bukkit.getOnlinePlayers().size())),
-                Placeholder.unparsed("world", player.getWorld().getName()));
+                Placeholder.unparsed("world", player.getWorld().getName()),
+                Placeholder.unparsed("phase", phase));
     }
 
     private String legacy(Player player, String raw) {
-        return LegacyComponentSerializer.legacySection().serialize(render(player, raw));
+        return legacy(player, raw, "0.00");
+    }
+
+    private String legacy(Player player, String raw, String phase) {
+        return LegacyComponentSerializer.legacySection().serialize(render(player, raw, phase));
+    }
+
+    private void sendTitle(Player player, Profile profile) {
+        boolean animated = profile.title().contains("{phase}") || profile.subtitle().contains("{phase}");
+        if (!animated) {
+            player.sendTitle(legacy(player, profile.title()), legacy(player, profile.subtitle()),
+                    profile.fadeIn(), profile.stay(), profile.fadeOut());
+            return;
+        }
+        int frames = Math.max(1, (profile.fadeIn() + profile.stay()) / 4);
+        int[] frame = {0};
+        BukkitTask[] reference = new BukkitTask[1];
+        reference[0] = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (!player.isOnline()) {
+                untrack(player.getUniqueId(), reference[0]);
+                reference[0].cancel();
+                return;
+            }
+            int current = frame[0];
+            String phase = phase(current * 2);
+            boolean last = current >= frames;
+            player.sendTitle(legacy(player, profile.title(), phase), legacy(player, profile.subtitle(), phase),
+                    current == 0 ? Math.min(profile.fadeIn(), 6) : 0, 8, last ? profile.fadeOut() : 0);
+            if (last) {
+                untrack(player.getUniqueId(), reference[0]);
+                reference[0].cancel();
+            } else frame[0]++;
+        }, 0L, 4L);
+        track(player.getUniqueId(), reference[0]);
+    }
+
+    private void sendActionbar(Player player, String raw) {
+        if (!raw.contains("{phase}")) {
+            player.sendActionBar(render(player, raw));
+            return;
+        }
+        int frames = animationSeconds * 10;
+        int[] frame = {0};
+        BukkitTask[] reference = new BukkitTask[1];
+        reference[0] = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (!player.isOnline() || frame[0] >= frames) {
+                untrack(player.getUniqueId(), reference[0]);
+                reference[0].cancel();
+                return;
+            }
+            player.sendActionBar(render(player, raw, phase(frame[0]++)));
+        }, 0L, 2L);
+        track(player.getUniqueId(), reference[0]);
+    }
+
+    private void track(UUID player, BukkitTask task) {
+        animationTasks.computeIfAbsent(player, ignored -> ConcurrentHashMap.newKeySet()).add(task);
+    }
+
+    private void untrack(UUID player, BukkitTask task) {
+        if (task == null) return;
+        Set<BukkitTask> tasks = animationTasks.get(player);
+        if (tasks == null) return;
+        tasks.remove(task);
+        if (tasks.isEmpty()) animationTasks.remove(player, tasks);
+    }
+
+    private void cancelAnimations(UUID player) {
+        Set<BukkitTask> tasks = animationTasks.remove(player);
+        if (tasks != null) tasks.forEach(BukkitTask::cancel);
+    }
+
+    private static String phase(int frame) {
+        double value = ((frame * 0.08) % 2.0) - 1.0;
+        return String.format(Locale.ROOT, "%.2f", value);
     }
 
     private void showBossBar(Player player, Profile profile) {
@@ -172,14 +250,25 @@ public final class MotdModule implements Module, Listener {
         bar.setProgress(1.0);
         bar.addPlayer(player);
         activeBars.put(player.getUniqueId(), bar);
-        BukkitTask previous = barTasks.remove(player.getUniqueId());
-        if (previous != null) previous.cancel();
-        BukkitTask task = Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            bar.removePlayer(player);
-            activeBars.remove(player.getUniqueId(), bar);
-            barTasks.remove(player.getUniqueId());
-        }, profile.bossSeconds() * 20L);
-        barTasks.put(player.getUniqueId(), task);
+        int total = profile.bossSeconds() * 20;
+        int[] remaining = {total};
+        int[] frame = {0};
+        BukkitTask[] reference = new BukkitTask[1];
+        reference[0] = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            remaining[0] -= 5;
+            if (!player.isOnline() || remaining[0] <= 0) {
+                bar.removePlayer(player);
+                activeBars.remove(player.getUniqueId(), bar);
+                untrack(player.getUniqueId(), reference[0]);
+                reference[0].cancel();
+                return;
+            }
+            bar.setProgress(Math.max(0.0, Math.min(1.0, remaining[0] / (double) total)));
+            if (profile.bossText().contains("{phase}")) {
+                bar.setTitle(legacy(player, profile.bossText(), phase(frame[0]++)));
+            }
+        }, 5L, 5L);
+        track(player.getUniqueId(), reference[0]);
     }
 
     private static void playSound(Player player, String raw) {
