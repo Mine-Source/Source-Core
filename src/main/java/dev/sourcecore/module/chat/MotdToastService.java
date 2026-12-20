@@ -30,7 +30,8 @@ final class MotdToastService {
 
     void send(Player player, String icon, String frame, Component title, Component description, boolean enabled) {
         if (!player.isOnline()) return;
-        if (!enabled || broken || ACTIVE.get() >= MAX_ACTIVE) {
+        if (!enabled) return;
+        if (broken || ACTIVE.get() >= MAX_ACTIVE) {
             player.sendActionBar(title);
             return;
         }
