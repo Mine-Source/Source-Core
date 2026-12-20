@@ -27,6 +27,7 @@ modules:
   motd: true
   chat-party-games: true
   custom-commands: true
+  chat-history: true
   homes: true
   spawn-back: true
   warps: true
