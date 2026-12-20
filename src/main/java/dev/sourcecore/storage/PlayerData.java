@@ -15,6 +15,8 @@ public final class PlayerData {
     private volatile boolean sounds = true;
     private volatile boolean notifications = true;
     private volatile boolean mentions = true;
+    private volatile boolean chatEnabled = true;
+    private volatile boolean privateMessages = true;
     private volatile boolean actionbar = true;
     private volatile long firstJoin;
     private volatile long lastSeen;
@@ -35,6 +37,8 @@ public final class PlayerData {
         c.sounds = sounds;
         c.notifications = notifications;
         c.mentions = mentions;
+        c.chatEnabled = chatEnabled;
+        c.privateMessages = privateMessages;
         c.actionbar = actionbar;
         c.firstJoin = firstJoin;
         c.lastSeen = lastSeen;
@@ -61,6 +65,10 @@ public final class PlayerData {
     public void notifications(boolean value) { this.notifications = value; }
     public boolean mentions() { return mentions; }
     public void mentions(boolean value) { this.mentions = value; }
+    public boolean chatEnabled() { return chatEnabled; }
+    public void chatEnabled(boolean value) { this.chatEnabled = value; }
+    public boolean privateMessages() { return privateMessages; }
+    public void privateMessages(boolean value) { this.privateMessages = value; }
     public boolean actionbar() { return actionbar; }
     public void actionbar(boolean value) { this.actionbar = value; }
     public long firstJoin() { return firstJoin; }
