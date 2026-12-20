@@ -84,6 +84,7 @@ help:
   - "<gradient:#ff8a00:#ffd000><bold>SourceGames commands</bold></gradient>"
   - "<yellow>/games</yellow> <gray>- main menu"
   - "<yellow>/games join</yellow> <gray>- join the event"
+  - "<yellow>/games play <game></yellow> <gray>- choose a mode and open sign-ups"
   - "<yellow>/games leave</yellow> <gray>- leave the sign-up"
   - "<yellow>/games lobby</yellow> <gray>- go to the general lobby"
   - "<yellow>/games profile</yellow> <gray>- your statistics"
@@ -101,6 +102,9 @@ cmd:
   top-usage: "<gray>Usage: <yellow>/games top <wins|score|points|played> [game]"
   top-empty: "<gray>No data for that ranking yet."
   unknown-game: "<prefix><red>Unknown game."
+  play-usage: "<prefix><red>Usage: /games play <game>"
+  game-unavailable: "<prefix><red>No arena is ready for that mode, or another event is active."
+  no-games-available: "<prefix><red>No game modes are enabled."
   admin-usage: "<gray>Usage: <yellow>/games admin <start|cancel|toggle|arena|reload></yellow>"
   arena-usage: "<gray>Usage: <yellow>/games admin arena <create|delete|list|setgame|setlobby|setexit|addspawn|clearspawns|addcheckpoint|pos1|pos2|setbounds|enable|disable> [arena] [value]"
   arena-name-missing: "<prefix><red>Missing arena name."
@@ -307,6 +311,10 @@ verify:
     exit: "the finish"
 
 gui:
+  catalog:
+    title: "<gradient:#ff8a00:#ffd000><bold>Choose a game mode</bold></gradient>"
+    game:
+      lore: ["<gray>Click to open sign-ups", "<dark_gray>An available arena is selected automatically"]
   main:
     title: "<gradient:#ff8a00:#ffd000><bold>SourceGames</bold></gradient>"
     event:
@@ -324,6 +332,9 @@ gui:
     top:
       name: "<gold><bold>Rankings</bold></gold>"
       lore: ["<gray>The best players"]
+    catalog:
+      name: "<light_purple><bold>Choose a game mode</bold></light_purple>"
+      lore: ["<gray>Select the mode for the next event"]
     profile:
       name: "<aqua><bold>My profile</bold></aqua>"
       lore: ["<gray>Wins, matches and GamePoints"]
