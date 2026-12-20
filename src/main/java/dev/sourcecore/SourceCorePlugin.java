@@ -42,6 +42,7 @@ import dev.sourcecore.module.chat.JoinQuitModule;
 import dev.sourcecore.module.chat.NicknameModule;
 import dev.sourcecore.module.chat.ChatMentionsModule;
 import dev.sourcecore.module.chat.ChatPreferencesModule;
+import dev.sourcecore.module.chat.ChatFormatModule;
 import dev.sourcecore.module.economy.EconomyModule;
 import dev.sourcecore.module.economy.MailboxModule;
 import dev.sourcecore.module.economy.CompanyModule;
