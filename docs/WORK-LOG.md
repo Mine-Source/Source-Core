@@ -1541,3 +1541,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Recovery readiness waits for both block-journal recovery and the legacy reward import. Invalid UUIDs/items/commands, oversized owner/item/command collections, unsupported execution modes or mailbox failures leave the original YAML in place and keep games in recovery-blocked state for manual review.
 - Reward stack amounts are validated and bounded, and fallback inventory delivery splits oversized quantities into legal stacks rather than silently truncating them.
 - No compilation, builds, tests, simulations, server runs or GitHub Actions were executed.
+
+
+## 2026-12-20 — SourceAdmin external provider command routing
+
+- Wired the existing optional LiteBans/AdvancedBan/LibertyBans command router into the native punishment module. `/punish ban|tempban|mute|tempmute|kick|warn` and `/punish unban|unmute` route to provider-namespaced commands when an external provider is selected; native SQLite punishment history remains the authority only in `SOURCECORE` mode.
+- Provider discovery now requires both the expected API class surface and explicit acceptance of the exact installed plugin version in `config.yml` (`admin.punishments.provider-acceptance.*-version`). Any provider update invalidates acceptance and routing fails closed.
+- External actions are audited as `SUBMITTED`, not falsely recorded as confirmed. ID-based pardon and SourceCore-rendered external history are explicitly refused because this command bridge does not yet expose provider history/revocation metadata APIs. The provider remains authoritative for final enforcement and confirmation.
+- No compilation, builds, tests, simulations, server runs or GitHub Actions were executed.
