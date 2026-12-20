@@ -55,6 +55,16 @@ public final class PreferencesMenu extends Menu {
                     module.setActionBar(viewer, !data.actionbar());
                     refresh();
                 });
+        set(18, iconGlow(Material.PAPER, data.chatEnabled(), "gui.prefs.chat", Messenger.c("state", state(data.chatEnabled()))),
+                click -> {
+                    module.setChatEnabled(viewer, !data.chatEnabled());
+                    refresh();
+                });
+        set(19, iconGlow(Material.WRITABLE_BOOK, data.privateMessages(), "gui.prefs.private-messages",
+                Messenger.c("state", state(data.privateMessages()))), click -> {
+            module.setPrivateMessages(viewer, !data.privateMessages());
+            refresh();
+        });
         set(17, iconGlow(Material.NAME_TAG, data.mentions(), "gui.prefs.mentions",
                 Messenger.c("state", state(data.mentions()))), click -> {
             module.setMentions(viewer, !data.mentions());
