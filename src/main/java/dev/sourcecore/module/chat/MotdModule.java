@@ -144,8 +144,14 @@ public final class MotdModule implements Module, Listener {
         BarStyle style;
         try { color = BarColor.valueOf(profile.bossColor().toUpperCase(Locale.ROOT)); }
         catch (IllegalArgumentException invalid) { color = BarColor.PURPLE; }
-        try { style = BarStyle.valueOf(profile.bossOverlay().toUpperCase(Locale.ROOT)); }
-        catch (IllegalArgumentException invalid) { style = BarStyle.SOLID; }
+        style = switch (profile.bossOverlay().toUpperCase(Locale.ROOT)) {
+            case "NOTCHED_6", "SEGMENTED_6" -> BarStyle.SEGMENTED_6;
+            case "NOTCHED_10", "SEGMENTED_10" -> BarStyle.SEGMENTED_10;
+            case "NOTCHED_12", "SEGMENTED_12" -> BarStyle.SEGMENTED_12;
+            case "NOTCHED_20", "SEGMENTED_20" -> BarStyle.SEGMENTED_20;
+            case "PROGRESS", "SOLID" -> BarStyle.SOLID;
+            default -> BarStyle.SOLID;
+        };
         BossBar bar = Bukkit.createBossBar(legacy(player, profile.bossText()), color, style);
         bar.setProgress(1.0);
         bar.addPlayer(player);
