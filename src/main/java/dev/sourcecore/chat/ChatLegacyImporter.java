@@ -170,6 +170,108 @@ public final class ChatLegacyImporter {
                 && (pattern.contains("<message>") || pattern.contains("{message}"));
     }
 
+    /** Imports SourceChat commands/*.yml into one bounded SourceCore command registry configuration. */
+    public static void importCustomCommands(SourceCorePlugin plugin) {
+        Path plugins = plugin.getDataFolder().toPath().toAbsolutePath().normalize().getParent();
+        if (plugins == null) return;
+        Path root = plugins.resolve("SourceChat").normalize();
+        Path directory = root.resolve("commands").normalize();
+        if (!root.startsWith(plugins) || Files.isSymbolicLink(root)
+                || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)
+                || !directory.startsWith(root) || Files.isSymbolicLink(directory)
+                || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) return;
+        try {
+            YamlConfiguration target = plugin.configs().get("custom-commands.yml");
+            ConfigurationSection existing = target.getConfigurationSection("commands");
+            if (existing != null && !existing.getKeys(false).isEmpty()) return;
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            int imported = 0;
+            target.set("allow-player-actions", true);
+            target.set("allow-console-actions", false);
+            try (var stream = Files.list(directory)) {
+                for (Path file : stream.filter(candidate ->
+                                candidate.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".yml"))
+                        .sorted().limit(100).toList()) {
+                    if (Files.isSymbolicLink(file) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) continue;
+                    String fileName = file.getFileName().toString();
+                    long size = Files.size(file);
+                    if (size <= 0 || size > 256L * 1024L) continue;
+                    byte[] bytes = Files.readAllBytes(file);
+                    digest.update(fileName.getBytes(StandardCharsets.UTF_8));
+                    digest.update(bytes);
+                    YamlConfiguration legacy = new YamlConfiguration();
+                    try {
+                        legacy.loadFromString(new String(bytes, StandardCharsets.UTF_8));
+                    } catch (InvalidConfigurationException malformed) {
+                        plugin.getLogger().warning("Skipping malformed SourceChat custom command file " + fileName + ".");
+                        continue;
+                    }
+                    ConfigurationSection commands = legacy.getConfigurationSection("commands");
+                    if (commands == null) continue;
+                    for (String rawName : commands.getKeys(false)) {
+                        if (imported >= 500) break;
+                        String name = rawName.toLowerCase(java.util.Locale.ROOT);
+                        if (!name.matches("[A-Za-z0-9_-]{1,32}")) continue;
+                        ConfigurationSection command = commands.getConfigurationSection(rawName);
+                        if (command == null) continue;
+                        String base = "commands." + name;
+                        target.set(base + ".enabled", command.getBoolean("enabled", true));
+                        target.set(base + ".aliases", command.getStringList("aliases").stream()
+                                .filter(alias -> alias != null && alias.matches("[A-Za-z0-9_-]{1,32}"))
+                                .limit(10).toList());
+                        target.set(base + ".description", bounded(command.getString("description", "Comando personalizado"), 256));
+                        target.set(base + ".permission", bounded(command.getString("permission", ""), 128));
+                        target.set(base + ".cooldown", Math.max(0, Math.min(3600, command.getInt("cooldown", 2))));
+                        List<String> messages = command.isList("message") ? command.getStringList("message")
+                                : command.contains("message") ? List.of(command.getString("message", "")) : List.of();
+                        target.set(base + ".message", messages.stream().filter(value -> value != null && !value.isBlank())
+                                .limit(50).map(value -> bounded(value, 2048)).toList());
+                        target.set(base + ".actionbar", bounded(command.getString("actionbar", ""), 2048));
+                        target.set(base + ".sound", bounded(command.getString("sound", ""), 128));
+                        ConfigurationSection title = command.getConfigurationSection("title");
+                        if (title != null) {
+                            target.set(base + ".title.title", bounded(title.getString("title", ""), 2048));
+                            target.set(base + ".title.subtitle", bounded(title.getString("subtitle", ""), 2048));
+                            target.set(base + ".title.fade-in", Math.max(0, Math.min(200, title.getInt("fade-in", 10))));
+                            target.set(base + ".title.stay", Math.max(0, Math.min(1200, title.getInt("stay", 50))));
+                            target.set(base + ".title.fade-out", Math.max(0, Math.min(200, title.getInt("fade-out", 20))));
+                        }
+                        ConfigurationSection book = command.getConfigurationSection("book");
+                        if (book != null) {
+                            target.set(base + ".book.title", bounded(book.getString("title", "Libro"), 64));
+                            target.set(base + ".book.author", bounded(book.getString("author", "SourceCore"), 64));
+                            target.set(base + ".book.pages", book.getStringList("pages").stream().limit(50)
+                                    .map(value -> bounded(value, 1500)).toList());
+                        }
+                        List<String> safePlayerActions = command.getStringList("run").stream()
+                                .filter(value -> value != null && !value.isBlank())
+                                .filter(value -> !value.trim().toLowerCase(java.util.Locale.ROOT).startsWith("[console]"))
+                                .limit(10).map(value -> bounded(value, 256)).toList();
+                        target.set(base + ".run", safePlayerActions);
+                        imported++;
+                    }
+                }
+            }
+            if (imported == 0) return;
+            plugin.configs().save("custom-commands.yml");
+            plugin.getLogger().info("Imported " + imported
+                    + " SourceChat custom commands; console actions and command overrides were not migrated.");
+            String sourceKey = "custom-commands:" + directory.toRealPath();
+            String fingerprint = HexFormat.of().formatHex(digest.digest());
+            int importedCount = imported;
+            plugin.database().transaction(connection -> {
+                recordImport(connection, sourceKey, fingerprint, System.currentTimeMillis(), importedCount);
+                return null;
+            }).exceptionally(failure -> {
+                plugin.getLogger().log(Level.WARNING, "Could not record SourceChat custom command import fingerprint.", unwrap(failure));
+                return null;
+            });
+        } catch (IOException | NoSuchAlgorithmException failure) {
+            plugin.getLogger().log(Level.WARNING,
+                    "SourceChat custom commands could not be imported safely; the original commands/ directory was preserved.", failure);
+        }
+    }
+
     /** Imports safe private welcome fields from SourceChat motd.profiles. Console commands, images and toast payloads are deliberately not executed. */
     public static void importMotdConfig(SourceCorePlugin plugin) {
         Path plugins = plugin.getDataFolder().toPath().toAbsolutePath().normalize().getParent();
