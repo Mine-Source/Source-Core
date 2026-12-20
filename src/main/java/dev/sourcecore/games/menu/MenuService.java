@@ -76,6 +76,7 @@ public final class MenuService implements Listener {
 
     private Consumer<Player> mainAction(String id) {
         return switch (id) {
+            case "catalog" -> this::openGameCatalog;
             case "join" -> pl -> plugin.events().join(pl);
             case "leave" -> pl -> plugin.events().leave(pl);
             case "lobby" -> pl -> {
@@ -85,6 +86,36 @@ public final class MenuService implements Listener {
             case "profile" -> pl -> pl.performCommand("games profile");
             default -> null;
         };
+    }
+
+    /** Public catalogue of enabled modes; selecting one starts sign-ups in a ready arena. */
+    public void openGameCatalog(Player player) {
+        List<String> ids = plugin.games().enabledIds();
+        if (ids.isEmpty()) {
+            plugin.messages().send(player, "cmd.no-games-available");
+            return;
+        }
+        MenuHolder holder = newMenu(plugin.messages().raw("gui.catalog.title"), 3);
+        List<String> lore = plugin.messages().list("gui.catalog.game.lore");
+        Map<String, Material> defaults = Map.of(
+                "sumo", Material.SLIME_BLOCK, "knockback", Material.BLAZE_ROD,
+                "boxing", Material.LEATHER_CHESTPLATE, "parkour", Material.FEATHER,
+                "dropper", Material.ANVIL, "tntrun", Material.TNT,
+                "spleef", Material.DIAMOND_SHOVEL, "blockparty", Material.WHITE_WOOL);
+        int[] slots = {10, 11, 12, 13, 14, 15, 16, 22};
+        for (int index = 0; index < ids.size() && index < slots.length; index++) {
+            String id = ids.get(index);
+            Material fallback = defaults.getOrDefault(id, Material.NETHER_STAR);
+            String name = plugin.games().config(id).getString("name", plugin.games().plainName(id));
+            ItemStack item = icon("catalog." + id, fallback);
+            holder.getInventory().setItem(slots[index],
+                    decorate(item, name, lore, "game", plugin.games().plainName(id)));
+            holder.on(slots[index], p -> {
+                p.closeInventory();
+                if (!plugin.events().startForGame(id)) plugin.messages().send(p, "cmd.game-unavailable");
+            });
+        }
+        player.openInventory(holder.getInventory());
     }
 
     public void openAdmin(Player p) {
