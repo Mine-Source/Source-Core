@@ -225,7 +225,7 @@ public final class CustomCommandsModule implements Module, Listener {
                     }
                     action = action.replace("%player%", player.getName()).replace("%world%", player.getWorld().getName());
                     if (!safeAction(action)) continue;
-                    if (action.startsWith("/")) action = action.substring(1);
+                    if (action.startsWith("/")) action = action.substring(1).trim();
                     if (action.isBlank()) continue;
                     if (console) Bukkit.dispatchCommand(Bukkit.getConsoleSender(), action);
                     else player.performCommand(action);
@@ -289,8 +289,10 @@ public final class CustomCommandsModule implements Module, Listener {
     private static boolean safeAction(String action) {
         if (action == null || action.isBlank() || action.length() > 256 || action.contains(";")
                 || action.indexOf('\n') >= 0 || action.indexOf('\r') >= 0 || action.indexOf('\t') >= 0) return false;
-        String root = action.startsWith("/") ? action.substring(1) : action;
-        root = root.split(" ", 2)[0].toLowerCase(Locale.ROOT);
+        String root = action.trim();
+        if (root.startsWith("/")) root = root.substring(1).trim();
+        if (root.isBlank()) return false;
+        root = root.split(" +", 2)[0].toLowerCase(Locale.ROOT);
         int namespace = root.indexOf(':');
         if (namespace >= 0) root = root.substring(namespace + 1);
         return !DANGEROUS_ACTIONS.contains(root);
