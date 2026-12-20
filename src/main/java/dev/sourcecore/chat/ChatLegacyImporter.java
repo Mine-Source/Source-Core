@@ -39,7 +39,7 @@ public final class ChatLegacyImporter {
 
     private record Ignore(UUID owner, UUID ignored) { }
     private record LegacyNick(UUID owner, String nickname) { }
-    private record LegacyMention(UUID owner, String name) { }
+    private record LegacyChatPreferences(UUID owner, String name, boolean mentions, boolean sounds, boolean chat, boolean privateMessages) { }
     private static final java.util.regex.Pattern SAFE_NICK = java.util.regex.Pattern.compile("^[\\p{L}\\p{N}_ ]{3,16}$");
 
     private ChatLegacyImporter() { }
@@ -178,7 +178,7 @@ public final class ChatLegacyImporter {
 
         List<Ignore> ignores = new ArrayList<>();
         List<LegacyNick> nicknames = new ArrayList<>();
-        List<LegacyMention> mentionPreferences = new ArrayList<>();
+        List<LegacyChatPreferences> chatPreferences = new ArrayList<>();
         for (String rawOwner : players.getKeys(false)) {
             UUID owner;
             try {
@@ -189,10 +189,14 @@ public final class ChatLegacyImporter {
             }
             ConfigurationSection profile = players.getConfigurationSection(rawOwner);
             if (profile == null) continue;
-            if (!profile.getBoolean("mentions", true)) {
+            boolean mentions = profile.getBoolean("mentions", true);
+            boolean sounds = profile.getBoolean("sounds", true);
+            boolean chat = profile.getBoolean("chat", true);
+            boolean privateMessages = profile.getBoolean("messages", true);
+            if (!mentions || !sounds || !chat || !privateMessages) {
                 String legacyName = bounded(profile.getString("name", owner.toString()), 64);
                 if (legacyName.isBlank()) legacyName = owner.toString();
-                mentionPreferences.add(new LegacyMention(owner, legacyName));
+                chatPreferences.add(new LegacyChatPreferences(owner, legacyName, mentions, sounds, chat, privateMessages));
             }
             String legacyNick = profile.getString("nick");
             if (legacyNick != null && !legacyNick.isBlank()) {
@@ -235,28 +239,28 @@ public final class ChatLegacyImporter {
             return CompletableFuture.failedFuture(failure);
         }
 
-        if (ignores.isEmpty() && nicknames.isEmpty() && mentionPreferences.isEmpty()) return CompletableFuture.completedFuture(0);
+        if (ignores.isEmpty() && nicknames.isEmpty() && chatPreferences.isEmpty()) return CompletableFuture.completedFuture(0);
         return plugin.database().transaction(connection -> {
             String nicknameSourceKey = sourceKey + "#nicknames";
-            String mentionsSourceKey = sourceKey + "#mentions";
+            String preferencesSourceKey = sourceKey + "#preferences";
             boolean ignoreImportNeeded = true;
             boolean nicknameImportNeeded = true;
-            boolean mentionsImportNeeded = true;
+            boolean preferencesImportNeeded = true;
             try (PreparedStatement check = connection.prepareStatement(
                     "SELECT source_key,fingerprint FROM sourcecore_chat_imports WHERE source_key IN (?,?,?)")) {
                 check.setString(1, sourceKey);
                 check.setString(2, nicknameSourceKey);
-                check.setString(3, mentionsSourceKey);
+                check.setString(3, preferencesSourceKey);
                 try (ResultSet rows = check.executeQuery()) {
                     while (rows.next()) {
                         if (!fingerprint.equals(rows.getString("fingerprint"))) continue;
                         if (sourceKey.equals(rows.getString("source_key"))) ignoreImportNeeded = false;
                         if (nicknameSourceKey.equals(rows.getString("source_key"))) nicknameImportNeeded = false;
-                        if (mentionsSourceKey.equals(rows.getString("source_key"))) mentionsImportNeeded = false;
+                        if (preferencesSourceKey.equals(rows.getString("source_key"))) preferencesImportNeeded = false;
                     }
                 }
             }
-            if (!ignoreImportNeeded && !nicknameImportNeeded && !mentionsImportNeeded) return 0;
+            if (!ignoreImportNeeded && !nicknameImportNeeded && !preferencesImportNeeded) return 0;
             int imported = 0;
             if (ignoreImportNeeded) {
                 try (PreparedStatement insert = connection.prepareStatement(
@@ -292,19 +296,24 @@ public final class ChatLegacyImporter {
                     }
                 }
             }
-            int importedMentionPreferences = 0;
-            if (mentionsImportNeeded) {
+            int importedChatPreferences = 0;
+            if (preferencesImportNeeded) {
                 try (PreparedStatement insert = connection.prepareStatement(
-                        "INSERT OR IGNORE INTO player_data(uuid,name,name_lower,mentions) VALUES(?,?,?,0)")) {
-                    for (LegacyMention preference : mentionPreferences) {
+                        "INSERT OR IGNORE INTO player_data(uuid,name,name_lower,mentions,sounds,chat_enabled,private_messages_enabled) "
+                                + "VALUES(?,?,?,?,?,?,?)")) {
+                    for (LegacyChatPreferences preference : chatPreferences) {
                         insert.setString(1, preference.owner().toString());
                         insert.setString(2, preference.name());
                         insert.setString(3, preference.name().toLowerCase(java.util.Locale.ROOT));
+                        insert.setInt(4, preference.mentions() ? 1 : 0);
+                        insert.setInt(5, preference.sounds() ? 1 : 0);
+                        insert.setInt(6, preference.chat() ? 1 : 0);
+                        insert.setInt(7, preference.privateMessages() ? 1 : 0);
                         insert.addBatch();
                     }
                     int[] results = insert.executeBatch();
                     for (int result : results) {
-                        if (result > 0 || result == Statement.SUCCESS_NO_INFO) importedMentionPreferences++;
+                        if (result > 0 || result == Statement.SUCCESS_NO_INFO) importedChatPreferences++;
                     }
                 }
             }
@@ -315,16 +324,16 @@ public final class ChatLegacyImporter {
             if (nicknameImportNeeded) {
                 recordImport(connection, nicknameSourceKey, fingerprint, importedAt, importedNicknames);
             }
-            if (mentionsImportNeeded) {
-                recordImport(connection, mentionsSourceKey, fingerprint, importedAt, importedMentionPreferences);
+            if (preferencesImportNeeded) {
+                recordImport(connection, preferencesSourceKey, fingerprint, importedAt, importedChatPreferences);
             }
-            return imported + importedNicknames + importedMentionPreferences;
+            return imported + importedNicknames + importedChatPreferences;
         }).whenComplete((count, failure) -> {
             if (failure != null) {
                 plugin.getLogger().log(Level.SEVERE,
                         "SourceChat ignore-list import failed. The original data.yml was preserved.", unwrap(failure));
             } else if (count != null && count > 0) {
-                plugin.getLogger().info("Imported " + count + " SourceChat ignore relationships, nicknames and/or mention preferences. Legacy data.yml was left untouched.");
+                plugin.getLogger().info("Imported " + count + " SourceChat ignore relationships, nicknames and/or chat preferences. Legacy data.yml was left untouched.");
             }
         });
     }
