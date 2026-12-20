@@ -70,6 +70,9 @@ permissions:
   sourcecore.chat.nick.others:
     description: Cambiar el apodo de otros jugadores
     default: op
+  sourcecore.chat.history.view:
+    description: Consultar el historial público de chat
+    default: op
   sourcecore.chat.party.play:
     description: Participar en juegos de grupo del chat
     default: true
