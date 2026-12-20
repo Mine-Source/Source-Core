@@ -95,7 +95,7 @@ public interface SourceCoreApi {
         String value(Player player, String type);
     }
 
-    /** Shared durable item-delivery queue. Available while the Economy module is active. */
+    /** Shared durable item-delivery queue. Available while the Mailbox module is active. */
     ItemDeliveryService itemDelivery();
 
     interface ItemDeliveryService {
