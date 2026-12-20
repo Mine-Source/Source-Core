@@ -220,6 +220,9 @@ public final class ChatLegacyImporter {
                     target.set(base + ".bossbar.seconds", Math.max(1, Math.min(120, boss.getInt("seconds", 6))));
                 }
                 target.set(base + ".sound", bounded(profile.getString("sound", ""), 128));
+                target.set(base + ".commands", profile.getStringList("commands").stream()
+                        .filter(value -> value != null && !value.isBlank()).limit(20)
+                        .map(value -> bounded(value, 128)).toList());
                 imported++;
             }
             if (imported == 0) return;
