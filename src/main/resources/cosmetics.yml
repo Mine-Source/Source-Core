@@ -76,22 +76,22 @@ catalog:
       icon: GLOW_INK_SAC
   particle:
     hearts:
-      display: "Corazones"
-      value: "HEART"
-      price: "1800"
-      icon: FIREWORK_STAR
+      display: "Corazón Pulsante"
+      value: "anim:hearts"
+      price: "3500"
+      icon: POPPY
     flame:
       display: "Llamas"
       value: "FLAME"
       price: "1800"
       icon: FIREWORK_STAR
     aurora:
-      display: "Aurora"
+      display: "Aurora Boreal · Órbita"
       value: "anim:aurora"
-      price: "3200"
-      icon: AMETHYST_SHARD
+      price: "4200"
+      icon: FIREWORK_ROCKET
     orbit:
-      display: "Órbita"
+      display: "Satélites Arcanos"
       value: "anim:orbit"
       price: "3600"
       icon: ENDER_EYE
@@ -107,9 +107,9 @@ catalog:
       price: "1200"
       icon: ARROW
     volt:
-      display: "Estela eléctrica"
+      display: "Flecha Eléctrica"
       value: "anim:volt"
-      price: "2800"
+      price: "3400"
       icon: LIGHTNING_ROD
 effects:
   particles:
