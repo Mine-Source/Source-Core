@@ -174,6 +174,16 @@ public final class EventManager {
         bar = buildBar();
     }
 
+    /** Opens sign-ups for a player-selected mode, requiring an enabled mode and a ready arena. */
+    public boolean startForGame(String gameId) {
+        if (gameId == null || phase != Phase.IDLE || !plugin.isRecoveryReady()) return false;
+        String normalized = gameId.trim().toLowerCase(Locale.ROOT);
+        if (!plugin.games().exists(normalized) || !plugin.games().isEnabled(normalized)) return false;
+        List<Arena> options = usable(normalized);
+        if (options.isEmpty()) return false;
+        return beginSignup(options.get(random.nextInt(options.size())));
+    }
+
     /** Abre inscripciones. Si requested es null, elige una arena lista al azar. */
     public boolean adminStart(Arena requested) {
         if (phase != Phase.IDLE) return false;
