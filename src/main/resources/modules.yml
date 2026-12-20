@@ -20,6 +20,7 @@ modules:
   chatbots: true
   death-messages: true
   join-quit: true
+  nicknames: true
   homes: true
   spawn-back: true
   warps: true
