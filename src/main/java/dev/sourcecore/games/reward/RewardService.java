@@ -129,7 +129,7 @@ public final class RewardService {
                 String playerName = Bukkit.getOfflinePlayer(owner).getName();
                 if (playerName == null || playerName.isBlank()) playerName = owner.toString();
                 operations.add(queueCommands("legacy-pending:" + owner, "legacy-recovery",
-                        owner, playerName, commands));
+                        owner, playerName, commands, true));
             }
         }
 
@@ -268,26 +268,43 @@ public final class RewardService {
 
     private CompletableFuture<Void> queueCommands(String matchId, String gameId, UUID owner, String playerName,
                                List<Map<?, ?>> commands) {
+        return queueCommands(matchId, gameId, owner, playerName, commands, false);
+    }
+
+    private CompletableFuture<Void> queueCommands(String matchId, String gameId, UUID owner, String playerName,
+                               List<Map<?, ?>> commands, boolean strict) {
         if (commands == null || commands.isEmpty()) return CompletableFuture.completedFuture(null);
         long now = System.currentTimeMillis();
         List<PendingCommand> accepted = new ArrayList<>();
         for (int index = 0; index < commands.size() && index < 100; index++) {
             Map<?, ?> entry = commands.get(index);
-            if (entry == null) continue;
+            if (entry == null) {
+                if (strict) return CompletableFuture.failedFuture(new IllegalArgumentException(
+                        "Null legacy SourceGames reward command for " + owner));
+                continue;
+            }
             Object raw = entry.get("run");
-            if (raw == null) continue;
+            if (raw == null) {
+                if (strict) return CompletableFuture.failedFuture(new IllegalArgumentException(
+                        "Missing legacy SourceGames reward command text for " + owner));
+                continue;
+            }
             String command = String.valueOf(raw).trim();
             if (command.startsWith("/")) command = command.substring(1);
             if (command.isBlank() || command.length() > 256
                     || command.chars().anyMatch(Character::isISOControl)
                     || command.indexOf(';') >= 0) {
-                plugin.getLogger().warning("Skipped invalid SourceGames reward command for " + owner + ".");
+                String reason = "Invalid SourceGames reward command for " + owner + ".";
+                if (strict) return CompletableFuture.failedFuture(new IllegalArgumentException(reason));
+                plugin.getLogger().warning("Skipped " + reason);
                 continue;
             }
             String mode = entry.get("as") == null ? "player"
                     : String.valueOf(entry.get("as")).toLowerCase(Locale.ROOT);
             if (!"player".equals(mode) && !"console".equals(mode)) {
-                plugin.getLogger().warning("Skipped SourceGames reward with unsupported execution mode: " + mode);
+                String reason = "Unsupported SourceGames reward execution mode: " + mode;
+                if (strict) return CompletableFuture.failedFuture(new IllegalArgumentException(reason));
+                plugin.getLogger().warning("Skipped " + reason);
                 continue;
             }
             String operationId = "games:" + matchId + ":" + owner + ":command:" + index;
