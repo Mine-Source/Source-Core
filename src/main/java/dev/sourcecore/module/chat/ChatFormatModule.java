@@ -1,9 +1,12 @@
 package dev.sourcecore.module.chat;
 
 import dev.sourcecore.SourceCorePlugin;
+import dev.sourcecore.cosmetics.CosmeticService;
 import dev.sourcecore.core.Module;
 import org.bukkit.Bukkit;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextReplacementConfig;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.ChatColor;
@@ -70,6 +73,8 @@ public final class ChatFormatModule implements Module, Listener {
         HandlerList.unregisterAll(this);
     }
 
+    private static final String MESSAGE_SLOT = "SOURCECORE_CHAT_MESSAGE_SLOT_71A6C2";
+
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onChat(AsyncPlayerChatEvent event) {
         if (!enabled) return;
@@ -82,22 +87,46 @@ public final class ChatFormatModule implements Module, Listener {
             pattern = format.pattern();
             break;
         }
-        // Escape literal percent signs before inserting Bukkit's two format placeholders.
-        String escaped = pattern.replace("%", "%%");
-        if (escaped.indexOf('<') >= 0) {
-            var component = MiniMessage.miniMessage().deserialize(escaped,
+
+        CosmeticService cosmetics = plugin.services().find(CosmeticService.class).orElse(null);
+        Component playerName = cosmetics == null ? player.displayName() : cosmetics.styledName(player);
+        Component prefix = cosmetics == null ? Component.empty()
+                : cosmetics.styledValue(player, CosmeticService.Type.PREFIX);
+        Component tag = cosmetics == null ? Component.empty()
+                : cosmetics.styledValue(player, CosmeticService.Type.TAG);
+
+        String withoutPlaceholders = pattern.replace("<player>", "").replace("<displayname>", "")
+                .replace("<prefix>", "").replace("<tag>", "").replace("<message>", "").replace("<channel>", "");
+        if (withoutPlaceholders.indexOf('<') >= 0) {
+            String miniPattern = pattern.replace("{player}", "<player>")
+                    .replace("{displayname}", "<displayname>").replace("{prefix}", "<prefix>")
+                    .replace("{tag}", "<tag>").replace("{message}", "<message>").replace("{channel}", "<channel>");
+            Component component = MiniMessage.miniMessage().deserialize(miniPattern,
                     Placeholder.unparsed("channel", ""),
-                    Placeholder.unparsed("prefix", ""),
-                    Placeholder.unparsed("tag", ""),
-                    Placeholder.unparsed("player", "%1$s"),
-                    Placeholder.unparsed("displayname", "%1$s"),
-                    Placeholder.unparsed("message", "%2$s"));
-            event.setFormat(LegacyComponentSerializer.legacySection().serialize(component));
-        } else {
-            String safe = escaped.replace("{player}", "%1$s")
-                    .replace("{message}", "%2$s");
-            event.setFormat(ChatColor.translateAlternateColorCodes('&', safe));
+                    Placeholder.component("prefix", prefix),
+                    Placeholder.component("tag", tag),
+                    Placeholder.component("player", playerName),
+                    Placeholder.component("displayname", playerName),
+                    Placeholder.unparsed("message", MESSAGE_SLOT));
+            String format = LegacyComponentSerializer.legacySection().serialize(component);
+            event.setFormat(format.replace("%", "%%").replace(MESSAGE_SLOT, "%2$s"));
+            return;
         }
+
+        Component component = LegacyComponentSerializer.legacyAmpersand().deserialize(pattern);
+        component = replace(component, "{player}", playerName);
+        component = replace(component, "{displayname}", playerName);
+        component = replace(component, "{prefix}", prefix);
+        component = replace(component, "{tag}", tag);
+        component = replace(component, "{channel}", Component.empty());
+        component = replace(component, "{message}", Component.text(MESSAGE_SLOT));
+        String format = LegacyComponentSerializer.legacySection().serialize(component);
+        event.setFormat(format.replace("%", "%%").replace(MESSAGE_SLOT, "%2$s"));
+    }
+
+    private static Component replace(Component source, String token, Component replacement) {
+        return source.replaceText(TextReplacementConfig.builder()
+                .matchLiteral(token).replacement(replacement).build());
     }
 
     private static String bounded(String value, int maximum) {
