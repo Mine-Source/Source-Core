@@ -41,6 +41,7 @@ public final class CustomCommandsModule implements Module, Listener {
     private static final int MAX_COMMANDS = 100;
     private static final int MAX_PAGES = 50;
     private static final int MAX_RUN = 10;
+    private static final Set<String> DANGEROUS_ACTIONS = Set.of("stop", "op", "deop", "reload", "restart", "execute", "ban", "ban-ip", "pardon", "kick", "whitelist");
 
     private record TitleData(String title, String subtitle, int fadeIn, int stay, int fadeOut) { }
     private record Definition(String name, List<String> aliases, String description, String permission, int cooldown,
@@ -181,21 +182,22 @@ public final class CustomCommandsModule implements Module, Listener {
                 cooldowns.put(player.getUniqueId(), now + definition.cooldown() * 1000L);
             }
             TagResolver resolver = resolver(sender, args, player);
-            for (String line : definition.messages()) Platform.send(sender, text(line, resolver));
+            for (String line : definition.messages()) Platform.send(sender, text(replacePlaceholders(line, sender, player), resolver));
             if (player == null) return;
-            if (!definition.actionbar().isBlank()) Platform.actionBar(player, text(definition.actionbar(), resolver));
+            if (!definition.actionbar().isBlank()) Platform.actionBar(player, text(replacePlaceholders(definition.actionbar(), sender, player), resolver));
             if (definition.title() != null && (!definition.title().title().isBlank()
                     || !definition.title().subtitle().isBlank())) {
                 TitleData title = definition.title();
-                player.showTitle(Title.title(text(title.title(), resolver), text(title.subtitle(), resolver),
+                player.showTitle(Title.title(text(replacePlaceholders(title.title(), sender, player), resolver), text(replacePlaceholders(title.subtitle(), sender, player), resolver),
                         Title.Times.times(Duration.ofMillis(title.fadeIn() * 50L),
                                 Duration.ofMillis(title.stay() * 50L), Duration.ofMillis(title.fadeOut() * 50L))));
             }
             playSound(player, definition.sound());
             if (!definition.pages().isEmpty()) {
-                List<Component> pages = definition.pages().stream().map(page -> text(page, resolver)).toList();
-                player.openBook(Book.book(text(definition.bookTitle(), resolver),
-                        text(definition.bookAuthor(), resolver), pages));
+                List<Component> pages = definition.pages().stream()
+                        .map(page -> text(replacePlaceholders(page, sender, player), resolver)).toList();
+                player.openBook(Book.book(text(replacePlaceholders(definition.bookTitle(), sender, player), resolver),
+                        text(replacePlaceholders(definition.bookAuthor(), sender, player), resolver), pages));
             }
             runActions(player);
         }
@@ -235,6 +237,14 @@ public final class CustomCommandsModule implements Module, Listener {
         }
     }
 
+    private static String replacePlaceholders(String raw, CommandSender sender, Player player) {
+        if (raw == null) return "";
+        return raw.replace("%player%", sender.getName())
+                .replace("%world%", player == null ? "-" : player.getWorld().getName())
+                .replace("%online%", String.valueOf(Bukkit.getOnlinePlayers().size()))
+                .replace("%max%", String.valueOf(Bukkit.getMaxPlayers()));
+    }
+
     private TagResolver resolver(CommandSender sender, String[] args, Player player) {
         String joined = String.join(" ", args);
         return TagResolver.resolver(
@@ -269,8 +279,13 @@ public final class CustomCommandsModule implements Module, Listener {
     }
 
     private static boolean safeAction(String action) {
-        return action != null && !action.isBlank() && action.length() <= 256 && !action.contains(";")
-                && action.indexOf('\n') < 0 && action.indexOf('\r') < 0;
+        if (action == null || action.isBlank() || action.length() > 256 || action.contains(";")
+                || action.indexOf('\\n') >= 0 || action.indexOf('\\r') >= 0) return false;
+        String root = action.startsWith("/") ? action.substring(1) : action;
+        root = root.split(" ", 2)[0].toLowerCase(Locale.ROOT);
+        int namespace = root.indexOf(':');
+        if (namespace >= 0) root = root.substring(namespace + 1);
+        return !DANGEROUS_ACTIONS.contains(root);
     }
 
     private static String bounded(String value, int maximum) {
