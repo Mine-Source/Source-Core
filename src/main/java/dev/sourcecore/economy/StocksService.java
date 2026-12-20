@@ -401,6 +401,95 @@ public final class StocksService {
         });
     }
 
+    /**
+     * Periodic price discovery from outstanding buy/sell interest. It is deliberately
+     * bounded to listed companies and uses decimal arithmetic throughout; actual fills
+     * still execute only through the transactional order matcher.
+     */
+    public void tick() {
+        BigDecimal sensitivity = configDecimal("stocks.sensitivity", new BigDecimal("0.02"),
+                BigDecimal.ZERO, new BigDecimal("0.25"));
+        BigDecimal maxStep = configDecimal("stocks.max-step", new BigDecimal("0.05"),
+                new BigDecimal("0.001"), new BigDecimal("0.25"));
+        BigDecimal maxMultiplier = configDecimal("stocks.max-price-multiplier", BigDecimal.valueOf(100),
+                BigDecimal.ONE, BigDecimal.valueOf(10_000));
+        plugin.database().transaction(connection -> {
+            List<Company> listed = new ArrayList<>();
+            try (PreparedStatement query = connection.prepareStatement(
+                    "SELECT id,name,ticker,currency,total_shares,price,prev_price,listed,ipo_remaining,ipo_price,active,ceo "
+                            + "FROM " + COMPANIES + " WHERE active=1 AND listed=1 ORDER BY id");
+                 ResultSet rows = query.executeQuery()) {
+                while (rows.next()) listed.add(mapCompany(rows));
+            }
+            for (Company company : listed) {
+                long demand = openShareInterest(connection, company.id(), "BUY");
+                long supply = openShareInterest(connection, company.id(), "SELL");
+                if (demand + supply <= 0) continue;
+                BigDecimal stabilizer = BigDecimal.valueOf(Math.max(1L, company.totalShares() / 100L));
+                BigDecimal denominator = BigDecimal.valueOf(demand + supply).add(stabilizer);
+                BigDecimal imbalance = BigDecimal.valueOf(demand - supply)
+                        .divide(denominator, 12, RoundingMode.HALF_UP);
+                BigDecimal drift = imbalance.multiply(sensitivity);
+                if (drift.compareTo(maxStep) > 0) drift = maxStep;
+                if (drift.compareTo(maxStep.negate()) < 0) drift = maxStep.negate();
+                CurrencyInfo currency = plugin.api().economy().currency(company.currency()).orElse(null);
+                if (currency == null) continue;
+                BigDecimal next = normalize(currency, company.price().multiply(BigDecimal.ONE.add(drift)));
+                BigDecimal unit = BigDecimal.ONE.movePointLeft(currency.decimals());
+                if (next.compareTo(unit) < 0) next = unit;
+                BigDecimal ceiling = company.ipoPrice().multiply(maxMultiplier);
+                if (ceiling.signum() > 0 && next.compareTo(ceiling) > 0) next = normalize(currency, ceiling);
+                BigDecimal floor = bestPrice(connection, company.id(), "BUY", false);
+                BigDecimal ask = bestPrice(connection, company.id(), "SELL", true);
+                if (drift.signum() > 0 && ask != null && next.compareTo(ask) > 0) next = ask;
+                if (drift.signum() < 0 && floor != null && next.compareTo(floor) < 0) next = floor;
+                if (next.signum() <= 0 || next.compareTo(company.price()) == 0) continue;
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE " + COMPANIES + " SET prev_price=price,price=? WHERE id=? AND active=1 AND listed=1")) {
+                    update.setString(1, next.toPlainString());
+                    update.setString(2, company.id());
+                    update.executeUpdate();
+                }
+            }
+            return null;
+        }).whenComplete((ignored, failure) -> {
+            if (failure != null) plugin.getLogger().warning("Stock price-discovery tick failed: " + failure.getMessage());
+        });
+    }
+
+    private long openShareInterest(Connection connection, String company, String side) throws SQLException {
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT COALESCE(SUM(amount-filled),0) FROM " + ORDERS
+                        + " WHERE product=? AND side=? AND state='OPEN' AND amount>filled")) {
+            query.setString(1, company);
+            query.setString(2, side);
+            try (ResultSet row = query.executeQuery()) {
+                return row.next() ? Math.max(0L, row.getLong(1)) : 0L;
+            }
+        }
+    }
+
+    private BigDecimal bestPrice(Connection connection, String company, String side, boolean ascending)
+            throws SQLException {
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT price FROM " + ORDERS + " WHERE product=? AND side=? AND state='OPEN' AND amount>filled "
+                        + "ORDER BY " + exactPriceOrder("price", ascending) + ",id ASC LIMIT 1")) {
+            query.setString(1, company);
+            query.setString(2, side);
+            try (ResultSet row = query.executeQuery()) {
+                return row.next() ? decimal(row.getString(1)) : null;
+            }
+        }
+    }
+
+    private BigDecimal configDecimal(String path, BigDecimal fallback, BigDecimal minimum, BigDecimal maximum) {
+        BigDecimal value;
+        try { value = new BigDecimal(plugin.configs().get("economy.yml").getString(path, fallback.toPlainString())); }
+        catch (RuntimeException invalid) { value = fallback; }
+        if (value.compareTo(minimum) < 0 || value.compareTo(maximum) > 0) return fallback;
+        return value;
+    }
+
     /** Persists one market-wide history point and a cap-weighted relative-price index. */
     public void snapshot() {
         plugin.database().transaction(connection -> {
