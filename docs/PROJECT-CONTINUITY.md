@@ -1550,3 +1550,5 @@ Primary continuation point: Source-Core PR #21, branch integration/unified-platf
 - Added the independent `join-quit` chat module with priority-ordered permission profiles, first-join variants, randomized join/quit messages and per-player overrides.
 - Added `joinquit.yml` defaults, included the file in ConfigManager's safe config lifecycle, registered the module and enabled it by default. Supported placeholders are `%player%`, `%displayname%` and `%online%`; legacy ampersand colors are translated through Bukkit's API.
 - No build, compilation, tests, simulations, server runs or GitHub Actions were executed.
+
+- Added a bounded, non-destructive import of `SourceChat/config.yml` → `joinquit.profiles` into `joinquit.yml`. Existing SourceCore profiles are preserved; the bundled default profile is replaced only if it is still pristine. The legacy file is never modified, and a source fingerprint is recorded in the shared chat import journal.
