@@ -89,6 +89,11 @@ public final class SocialChatModule implements Module, Listener {
     }
 
     private boolean filterAllowed(Player player, String message) {
+        dev.sourcecore.storage.PlayerData preferences = plugin.players().get(player.getUniqueId());
+        if (preferences != null && !preferences.chatEnabled()) {
+            player.sendMessage(Component.text("Tienes el chat público desactivado en tus preferencias.", NamedTextColor.RED));
+            return false;
+        }
         ChatFilterModule filter = plugin.services().find(ChatFilterModule.class).orElse(null);
         if (filter != null && !filter.accept(player.getUniqueId(), message)) {
             player.sendMessage(Component.text("Tu mensaje fue bloqueado por el filtro de chat.", NamedTextColor.RED));
@@ -215,6 +220,11 @@ public final class SocialChatModule implements Module, Listener {
         private void deliver(CommandSender sender, UUID senderId, Player target, String message) {
             if (!target.isOnline()) {
                 sender.sendMessage(Component.text("El jugador se desconectó antes de recibir el mensaje.", NamedTextColor.RED));
+                return;
+            }
+            dev.sourcecore.storage.PlayerData preferences = plugin.players().get(target.getUniqueId());
+            if (preferences != null && !preferences.privateMessages()) {
+                sender.sendMessage(Component.text("Ese jugador no acepta mensajes privados.", NamedTextColor.RED));
                 return;
             }
             target.sendMessage(Component.text("[Privado] " + sender.getName() + " → tú: " + message, NamedTextColor.LIGHT_PURPLE));
