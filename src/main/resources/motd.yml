@@ -4,5 +4,7 @@
 commands:
   enabled: false
 animation-seconds: 5
+toasts:
+  enabled: true
 # Commands, images and toast notifications from legacy profiles are not executed/rendered.
 profiles: {}
