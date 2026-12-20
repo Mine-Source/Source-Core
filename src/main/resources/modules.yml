@@ -25,6 +25,7 @@ modules:
   chat-preferences: true
   chat-format: true
   motd: true
+  chat-party-games: true
   homes: true
   spawn-back: true
   warps: true
