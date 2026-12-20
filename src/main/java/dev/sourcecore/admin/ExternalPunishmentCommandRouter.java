@@ -32,13 +32,13 @@ public final class ExternalPunishmentCommandRouter implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPlayerCommand(PlayerCommandPreprocessEvent event) {
-        if (!event.getPlayer().hasPermission("sourcecore.admin.punishments.use")
+        if (!event.getPlayer().hasPermission("sourcecore.admin.punishments")
                 && !event.getPlayer().hasPermission("sourcecore.admin")) return;
         String original = event.getMessage();
         String command = route(original);
         if (command == null) return;
         event.setCancelled(true);
-        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+        Bukkit.dispatchCommand(event.getPlayer(), command);
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
@@ -67,7 +67,7 @@ public final class ExternalPunishmentCommandRouter implements Listener {
         if (provider == null) return null;
         Plugin installed = Bukkit.getPluginManager().getPlugin(provider.pluginName());
         if (installed == null || !installed.isEnabled()) return null;
-        return provider.commandNamespace() + ":" + verb + " " + value.substring(value.indexOf(' ') + 1);
+        return provider.command(verb, value.substring(value.indexOf(" ") + 1));
     }
 
     private Provider selectedProvider() {
@@ -76,9 +76,9 @@ public final class ExternalPunishmentCommandRouter implements Listener {
                 .trim().toUpperCase(Locale.ROOT);
         if (mode.equals("SOURCECORE") || mode.isBlank()) return null;
         List<Provider> order = switch (mode) {
-            case "LITEBANS" -> List.of(new Provider("LiteBans", "litebans"));
-            case "ADVANCEDBAN", "ADVANCEDBANS" -> List.of(new Provider("AdvancedBan", "advancedban"));
-            case "LIBERTYBANS" -> List.of(new Provider("LibertyBans", "libertybans"));
+            case "LITEBANS" -> List.of(new Provider("LiteBans", "litebans", false));
+            case "ADVANCEDBAN", "ADVANCEDBANS" -> List.of(new Provider("AdvancedBan", "advancedban", false));
+            case "LIBERTYBANS" -> List.of(new Provider("LibertyBans", "libertybans", true));
             case "AUTO" -> List.of(
                     new Provider("LiteBans", "litebans"),
                     new Provider("AdvancedBan", "advancedban"),
@@ -117,5 +117,11 @@ public final class ExternalPunishmentCommandRouter implements Listener {
         }
     }
 
-    private record Provider(String pluginName, String commandNamespace) { }
+    private record Provider(String pluginName, String commandNamespace, boolean nestedLibertyCommand) {
+        private String command(String verb, String arguments) {
+            return nestedLibertyCommand
+                    ? commandNamespace + ":libertybans " + verb + " " + arguments
+                    : commandNamespace + ":" + verb + " " + arguments;
+        }
+    }
 }
