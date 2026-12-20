@@ -1,0 +1,26 @@
+# SourceCore death announcements migrated from SourceChat.
+enabled: true
+hide-messages: false
+disabled-worlds: []
+weapon-none: "sus puños"
+unknown-killer: "???"
+
+# Placeholders: %player%, %displayname%, %killer%, %weapon%, %world%, %x%, %y%, %z%
+# Supported groups include player, mob, entity_attack, default and Bukkit damage-cause names.
+messages:
+  player:
+    - "&c%player% &7fue derrotado por &c%killer% &7usando &f%weapon%&7."
+  mob:
+    - "&c%player% &7fue derrotado por &c%killer%&7."
+  explosion:
+    - "&c%player% &7no sobrevivió a una explosión."
+  fire:
+    - "&c%player% &7se convirtió en cenizas."
+  fall:
+    - "&c%player% &7descubrió que el suelo estaba demasiado lejos."
+  drowning:
+    - "&c%player% &7olvidó salir a respirar."
+  void:
+    - "&c%player% &7cayó fuera del mundo."
+  default:
+    - "&c%player% &7ha muerto."
