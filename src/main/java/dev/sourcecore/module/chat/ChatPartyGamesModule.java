@@ -6,6 +6,7 @@ import dev.sourcecore.api.SourceCoreApi;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
 import dev.sourcecore.lang.Messenger;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
@@ -85,7 +86,7 @@ public final class ChatPartyGamesModule implements Module, Listener {
         tasks.add(reference[0]);
     }
 
-    private void send(Player player, String key, Messenger.Placeholder... placeholders) {
+    private void send(Player player, String key, TagResolver... placeholders) {
         plugin.messenger().send(player, key, placeholders);
     }
 
