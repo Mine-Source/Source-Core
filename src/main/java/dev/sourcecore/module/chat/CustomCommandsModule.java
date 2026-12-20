@@ -287,7 +287,7 @@ public final class CustomCommandsModule implements Module, Listener {
 
     private static boolean safeAction(String action) {
         if (action == null || action.isBlank() || action.length() > 256 || action.contains(";")
-                || action.indexOf('\\n') >= 0 || action.indexOf('\\r') >= 0) return false;
+                || action.indexOf('\n') >= 0 || action.indexOf('\r') >= 0) return false;
         String root = action.startsWith("/") ? action.substring(1) : action;
         root = root.split(" ", 2)[0].toLowerCase(Locale.ROOT);
         int namespace = root.indexOf(':');
