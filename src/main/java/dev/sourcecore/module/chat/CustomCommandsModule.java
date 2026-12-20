@@ -41,7 +41,7 @@ public final class CustomCommandsModule implements Module, Listener {
             "togglemsg", "tm", "helpop", "mail", "correo", "mailbox", "channel", "ch", "staffchat", "sc",
             "conv", "mute", "unmute", "channelmute", "cmute", "channelunmute", "cunmute", "clearchat", "cc",
             "lockchat", "slowmode", "chatspy", "spy", "broadcast", "bc", "announce", "ann", "anuncio",
-            "chatgame", "cg", "nick", "nickname", "realname", "coins", "pay", "lang", "idioma", "language",
+            "chatgame", "chatlog", "chatfilter", "chatbots", "announcements", "motd", "joinquit", "cg", "nick", "nickname", "realname", "coins", "pay", "lang", "idioma", "language",
             "rules", "reglas", "ping", "players", "online", "plist", "staff", "stafflist", "spawn", "setspawn",
             "tpa", "home", "warp", "ah");
     private static final int MAX_COMMANDS = 100;
