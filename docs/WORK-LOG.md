@@ -1367,3 +1367,5 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Restored periodic stock price discovery from open buy/sell interest using bounded configuration values, decimal arithmetic, listed-company scope, price floors/ceilings and best bid/ask guards.
 - Scheduled stock price discovery independently from the history/index snapshot task and tied both tasks to the Stocks module lifecycle.
 - No builds, tests, simulations or runtime checks were run.
+
+- Follow-up static review aligned the stock price-order helper with both ascending ask and descending bid lookups; all existing cheapest-ask queries retain ascending order.
