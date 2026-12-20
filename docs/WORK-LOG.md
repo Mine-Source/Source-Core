@@ -1371,3 +1371,24 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Follow-up static review aligned the stock price-order helper with both ascending ask and descending bid lookups; all existing cheapest-ask queries retain ascending order.
 
 - Exposed bounded Bazaar commission/order limits, stock snapshot/price-discovery controls, and trade distance/expiry/confirmation settings in `economy.yml` with conservative defaults.
+
+
+
+## 2026-12-19 — Player-selected SourceGames mode catalogue
+
+- Selectively recovered the functional portion of closed-unmerged Source-Games PR #5 without importing its test additions or workflow changes.
+- Added a public catalogue entry to the main Games menu, configurable per-mode icons, Spanish and English labels, `/games play <mode>`, and tab completion.
+- EventManager only starts the selected mode when recovery is ready, no other event is active, the mode is enabled, and at least one arena is available and ready.
+- No tests, builds, simulations, server runs or GitHub Actions were executed.
+
+## 2026-12-19 — SQLite driver isolation
+
+- Reviewed Source-Economy PR #33 and applied the relevant runtime fix to SourceCore: Shade relocates the bundled Xerial SQLite package into `dev.sourcecore.lib.sqlite`.
+- Updated the shared database loader to load the relocated JDBC class explicitly. The Shade services transformer remains enabled so JDBC service metadata is preserved.
+- Did not copy the PR's GUI audit bot, staging server scripts, test additions or workflow changes. No validation was run.
+
+## 2026-12-19 — Company inventory custody guard
+
+- New company products must start at zero stock. CompanyService now rejects nonzero initial stock and the GUI no longer permits typing arbitrary initial stock.
+- This closes the stock-minting path while a durable inventory-removal journal is being implemented. It is a safety restriction, not completion of restocking parity.
+- No tests, builds, simulations or runtime checks were run.
