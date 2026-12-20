@@ -45,6 +45,7 @@ import dev.sourcecore.module.chat.ChatPreferencesModule;
 import dev.sourcecore.module.chat.ChatFormatModule;
 import dev.sourcecore.module.chat.MotdModule;
 import dev.sourcecore.module.chat.ChatPartyGamesModule;
+import dev.sourcecore.module.chat.CustomCommandsModule;
 import dev.sourcecore.module.economy.EconomyModule;
 import dev.sourcecore.module.economy.MailboxModule;
 import dev.sourcecore.module.economy.CompanyModule;
