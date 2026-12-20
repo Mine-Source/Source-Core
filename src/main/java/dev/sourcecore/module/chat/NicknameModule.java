@@ -21,6 +21,8 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /** Durable, unique player nicknames migrated from SourceChat's profile/name subsystem. */
@@ -28,6 +30,8 @@ public final class NicknameModule implements Module, Listener {
     private static final Pattern VALID = Pattern.compile("^[\\p{L}\\p{N}_ ]{3,16}$");
     private final SourceCorePlugin plugin;
     private volatile long generation;
+    private final Map<UUID, NameSnapshot> previousNames = new ConcurrentHashMap<>();
+    private record NameSnapshot(String displayName, String playerListName) { }
 
     public NicknameModule(SourceCorePlugin plugin) { this.plugin = plugin; }
 
@@ -48,6 +52,7 @@ public final class NicknameModule implements Module, Listener {
         plugin.commands().unregisterAll(id());
         HandlerList.unregisterAll(this);
         for (Player player : Bukkit.getOnlinePlayers()) reset(player);
+        previousNames.clear();
     }
 
     @Override public void reload() { }
@@ -56,7 +61,7 @@ public final class NicknameModule implements Module, Listener {
     public void onJoin(PlayerJoinEvent event) { load(event.getPlayer()); }
 
     @EventHandler
-    public void onQuit(PlayerQuitEvent event) { reset(event.getPlayer()); }
+    public void onQuit(PlayerQuitEvent event) { previousNames.remove(event.getPlayer().getUniqueId()); }
 
     private void load(Player player) {
         UUID id = player.getUniqueId();
@@ -71,18 +76,22 @@ public final class NicknameModule implements Module, Listener {
             }
         }).whenComplete((nickname, failure) -> plugin.runSync(() -> {
             if (token != generation || failure != null || !player.isOnline()) return;
-            if (nickname == null) reset(player); else apply(player, nickname);
+            if (nickname != null) apply(player, nickname);
         }));
     }
 
     private void apply(Player player, String nickname) {
+        previousNames.computeIfAbsent(player.getUniqueId(), ignored ->
+                new NameSnapshot(player.getDisplayName(), player.getPlayerListName()));
         player.setDisplayName(nickname);
         player.setPlayerListName(nickname);
     }
 
     private void reset(Player player) {
-        player.setDisplayName(null);
-        player.setPlayerListName(null);
+        NameSnapshot previous = previousNames.remove(player.getUniqueId());
+        if (previous == null) return;
+        player.setDisplayName(previous.displayName());
+        player.setPlayerListName(previous.playerListName());
     }
 
     private CompletableFuture<Boolean> save(UUID owner, String nickname) {
@@ -115,6 +124,7 @@ public final class NicknameModule implements Module, Listener {
                 delete.setString(1, owner.toString());
                 delete.executeUpdate();
             }
+            return null;
         });
     }
 
