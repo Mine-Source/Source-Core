@@ -2186,6 +2186,18 @@ chat:
   mention:
     received: "<aqua><player> mentioned you in chat. <gray>Click to reply."
 
+  filter:
+    reloaded: "<green>Chat filter configuration reloaded."
+    word-added: "<green>Added to chat filter: <yellow><word>"
+    word-removed: "<green>Removed from chat filter: <yellow><word>"
+    word-exists: "<yellow>The word <word> is already in the filter."
+    word-missing: "<yellow>The word <word> is not in the filter."
+    invalid-word: "<red>Enter valid text no longer than 64 characters."
+    word-limit: "<red>The dictionary reached its <limit>-entry limit."
+    list-header: "<gray>Chat filter dictionary — page <yellow><page>/<pages><gray> (<count> entries)"
+    list-entry: "<dark_gray><index>. <white><word>"
+    list-empty: "<gray>The dictionary is empty."
+    status: "<gray>Filter: <yellow><enabled><gray> | Links: <yellow><links><gray> | Words: <yellow><count>"
   history:
     header: "<gray>Public chat history for <yellow><player><gray> — page <yellow><page>"
     entry: "<dark_gray>[<gray><time><dark_gray>] <aqua><world> <gray>» <white><message>"
