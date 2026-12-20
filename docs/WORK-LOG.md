@@ -1495,3 +1495,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added Bukkit boss-bar overlay mapping for legacy PROGRESS/NOTCHED variants. No build, compilation, tests, simulations, server runs or GitHub Actions were executed.
 
 - Follow-up: MOTD now supports SourceChat-style {phase} animations for titles, action bars and boss bars with bounded task lifecycles and cancellation on quit/disable. Legacy MOTD player commands are imported but remain disabled by default; when explicitly enabled, they run only as the joining player and pass a strict single-line command allowlist (never as console). The legacy fx.animation-seconds setting is preserved.
+
+
+## 2026-12-20 — SourceChat arena-free party games
+
+- Added `chat-party-games` with the two original group games: Hot Potato and Musical Chairs. It provides `/chatgame party <hotpotato|chairs>`, `/chatgame join`, `/chatgame pass <player>`, `/chatgame sit` and `/chatgame stop`, clickable join/sit/pass actions, disconnect handling, bounded timers and localized Spanish/English messages.
+- Winner rewards use SourceCore's shared Economy API with a stable per-game operation ID; the module does not add modes to Source-Games or depend on its eight arena modes. Players in an active SourceGames session cannot join the chat party game.
+- Added party-games.yml, module registration, permissions and localized command help. No compilation, builds, tests, simulations, server runs or GitHub Actions were executed.
