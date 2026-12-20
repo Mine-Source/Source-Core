@@ -4,7 +4,6 @@ import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.command.SimpleCommand;
 import dev.sourcecore.core.Module;
 import dev.sourcecore.lang.Messenger;
-import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
@@ -77,27 +76,18 @@ public final class NicknameModule implements Module, Listener {
     }
 
     private void apply(Player player, String nickname) {
-        Component visible = Component.text(nickname);
-        player.displayName(visible);
-        player.playerListName(visible);
+        player.setDisplayName(nickname);
+        player.setPlayerListName(nickname);
     }
 
     private void reset(Player player) {
-        player.displayName(null);
-        player.playerListName(null);
+        player.setDisplayName(null);
+        player.setPlayerListName(null);
     }
 
     private CompletableFuture<Boolean> save(UUID owner, String nickname) {
         String lower = nickname.toLowerCase(Locale.ROOT);
         return plugin.database().transaction(connection -> {
-            try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT owner_uuid FROM sourcecore_chat_nicknames WHERE nickname_lower=? AND owner_uuid<>?")) {
-                query.setString(1, lower);
-                query.setString(2, owner.toString());
-                try (ResultSet rows = query.executeQuery()) {
-                    if (rows.next()) return false;
-                }
-            }
             try (PreparedStatement upsert = connection.prepareStatement(
                     "INSERT INTO sourcecore_chat_nicknames(owner_uuid,nickname,nickname_lower,updated_at) VALUES(?,?,?,?) "
                             + "ON CONFLICT(owner_uuid) DO UPDATE SET nickname=excluded.nickname,"
@@ -106,9 +96,15 @@ public final class NicknameModule implements Module, Listener {
                 upsert.setString(2, nickname);
                 upsert.setString(3, lower);
                 upsert.setLong(4, System.currentTimeMillis());
-                upsert.executeUpdate();
+                try {
+                    upsert.executeUpdate();
+                    return true;
+                } catch (java.sql.SQLException conflict) {
+                    String message = conflict.getMessage();
+                    if (message != null && message.toLowerCase(Locale.ROOT).contains("unique constraint")) return false;
+                    throw conflict;
+                }
             }
-            return true;
         });
     }
 
@@ -166,7 +162,7 @@ public final class NicknameModule implements Module, Listener {
                 } else if (!Boolean.TRUE.equals(saved)) {
                     plugin.messenger().send(sender, "chat.nick.taken");
                 } else {
-                    apply(target, nickname);
+                    if (target.isOnline()) apply(target, nickname);
                     plugin.messenger().send(sender, "chat.nick.set",
                             Messenger.p("player", target.getName()), Messenger.p("nickname", nickname));
                 }
@@ -187,7 +183,7 @@ public final class NicknameModule implements Module, Listener {
         @Override
         protected void run(CommandSender sender, String label, String[] args) {
             if (args.length != 1) { usage(sender); return; }
-            String nickname = args[0].toLowerCase(Locale.ROOT);
+            String nickname = String.join(" ", args).toLowerCase(Locale.ROOT);
             plugin.database().supply(connection -> {
                 try (PreparedStatement query = connection.prepareStatement(
                         "SELECT p.name FROM sourcecore_chat_nicknames n "
