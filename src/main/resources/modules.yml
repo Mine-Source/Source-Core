@@ -18,6 +18,7 @@ modules:
   announcements: true
   chat-filters: true
   chatbots: true
+  death-messages: true
   homes: true
   spawn-back: true
   warps: true
