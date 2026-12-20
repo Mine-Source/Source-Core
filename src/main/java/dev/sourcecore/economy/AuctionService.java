@@ -251,7 +251,8 @@ public final class AuctionService {
         Listing listing = load(connection, id);
         long now = System.currentTimeMillis();
         if (listing == null || !"ACTIVE".equals(listing.state()) || listing.endsAt() > now) return false;
-        if (listing.bidder() != null && !listing.bidder().isBlank()) {
+        boolean hasBidder = listing.bidder() != null && !listing.bidder().isBlank();
+        if (hasBidder) {
             if (listing.currentEscrowId() == null || listing.currentBid() == null)
                 throw new SQLException("Expired auction has a bidder but no matching escrow; manual reconciliation is required.");
             String escrowId = listing.currentEscrowId();
@@ -265,7 +266,7 @@ public final class AuctionService {
         }
         try (PreparedStatement update = connection.prepareStatement(
                 "UPDATE sourcecore_economy_auctions SET state=?,current_escrow_id=NULL WHERE id=? AND state='ACTIVE' AND ends<=?")) {
-            update.setString(1, listing.bidder() == null ? "EXPIRED" : "SOLD");
+            update.setString(1, hasBidder ? "SOLD" : "EXPIRED");
             update.setLong(2, id);
             update.setLong(3, now);
             return update.executeUpdate() == 1;
