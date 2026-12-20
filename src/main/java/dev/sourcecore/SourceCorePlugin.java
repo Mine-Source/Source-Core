@@ -40,6 +40,7 @@ import dev.sourcecore.module.chat.ChatBotsModule;
 import dev.sourcecore.module.chat.DeathMessagesModule;
 import dev.sourcecore.module.chat.JoinQuitModule;
 import dev.sourcecore.module.chat.NicknameModule;
+import dev.sourcecore.module.chat.ChatMentionsModule;
 import dev.sourcecore.module.economy.EconomyModule;
 import dev.sourcecore.module.economy.MailboxModule;
 import dev.sourcecore.module.economy.CompanyModule;
