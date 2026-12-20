@@ -6,6 +6,8 @@ import dev.sourcecore.api.event.CosmeticJoinTitleEvent;
 import dev.sourcecore.api.SourceCoreApi.EconomyOperationResult;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import dev.sourcecore.util.Platform;
@@ -73,6 +75,24 @@ public final class CosmeticService implements Listener {
             "aurora", "orbit", "spiral", "halo", "wings", "runes",
             "inferno", "frost", "galaxy", "hearts", "volt", "totem"
     );
+    private static final Map<String, String> NAMED_COLORS = Map.ofEntries(
+            Map.entry("black", "#000000"), Map.entry("dark_blue", "#0000aa"),
+            Map.entry("dark_green", "#00aa00"), Map.entry("dark_aqua", "#00aaaa"),
+            Map.entry("dark_red", "#aa0000"), Map.entry("dark_purple", "#aa00aa"),
+            Map.entry("gold", "#ffaa00"), Map.entry("gray", "#aaaaaa"),
+            Map.entry("dark_gray", "#555555"), Map.entry("blue", "#5555ff"),
+            Map.entry("green", "#55ff55"), Map.entry("aqua", "#55ffff"),
+            Map.entry("red", "#ff5555"), Map.entry("light_purple", "#ff55ff"),
+            Map.entry("yellow", "#ffff55"), Map.entry("white", "#ffffff"),
+            Map.entry("negro", "#000000"), Map.entry("azul", "#5555ff"),
+            Map.entry("verde", "#55ff55"), Map.entry("rojo", "#ff5555"),
+            Map.entry("morado", "#aa00aa"), Map.entry("rosa", "#ff55ff"),
+            Map.entry("dorado", "#ffaa00"), Map.entry("naranja", "#ff8800"),
+            Map.entry("amarillo", "#ffff55"), Map.entry("gris", "#aaaaaa"),
+            Map.entry("blanco", "#ffffff"), Map.entry("turquoise", "#40e0d0"),
+            Map.entry("coral", "#ff7f50"), Map.entry("lavender", "#b57edc"),
+            Map.entry("mint", "#98ffcc"), Map.entry("crimson", "#dc143c"),
+            Map.entry("indigo", "#4b0082"), Map.entry("teal", "#008080"));
     private static final int MAX_ITEMS_PER_TYPE = 2000;
     private static final int MAX_TOTAL_ITEMS = 10000;
     private static final BigDecimal MAX_PRICE = new BigDecimal("1000000000000");
@@ -803,10 +823,68 @@ public final class CosmeticService implements Listener {
     @SuppressWarnings("deprecation")
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onChat(AsyncPlayerChatEvent event) {
-        String style = value(event.getPlayer().getUniqueId(), Type.CHATCOLOR);
+        String style = value(event.getPlayer(), Type.CHATCOLOR);
+        if (style.isBlank()) return;
+        String rendered = colorizeChat(style, event.getMessage());
+        if (!rendered.equals(event.getMessage())) event.setMessage(rendered);
+    }
+
+    /** MiniMessage component for the equipped name color, including hex gradients and rainbow. */
+    public Component styledName(Player player) {
+        String style = value(player, Type.NAMECOLOR);
+        if (style.isBlank()) return player.displayName();
         if (style.matches("(?i)(?:&[0-9a-fk-or]){1,8}")) {
-            event.setMessage(ChatColor.translateAlternateColorCodes('&', style) + event.getMessage());
+            return LegacyComponentSerializer.legacyAmpersand().deserialize(style + player.getName());
         }
+        String template = colorTemplate(style, "player");
+        if (template != null) return MiniMessage.miniMessage().deserialize(template,
+                Placeholder.unparsed("player", player.getName()));
+        if (style.startsWith("<") && style.endsWith(">")) {
+            return MiniMessage.miniMessage().deserialize(style + "<player>",
+                    Placeholder.unparsed("player", player.getName()));
+        }
+        return player.displayName();
+    }
+
+    /** Equipped prefix/tag values are parsed as components before insertion into the chat format. */
+    public Component styledValue(Player player, Type type) {
+        String raw = value(player, type);
+        if (raw.isBlank()) return Component.empty();
+        if (!raw.contains("<")) return LegacyComponentSerializer.legacyAmpersand().deserialize(raw);
+        return plugin.localization().parse(raw, Placeholder.unparsed("player", player.getName()));
+    }
+
+    private static String colorizeChat(String style, String message) {
+        if (style.matches("(?i)(?:&[0-9a-fk-or]){1,8}")) {
+            return ChatColor.translateAlternateColorCodes('&', style) + message;
+        }
+        String template = colorTemplate(style, "message");
+        if (template == null) return message;
+        return LegacyComponentSerializer.legacySection().serialize(MiniMessage.miniMessage().deserialize(
+                template, Placeholder.unparsed("message", message)));
+    }
+
+    private static String colorTemplate(String style, String placeholder) {
+        if (style == null || style.isBlank()) return null;
+        String raw = style.trim().toLowerCase(Locale.ROOT);
+        String token = "<" + placeholder + ">";
+        if (raw.equals("rainbow") || raw.equals("arcoiris") || raw.equals("arcoíris")
+                || raw.equals("<rainbow>")) return "<rainbow>" + token + "</rainbow>";
+        if (raw.startsWith("<gradient:") && raw.endsWith(">")) return raw + token + "</gradient>";
+        if (raw.startsWith("<") && raw.endsWith(">") && !raw.startsWith("</")) return raw + token;
+
+        List<String> colors = new ArrayList<>();
+        for (String part : raw.split("\\s*>\\s*")) {
+            String value = part.trim();
+            String hex = value.matches("#?[0-9a-f]{6}") ? (value.startsWith("#") ? value : "#" + value)
+                    : NAMED_COLORS.get(value.replace(' ', '_'));
+            if (hex == null) return null;
+            colors.add(hex);
+            if (colors.size() > 8) return null;
+        }
+        if (colors.isEmpty()) return null;
+        if (colors.size() == 1) return colors.get(0) + token;
+        return "<gradient:" + String.join(":", colors) + ">" + token + "</gradient>";
     }
 
     private Item equippedItem(UUID owner, Type type) {
