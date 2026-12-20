@@ -280,8 +280,9 @@ public final class MotdModule implements Module, Listener {
 
     private static boolean safePlayerCommand(String command) {
         if (command.isBlank() || command.length() > 128 || command.startsWith("/")
-                || command.contains(";") || command.contains("\\n") || command.contains("\\r")) return false;
-        return command.matches("[A-Za-z0-9_:-]+(?:\\s+[A-Za-z0-9_./:-]+)*");
+                || command.contains(";") || command.indexOf('\\n') >= 0
+                || command.indexOf('\\r') >= 0 || command.indexOf('\\t') >= 0) return false;
+        return command.matches("[A-Za-z0-9_:-]+(?: +[A-Za-z0-9_./:-]+)*");
     }
 
     private static int clamp(int value, int minimum, int maximum) {
