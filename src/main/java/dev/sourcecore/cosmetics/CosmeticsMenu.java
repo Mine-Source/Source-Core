@@ -71,7 +71,7 @@ public final class CosmeticsMenu extends Menu {
             ItemMeta meta = icon.getItemMeta();
             meta.setDisplayName(Platform.legacy(plugin.localization().parse(cosmetic.display())));
             List<Component> lore = new ArrayList<>();
-            lore.add(plugin.localization().parse(cosmetic.value()));
+            lore.add(service.preview(cosmetic));
             lore.add(Component.empty());
             boolean owned = service.owns(viewer.getUniqueId(), cosmetic);
             boolean equipped = service.equipped(viewer.getUniqueId(), cosmetic);
