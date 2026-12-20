@@ -286,6 +286,11 @@ public final class SocialChatModule implements Module, Listener {
                 else if (Boolean.TRUE.equals(ignored)) player.sendMessage(Component.text("Ese jugador no acepta tus mensajes privados.", NamedTextColor.RED));
                 else {
                     if (!target.isOnline()) return;
+                    dev.sourcecore.storage.PlayerData preferences = plugin.players().get(target.getUniqueId());
+                    if (preferences != null && !preferences.privateMessages()) {
+                        player.sendMessage(Component.text("Ese jugador no acepta mensajes privados.", NamedTextColor.RED));
+                        return;
+                    }
                     target.sendMessage(Component.text("[Privado] " + player.getName() + " → tú: " + message, NamedTextColor.LIGHT_PURPLE));
                     player.sendMessage(Component.text("[Privado] Tú → " + target.getName() + ": " + message, NamedTextColor.LIGHT_PURPLE));
                     replies.put(player.getUniqueId(), target.getUniqueId());
