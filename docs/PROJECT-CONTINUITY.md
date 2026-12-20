@@ -1,3 +1,15 @@
+## Resume checkpoint — 2026-12-19 — games catalog, SQLite isolation and company stock custody
+
+- Existing integration remains on `integration/unified-platform-foundation`, PR #21 only; keep it open, Draft and unmerged.
+- Added the SourceGames player-facing mode catalogue recovered selectively from closed-unmerged Source-Games PR #5: `/games play <mode>`, tab completion, a configurable GUI catalogue, Spanish/English text, and selection that opens sign-ups only when the mode is enabled, the recovery gate is ready, the event phase is IDLE and a valid arena exists.
+- Reviewed Source-Economy PR #33 and applied its relevant isolation fix to SourceCore: Shade relocates `org.sqlite` to `dev.sourcecore.lib.sqlite`, and the shared database explicitly loads the relocated driver. PR #33's unrelated staging/GUI audit scripts were not copied.
+- Company product creation no longer accepts synthetic initial stock. The service rejects nonzero stock and the GUI no longer asks staff to type a quantity, preventing stock from being minted without inventory custody. Durable inventory-backed restocking is still outstanding and must be implemented before Company parity is complete.
+- Cosmetics already suppresses particles/animations and arrow trails while players carry `sourcegames:active-session` or `sourceadmin:vanished` metadata; its settings are configurable and enabled by default. Continue auditing the remaining cross-module contracts and title handoff.
+- No build, tests, simulations, server runs or GitHub Actions were executed. Do not start validation until the user authorizes it.
+- Outstanding scope remains substantial across all six domains: Economy custody and market lifecycle; Warp legacy portal/GUI/effect parity; Admin punishment-provider adapters and staff recovery; Chat inbound Discord, moderation, names/MOTD/tokens/chat games/mail attachments; Cosmetics full legacy parity; Games DB-backed pending-item rewards, active-session recovery and full legacy catalogue/events. Do not mark this project complete until those are implemented.
+
+---
+
 ## Resume checkpoint — 2026-12-19 (latest code session)
 
 - Working branch: `integration/unified-platform-foundation`; PR #21 remains the only integration PR and must stay open, Draft and unmerged.
