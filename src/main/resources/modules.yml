@@ -21,6 +21,7 @@ modules:
   death-messages: true
   join-quit: true
   nicknames: true
+  chat-mentions: true
   homes: true
   spawn-back: true
   warps: true
