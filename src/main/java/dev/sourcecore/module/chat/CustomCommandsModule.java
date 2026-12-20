@@ -95,6 +95,7 @@ public final class CustomCommandsModule implements Module, Listener {
         for (Definition definition : definitions) {
             plugin.commands().register(id(), new CustomCommand(definition));
         }
+        plugin.commands().syncPlayers();
     }
 
     @Override
