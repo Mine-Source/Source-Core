@@ -215,6 +215,7 @@ public final class ChatLegacyImporter {
                         ConfigurationSection command = commands.getConfigurationSection(rawName);
                         if (command == null) continue;
                         String base = "commands." + name;
+                        if (target.contains(base)) continue;
                         target.set(base + ".enabled", command.getBoolean("enabled", true));
                         target.set(base + ".aliases", command.getStringList("aliases").stream()
                                 .filter(alias -> alias != null && alias.matches("[A-Za-z0-9_-]{1,32}"))
