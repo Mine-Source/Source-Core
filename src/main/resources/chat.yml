@@ -7,6 +7,7 @@ format:
 # SourceCore chat safety filters
 enabled: true
 max-message-length: 256
+max-blocked-words: 6000
 block-links: false
 blocked-words: []
 caps-threshold-percent: 80
