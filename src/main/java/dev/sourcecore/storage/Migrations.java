@@ -740,6 +740,9 @@ public final class Migrations {
                             + "ON sourcecore_chat_nicknames(nickname_lower)")),
             new Migration(81, List.of(
                     "ALTER TABLE player_data ADD COLUMN mentions INTEGER NOT NULL DEFAULT 1"))
+,            new Migration(82, List.of(
+                    "ALTER TABLE player_data ADD COLUMN chat_enabled INTEGER NOT NULL DEFAULT 1",
+                    "ALTER TABLE player_data ADD COLUMN private_messages_enabled INTEGER NOT NULL DEFAULT 1"))
     );
 
     private Migrations() {
