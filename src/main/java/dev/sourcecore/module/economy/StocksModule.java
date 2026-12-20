@@ -32,6 +32,7 @@ public final class StocksModule implements Module {
     private final SourceCorePlugin plugin;
     private StocksService service;
     private BukkitTask snapshotTask;
+    private BukkitTask priceDiscoveryTask;
     private ServiceRegistry.RegistrationHandle registration;
 
     public StocksModule(SourceCorePlugin plugin) { this.plugin = plugin; }
@@ -46,12 +47,14 @@ public final class StocksModule implements Module {
         long interval = Math.max(1L, Math.min(1440L,
                 plugin.configs().get("economy.yml").getLong("stocks.snapshot-minutes", 15L))) * 1200L;
         snapshotTask = Bukkit.getScheduler().runTaskTimer(plugin, service::snapshot, interval, interval);
+        priceDiscoveryTask = Bukkit.getScheduler().runTaskTimer(plugin, service::tick, 1200L, 1200L);
         plugin.commands().register(id(), new StocksCommand());
     }
 
     @Override
     public void disable() {
         if (snapshotTask != null) { snapshotTask.cancel(); snapshotTask = null; }
+        if (priceDiscoveryTask != null) { priceDiscoveryTask.cancel(); priceDiscoveryTask = null; }
         if (registration != null) { registration.close(); registration = null; }
         plugin.commands().unregisterAll(id());
         service = null;
