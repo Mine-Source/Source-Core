@@ -1,0 +1,6 @@
+# SourceChat-style YAML commands.
+# Console actions are disabled by default and require a non-empty command permission even when enabled.
+enabled: true
+allow-player-actions: true
+allow-console-actions: false
+commands: {}
