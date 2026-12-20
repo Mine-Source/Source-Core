@@ -34,10 +34,16 @@ import java.util.regex.Pattern;
 /** YAML-defined player-facing commands with safe action defaults and lifecycle-owned registration. */
 public final class CustomCommandsModule implements Module, Listener {
     private static final Pattern NAME = Pattern.compile("[a-z0-9_-]{1,32}");
-    private static final Set<String> PROTECTED = Set.of("stop", "op", "deop", "reload", "restart", "ban", "ban-ip",
-            "pardon", "kick", "whitelist", "save-all", "plugins", "pl", "version", "execute", "msg", "reply",
-            "ignore", "mail", "channel", "staffchat", "punish", "spawn", "setspawn", "tpa", "home", "warp",
-            "ah", "pay", "chatgame", "nick", "nickname", "realname", "discord", "help", "sourcecore");
+    private static final Set<String> PROTECTED = Set.of(
+            "stop", "op", "deop", "reload", "restart", "ban", "ban-ip", "pardon", "kick", "whitelist",
+            "save-all", "save-off", "plugins", "pl", "version", "ver", "execute", "sourcecore", "sourcechat",
+            "schat", "nchat", "nc", "msg", "m", "w", "tell", "whisper", "reply", "r", "ignore", "unignore",
+            "togglemsg", "tm", "helpop", "mail", "correo", "mailbox", "channel", "ch", "staffchat", "sc",
+            "conv", "mute", "unmute", "channelmute", "cmute", "channelunmute", "cunmute", "clearchat", "cc",
+            "lockchat", "slowmode", "chatspy", "spy", "broadcast", "bc", "announce", "ann", "anuncio",
+            "chatgame", "cg", "nick", "nickname", "realname", "coins", "pay", "lang", "idioma", "language",
+            "rules", "reglas", "ping", "players", "online", "plist", "staff", "stafflist", "spawn", "setspawn",
+            "tpa", "home", "warp", "ah");
     private static final int MAX_COMMANDS = 100;
     private static final int MAX_PAGES = 50;
     private static final int MAX_RUN = 10;
