@@ -102,13 +102,22 @@ public final class AuctionBidCoordinator {
 
     /** Replays all unfinished bid operations after startup; each side effect has a stable idempotency key. */
     public CompletableFuture<Integer> recover() {
-        return recoverBatch(0, 0L, "");
+        return recoverBatch(0, 0, 0L, "").thenCompose(result ->
+                journal.manualReview(1).thenCompose(manual -> {
+                    if (result.unresolved() > 0 || !manual.isEmpty()) {
+                        return CompletableFuture.failedFuture(new IllegalStateException(
+                                "Auction recovery has unresolved or quarantined operations; automatic expiry remains blocked."));
+                    }
+                    return CompletableFuture.completedFuture(result.recovered());
+                }));
     }
 
-    private CompletableFuture<Integer> recoverBatch(int total, long afterCreatedAt, String afterOperationId) {
+    private CompletableFuture<RecoveryBatch> recoverBatch(int totalRecovered, int totalUnresolved,
+                                                           long afterCreatedAt, String afterOperationId) {
         return journal.recoverablePage(250, afterCreatedAt, afterOperationId).thenCompose(page -> {
             List<AuctionOperationJournal.Operation> operations = page.operations();
-            if (page.rowsRead() == 0) return CompletableFuture.completedFuture(total);
+            if (page.rowsRead() == 0) return CompletableFuture.completedFuture(
+                    new RecoveryBatch(totalRecovered, totalUnresolved));
             CompletableFuture<RecoveryBatch> batch = CompletableFuture.completedFuture(new RecoveryBatch(0, 0));
             for (AuctionOperationJournal.Operation operation : operations) {
                 batch = batch.thenCompose(result -> recoverOne(operation).handle((recovered, failure) -> {
@@ -122,9 +131,11 @@ public final class AuctionBidCoordinator {
                 }));
             }
             return batch.thenCompose(result -> {
-                int recoveredTotal = total + result.recovered();
-                if (page.rowsRead() < 250) return CompletableFuture.completedFuture(recoveredTotal);
-                return recoverBatch(recoveredTotal, page.lastCreatedAt(), page.lastOperationId());
+                int recovered = totalRecovered + result.recovered();
+                int unresolved = totalUnresolved + result.unresolved();
+                if (page.rowsRead() < 250) return CompletableFuture.completedFuture(
+                        new RecoveryBatch(recovered, unresolved));
+                return recoverBatch(recovered, unresolved, page.lastCreatedAt(), page.lastOperationId());
             });
         });
     }
