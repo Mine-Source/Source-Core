@@ -86,6 +86,12 @@ public final class RewardService {
      */
     private CompletableFuture<Void> migrateLegacyPending() {
         Set<String> owners = pending.getKeys(false);
+        if (owners.size() > 10_000) {
+            IllegalStateException oversized = new IllegalStateException("too many legacy pending reward owners");
+            pendingHealthy = false;
+            plugin.blockRecovery(oversized.getMessage() + "; original YAML preserved");
+            return CompletableFuture.failedFuture(oversized);
+        }
         if (owners.isEmpty()) return archiveLegacyPending();
         var delivery = plugin.core().api().itemDelivery();
         if (delivery == null || !delivery.isAvailable()) {
@@ -107,6 +113,13 @@ public final class RewardService {
             }
 
             List<Map<?, ?>> items = pending.getMapList(ownerKey + ".items");
+            if (items.size() > 1000) {
+                IllegalStateException oversized = new IllegalStateException(
+                        "too many pending items for legacy player " + owner);
+                pendingHealthy = false;
+                plugin.blockRecovery(oversized.getMessage() + "; original YAML preserved");
+                return CompletableFuture.failedFuture(oversized);
+            }
             for (int index = 0; index < items.size(); index++) {
                 ItemStack stack = toStack(items.get(index));
                 if (stack == null) {
@@ -274,6 +287,8 @@ public final class RewardService {
     private CompletableFuture<Void> queueCommands(String matchId, String gameId, UUID owner, String playerName,
                                List<Map<?, ?>> commands, boolean strict) {
         if (commands == null || commands.isEmpty()) return CompletableFuture.completedFuture(null);
+        if (strict && commands.size() > 100) return CompletableFuture.failedFuture(
+                new IllegalArgumentException("Too many legacy SourceGames reward commands for " + owner));
         long now = System.currentTimeMillis();
         List<PendingCommand> accepted = new ArrayList<>();
         for (int index = 0; index < commands.size() && index < 100; index++) {
@@ -509,10 +524,19 @@ public final class RewardService {
     private ItemStack toStack(Map<?, ?> entry) {
         Material material = Material.matchMaterial(String.valueOf(entry.get("material")));
         if (material == null) return null;
-        int amount = entry.get("amount") instanceof Number n ? n.intValue() : 1;
-        amount = Math.max(1, Math.min(1_000_000, amount));
+        Object rawAmount = entry.get("amount");
+        long amount = 1;
+        if (rawAmount instanceof Number number) {
+            double numeric = number.doubleValue();
+            if (!Double.isFinite(numeric) || numeric != Math.rint(numeric)) return null;
+            amount = number.longValue();
+        } else if (rawAmount instanceof String text && !text.isBlank()) {
+            try { amount = Long.parseLong(text.trim()); }
+            catch (NumberFormatException invalid) { return null; }
+        }
+        if (amount < 1 || amount > 1_000_000) return null;
         ItemStack stack = new ItemStack(material, 1);
-        stack.setAmount(amount);
+        stack.setAmount((int) amount);
         return stack;
     }
 
