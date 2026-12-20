@@ -233,7 +233,7 @@ public final class ChatLegacyImporter {
             if (imported == 0) return;
             plugin.configs().save("motd.yml");
             plugin.getLogger().info("Imported " + imported
-                    + " SourceChat MOTD profiles into motd.yml; legacy commands, images and toast payloads were not executed.");
+                    + " SourceChat MOTD profiles into motd.yml; player commands remain disabled by default and image payloads were not imported.");
             String sourceKey = "motd:" + source.toRealPath();
             String fingerprint = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
             int importedCount = imported;
