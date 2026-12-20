@@ -23,6 +23,7 @@ modules:
   nicknames: true
   chat-mentions: true
   chat-preferences: true
+  chat-format: true
   homes: true
   spawn-back: true
   warps: true
