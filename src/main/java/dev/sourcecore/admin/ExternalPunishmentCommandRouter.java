@@ -80,9 +80,9 @@ public final class ExternalPunishmentCommandRouter implements Listener {
             case "ADVANCEDBAN", "ADVANCEDBANS" -> List.of(new Provider("AdvancedBan", "advancedban", false));
             case "LIBERTYBANS" -> List.of(new Provider("LibertyBans", "libertybans", true));
             case "AUTO" -> List.of(
-                    new Provider("LiteBans", "litebans"),
-                    new Provider("AdvancedBan", "advancedban"),
-                    new Provider("LibertyBans", "libertybans"));
+                    new Provider("LiteBans", "litebans", false),
+                    new Provider("AdvancedBan", "advancedban", false),
+                    new Provider("LibertyBans", "libertybans", true));
             default -> List.of();
         };
         for (Provider provider : order) {
