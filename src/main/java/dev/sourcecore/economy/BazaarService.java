@@ -174,7 +174,7 @@ public final class BazaarService {
             BigDecimal lastPrice = null;
             long available = 0;
             try (PreparedStatement query = connection.prepareStatement(
-                    "SELECT price,amount-filled FROM " + ORDERS
+                    "SELECT price,amount-filled,amount FROM " + ORDERS
                             + " WHERE product=? AND side=? AND state='OPEN' AND amount>filled "
                             + "ORDER BY " + exactPriceOrder("price", ascending) + ",id ASC LIMIT 500")) {
                 query.setString(1, product);
@@ -182,7 +182,8 @@ public final class BazaarService {
                 try (ResultSet rows = query.executeQuery()) {
                     while (rows.next()) {
                         lastPrice = decimal(rows.getString(1));
-                        available += Math.max(0, rows.getInt(2));
+                        int remaining = Math.max(0, rows.getInt(3) - rows.getInt(2));
+                        available += remaining;
                         if (available >= amount) break;
                     }
                 }
