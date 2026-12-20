@@ -1352,3 +1352,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added a product detail GUI with a permission-checked price-edit workflow and paginated catalogue navigation.
 - Static review found that the prior stock setter changed database quantities without proving inventory custody. Removed that setter and its GUI action rather than allowing stock to be created without corresponding items. Stock replenishment remains pending until it uses a durable inventory-removal journal.
 - No builds, tests, simulations, or runtime checks were run.
+
+
+## 2026-12-19 — Bazaar liquidity calculation correction
+
+- Corrected market-order liquidity discovery to sum each resting order's unfilled quantity (`amount - filled`) rather than its already-filled quantity.
+- This prevents market orders from calculating a false executable limit price and incorrectly reporting available liquidity when orders are partially filled.
+- No builds, tests, simulations or runtime checks were run.
