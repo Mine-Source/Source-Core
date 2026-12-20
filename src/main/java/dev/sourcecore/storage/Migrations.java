@@ -738,6 +738,8 @@ public final class Migrations {
                             + "updated_at INTEGER NOT NULL)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_chat_nicknames_lower "
                             + "ON sourcecore_chat_nicknames(nickname_lower)"))
+,            new Migration(81, List.of(
+                    "ALTER TABLE player_data ADD COLUMN mentions INTEGER NOT NULL DEFAULT 1"))
     );
 
     private Migrations() {
