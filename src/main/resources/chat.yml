@@ -9,6 +9,11 @@ message-cooldown-ms: 500
 duplicate-window-ms: 3000
 blocked-message: "<red>Tu mensaje fue bloqueado por el filtro de chat.</red>"
 
+# Preference-aware player mentions.
+mentions:
+  enabled: true
+  everyone-enabled: false
+
 # Outbound Discord webhook bridge.
 discord:
   enabled: false
