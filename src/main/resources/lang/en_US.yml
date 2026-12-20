@@ -65,6 +65,9 @@ commands:
   permissions:
     description: "Manage LuckPerms groups and permission nodes."
     usage: "/permissions [gui|groups|create|delete|grant|deny|remove|user]
+  chatgame:
+    description: "Start and participate in chat party games."
+    usage: "/chatgame <party <hotpotato|chairs>|join|pass <player>|sit|stop>"
   tpcancel:
     description: "Cancel your outgoing teleport request."
     usage: "/tpcancel"
