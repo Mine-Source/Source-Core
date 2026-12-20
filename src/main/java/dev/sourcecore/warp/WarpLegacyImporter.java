@@ -969,7 +969,7 @@ public final class WarpLegacyImporter {
     }
 
     private static Connection openReadOnly(Path source) throws Exception {
-        Class<?> type = Class.forName("org.sqlite.JDBC", true, WarpLegacyImporter.class.getClassLoader());
+        Class<?> type = Class.forName("dev.sourcecore.lib.sqlite.JDBC", true, WarpLegacyImporter.class.getClassLoader());
         Driver driver = (Driver) type.getDeclaredConstructor().newInstance();
         Properties properties = new Properties();
         properties.setProperty("open_mode", "1"); // SQLITE_OPEN_READONLY
