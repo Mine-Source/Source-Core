@@ -58,6 +58,7 @@ public final class ChatPartyGamesModule implements Module, Listener {
         reload();
         Bukkit.getPluginManager().registerEvents(this, plugin);
         plugin.commands().register(id(), new ChatGameCommand());
+        plugin.commands().syncPlayers();
     }
 
     @Override
