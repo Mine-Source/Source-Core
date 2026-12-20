@@ -1369,3 +1369,5 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - No builds, tests, simulations or runtime checks were run.
 
 - Follow-up static review aligned the stock price-order helper with both ascending ask and descending bid lookups; all existing cheapest-ask queries retain ascending order.
+
+- Exposed bounded Bazaar commission/order limits, stock snapshot/price-discovery controls, and trade distance/expiry/confirmation settings in `economy.yml` with conservative defaults.
