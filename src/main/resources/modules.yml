@@ -19,6 +19,7 @@ modules:
   chat-filters: true
   chatbots: true
   death-messages: true
+  join-quit: true
   homes: true
   spawn-back: true
   warps: true
