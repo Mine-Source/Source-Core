@@ -28,6 +28,7 @@ modules:
   portals: true
   rtp: true
   tpa: true
+  mailbox: true
   economy: true
   minions: true
   bank: true
