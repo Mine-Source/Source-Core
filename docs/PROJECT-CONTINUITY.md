@@ -1543,3 +1543,10 @@ Primary continuation point: Source-Core PR #21, branch integration/unified-platf
 - Added dedicated `deaths.yml` defaults and included the file in ConfigManager's safe load/reload/backup set. The module is enabled by default and depends on the core chat module.
 - Uses Bukkit's string death-message API and legacy color translation to retain Spigot-compatible source-level behavior; it does not depend on Paper-only Adventure death-message overloads.
 - No compilation, build, tests, simulations, server runs or GitHub Actions were executed.
+
+
+## 2026-12-20 — SourceChat join/quit profile migration
+
+- Added the independent `join-quit` chat module with priority-ordered permission profiles, first-join variants, randomized join/quit messages and per-player overrides.
+- Added `joinquit.yml` defaults, included the file in ConfigManager's safe config lifecycle, registered the module and enabled it by default. Supported placeholders are `%player%`, `%displayname%` and `%online%`; legacy ampersand colors are translated through Bukkit's API.
+- No build, compilation, tests, simulations, server runs or GitHub Actions were executed.
