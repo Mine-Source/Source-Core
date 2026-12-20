@@ -1454,3 +1454,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - No build, compilation, tests, simulations, server runs or GitHub Actions were executed.
 
 - Follow-up: SourceChat UUID-keyed nicknames are now imported from data.yml through the existing bounded, read-only importer. A dedicated nickname fingerprint prevents an earlier ignore-list import from skipping the new nickname records; legacy files remain untouched and name-derived identities are not guessed.
+
+
+## 2026-12-20 — SourceChat mentions
+
+- Added the independent chat-mentions module. It recognizes explicit @player mentions, supports an opt-in @everyone broadcast requiring both configuration and permission, and respects each recipient's persisted SourceCore notification/sound preferences.
+- Async chat events only capture bounded text and sender identity; recipient lookup, permission checks, messages and sounds are handled on the main server thread. Added Spanish and English localization and the chat.yml mentions controls.
+- No builds, compilation, tests, simulations, server runs or GitHub Actions were executed.
