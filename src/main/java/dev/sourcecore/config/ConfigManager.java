@@ -31,7 +31,7 @@ import java.util.stream.Stream;
 public final class ConfigManager {
 
     public static final List<String> FILES = List.of(
-            "config.yml", "modules.yml", "menus.yml", "performance.yml", "limits.yml", "storage.yml", "economy.yml", "minions.yml", "warps.yml", "maintenance.yml", "chat.yml", "deaths.yml", "joinquit.yml", "motd.yml", "party-games.yml", "cosmetics.yml");
+            "config.yml", "modules.yml", "menus.yml", "performance.yml", "limits.yml", "storage.yml", "economy.yml", "minions.yml", "warps.yml", "maintenance.yml", "chat.yml", "deaths.yml", "joinquit.yml", "motd.yml", "party-games.yml", "custom-commands.yml", "cosmetics.yml");
 
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
 
