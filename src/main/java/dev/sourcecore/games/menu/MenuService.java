@@ -97,7 +97,7 @@ public final class MenuService implements Listener {
         }
         MenuHolder holder = newMenu(plugin.messages().raw("gui.catalog.title"), 3);
         List<String> lore = plugin.messages().list("gui.catalog.game.lore");
-        Map<String, Material> defaults = Map.of(
+        java.util.Map<String, Material> defaults = java.util.Map.of(
                 "sumo", Material.SLIME_BLOCK, "knockback", Material.BLAZE_ROD,
                 "boxing", Material.LEATHER_CHESTPLATE, "parkour", Material.FEATHER,
                 "dropper", Material.ANVIL, "tntrun", Material.TNT,
