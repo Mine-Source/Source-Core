@@ -1,3 +1,9 @@
+# SourceCore chat formatting, safety filters and player privacy.
+format:
+  enabled: true
+  default: "&7{player} &8» &f{message}"
+  profiles: {}
+
 # SourceCore chat safety filters
 enabled: true
 max-message-length: 256
