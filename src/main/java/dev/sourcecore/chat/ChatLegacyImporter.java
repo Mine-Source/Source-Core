@@ -41,6 +41,7 @@ public final class ChatLegacyImporter {
     private record Ignore(UUID owner, UUID ignored) { }
     private record LegacyNick(UUID owner, String nickname) { }
     private record LegacyChatPreferences(UUID owner, String name, boolean mentions, boolean sounds, boolean chat, boolean privateMessages) { }
+    private record LegacyChatFormat(String id, String permission, int priority, List<String> worlds, String pattern) { }
     private static final java.util.regex.Pattern SAFE_NICK = java.util.regex.Pattern.compile("^[\\p{L}\\p{N}_ ]{3,16}$");
 
     private ChatLegacyImporter() { }
@@ -70,7 +71,53 @@ public final class ChatLegacyImporter {
             byte[] bytes = Files.readAllBytes(source);
             YamlConfiguration legacy = new YamlConfiguration();
             legacy.loadFromString(new String(bytes, StandardCharsets.UTF_8));
-            List<Map<?, ?>> formats = legacy.getMapList("chat.formats");
+            List<LegacyChatFormat> formats = new ArrayList<>();
+            List<Map<?, ?>> configured = legacy.getMapList("chat.formats");
+            for (int index = 0; index < Math.min(100, configured.size()); index++) {
+                Map<?, ?> entry = configured.get(index);
+                Object rawPattern = entry.get("format");
+                if (!(rawPattern instanceof String pattern) || !validChatFormat(pattern)) continue;
+                Object rawPermission = entry.get("permission");
+                String permission = rawPermission == null ? "" : bounded(String.valueOf(rawPermission), 128);
+                formats.add(new LegacyChatFormat("sourcechat-config-" + index, permission, 0, List.of(), pattern));
+            }
+
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            digest.update(bytes);
+            Path formatDirectory = root.resolve("formats").normalize();
+            if (formatDirectory.startsWith(root) && !Files.isSymbolicLink(formatDirectory)
+                    && Files.isDirectory(formatDirectory, LinkOption.NOFOLLOW_LINKS)) {
+                try (var stream = Files.list(formatDirectory)) {
+                    for (Path file : stream.filter(candidate ->
+                                    candidate.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".yml"))
+                            .sorted().limit(100).toList()) {
+                        if (Files.isSymbolicLink(file) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) continue;
+                        String fileName = file.getFileName().toString();
+                        String id = fileName.substring(0, fileName.length() - 4);
+                        if (!id.matches("[A-Za-z0-9_-]{1,32}")) continue;
+                        long fileSize = Files.size(file);
+                        if (fileSize <= 0 || fileSize > 256L * 1024L) continue;
+                        byte[] fileBytes = Files.readAllBytes(file);
+                        digest.update(fileName.getBytes(StandardCharsets.UTF_8));
+                        digest.update(fileBytes);
+                        YamlConfiguration profile = new YamlConfiguration();
+                        try {
+                            profile.loadFromString(new String(fileBytes, StandardCharsets.UTF_8));
+                        } catch (InvalidConfigurationException malformed) {
+                            plugin.getLogger().warning("Skipping malformed SourceChat format profile " + fileName + ".");
+                            continue;
+                        }
+                        String pattern = profile.getString("format", "");
+                        if (!validChatFormat(pattern)) continue;
+                        String permission = bounded(profile.getString("permission", ""), 128);
+                        List<String> worlds = profile.getStringList("worlds").stream()
+                                .filter(world -> world != null && !world.isBlank() && world.length() <= 64)
+                                .limit(32).toList();
+                        int priority = Math.max(-10_000, Math.min(10_000, profile.getInt("priority", 10)));
+                        formats.add(new LegacyChatFormat("sourcechat-file-" + id, permission, priority, worlds, pattern));
+                    }
+                }
+            }
             if (formats.isEmpty()) return;
 
             YamlConfiguration target = plugin.configs().get("chat.yml");
@@ -78,30 +125,22 @@ public final class ChatLegacyImporter {
             if (existing != null && !existing.getKeys(false).isEmpty()) return;
 
             int imported = 0;
-            int count = Math.min(100, formats.size());
-            for (int index = 0; index < count; index++) {
-                Map<?, ?> format = formats.get(index);
-                Object rawPattern = format.get("format");
-                if (!(rawPattern instanceof String pattern) || pattern.isBlank() || pattern.length() > 2048) continue;
-                if (!(pattern.contains("<player>") || pattern.contains("{player}"))
-                        || !(pattern.contains("<message>") || pattern.contains("{message}"))) continue;
-                Object rawPermission = format.get("permission");
-                String permission = rawPermission == null ? "" : bounded(String.valueOf(rawPermission), 128);
-                String id = "sourcechat-" + index;
-                String base = "format.profiles." + id;
-                target.set(base + ".permission", permission);
-                target.set(base + ".priority", 10_000 - index);
-                target.set(base + ".format", pattern);
+            for (LegacyChatFormat format : formats) {
+                String base = "format.profiles." + format.id();
+                target.set(base + ".permission", format.permission());
+                target.set(base + ".priority", format.priority());
+                target.set(base + ".worlds", format.worlds());
+                target.set(base + ".format", format.pattern());
                 imported++;
             }
             if (imported > 0) {
                 plugin.configs().save("chat.yml");
                 plugin.getLogger().info("Imported " + imported
-                        + " ordered SourceChat chat format profiles into chat.yml; the original config.yml was preserved.");
+                        + " ordered SourceChat chat format profiles (config.yml and formats/) into chat.yml; legacy files were preserved.");
             }
 
             String sourceKey = "chat-format:" + source.toRealPath();
-            String fingerprint = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            String fingerprint = HexFormat.of().formatHex(digest.digest());
             plugin.database().transaction(connection -> {
                 try (PreparedStatement marker = connection.prepareStatement(
                         "INSERT INTO sourcecore_chat_imports(source_key,fingerprint,imported_at,records) VALUES(?,?,?,?) "
@@ -120,10 +159,15 @@ public final class ChatLegacyImporter {
             });
         } catch (IOException | InvalidConfigurationException | NoSuchAlgorithmException failure) {
             plugin.getLogger().log(Level.WARNING,
-                    "SourceChat chat format config could not be imported safely; original config.yml was preserved.", failure);
+                    "SourceChat chat format config could not be imported safely; original config.yml and formats/ were preserved.", failure);
         }
     }
 
+    private static boolean validChatFormat(String pattern) {
+        return pattern != null && !pattern.isBlank() && pattern.length() <= 2048
+                && (pattern.contains("<player>") || pattern.contains("{player}"))
+                && (pattern.contains("<message>") || pattern.contains("{message}"));
+    }
 
     /**
      * One-time, non-destructive import of SourceChat join/quit profiles from config.yml.
