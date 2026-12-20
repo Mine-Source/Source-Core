@@ -81,7 +81,7 @@ public final class CosmeticsMenu extends Menu {
                     dev.sourcecore.lang.Messenger.p("price",
                             plugin.api().economy().format(service.currency(), cosmetic.price()))));
             lore.add(plugin.messenger().component(viewer, "cosmetics.gui.click-action"));
-            if (!cosmetic.subtitle().isBlank()) lore.add(plugin.localization().parse(cosmetic.subtitle()));
+            if (!cosmetic.subtitle().isBlank()) lore.add(service.previewSubtitle(cosmetic));
             meta.setLore(lore.stream().map(Platform::legacy).toList());
             icon.setItemMeta(meta);
             int slot = index - start;
