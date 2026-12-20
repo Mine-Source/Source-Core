@@ -71,6 +71,7 @@ public final class ChatPartyGamesModule implements Module, Listener {
     public void disable() {
         stop(false);
         plugin.commands().unregisterAll(id());
+        plugin.commands().syncPlayers();
         HandlerList.unregisterAll(this);
     }
 
