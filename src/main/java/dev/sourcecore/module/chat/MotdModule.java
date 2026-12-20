@@ -34,16 +34,18 @@ public final class MotdModule implements Module, Listener {
     private record Profile(String id, int priority, String permission, List<String> messages,
                            String title, String subtitle, int fadeIn, int stay, int fadeOut,
                            String actionbar, String bossText, String bossColor, String bossOverlay,
-                           int bossSeconds, String sound, List<String> commands) { }
+                           int bossSeconds, String sound, String toastIcon, String toastFrame, String toastTitle, String toastDescription, List<String> commands) { }
 
     private final SourceCorePlugin plugin;
+    private final MotdToastService toastService;
+    private volatile boolean toastsEnabled = true;
     private volatile List<Profile> profiles = List.of();
     private volatile boolean commandsEnabled;
     private volatile int animationSeconds = 5;
     private final Map<UUID, BossBar> activeBars = new ConcurrentHashMap<>();
     private final Map<UUID, Set<BukkitTask>> animationTasks = new ConcurrentHashMap<>();
 
-    public MotdModule(SourceCorePlugin plugin) { this.plugin = plugin; }
+    public MotdModule(SourceCorePlugin plugin) { this.plugin = plugin; this.toastService = new MotdToastService(plugin); }
 
     @Override public String id() { return "motd"; }
     @Override public Set<String> dependencies() { return Set.of("chat"); }
@@ -58,6 +60,7 @@ public final class MotdModule implements Module, Listener {
     public void reload() {
         var config = plugin.configs().get("motd.yml");
         commandsEnabled = config.getBoolean("commands.enabled", false);
+        toastsEnabled = config.getBoolean("toasts.enabled", true);
         animationSeconds = clamp(config.getInt("animation-seconds", 5), 1, 30);
         ConfigurationSection root = config.getConfigurationSection("profiles");
         List<Profile> loaded = new ArrayList<>();
@@ -84,6 +87,10 @@ public final class MotdModule implements Module, Listener {
                         bounded(boss == null ? "PROGRESS" : boss.getString("overlay", "PROGRESS"), 32),
                         clamp(boss == null ? 6 : boss.getInt("seconds", 6), 1, 120),
                         bounded(section.getString("sound", ""), 128),
+                        bounded(section.getString("toast.icon", "PLAYER_HEAD"), 64),
+                        bounded(section.getString("toast.frame", "goal"), 32),
+                        bounded(section.getString("toast.title", ""), 512),
+                        bounded(section.getString("toast.description", ""), 512),
                         section.getStringList("commands").stream().filter(value -> value != null && !value.isBlank())
                                 .limit(20).map(value -> bounded(value, 128)).toList()));
             }
@@ -97,6 +104,7 @@ public final class MotdModule implements Module, Listener {
         HandlerList.unregisterAll(this);
         animationTasks.values().forEach(tasks -> tasks.forEach(BukkitTask::cancel));
         animationTasks.clear();
+        toastService.shutdown();
         for (BossBar bar : activeBars.values()) bar.removeAll();
         activeBars.clear();
     }
@@ -111,6 +119,10 @@ public final class MotdModule implements Module, Listener {
         if (!profile.actionbar().isBlank()) sendActionbar(player, profile.actionbar());
         if (!profile.bossText().isBlank()) showBossBar(player, profile);
         if (!profile.sound().isBlank()) playSound(player, profile.sound());
+        if (!profile.toastTitle().isBlank()) {
+            toastService.send(player, profile.toastIcon(), profile.toastFrame(), render(player, profile.toastTitle()),
+                    render(player, profile.toastDescription()), toastsEnabled);
+        }
         if (commandsEnabled && !profile.commands().isEmpty()) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (!player.isOnline()) return;
