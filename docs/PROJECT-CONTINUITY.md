@@ -1,3 +1,14 @@
+## Resume checkpoint — 2026-12-19 (latest code session)
+
+- Working branch: `integration/unified-platform-foundation`; PR #21 remains the only integration PR and must stay open, Draft and unmerged.
+- Latest code work in this session: corrected Bazaar market-order liquidity to use unfilled quantities; restored bounded, decimal-based stock price discovery; scheduled that task with the Stocks module lifecycle; exposed Bazaar, Stocks and Trade controls in `economy.yml`.
+- The branch contains unvalidated programming changes. No builds, tests, simulations, server runs or GitHub Actions were launched in this session. Do not inherit CI evidence from earlier SHAs as validation of this head.
+- SourceCore already contains Bazaar, Stocks, Showcase and Trade modules/services and invokes the SourceChat committed-attachment importer from `SocialChatModule`; continue reviewing for behavioral parity and correctness rather than recreating these modules.
+- Keep the six migration targets unchanged: Source-Economy, Source-Warp, Source-Admin, Source-Chat, Source-Cosmetics and Source-Games. Source-AnticheatVolt remains completely out of scope.
+- Next action: continue static feature-parity review of the six existing SourceCore domains and their legacy repositories/PRs; fix concrete omissions in the existing branch only. No new branches or PRs.
+
+---
+
 ## Final resume pointer — latest documentation checkpoint
 
 - Latest PR #21 branch commit before this pointer: e40c54a96e28bebe904c54dc5d1f5c906f121404. This includes the refreshed POM compatibility matrix, quantitative load-artifact findings, and MobStacking test-coverage review in the work log.
