@@ -23,6 +23,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
@@ -43,6 +44,86 @@ public final class ChatLegacyImporter {
     private static final java.util.regex.Pattern SAFE_NICK = java.util.regex.Pattern.compile("^[\\p{L}\\p{N}_ ]{3,16}$");
 
     private ChatLegacyImporter() { }
+
+    /**
+     * Imports SourceChat's ordered MiniMessage chat.format profiles without overwriting
+     * administrator-defined SourceCore profiles or modifying the legacy config.yml.
+     */
+    public static void importChatFormatsConfig(SourceCorePlugin plugin) {
+        Path plugins = plugin.getDataFolder().toPath().toAbsolutePath().normalize().getParent();
+        if (plugins == null) return;
+        Path root = plugins.resolve("SourceChat").normalize();
+        Path source = root.resolve("config.yml").normalize();
+        if (!root.startsWith(plugins) || Files.isSymbolicLink(root)
+                || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)
+                || !source.startsWith(root) || !Files.exists(source, LinkOption.NOFOLLOW_LINKS)) return;
+        if (Files.isSymbolicLink(source) || !Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) {
+            plugin.getLogger().warning("SourceChat chat format import skipped: config.yml is not a regular file.");
+            return;
+        }
+        try {
+            long size = Files.size(source);
+            if (size <= 0 || size > 2L * 1024L * 1024L) {
+                plugin.getLogger().warning("SourceChat chat format import skipped: config.yml exceeds safe size bounds.");
+                return;
+            }
+            byte[] bytes = Files.readAllBytes(source);
+            YamlConfiguration legacy = new YamlConfiguration();
+            legacy.loadFromString(new String(bytes, StandardCharsets.UTF_8));
+            List<Map<?, ?>> formats = legacy.getMapList("chat.formats");
+            if (formats.isEmpty()) return;
+
+            YamlConfiguration target = plugin.configs().get("chat.yml");
+            ConfigurationSection existing = target.getConfigurationSection("format.profiles");
+            if (existing != null && !existing.getKeys(false).isEmpty()) return;
+
+            int imported = 0;
+            int count = Math.min(100, formats.size());
+            for (int index = 0; index < count; index++) {
+                Map<?, ?> format = formats.get(index);
+                Object rawPattern = format.get("format");
+                if (!(rawPattern instanceof String pattern) || pattern.isBlank() || pattern.length() > 2048) continue;
+                if (!(pattern.contains("<player>") || pattern.contains("{player}"))
+                        || !(pattern.contains("<message>") || pattern.contains("{message}"))) continue;
+                Object rawPermission = format.get("permission");
+                String permission = rawPermission == null ? "" : bounded(String.valueOf(rawPermission), 128);
+                String id = "sourcechat-" + index;
+                String base = "format.profiles." + id;
+                target.set(base + ".permission", permission);
+                target.set(base + ".priority", 10_000 - index);
+                target.set(base + ".format", pattern);
+                imported++;
+            }
+            if (imported > 0) {
+                plugin.configs().save("chat.yml");
+                plugin.getLogger().info("Imported " + imported
+                        + " ordered SourceChat chat format profiles into chat.yml; the original config.yml was preserved.");
+            }
+
+            String sourceKey = "chat-format:" + source.toRealPath();
+            String fingerprint = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            plugin.database().transaction(connection -> {
+                try (PreparedStatement marker = connection.prepareStatement(
+                        "INSERT INTO sourcecore_chat_imports(source_key,fingerprint,imported_at,records) VALUES(?,?,?,?) "
+                                + "ON CONFLICT(source_key) DO UPDATE SET fingerprint=excluded.fingerprint,"
+                                + "imported_at=excluded.imported_at,records=excluded.records")) {
+                    marker.setString(1, sourceKey);
+                    marker.setString(2, fingerprint);
+                    marker.setLong(3, System.currentTimeMillis());
+                    marker.setInt(4, imported);
+                    marker.executeUpdate();
+                }
+                return null;
+            }).exceptionally(failure -> {
+                plugin.getLogger().log(Level.WARNING, "Could not record SourceChat chat format import fingerprint.", unwrap(failure));
+                return null;
+            });
+        } catch (IOException | InvalidConfigurationException | NoSuchAlgorithmException failure) {
+            plugin.getLogger().log(Level.WARNING,
+                    "SourceChat chat format config could not be imported safely; original config.yml was preserved.", failure);
+        }
+    }
+
 
     /**
      * One-time, non-destructive import of SourceChat join/quit profiles from config.yml.
