@@ -53,6 +53,7 @@ public final class SocialChatModule implements Module, Listener {
     public void enable() {
         // Queue the read-only legacy import before registering commands so subsequent
         // ignore-list reads/writes are serialized after it by the shared SQLite executor.
+        ChatLegacyImporter.importJoinQuitConfig(plugin);
         ChatLegacyImporter.importIfPresent(plugin);
         ChatLegacyImporter.importMailIfPresent(plugin);
         ChatLegacyImporter.importMailAttachmentsIfPresent(plugin);
