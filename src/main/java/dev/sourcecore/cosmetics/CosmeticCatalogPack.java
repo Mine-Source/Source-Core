@@ -157,7 +157,7 @@ final class CosmeticCatalogPack {
     private static void addEffects(Map<String, CosmeticService.Item> target,
                                     CosmeticService.Type type, List<Effect> effects) {
         for (Effect effect : effects) {
-            String id = "pack_" + type.name().toLowerCase() + "_" + effect.id();
+            String id = effect.id();
             put(target, type, id, effect.display(), effect.value(), "", effect.price(), effect.icon());
         }
     }
