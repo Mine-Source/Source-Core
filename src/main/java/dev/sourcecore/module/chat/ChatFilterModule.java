@@ -17,6 +17,9 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.block.SignChangeEvent;
+import org.bukkit.event.player.PlayerEditBookEvent;
+import org.bukkit.inventory.meta.BookMeta;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.List;
@@ -127,6 +130,14 @@ public final class ChatFilterModule implements Module, Listener {
     }
 
     private String rejectionReason(UUID id, String message) {
+        return rejectionReason(id, message, true);
+    }
+
+    private String contentRejectionReason(UUID id, String message) {
+        return rejectionReason(id, message, false);
+    }
+
+    private String rejectionReason(UUID id, String message, boolean applyChatRateLimits) {
         if (!enabled || bypass.contains(id)) return null;
         // Cosmetic/legacy formatting must not alter length, link, word, caps or duplicate checks.
         String plain = ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', message));
@@ -141,13 +152,13 @@ public final class ChatFilterModule implements Module, Listener {
         else if (normalizedBlockedWords.stream().anyMatch(word -> paddedWords.contains(" " + word + " "))) reason = "blocked-word";
         else if (tooManyCaps(plain)) reason = "caps";
         long now = System.currentTimeMillis();
-        MessageState previous = messageStates.get(id);
+        MessageState previous = applyChatRateLimits ? messageStates.get(id) : null;
         if (reason == null && previous != null) {
             if (messageCooldown > 0 && now - previous.lastSentAt() < messageCooldown) reason = "rate";
             else if (duplicateWindow > 0 && previous.normalized().equals(normalized)
                     && now - previous.lastSentAt() < duplicateWindow) reason = "duplicate";
         }
-        if (reason == null) messageStates.put(id, new MessageState(normalized, now));
+        if (reason == null && applyChatRateLimits) messageStates.put(id, new MessageState(normalized, now));
         return reason;
     }
 
@@ -258,6 +269,45 @@ public final class ChatFilterModule implements Module, Listener {
      * discarded (b.a.d -> bad), but spaces remain so a short blocked word does not reject a
      * harmless larger word containing the same letters.
      */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onSignChange(SignChangeEvent event) {
+        String[] lines = event.getLines();
+        String content = String.join(" ", lines);
+        String reason = contentRejectionReason(event.getPlayer().getUniqueId(), content);
+        if (reason == null) return;
+        event.setCancelled(true);
+        event.getPlayer().sendMessage(Component.text(
+                blockedMessage.replace("<reason>", "contenido:" + reason), NamedTextColor.RED));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBookEdit(PlayerEditBookEvent event) {
+        BookMeta meta = event.getNewBookMeta();
+        List<String> pages = meta.getPages();
+        if (pages.size() > 100) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage(Component.text("El libro supera el límite de páginas permitido.", NamedTextColor.RED));
+            return;
+        }
+        int total = 0;
+        for (String page : pages) {
+            if (page == null) continue;
+            total += page.length();
+            if (total > 16_384) {
+                event.setCancelled(true);
+                event.getPlayer().sendMessage(Component.text("El contenido del libro supera el límite permitido.", NamedTextColor.RED));
+                return;
+            }
+            String reason = contentRejectionReason(event.getPlayer().getUniqueId(), page);
+            if (reason != null) {
+                event.setCancelled(true);
+                event.getPlayer().sendMessage(Component.text(
+                        blockedMessage.replace("<reason>", "contenido:" + reason), NamedTextColor.RED));
+                return;
+            }
+        }
+    }
+
     private static String normalizeForWordFilter(String input) {
         String decomposed = Normalizer.normalize(input, Normalizer.Form.NFKD).toLowerCase(Locale.ROOT);
         StringBuilder normalized = new StringBuilder(Math.min(512, decomposed.length()));
