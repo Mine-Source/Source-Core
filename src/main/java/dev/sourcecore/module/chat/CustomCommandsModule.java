@@ -125,8 +125,9 @@ public final class CustomCommandsModule implements Module, Listener {
                     .distinct().limit(10).toList();
             String permission = bounded(section.getString("permission", ""), 128);
             int cooldown = clamp(section.getInt("cooldown", 2), 0, 3600);
+            String singleMessage = section.getString("message", "");
             List<String> messages = (section.isList("message") ? section.getStringList("message")
-                    : section.contains("message") ? List.of(section.getString("message", "")) : List.<String>of())
+                    : singleMessage == null || singleMessage.isBlank() ? List.<String>of() : List.of(singleMessage))
                     .stream().filter(value -> value != null && !value.isBlank()).limit(50)
                     .map(value -> bounded(value, 2048)).toList();
             String actionbar = bounded(section.getString("actionbar", ""), 2048);
