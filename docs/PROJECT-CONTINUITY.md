@@ -1527,3 +1527,11 @@ Primary continuation point: Source-Core PR #21, branch integration/unified-platf
 - CoreProtect history GUI returns to the existing Tools menu. Chatbot cooldown cache is bounded and cooldown spam does not extend the active cooldown.
 - Continue from this head and the existing module registrations. Do not restart the integration or duplicate any of the above.
 - No tests, builds, simulations, runtime checks or GitHub Actions were run.
+
+
+## 2026-12-20 — Company product inventory custody and restocking
+
+- Added a real restocking flow for physical company products. Authorized company members can select “Reponer inventario” in the product GUI, hold the exact catalog item, and specify an amount.
+- Inventory is removed through ItemCustodyService's tagged, durable reservation. Product stock increment and the custody COMMITTED row are written in the same SQLite transaction; failed domain writes refund the reservation through the shared durable mailbox, and successful writes clear the marker only after commit.
+- Stock is bounded to 1,000,000 per product; restock quantity is bounded to 100,000. The existing rule that products start at zero stock remains, so stock cannot be fabricated during product creation.
+- No builds, tests, simulations, server runs or GitHub Actions were executed. This is source-only implementation, not validation.
