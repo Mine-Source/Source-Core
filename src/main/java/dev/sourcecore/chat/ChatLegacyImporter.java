@@ -39,6 +39,89 @@ public final class ChatLegacyImporter {
 
     private ChatLegacyImporter() { }
 
+    /**
+     * One-time, non-destructive import of SourceChat join/quit profiles from config.yml.
+     * Existing SourceCore profiles win; the bundled default profile is replaced only while pristine.
+     */
+    public static void importJoinQuitConfig(SourceCorePlugin plugin) {
+        Path plugins = plugin.getDataFolder().toPath().toAbsolutePath().normalize().getParent();
+        if (plugins == null) return;
+        Path root = plugins.resolve("SourceChat").normalize();
+        Path source = root.resolve("config.yml").normalize();
+        if (!root.startsWith(plugins) || Files.isSymbolicLink(root)
+                || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)
+                || !source.startsWith(root) || !Files.exists(source, LinkOption.NOFOLLOW_LINKS)) return;
+        if (Files.isSymbolicLink(source) || !Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) {
+            plugin.getLogger().warning("SourceChat config import skipped: config.yml is not a regular file.");
+            return;
+        }
+        try {
+            long size = Files.size(source);
+            if (size <= 0 || size > 2L * 1024L * 1024L) {
+                plugin.getLogger().warning("SourceChat config import skipped: config.yml exceeds safe size bounds.");
+                return;
+            }
+            byte[] bytes = Files.readAllBytes(source);
+            YamlConfiguration legacy = new YamlConfiguration();
+            legacy.loadFromString(new String(bytes, StandardCharsets.UTF_8));
+            ConfigurationSection profiles = legacy.getConfigurationSection("joinquit.profiles");
+            if (profiles == null || profiles.getKeys(false).isEmpty()) return;
+
+            YamlConfiguration target = plugin.configs().get("joinquit.yml");
+            ConfigurationSection bundledDefault = plugin.configs().defaultsOf("joinquit.yml")
+                    .getConfigurationSection("profiles.default");
+            ConfigurationSection currentDefault = target.getConfigurationSection("profiles.default");
+            boolean pristineDefault = bundledDefault != null && currentDefault != null
+                    && bundledDefault.getValues(true).equals(currentDefault.getValues(true));
+            int imported = 0;
+            for (String id : profiles.getKeys(false)) {
+                if (!id.matches("[A-Za-z0-9_-]{1,32}")) continue;
+                String targetPath = "profiles." + id;
+                if (!target.contains(targetPath)) {
+                    Object value = legacy.get("joinquit.profiles." + id);
+                    if (value instanceof java.util.Map<?, ?>) {
+                        target.set(targetPath, value);
+                        imported++;
+                    }
+                } else if (id.equalsIgnoreCase("default") && pristineDefault) {
+                    Object value = legacy.get("joinquit.profiles." + id);
+                    if (value instanceof java.util.Map<?, ?>) {
+                        target.set(targetPath, value);
+                        imported++;
+                        pristineDefault = false;
+                    }
+                }
+            }
+            if (imported > 0) {
+                plugin.configs().save("joinquit.yml");
+                plugin.getLogger().info("Imported " + imported
+                        + " SourceChat join/quit profiles into joinquit.yml; original config.yml was preserved.");
+            }
+            String sourceKey = "joinquit:" + source.toRealPath();
+            String fingerprint = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            int importedCount = imported;
+            plugin.database().transaction(connection -> {
+                try (PreparedStatement marker = connection.prepareStatement(
+                        "INSERT INTO sourcecore_chat_imports(source_key,fingerprint,imported_at,records) VALUES(?,?,?,?) "
+                                + "ON CONFLICT(source_key) DO UPDATE SET fingerprint=excluded.fingerprint,"
+                                + "imported_at=excluded.imported_at,records=excluded.records")) {
+                    marker.setString(1, sourceKey);
+                    marker.setString(2, fingerprint);
+                    marker.setLong(3, System.currentTimeMillis());
+                    marker.setInt(4, importedCount);
+                    marker.executeUpdate();
+                }
+                return null;
+            }).exceptionally(failure -> {
+                plugin.getLogger().log(Level.WARNING, "Could not record SourceChat join/quit import fingerprint.", unwrap(failure));
+                return null;
+            });
+        } catch (IOException | InvalidConfigurationException | NoSuchAlgorithmException failure) {
+            plugin.getLogger().log(Level.WARNING,
+                    "SourceChat join/quit config could not be imported safely; original config.yml was preserved.", failure);
+        }
+    }
+
     public static CompletableFuture<Integer> importIfPresent(SourceCorePlugin plugin) {
         Path plugins = plugin.getDataFolder().toPath().toAbsolutePath().normalize().getParent();
         if (plugins == null || !Files.isDirectory(plugins, LinkOption.NOFOLLOW_LINKS)) {
