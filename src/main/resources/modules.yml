@@ -22,6 +22,7 @@ modules:
   join-quit: true
   nicknames: true
   chat-mentions: true
+  chat-preferences: true
   homes: true
   spawn-back: true
   warps: true
