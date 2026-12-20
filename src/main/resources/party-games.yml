@@ -1,0 +1,7 @@
+# Arena-free SourceChat party games.
+enabled: true
+min-players: 3
+join-seconds: 25
+pass-seconds: 6
+sit-seconds: 4
+reward: 150
