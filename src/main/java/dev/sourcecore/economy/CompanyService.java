@@ -493,6 +493,8 @@ public final class CompanyService {
                 || operation.amount() < 1 || operation.amount() > 100_000) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Invalid company restock operation."));
         }
+        UUID actorId = player.getUniqueId();
+        String actorName = player.getName();
         CompletableFuture<Void> committed = plugin.database().transaction(connection -> {
             String companyId;
             String kind;
@@ -512,7 +514,7 @@ public final class CompanyService {
             if (!"PRODUCT".equalsIgnoreCase(kind)) throw new IllegalArgumentException("Only physical products can be restocked.");
             if (stock < 0 || stock > 1_000_000 - operation.amount())
                 throw new IllegalArgumentException("Company product stock limit would be exceeded.");
-            requireMember(connection, companyId, player.getUniqueId(), "PRODUCTS", admin);
+            requireMember(connection, companyId, actorId, "PRODUCTS", admin);
             if (material == null || material.isBlank()) throw new SQLException("Company product material is missing.");
             try (PreparedStatement update = connection.prepareStatement(
                     "UPDATE sourcecore_economy_company_products SET stock=stock+? "
@@ -524,7 +526,7 @@ public final class CompanyService {
             }
             custody.commitWithin(connection, operation);
             book(connection, companyId, "RESTOCK", BigDecimal.ZERO,
-                    player.getName() + " restocked product #" + productId + " by " + operation.amount());
+                    actorName + " restocked product #" + productId + " by " + operation.amount());
             return null;
         });
         return committed.handle((ignored, failure) -> {
