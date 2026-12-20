@@ -152,32 +152,7 @@ public final class ChatFilterModule implements Module, Listener {
                 case '1', '!' -> 'i';
                 case '3' -> 'e';
                 case '4', '@' -> 'a';
-                case '5', '
-        int letters = 0;
-        int upper = 0;
-        for (int i = 0; i < message.length(); i++) {
-            char value = message.charAt(i);
-            if (Character.isLetter(value)) {
-                letters++;
-                if (Character.isUpperCase(value)) upper++;
-            }
-        }
-        return letters >= capsMinLetters && upper * 100 / letters >= capsThreshold;
-    }
-
-    @EventHandler
-    public void onJoin(PlayerJoinEvent event) {
-        refreshBypass(event.getPlayer());
-    }
-
-    @EventHandler
-    public void onQuit(PlayerQuitEvent event) {
-        UUID id = event.getPlayer().getUniqueId();
-        bypass.remove(id);
-        messageStates.remove(id);
-    }
-}
- -> 's';
+                case '5', '$' -> 's';
                 case '7' -> 't';
                 case '8' -> 'b';
                 default -> value;
