@@ -87,6 +87,7 @@ help:
   - "<gradient:#ff8a00:#ffd000><bold>Comandos de SourceGames</bold></gradient>"
   - "<yellow>/games</yellow> <gray>- menú principal"
   - "<yellow>/games join</yellow> <gray>- inscribirse en el evento"
+  - "<yellow>/games play <minijuego></yellow> <gray>- elegir modalidad e iniciar inscripciones"
   - "<yellow>/games leave</yellow> <gray>- salir de la inscripción"
   - "<yellow>/games lobby</yellow> <gray>- ir al lobby general"
   - "<yellow>/games profile</yellow> <gray>- tus estadísticas"
@@ -105,6 +106,9 @@ cmd:
   top-usage: "<gray>Uso: <yellow>/games top <wins|score|points|played> [minijuego]"
   top-empty: "<gray>Todavía no hay datos para ese ranking."
   unknown-game: "<prefix><red>Minijuego desconocido."
+  play-usage: "<prefix><red>Uso: /games play <minijuego>"
+  game-unavailable: "<prefix><red>No hay una arena lista para esa modalidad o ya existe un evento activo."
+  no-games-available: "<prefix><red>No hay modalidades activadas."
   admin-usage: "<gray>Uso: <yellow>/games admin <start|cancel|toggle|arena|reload></yellow>"
   arena-usage: "<gray>Uso: <yellow>/games admin arena <create|delete|list|setgame|setlobby|setexit|addspawn|clearspawns|addcheckpoint|pos1|pos2|setbounds|enable|disable> [arena] [valor]"
   arena-name-missing: "<prefix><red>Falta el nombre de la arena."
@@ -313,6 +317,10 @@ verify:
     exit: "la meta"
 
 gui:
+  catalog:
+    title: "<gradient:#ff8a00:#ffd000><bold>Elegir modalidad</bold></gradient>"
+    game:
+      lore: ["<gray>Click para abrir inscripciones", "<dark_gray>Se seleccionará una arena disponible"]
   main:
     title: "<gradient:#ff8a00:#ffd000><bold>SourceGames</bold></gradient>"
     event:
@@ -330,6 +338,9 @@ gui:
     top:
       name: "<gold><bold>Rankings</bold></gold>"
       lore: ["<gray>Los mejores jugadores"]
+    catalog:
+      name: "<light_purple><bold>Elegir modalidad</bold></light_purple>"
+      lore: ["<gray>Selecciona el minijuego del próximo evento"]
     profile:
       name: "<aqua><bold>Mi perfil</bold></aqua>"
       lore: ["<gray>Victorias, partidas y GamePoints"]
