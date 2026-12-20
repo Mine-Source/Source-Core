@@ -54,7 +54,8 @@ public final class ChatFormatModule implements Module, Listener {
                 if (profile == null) continue;
                 String permission = bounded(profile.getString("permission", ""), 128);
                 String pattern = bounded(profile.getString("format", fallback), 2048);
-                if (!(pattern.contains("{player}") || pattern.contains("<player>"))\n                        || !(pattern.contains("{message}") || pattern.contains("<message>"))) continue;
+                if (!(pattern.contains("{player}") || pattern.contains("<player>"))
+                        || !(pattern.contains("{message}") || pattern.contains("<message>"))) continue;
                 loaded.add(new Format(permission, Set.copyOf(profile.getStringList("worlds")),
                         Math.max(-10_000, Math.min(10_000, profile.getInt("priority", 0))), pattern));
             }
