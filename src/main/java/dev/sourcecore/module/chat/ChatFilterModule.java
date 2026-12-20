@@ -18,6 +18,7 @@ import org.bukkit.scheduler.BukkitTask;
 
 import java.util.List;
 import java.util.Locale;
+import java.text.Normalizer;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -31,6 +32,7 @@ public final class ChatFilterModule implements Module, Listener {
     private final Set<UUID> bypass = ConcurrentHashMap.newKeySet();
     private final ConcurrentHashMap<UUID, MessageState> messageStates = new ConcurrentHashMap<>();
     private volatile List<String> blockedWords = List.of();
+    private volatile List<String> normalizedBlockedWords = List.of();
     private volatile boolean enabled;
     private volatile boolean blockLinks;
     private volatile int maxLength;
@@ -63,6 +65,8 @@ public final class ChatFilterModule implements Module, Listener {
         blockedWords = config.getStringList("blocked-words").stream()
                 .map(value -> value.toLowerCase(Locale.ROOT).trim())
                 .filter(value -> !value.isBlank() && value.length() <= 64).distinct().limit(500).toList();
+        normalizedBlockedWords = blockedWords.stream().map(ChatFilterModule::normalizeForFilter)
+                .filter(value -> !value.isBlank()).distinct().toList();
         for (Player player : Bukkit.getOnlinePlayers()) refreshBypass(player);
         plugin.services().register(ChatFilterModule.class, this, id());
         Bukkit.getPluginManager().registerEvents(this, plugin);
@@ -112,10 +116,11 @@ public final class ChatFilterModule implements Module, Listener {
         String plain = ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', message));
         if (plain == null) plain = "";
         String lower = plain.toLowerCase(Locale.ROOT);
+        String normalized = normalizeForFilter(plain);
         String reason = null;
         if (plain.length() > maxLength) reason = "length";
         else if (blockLinks && LINKS.matcher(plain).find()) reason = "link";
-        else if (blockedWords.stream().anyMatch(lower::contains)) reason = "blocked-word";
+        else if (normalizedBlockedWords.stream().anyMatch(normalized::contains)) reason = "blocked-word";
         else if (tooManyCaps(plain)) reason = "caps";
         long now = System.currentTimeMillis();
         MessageState previous = messageStates.get(id);
@@ -124,8 +129,61 @@ public final class ChatFilterModule implements Module, Listener {
             else if (duplicateWindow > 0 && previous.normalized().equals(lower)
                     && now - previous.lastSentAt() < duplicateWindow) reason = "duplicate";
         }
-        if (reason == null) messageStates.put(id, new MessageState(lower, now));
+        if (reason == null) messageStates.put(id, new MessageState(normalized, now));
         return reason;
+    }
+
+    /**
+     * Accent- and leet-insensitive comparison. Punctuation and separators are discarded so
+     * simple obfuscations such as b.a.d, b@d and b4d cannot bypass a literal blocked-word entry.
+     * The input is bounded by maxLength before this method is called.
+     */
+    private static String normalizeForFilter(String input) {
+        String decomposed = Normalizer.normalize(input, Normalizer.Form.NFKD).toLowerCase(Locale.ROOT);
+        StringBuilder normalized = new StringBuilder(Math.min(512, decomposed.length()));
+        for (int i = 0; i < decomposed.length() && normalized.length() < 512; i++) {
+            char value = decomposed.charAt(i);
+            if (Character.getType(value) == Character.NON_SPACING_MARK
+                    || Character.getType(value) == Character.COMBINING_SPACING_MARK
+                    || Character.getType(value) == Character.ENCLOSING_MARK) continue;
+            char mapped = switch (value) {
+                case '0' -> 'o';
+                case '1', '!' -> 'i';
+                case '3' -> 'e';
+                case '4', '@' -> 'a';
+                case '5', '
+        int letters = 0;
+        int upper = 0;
+        for (int i = 0; i < message.length(); i++) {
+            char value = message.charAt(i);
+            if (Character.isLetter(value)) {
+                letters++;
+                if (Character.isUpperCase(value)) upper++;
+            }
+        }
+        return letters >= capsMinLetters && upper * 100 / letters >= capsThreshold;
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        refreshBypass(event.getPlayer());
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        bypass.remove(id);
+        messageStates.remove(id);
+    }
+}
+ -> 's';
+                case '7' -> 't';
+                case '8' -> 'b';
+                default -> value;
+            };
+            if (Character.isLetterOrDigit(mapped)) normalized.append(mapped);
+        }
+        return normalized.toString();
     }
 
     private boolean tooManyCaps(String message) {
