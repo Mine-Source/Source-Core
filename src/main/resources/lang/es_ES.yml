@@ -2163,3 +2163,12 @@ cosmetics:
     previous: "<yellow>Página anterior"
     next: "<yellow>Página siguiente"
     unequip: "<red>Retirar cosmético equipado"
+
+chat:
+  nick:
+    invalid: "<red>El apodo debe tener entre 3 y 16 letras, números, espacios o guiones bajos."
+    taken: "<red>Ese apodo ya está siendo utilizado por otro jugador."
+    set: "<green>Apodo de <player> actualizado a <nickname>."
+    reset: "<green>Apodo de <player> restablecido."
+    not-found: "<red>No se encontró ningún jugador con ese apodo."
+    realname: "<yellow>El nombre real de ese jugador es <player>."
