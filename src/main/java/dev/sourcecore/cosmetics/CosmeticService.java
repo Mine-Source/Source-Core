@@ -867,6 +867,7 @@ public final class CosmeticService implements Listener {
     private static String colorTemplate(String style, String placeholder) {
         if (style == null || style.isBlank()) return null;
         String raw = style.trim().toLowerCase(Locale.ROOT);
+        if (raw.startsWith("&#")) raw = raw.substring(1);
         String token = "<" + placeholder + ">";
         if (raw.equals("rainbow") || raw.equals("arcoiris") || raw.equals("arcoíris")
                 || raw.equals("<rainbow>")) return "<rainbow>" + token + "</rainbow>";
@@ -883,7 +884,7 @@ public final class CosmeticService implements Listener {
             if (colors.size() > 8) return null;
         }
         if (colors.isEmpty()) return null;
-        if (colors.size() == 1) return colors.get(0) + token;
+        if (colors.size() == 1) return "<color:" + colors.get(0) + ">" + token + "</color>";
         return "<gradient:" + String.join(":", colors) + ">" + token + "</gradient>";
     }
 
