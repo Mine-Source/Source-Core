@@ -141,6 +141,7 @@ public final class ChatLegacyImporter {
 
             String sourceKey = "chat-format:" + source.toRealPath();
             String fingerprint = HexFormat.of().formatHex(digest.digest());
+            int importedCount = imported;
             plugin.database().transaction(connection -> {
                 try (PreparedStatement marker = connection.prepareStatement(
                         "INSERT INTO sourcecore_chat_imports(source_key,fingerprint,imported_at,records) VALUES(?,?,?,?) "
@@ -149,7 +150,7 @@ public final class ChatLegacyImporter {
                     marker.setString(1, sourceKey);
                     marker.setString(2, fingerprint);
                     marker.setLong(3, System.currentTimeMillis());
-                    marker.setInt(4, imported);
+                    marker.setInt(4, importedCount);
                     marker.executeUpdate();
                 }
                 return null;
@@ -227,8 +228,9 @@ public final class ChatLegacyImporter {
                     + " SourceChat MOTD profiles into motd.yml; legacy commands, images and toast payloads were not executed.");
             String sourceKey = "motd:" + source.toRealPath();
             String fingerprint = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            int importedCount = imported;
             plugin.database().transaction(connection -> {
-                recordImport(connection, sourceKey, fingerprint, System.currentTimeMillis(), imported);
+                recordImport(connection, sourceKey, fingerprint, System.currentTimeMillis(), importedCount);
                 return null;
             }).exceptionally(failure -> {
                 plugin.getLogger().log(Level.WARNING, "Could not record SourceChat MOTD import fingerprint.", unwrap(failure));
