@@ -737,8 +737,8 @@ public final class Migrations {
                             + "owner_uuid TEXT PRIMARY KEY,nickname TEXT NOT NULL,nickname_lower TEXT NOT NULL UNIQUE,"
                             + "updated_at INTEGER NOT NULL)",
                     "CREATE INDEX IF NOT EXISTS idx_sourcecore_chat_nicknames_lower "
-                            + "ON sourcecore_chat_nicknames(nickname_lower)"))
-,            new Migration(81, List.of(
+                            + "ON sourcecore_chat_nicknames(nickname_lower)")),
+            new Migration(81, List.of(
                     "ALTER TABLE player_data ADD COLUMN mentions INTEGER NOT NULL DEFAULT 1"))
     );
 
