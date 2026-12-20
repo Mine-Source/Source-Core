@@ -1510,3 +1510,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added a non-destructive importer for `SourceChat/commands/*.yml`; duplicate names keep the first definition. Legacy console actions and override requests are deliberately not imported. Console execution remains disabled by default and requires an explicit global opt-in plus a permission on the custom command; dangerous administrative roots and command separators are blocked.
 - Added bounded temporary advancement toasts for MOTD profiles with a safe actionbar fallback, and imported toast icon/frame/title/description. MOTD images remain an outstanding legacy presentation feature; player commands are imported but disabled by default and only run as the joining player when explicitly enabled.
 - No compilation, builds, tests, simulations, server runs or GitHub Actions were executed.
+
+
+## 2026-12-20 — SourceChat public chat history
+
+- Added the versioned SQLite `sourcecore_chat_history` table and indexes, plus `chat-history` module and staff `/chatlog <player> [page]` lookup.
+- Only public chat messages that survive the chat pipeline are recorded. Direct messages, mail and commands are excluded. Retention defaults to seven days and the per-player history is bounded to 200 entries; both are configurable. Stored messages are rendered as plain text in staff history to prevent MiniMessage injection.
+- Added Spanish/English messages, command help and the `sourcecore.chat.history.view` permission. No compilation, builds, tests, simulations, server runs or GitHub Actions were executed.
