@@ -18,6 +18,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -43,26 +45,38 @@ public final class RewardService {
     private final SourceGamesRuntime plugin;
     private final File pendingFile;
     private final YamlConfiguration pending;
-    private boolean pendingHealthy = true;
+    private volatile boolean pendingHealthy = true;
+    private volatile CompletableFuture<Void> legacyMigration = CompletableFuture.completedFuture(null);
     private boolean economyWarningLogged;
 
     public RewardService(SourceGamesRuntime plugin) {
         this.plugin = plugin;
         this.pendingFile = new File(plugin.getDataFolder(), "data/pending-rewards.yml");
         this.pending = new YamlConfiguration();
-        if (pendingFile.exists()) {
-            if (!pendingFile.isFile() || pendingFile.length() <= 0 || pendingFile.length() > MAX_PENDING_REWARDS_BYTES) {
-                pendingHealthy = false;
-                plugin.blockRecovery("data/pending-rewards.yml está vacío, no es un archivo o supera 32 MiB; se conserva sin modificar");
-            } else {
-                try {
-                    pending.load(pendingFile);
-                } catch (IOException | InvalidConfigurationException | RuntimeException ex) {
-                    pendingHealthy = false;
-                    plugin.blockRecovery("data/pending-rewards.yml está corrupto; se conserva para recuperación manual: " + ex.getMessage());
+        Path source = pendingFile.toPath();
+        if (Files.exists(source, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(source)) {
+            try {
+                if (Files.isSymbolicLink(source) || !Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)
+                        || Files.size(source) <= 0 || Files.size(source) > MAX_PENDING_REWARDS_BYTES) {
+                    throw new IOException("pending-rewards.yml no es un archivo regular o supera 32 MiB");
                 }
+                pending.load(pendingFile);
+                legacyMigration = migrateLegacyPending();
+            } catch (IOException | InvalidConfigurationException | RuntimeException failure) {
+                pendingHealthy = false;
+                legacyMigration = CompletableFuture.failedFuture(failure);
+                plugin.blockRecovery("data/pending-rewards.yml no se pudo migrar; el archivo se conserva: "
+                        + failure.getMessage());
             }
         }
+    }
+
+    public boolean isHealthy() {
+        return pendingHealthy && legacyMigration.isDone() && !legacyMigration.isCompletedExceptionally();
+    }
+
+    public CompletableFuture<Void> migrationReady() {
+        return legacyMigration;
     }
 
     /**
@@ -99,7 +113,6 @@ public final class RewardService {
         return new Reward(money, points, payment);
     }
 
-    public boolean isHealthy() { return pendingHealthy; }
 
     /**
      * Item rewards go through SourceCore's durable shared mailbox with one idempotency key
