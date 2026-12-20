@@ -8,6 +8,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 
 /** Versioned SourceCosmetics starter catalog, materialized as stable SourceCore item IDs. */
 final class CosmeticCatalogPack {
@@ -103,8 +104,8 @@ final class CosmeticCatalogPack {
 
     private static void addTags(Map<String, CosmeticService.Item> target) {
         for (int i = 1; i <= 300; i++) {
-            String id = String.format("pack_tag_%03d", i);
-            String display = String.format("#%03d", i);
+            String id = String.format(Locale.ROOT, "pack_tag_%03d", i);
+            String display = String.format(Locale.ROOT, "#%03d", i);
             put(target, CosmeticService.Type.TAG, id, display, wrap(colorFor(i), display, true),
                     "", 450, Material.NAME_TAG);
         }
@@ -113,8 +114,8 @@ final class CosmeticCatalogPack {
     private static void addColors(Map<String, CosmeticService.Item> target, CosmeticService.Type type) {
         for (int i = 0; i < PALETTES.length; i++) {
             for (int v = 0; v < COLOR_FORMS.length; v++) {
-                String id = String.format("pack_%s_%03d", type.name().toLowerCase(), i * COLOR_FORMS.length + v + 1);
-                String display = MOTIFS[i] + " · " + COLOR_FORMS[v] + " " + String.format("%02d", v + 1);
+                String id = String.format(Locale.ROOT, "pack_%s_%03d", type.name().toLowerCase(Locale.ROOT), i * COLOR_FORMS.length + v + 1);
+                String display = MOTIFS[i] + " · " + COLOR_FORMS[v] + " " + String.format(Locale.ROOT, "%02d", v + 1);
                 String colors = PALETTES[i][0] + " > " + PALETTES[(i + v + 1) % PALETTES.length][1];
                 long price = 300L + ((i * 37L + v * 53L) % 900L);
                 put(target, type, id, display, colors, "", price,
@@ -128,7 +129,7 @@ final class CosmeticCatalogPack {
         CosmeticService.Type type = join ? CosmeticService.Type.JOINMSG : CosmeticService.Type.QUITMSG;
         for (int i = 0; i < lines.length; i++) {
             for (int v = 0; v < 4; v++) {
-                String id = String.format("pack_%s_%03d", join ? "joinmsg" : "quitmsg", i * 4 + v + 1);
+                String id = String.format(Locale.ROOT, "pack_%s_%03d", join ? "joinmsg" : "quitmsg", i * 4 + v + 1);
                 String display = (join ? "Entrada " : "Despedida ")
                         + MOTIFS[(i + v * (join ? 3 : 5) + (join ? 0 : 7)) % MOTIFS.length] + " " + (v + 1);
                 String style = colorFor(i + v + (join ? 0 : 9));
@@ -142,7 +143,7 @@ final class CosmeticCatalogPack {
         String[] forms = {"ASCENDENTE", "ETERNO", "CELESTIAL", "SUPREMO"};
         for (int i = 0; i < SUBTITLES.length; i++) {
             for (int v = 0; v < 4; v++) {
-                String id = String.format("pack_jointitle_%03d", i * 4 + v + 1);
+                String id = String.format(Locale.ROOT, "pack_jointitle_%03d", i * 4 + v + 1);
                 String title = "✦ " + MOTIFS[(i + v * 2 + 11) % MOTIFS.length].toUpperCase() + " " + forms[v];
                 String subtitle = SUBTITLES[(i + v) % SUBTITLES.length] + " · <player>";
                 String style = colorFor(i + v + 17);
