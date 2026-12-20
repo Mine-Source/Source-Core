@@ -3,6 +3,9 @@ package dev.sourcecore.module.chat;
 import dev.sourcecore.SourceCorePlugin;
 import dev.sourcecore.core.Module;
 import org.bukkit.Bukkit;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.ChatColor;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
@@ -51,7 +54,7 @@ public final class ChatFormatModule implements Module, Listener {
                 if (profile == null) continue;
                 String permission = bounded(profile.getString("permission", ""), 128);
                 String pattern = bounded(profile.getString("format", fallback), 256);
-                if (!pattern.contains("{player}") || !pattern.contains("{message}")) continue;
+                if (!(pattern.contains("{player}") || pattern.contains("<player>"))\n                        || !(pattern.contains("{message}") || pattern.contains("<message>"))) continue;
                 loaded.add(new Format(permission, Set.copyOf(profile.getStringList("worlds")),
                         Math.max(-10_000, Math.min(10_000, profile.getInt("priority", 0))), pattern));
             }
@@ -78,11 +81,22 @@ public final class ChatFormatModule implements Module, Listener {
             pattern = format.pattern();
             break;
         }
-        // Escape literal percent signs before introducing Bukkit's two format placeholders.
-        String safe = pattern.replace("%", "%%")
-                .replace("{player}", "%1$s")
-                .replace("{message}", "%2$s");
-        event.setFormat(ChatColor.translateAlternateColorCodes('&', safe));
+        // Escape literal percent signs before inserting Bukkit's two format placeholders.
+        String escaped = pattern.replace("%", "%%");
+        if (escaped.indexOf('<') >= 0) {
+            var component = MiniMessage.miniMessage().deserialize(escaped,
+                    Placeholder.unparsed("channel", ""),
+                    Placeholder.unparsed("prefix", ""),
+                    Placeholder.unparsed("tag", ""),
+                    Placeholder.unparsed("player", "%1$s"),
+                    Placeholder.unparsed("displayname", "%1$s"),
+                    Placeholder.unparsed("message", "%2$s"));
+            event.setFormat(LegacyComponentSerializer.legacySection().serialize(component));
+        } else {
+            String safe = escaped.replace("{player}", "%1$s")
+                    .replace("{message}", "%2$s");
+            event.setFormat(ChatColor.translateAlternateColorCodes('&', safe));
+        }
     }
 
     private static String bounded(String value, int maximum) {
