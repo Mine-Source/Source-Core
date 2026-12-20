@@ -74,7 +74,7 @@ final class CosmeticCatalogPack {
         addMessages(result.get(CosmeticService.Type.JOINMSG), true);
         addMessages(result.get(CosmeticService.Type.QUITMSG), false);
         addTitles(result.get(CosmeticService.Type.JOINTITLE));
-        addEffects(result.get(CosmeticService.Type.PARTICLE), List.of(
+        addEffects(result.get(CosmeticService.Type.PARTICLE), CosmeticService.Type.PARTICLE, List.of(
                 new Effect("aurora", "Aurora Boreal · Órbita", 4200, "anim:aurora", Material.FIREWORK_ROCKET),
                 new Effect("orbit", "Satélites Arcanos", 3600, "anim:orbit", Material.ENDER_EYE),
                 new Effect("spiral", "Espiral de Almas", 4800, "anim:spiral", Material.AMETHYST_SHARD),
@@ -88,7 +88,7 @@ final class CosmeticCatalogPack {
                 new Effect("volt", "Tormenta Volt", 4300, "anim:volt", Material.LIGHTNING_ROD),
                 new Effect("totem", "Bendición del Tótem", 5000, "anim:totem", Material.TOTEM_OF_UNDYING)
         ));
-        addEffects(result.get(CosmeticService.Type.ARROWTRAIL), List.of(
+        addEffects(result.get(CosmeticService.Type.ARROWTRAIL), CosmeticService.Type.ARROWTRAIL, List.of(
                 new Effect("aurora", "Flecha Aurora", 2600, "anim:aurora", Material.FIREWORK_ROCKET),
                 new Effect("galaxy", "Flecha Galáctica", 3900, "anim:galaxy", Material.END_CRYSTAL),
                 new Effect("inferno", "Flecha Infernal", 3200, "anim:inferno", Material.BLAZE_POWDER),
@@ -153,16 +153,12 @@ final class CosmeticCatalogPack {
         }
     }
 
-    private static void addEffects(Map<String, CosmeticService.Item> target, List<Effect> effects) {
-        for (Effect effect : effects) put(target, target == null ? CosmeticService.Type.PARTICLE
-                        : inferType(target), "pack_" + inferType(target).name().toLowerCase() + "_" + effect.id(),
-                effect.display(), effect.value(), "", effect.price(), effect.icon());
-    }
-
-    private static CosmeticService.Type inferType(Map<String, CosmeticService.Item> target) {
-        // The caller passes one of the two effect maps; the stable animation IDs are unique by category.
-        return target == null ? CosmeticService.Type.PARTICLE : target == null
-                ? CosmeticService.Type.PARTICLE : null;
+    private static void addEffects(Map<String, CosmeticService.Item> target,
+                                    CosmeticService.Type type, List<Effect> effects) {
+        for (Effect effect : effects) {
+            String id = "pack_" + type.name().toLowerCase() + "_" + effect.id();
+            put(target, type, id, effect.display(), effect.value(), "", effect.price(), effect.icon());
+        }
     }
 
     private static void put(Map<String, CosmeticService.Item> target, CosmeticService.Type type, String id,
