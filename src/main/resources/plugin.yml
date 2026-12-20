@@ -70,6 +70,9 @@ permissions:
   sourcecore.chat.nick.others:
     description: Cambiar el apodo de otros jugadores
     default: op
+  sourcecore.chat.mention.everyone:
+    description: Permitir mencionar a todos los jugadores con @everyone
+    default: op
   sourcecore.chat.nick.lookup:
     description: Consultar el nombre real mediante un apodo
     default: true
