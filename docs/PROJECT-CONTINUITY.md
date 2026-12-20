@@ -1594,3 +1594,10 @@ Primary continuation point: Source-Core PR #21, branch integration/unified-platf
 - Added Preferences GUI toggles for mentions, public chat and private messages. Public chat is enforced in the standard Bukkit chat event and SourceCore channel/staff chat commands; incoming private messages are blocked in both /msg and /reply. Mention notifications honor the dedicated mention toggle and the sounds toggle.
 - Expanded the bounded UUID-only SourceChat data.yml importer to bring over disabled mentions, sounds, public chat and private messages as a single fingerprinted preference batch. Existing SourceCore player rows take precedence; name-derived legacy profiles are not guessed. Nicknames and ignore relationships retain their own import markers.
 - Added ChatPreferencesModule registration and Spanish/English labels and notices. No builds, compilation, tests, simulations, server runs or GitHub Actions were executed.
+
+
+## 2026-12-20 — SourceChat permission/world chat formatting
+
+- Added ChatFormatModule with bounded, permission-prioritized and world-scoped chat format profiles. Admins configure `format.default` and `format.profiles` in chat.yml; patterns use `{player}` and `{message}` and legacy color codes. Literal percent signs are escaped before Bukkit's two chat format placeholders are introduced.
+- Registered the module and enabled it by default. Existing ChatFilter and per-player chat privacy checks remain separate, so formatting does not bypass filtering or preference enforcement.
+- No build, compilation, tests, simulations, server runs or GitHub Actions were executed.
