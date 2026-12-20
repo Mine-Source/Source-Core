@@ -1549,3 +1549,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Provider discovery now requires both the expected API class surface and explicit acceptance of the exact installed plugin version in `config.yml` (`admin.punishments.provider-acceptance.*-version`). Any provider update invalidates acceptance and routing fails closed.
 - External actions are audited as `SUBMITTED`, not falsely recorded as confirmed. ID-based pardon and SourceCore-rendered external history are explicitly refused because this command bridge does not yet expose provider history/revocation metadata APIs. The provider remains authoritative for final enforcement and confirmation.
 - No compilation, builds, tests, simulations, server runs or GitHub Actions were executed.
+
+
+## 2026-12-20 — SourceEconomy stock-market surveillance
+
+- Restored the legacy manipulation surveillance system as `StockSurveillanceService`, using SourceCore's unified stock-trade and alert tables. It detects two-account wash-trading patterns and unusually large price movements where one participant dominates trade volume.
+- The scan is read-only over trades, bounded to a 20,000-row window, uses exact decimal price calculations, rejects invalid/non-positive trade rows, and deduplicates alerts for six hours. Alert thresholds and scan cadence are configurable under `economy.yml -> analytics.manipulation`.
+- `EconomyAnalyticsModule` schedules surveillance independently from circulation snapshots and cancels both tasks on module shutdown.
+- No compilation, builds, tests, simulations, server runs or GitHub Actions were executed.
