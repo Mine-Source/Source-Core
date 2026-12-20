@@ -1634,3 +1634,11 @@ Primary continuation point: Source-Core PR #21, branch integration/unified-platf
 - Added the versioned SQLite `sourcecore_chat_history` table and indexes, plus `chat-history` module and staff `/chatlog <player> [page]` lookup.
 - Only public chat messages that survive the chat pipeline are recorded. Direct messages, mail and commands are excluded. Retention defaults to seven days and the per-player history is bounded to 200 entries; both are configurable. Stored messages are rendered as plain text in staff history to prevent MiniMessage injection.
 - Added Spanish/English messages, command help and the `sourcecore.chat.history.view` permission. No compilation, builds, tests, simulations, server runs or GitHub Actions were executed.
+
+
+## 2026-12-20 — SourceCosmetics catalog pack and chat-style integration
+
+- Restored the generated SourceCosmetics starter pack as a versioned in-memory catalog with stable IDs: 300 tags, 250 name-color styles, 250 chat-color styles, 80 join messages, 60 quit messages, 60 join titles, 12 particle animations and 6 arrow trails (1,018 entries total).
+- `catalog.default-pack.enabled` controls the pack. Explicit `cosmetics.yml` entries override matching generated IDs; the defaults are not written over the operator's configuration. The existing paged catalog GUI can browse the expanded categories and now renders safe previews for gradients, messages, titles and animation names.
+- Added MiniMessage hex/gradient/rainbow color rendering for chat and names, plus equipped PREFIX/TAG/NAMECOLOR integration in chat formats. Public chat history strips the resulting formatting codes before persistence.
+- No compilation, builds, tests, simulations, server runs or GitHub Actions were executed.
