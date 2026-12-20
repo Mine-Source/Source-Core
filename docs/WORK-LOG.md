@@ -1461,3 +1461,11 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added the independent chat-mentions module. It recognizes explicit @player mentions, supports an opt-in @everyone broadcast requiring both configuration and permission, and respects each recipient's persisted SourceCore notification/sound preferences.
 - Async chat events only capture bounded text and sender identity; recipient lookup, permission checks, messages and sounds are handled on the main server thread. Added Spanish and English localization and the chat.yml mentions controls.
 - No builds, compilation, tests, simulations, server runs or GitHub Actions were executed.
+
+
+## 2026-12-20 — Independent mention preference and legacy import
+
+- Added a dedicated persisted `mentions` preference to PlayerData and SQLite schema migration 81; it is independent from general notifications and sound settings.
+- Added the mentions toggle to the Preferences GUI, localized in Spanish and English. ChatMentionsModule now respects that dedicated preference while retaining the separate sound preference.
+- SourceChat UUID-keyed data.yml profiles with mentions disabled are imported through a separate fingerprinted marker. Existing SourceCore player rows are preserved (`INSERT OR IGNORE`); only missing rows receive the legacy disabled preference. The old file remains untouched.
+- No build, compilation, tests, simulations, server runs or GitHub Actions were executed.
