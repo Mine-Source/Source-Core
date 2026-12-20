@@ -1417,3 +1417,12 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Added dedicated `deaths.yml` defaults and included the file in ConfigManager's safe load/reload/backup set. The module is enabled by default and depends on the core chat module.
 - Uses Bukkit's string death-message API and legacy color translation to retain Spigot-compatible source-level behavior; it does not depend on Paper-only Adventure death-message overloads.
 - No compilation, build, tests, simulations, server runs or GitHub Actions were executed.
+
+
+## 2026-12-20 — SourceAdmin optional punishment-provider routing hardening
+
+- External punishment routing now requires the selected provider's expected public API classes to be present in that provider's classloader; an enabled plugin name alone is insufficient. AUTO selects only a provider whose API is available.
+- Added optional load-order declarations for LiteBans, AdvancedBan and LibertyBans.
+- Player-issued punishment commands are dispatched as the original player rather than as console, preserving provider permission checks. The router now checks the actual SourceCore moderation permission node.
+- Corrected LibertyBans' nested root-command form while retaining namespaced LiteBans/AdvancedBan verbs. Routing remains opt-in; SOURCECORE remains the default.
+- No builds, tests, simulations, server runs or GitHub Actions were executed. External-provider history remains a separate outstanding parity item.
