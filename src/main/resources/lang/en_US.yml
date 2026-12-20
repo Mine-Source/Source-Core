@@ -2183,6 +2183,8 @@ chat:
   mention:
     received: "<aqua><player> mentioned you in chat. <gray>Click to reply."
 
+  custom-command:
+    cooldown: "<red>Wait <yellow><seconds>s <red>before using that command again."
   party:
     title:
       hotpotato: "<gradient:#ff6b6b:#feca57>Hot Potato"
