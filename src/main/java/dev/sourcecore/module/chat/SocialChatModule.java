@@ -91,7 +91,7 @@ public final class SocialChatModule implements Module, Listener {
     private boolean filterAllowed(Player player, String message) {
         dev.sourcecore.storage.PlayerData preferences = plugin.players().get(player.getUniqueId());
         if (preferences != null && !preferences.chatEnabled()) {
-            player.sendMessage(Component.text("Tienes el chat público desactivado en tus preferencias.", NamedTextColor.RED));
+            plugin.messenger().send(player, "chat.preferences.public-disabled");
             return false;
         }
         ChatFilterModule filter = plugin.services().find(ChatFilterModule.class).orElse(null);
@@ -224,7 +224,7 @@ public final class SocialChatModule implements Module, Listener {
             }
             dev.sourcecore.storage.PlayerData preferences = plugin.players().get(target.getUniqueId());
             if (preferences != null && !preferences.privateMessages()) {
-                sender.sendMessage(Component.text("Ese jugador no acepta mensajes privados.", NamedTextColor.RED));
+                plugin.messenger().send(sender, "chat.preferences.private-disabled");
                 return;
             }
             target.sendMessage(Component.text("[Privado] " + sender.getName() + " → tú: " + message, NamedTextColor.LIGHT_PURPLE));
@@ -288,7 +288,7 @@ public final class SocialChatModule implements Module, Listener {
                     if (!target.isOnline()) return;
                     dev.sourcecore.storage.PlayerData preferences = plugin.players().get(target.getUniqueId());
                     if (preferences != null && !preferences.privateMessages()) {
-                        player.sendMessage(Component.text("Ese jugador no acepta mensajes privados.", NamedTextColor.RED));
+                        plugin.messenger().send(player, "chat.preferences.private-disabled");
                         return;
                     }
                     target.sendMessage(Component.text("[Privado] " + player.getName() + " → tú: " + message, NamedTextColor.LIGHT_PURPLE));
