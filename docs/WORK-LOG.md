@@ -1426,3 +1426,10 @@ Append-only session record. Newest entries go at the top. Keep entries factual a
 - Player-issued punishment commands are dispatched as the original player rather than as console, preserving provider permission checks. The router now checks the actual SourceCore moderation permission node.
 - Corrected LibertyBans' nested root-command form while retaining namespaced LiteBans/AdvancedBan verbs. Routing remains opt-in; SOURCECORE remains the default.
 - No builds, tests, simulations, server runs or GitHub Actions were executed. External-provider history remains a separate outstanding parity item.
+
+
+## 2026-12-20 — SourceChat join/quit profile migration
+
+- Added the independent `join-quit` chat module with priority-ordered permission profiles, first-join variants, randomized join/quit messages and per-player overrides.
+- Added `joinquit.yml` defaults, included the file in ConfigManager's safe config lifecycle, registered the module and enabled it by default. Supported placeholders are `%player%`, `%displayname%` and `%online%`; legacy ampersand colors are translated through Bukkit's API.
+- No build, compilation, tests, simulations, server runs or GitHub Actions were executed.
